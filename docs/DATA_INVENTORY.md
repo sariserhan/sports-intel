@@ -43,7 +43,8 @@ Needed for forward forecasts: Premier League, La Liga, Serie A, Bundesliga, Ligu
 Limits of the integrated feeds:
 
 - **Wikipedia cells have no dates.** Dates come from the schedule. A schedule date after the page's own revision date means the match moved, so that result is left out.
-- **Both main feeds are volunteer-edited.** Any cell can be wrong or vandalised, so recent results are compared across independent feeds. A match they disagree on is excluded.
+- **Both main feeds are volunteer-edited.** Any cell can be wrong or vandalised, so recent results are compared across independent feeds. A match they disagree on is excluded unless a recorded resolution settles it.
+- **Licensing review for Wikipedia-derived results.** CC BY-SA 4.0 needs attribution, and share-alike applies to adapted material. Exports carry the citation. Whether a database of bare scores counts as adapted material is a legal question, so commercial use and redistribution stay blocked.
 - **Freshness uses the newest match with a result, never a page's edit time.** Turkey's page was edited on 28 Oct, but its newest result is 25 Oct, so it is stale.
 
 ## Odds sources (M4 audit, 2026-11-06)
@@ -60,7 +61,7 @@ Read from each provider's own pages unless marked.
 | API-Football | Page refused automated reading | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Not verified |
 | Football-Data.co.uk | Free download, no licence | Long history, with closing odds and BetMGM columns | All six | Yes | Weekly-ish | No licence | No licence | No licence | **Quarantined.** See `docs/REQUESTS.md` |
 
-**The plan for The Odds API.** Credits cost markets times regions. One market (`h2h`) in two regions (`us`, `eu`) across six leagues costs 12 a run, or about 360 a month against a ceiling of 450. Over/under is left out to stay inside that. The adapter stops at the ceiling and cannot spend money, because the Starter plan has no overage.
+**The plan for The Odds API.** Credits cost markets times regions. One market (`h2h`) in two regions (`us`, `eu`) across five leagues costs 10 a run, or about 310 a month against a ceiling of 450. Turkey is left out while its results are stale. Over/under is left out to stay inside that. The adapter stops at the ceiling and cannot spend money, because the Starter plan has no overage.
 
 **What that cannot give.** One snapshot a day is not a closing line. Closing-line value needs a snapshot just before each kickoff, and the free tier cannot afford that across six leagues. Historical comparison needs a paid plan.
 

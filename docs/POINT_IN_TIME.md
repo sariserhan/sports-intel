@@ -54,6 +54,19 @@ Every prediction insert is checked. It is rejected if:
 3. **Rule 5 needs a known fixture.** A prediction naming a fixture not on record skips rules 4 to 6. M3 should reject these outright. M1's test suite accepts them, so tightening it is a deliberate M3 change.
 4. **Squad data is current only.** Wikidata memberships record today's squads, so they must not be joined to past matches without their own date qualifiers.
 
+## Edit dates are not proof of knowledge
+
+A Wikipedia revision time, or any later publication of a result, says when a page changed. It does not say when a fact became known. So:
+
+- For Wikipedia rows, `known_at` is the revision time and is only a loose bound. It must never be used to show that something was known early.
+- Prospective evaluation rests on `observed_at` and on `predicted_at`, which are times this system really recorded.
+- A revision time is used in one way only: a schedule dated after the page already showed the result means the match moved, so that result is left out.
+- Match dates come from a schedule, and a result from one feed never dates itself.
+
+## Paper bets
+
+Prices count only if `observed_at` is before the provider's stated kickoff and after the study was registered. The provider's kickoff is used here because schedules have no timezone. The database refuses any other bet. See `docs/PAPER_STUDY.md`.
+
 ## News timestamps
 
-Per `docs/NEWS.md`: `prospective` uses `observed_at`. `historical_replay` may use the GDELT window in `known_at`. The article's own publish time is informational, since publishers can change it.
+News claims never change a frozen model's probabilities. Per `docs/NEWS.md`: `prospective` uses `observed_at`. `historical_replay` may use the GDELT window in `known_at`. The article's own publish time is informational, since publishers can change it.

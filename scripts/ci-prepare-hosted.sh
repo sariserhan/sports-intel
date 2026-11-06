@@ -7,7 +7,14 @@ set -euo pipefail
 : "${DB_CONTAINER:?}" "${INTEL_DATABASE_URL:?}" "${GITHUB_REPOSITORY:?}"
 remote() { docker exec -i -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'psql "$PGURL" '"$*"; }
 
-state=$(remote "-At -c \"select case when to_regclass('public.fixture_snapshots') is null then 'empty' when exists (select 1 from public.fixture_snapshots limit 1) then 'ours' else 'hollow' end\"")
+# Two queries: one statement cannot name a table that may not exist.
+if [ "$(remote "-At -c \"select to_regclass('public.fixture_snapshots') is null\"")" = "t" ]; then
+  state=empty
+elif [ "$(remote "-At -c \"select exists (select 1 from public.fixture_snapshots)\"")" = "t" ]; then
+  state=ours
+else
+  state=hollow
+fi
 echo "Hosted database is: $state"
 case "$state" in
   ours) exit 0 ;;

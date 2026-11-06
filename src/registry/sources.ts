@@ -429,6 +429,7 @@ export function attributionFor(sourceIds: readonly string[]) {
   const required: Readonly<Record<string, string>> = {
     gdelt: "Includes data from The GDELT Project (https://www.gdeltproject.org/).",
     openligadb: "Contains information from OpenLigaDB, made available under the Open Database License (ODbL).",
+    "wikipedia-results": "Contains results from Wikipedia season articles, under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).",
   };
   return [...new Set(sourceIds)].sort().flatMap((sourceId) => required[sourceId] ?? []);
 }

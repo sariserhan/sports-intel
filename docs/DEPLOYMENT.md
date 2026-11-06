@@ -39,32 +39,34 @@ Neon figures come from its docs as of 2026-11. Confirm before relying on them. D
 
 ## What needs you
 
-Creating a Neon project needs an account step that cannot be done from here:
+See `docs/REQUESTS.md`. Adding the `INTEL_DATABASE_URL` secret is the whole step.
 
-1. Sign in at console.neon.tech, or create a Free-plan account. Do not add a payment method.
-2. Create a project named `sports-intel`, separate from LeagueCred.
-3. Copy the **direct** connection string, without `-pooler` in the host.
-4. Run `gh secret set INTEL_DATABASE_URL --repo sariserhan/sports-intel` and paste it.
+## What happens when the secret appears
 
-Nothing else is needed for hosted collection. The LeagueCred contract in step 3 is optional, and needs a branch inside LeagueCred's own Neon project, which is your decision.
+`scripts/ci-prepare-hosted.sh` runs first and looks at the target:
 
-## 2. Create the database
+| Target | Action |
+| --- | --- |
+| Empty | Restore the newest artifact, load it, then compare table counts and fingerprints. Any difference fails the run |
+| Holds our data | Continue |
+| Tables but no rows | Stop and open an issue |
 
-Create a new Neon project named `sports-intel`, separate from LeagueCred, so its credentials cannot reach anything else.
+The move was rehearsed against a stand-in owned by a non-superuser role, as Neon's is. All 180 forecasts kept their timestamps, 32 append-only triggers and the rights role survived, and the hosted backup path restored and matched. It was not run on Neon itself, so check the first hosted run closely.
 
-Copy the **direct** connection string, without `-pooler` in the host. The collector's lock needs one session, which a pooler does not give.
+Dumps taken from a hosted database omit privileges, because Neon's roles do not exist elsewhere. `scripts/restore-grants.sql` restores the grants.
 
-Move what is already collected. `observed_at` cannot be recreated, so this preserves real history. Do it before setting the secret:
+## Free-tier budget
 
-```sh
-id=$(gh api "repos/sariserhan/sports-intel/actions/artifacts?name=intel-state&per_page=1" --jq '.artifacts[0].id')
-gh api "repos/sariserhan/sports-intel/actions/artifacts/$id/zip" > state.zip && unzip -o state.zip
-psql "$NEON_DIRECT_URL" -c "create role intel_consumer nologin"
-gunzip -c intel-state.sql.gz | psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1
-rm state.zip intel-state.sql.gz
-```
+Going over Neon's transfer or compute limit suspends the database until the next month, so the collector stops first.
 
-Never commit that output. `.gitignore` excludes dump files, and `tests/unit/repo-safety.test.ts` fails on one.
+| Limit | Neon Free | Collector stops at | Tracked by |
+| --- | --- | --- | --- |
+| Storage | 1 GB | 800 MB | Database size |
+| Transfer | 5 GB a month | 4 GB | Estimates in `transfer_log` |
+| Compute | 100 CU-hours a month | 80 | Estimate from run time |
+| Odds credits | 500 a month | 450 | Provider's own count |
+
+Transfer and compute are estimates, so check the Neon console. A dump is the largest transfer, so hosted dumps run for the first week and weekly after that. Neon's restore window is only 6 hours, so weekly releases remain the real backup.
 
 ## 3. Create the sanitized LeagueCred branch
 

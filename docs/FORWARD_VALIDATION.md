@@ -38,14 +38,6 @@ Model version, code reference, the features used, training cutoff, data cutoff, 
 - **No market comparison exists yet.** Every prediction has a recorded gap until prices do.
 - **Simulated returns stay empty without real prices.** The code returns nothing, rather than zero.
 
-## Conditions before paper betting
+## Paper betting
 
-All of these, as a separate decision:
-
-1. A permitted price feed, recording prices before kickoff.
-2. A pre-set rule for what counts as a bet, fixed before any results are seen.
-3. A meaningful settled sample. A season across five leagues gives about 1,700 matches.
-4. Calibration holding up on forward data.
-5. Closing prices, or an honest statement that closing-line value cannot be measured.
-
-Real-money betting and commercial launch need a further, separate validation decision.
+The study is registered in `docs/PAPER_STUDY.md`. It starts when prices exist. Real-money betting and commercial launch need a separate decision.

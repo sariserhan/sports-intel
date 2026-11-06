@@ -4,11 +4,13 @@
 
 See `docs/REQUESTS.md`.
 
-- [ ] Create the Neon project and move state to it.
-- [ ] Get a free key from The Odds API.
-- [ ] Ask Football-Data.co.uk for written permission.
+- [ ] Add `INTEL_DATABASE_URL`. The workflow migrates by itself.
+- [ ] Add `ODDS_API_KEY`. Paper decisions start by themselves.
+- [ ] Confirm the first hosted run, then a second, then a restore. Only then rely on Neon alone.
+- [ ] Check real odds team names. Unmatched events are quarantined until the bridge covers them.
+- [ ] Confirm BetMGM coverage per league from real data.
 - [ ] Confirm the 05:17 UTC schedule fires by itself.
-- [ ] Wait for a meaningful settled sample. Do not read early figures.
+- [ ] Ask Football-Data.co.uk for written permission.
 
 ## Known gaps
 
@@ -29,5 +31,6 @@ See `docs/REQUESTS.md`.
 - [x] M2B: sanitizer, one-way export, catch-up, collector, usage limits, workflows, secret checks, deployment guide. Not deployed.
 - [x] M2C: Wikidata identities, GDELT collection, deterministic extraction, blind evaluation.
 - [x] M2D: data inventory, permission matrix, odds design.
+- [x] M5, partly: paper study registered, decision engine, odds matching, budget guards, migration rehearsal, Bournemouth v Brentford resolved. Waiting on the two secrets.
 - [x] M4: current results for six leagues, freshness gate, forward forecasts and settlement, verified backups and off-site restore, odds adapter and provider audit.
 - [x] M3: private repository, hosted daily collection with alerts, country-repository parser, licence checks, odds interface, prediction engine, sealed holdout evaluation.

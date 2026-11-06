@@ -145,7 +145,7 @@ export function parseContractSnapshot(body: Uint8Array): ParseResult {
     });
   });
 
-  return { received: canonical.length + snapshot.fixtures.length, fixtures, canonical, quarantined };
+  return { received: canonical.length + snapshot.fixtures.length, fixtures, canonical, news: [], quarantined };
 }
 
 export class LeagueCredContractAdapter implements SourceAdapter {

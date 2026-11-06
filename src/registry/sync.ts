@@ -29,6 +29,8 @@ export async function syncRegistry(sql: Sql, sources: readonly SourceDefinition[
       research_use: source.researchUse,
       ml_use: source.mlUse,
       commercial_use: source.commercialUse,
+      redistribution_use: source.redistributionUse,
+      results_role: source.resultsRole,
       third_party_rights: source.thirdPartyRights,
       endpoints: sql.json(source.endpoints),
       allowed_hosts: sql.array(source.allowedHosts, 25),

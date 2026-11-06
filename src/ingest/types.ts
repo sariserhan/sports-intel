@@ -44,12 +44,26 @@ export type CanonicalObservation = {
   payload: Record<string, unknown>;
 };
 
+export type NewsObservation = {
+  rightsSourceId: string;
+  url: string;
+  publisher: string | null;
+  headline: string | null;
+  language: string | null;
+  /** The article's own stated publish time. Null when the source does not give one. */
+  publishedAt: string | null;
+  /** When the source first recorded the article. */
+  seenAt: string;
+  raw: unknown;
+};
+
 export type QuarantinedRow = { rowIndex: number; reason: string; raw: unknown };
 
 export type ParseResult = {
   received: number;
   fixtures: FixtureObservation[];
   canonical: CanonicalObservation[];
+  news: NewsObservation[];
   quarantined: QuarantinedRow[];
 };
 
@@ -61,6 +75,8 @@ export type PlannedArtifact = {
   /** Upstream's own content id, when one lets us skip a download. */
   upstreamContentId: string | null;
   inlineBody?: Uint8Array;
+  /** Builds the bytes on demand, for sources that filter a large upstream file. */
+  load?: () => Promise<Uint8Array>;
 };
 
 export type AdapterContext = { sql: Sql; http: GuardedHttpClient | null };

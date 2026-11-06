@@ -7,7 +7,7 @@
  * `registry:sync` records it as a new version, so past decisions stay readable.
  */
 export type UsePermission = "permitted" | "prohibited" | "unverified";
-export type Purpose = "identity_join" | "research" | "ml_training" | "commercial";
+export type Purpose = "identity_join" | "research" | "ml_training" | "commercial" | "redistribution";
 
 export type SourceDefinition = {
   sourceId: string;
@@ -24,12 +24,15 @@ export type SourceDefinition = {
   researchUse: UsePermission;
   mlUse: UsePermission;
   commercialUse: UsePermission;
+  redistributionUse: UsePermission;
+  /** primary results may train models; cross_check results only verify them. */
+  resultsRole: "primary" | "cross_check" | "none";
   thirdPartyRights: "none_known" | "review_required" | "cleared";
   endpoints: string[];
   allowedHosts: string[];
   supportedLeagues: string[];
   freshnessSlaHours: number | null;
-  quota: { minIntervalMs: number; maxRequestsPerDay: number; publishedLimit: string };
+  quota: { minIntervalMs: number; maxRequestsPerDay: number; publishedLimit: string; maxResponseBytes?: number };
   costUsdPerRequest: number;
   requiresApiKey: boolean;
   notes: string;
@@ -51,6 +54,8 @@ function blocked(definition: Pick<SourceDefinition, "sourceId" | "provider" | "e
     researchUse: "unverified",
     mlUse: "unverified",
     commercialUse: "unverified",
+    redistributionUse: "unverified",
+    resultsRole: "none",
     thirdPartyRights: "review_required",
     endpoints: [],
     allowedHosts: [],
@@ -84,9 +89,12 @@ export const SOURCES: readonly SourceDefinition[] = [
     // source", and this project is prediction-adjacent, so commercial use waits
     // for a human decision rather than resting on the waiver alone.
     commercialUse: "unverified",
+    redistributionUse: "unverified",
+    resultsRole: "primary",
     thirdPartyRights: "review_required",
     endpoints: [
       "https://api.github.com/repos/openfootball/football.json/commits/{ref}",
+      "https://api.github.com/repos/openfootball/football.json/commits?since={time}",
       "https://api.github.com/repos/openfootball/football.json/git/trees/{sha}?recursive=1",
       "https://raw.githubusercontent.com/openfootball/football.json/{sha}/{season}/{code}.json",
     ],
@@ -121,6 +129,8 @@ export const SOURCES: readonly SourceDefinition[] = [
     researchUse: "prohibited",
     mlUse: "prohibited",
     commercialUse: "prohibited",
+    redistributionUse: "prohibited",
+    resultsRole: "none",
     thirdPartyRights: "none_known",
     endpoints: ["postgres: schema intel_contract_v1 as sports_intel_reader"],
     allowedHosts: [],
@@ -148,6 +158,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     researchUse: "prohibited",
     mlUse: "prohibited",
     commercialUse: "prohibited",
+    redistributionUse: "prohibited",
     evidence: "Synthetic rows from LeagueCred's seed scripts (provider = 'seed'). Not real matches.",
     notes: "Excluded everywhere. Must never reach a model.",
   }),
@@ -192,6 +203,35 @@ export const SOURCES: readonly SourceDefinition[] = [
     notes: "Not collected. A test key is not a licence.",
     endpoints: ["https://www.thesportsdb.com/api/v1/json/{key}/searchteams.php"],
   }),
+  {
+    sourceId: "openligadb",
+    provider: "OpenLigaDB",
+    kind: "open_dataset",
+    collection: "enabled",
+    licenseName: "ODbL-1.0",
+    licenseUrl: "https://www.openligadb.de/lizenz",
+    termsUrl: "https://www.openligadb.de/nutzungsbedingungen",
+    termsStatus: "verified",
+    termsCheckedOn: "2026-11-06",
+    evidence:
+      "openligadb.de home page read on 2026-11-06: the API's data is under the Open Database License. The /lizenz and /nutzungsbedingungen pages render client-side and could not be read, so only research use is claimed.",
+    identityJoinUse: "permitted",
+    researchUse: "permitted",
+    mlUse: "unverified",
+    commercialUse: "unverified",
+    redistributionUse: "unverified",
+    // Checks openfootball's Bundesliga history. Never trains, so no match counts twice.
+    resultsRole: "cross_check",
+    thirdPartyRights: "review_required",
+    endpoints: ["https://api.openligadb.de/getmatchdata/{league}/{season}"],
+    allowedHosts: ["api.openligadb.de"],
+    supportedLeagues: ["bl1"],
+    freshnessSlaHours: 48,
+    quota: { minIntervalMs: 2000, maxRequestsPerDay: 60, publishedLimit: "none published; self-imposed, community-funded service" },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes: "Volunteer-entered. ODbL carries attribution and share-alike obligations if a derived database is used publicly.",
+  },
   blocked({
     sourceId: "wikidata",
     provider: "Wikidata",
@@ -256,6 +296,7 @@ export function assertUse(sourceId: string, purpose: Purpose): void {
     research: source.researchUse,
     ml_training: source.mlUse,
     commercial: source.commercialUse,
+    redistribution: source.redistributionUse,
   }[purpose];
   if (permission !== "permitted") {
     throw new SourceBlockedError(`${sourceId} is ${permission} for ${purpose}: ${source.evidence}`);

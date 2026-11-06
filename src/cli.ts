@@ -11,6 +11,9 @@ import { syncRegistry } from "./registry/sync.js";
 import { resolveTeams } from "./resolve/teams.js";
 import { LeagueCredContractAdapter } from "./sources/leaguecred/contract.js";
 import { OpenfootballAdapter } from "./sources/openfootball/adapter.js";
+import { FIRST_SEASON, OpenLigaDbAdapter } from "./sources/openligadb/adapter.js";
+import { auditAliases } from "./reports/aliases.js";
+import { auditSeasons, crossCheckBundesliga } from "./reports/history.js";
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -19,8 +22,11 @@ const USAGE = `Commands:
   registry:sync                record source definitions
   ingest:leaguecred            snapshot identities through the read contract
   ingest:openfootball [ref]    ingest a commit (default master); run older refs first
+  ingest:openligadb [year|--all]  ingest Bundesliga seasons for cross-checking
+  audit:aliases                look for evidence a team mapping is wrong
+  audit:history                check seasons and compare Bundesliga history
   resolve:teams                map provider team names to LeagueCred teams
-  replay:verify [ref]          re-parse stored bytes and compare with stored rows
+  replay:verify                re-parse stored bytes and compare with stored rows
   status                       freshness, last run, spend; exits 1 if stale
   report [path]                write the coverage report
   gate <source> <purpose>      check a use; exits 1 if refused`;
@@ -50,13 +56,28 @@ async function main() {
       case "ingest:openfootball":
         report(await runIngest(sql, new OpenfootballAdapter(args[0] ?? "master")));
         break;
+      case "ingest:openligadb": {
+        const year = new Date().getUTCFullYear();
+        const seasons = args[0] === "--all" ? Array.from({ length: year - FIRST_SEASON + 1 }, (_, index) => FIRST_SEASON + index) : [Number(args[0] ?? year)];
+        report(await runIngest(sql, new OpenLigaDbAdapter(seasons)));
+        break;
+      }
+      case "audit:aliases":
+        console.info(JSON.stringify(await auditAliases(sql), null, 1));
+        break;
+      case "audit:history": {
+        console.info(JSON.stringify({ seasons: await auditSeasons(sql), bundesliga: await crossCheckBundesliga(sql) }, null, 1));
+        break;
+      }
       case "resolve:teams":
         console.info(await resolveTeams(sql));
         break;
       case "replay:verify": {
-        const openfootball = await verifyReplay(sql, new OpenfootballAdapter(args[0] ?? "master"));
-        console.info(openfootball);
-        if (openfootball.mismatched > 0) process.exitCode = 1;
+        for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter("")]) {
+          const result = await verifyReplay(sql, adapter);
+          console.info(adapter.source.sourceId, result);
+          if (result.mismatched > 0) process.exitCode = 1;
+        }
         break;
       }
       case "status": {

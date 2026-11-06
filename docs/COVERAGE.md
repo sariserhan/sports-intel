@@ -1,13 +1,13 @@
 # Coverage and missing data
 
-Generated from the database at 2026-11-06T16:21:59.933Z by `pnpm intel report`. Do not edit by hand.
+Generated from the database at 2026-11-06T16:38:26.064Z by `pnpm intel report`. Do not edit by hand.
 
 ## Collected
 
 - 54995 matches across 19 competitions and 21 season labels, 2010-07-17 to 2027-05-30.
 - 51135 have a played result. 86.4% have a half-time score and 95.9% a local kickoff time.
 - 0 have a UTC kickoff, because the source states no timezone and none is invented.
-- 178 raw artifacts (16.5 MiB), 337 observations, 56741 snapshots, 183 HTTP attempts, $0.00 spent.
+- 195 raw artifacts (25.8 MiB), 354 observations, 61943 snapshots, 200 HTTP attempts, $0.00 spent.
 
 ## Usable by purpose
 
@@ -22,6 +22,7 @@ Generated from the database at 2026-11-06T16:21:59.933Z by `pnpm intel report`. 
 | espn-web | 1650 | no | no | no |
 | leaguecred-seed | 4 | no | no | no |
 | openfootball-football-json | 54995 | yes | yes | no |
+| openligadb | 5202 | yes | no | no |
 
 ## Missing
 
@@ -39,6 +40,7 @@ Generated from the database at 2026-11-06T16:21:59.933Z by `pnpm intel report`. 
 | --- | --- | ---: | ---: | --- | --- |
 | leaguecred-contract | 2026-11-06T16:18:22.091Z | 0 | 48 | no | succeeded |
 | openfootball-football-json | 2026-09-22T09:33:49.000Z | 1087 | 192 | **yes** | succeeded |
+| openligadb | 2026-11-06T16:36:18.602Z | 0 | 48 | no | succeeded |
 
 ## Quality
 
@@ -78,6 +80,39 @@ This covers only LeagueCred's window. It says nothing about the accuracy of earl
 | super-league-greece | 20 | 0 |
 | super-lig | 34 | 0 |
 | uefa-champions-league | 18 | 0 |
+
+## Historical checks
+
+A row is one version of a fixture: 54995 fixtures have 55087 versions, because a fixture gains a row when the source changes it.
+
+- Season format audit: 168 competition seasons, 114 with a checkable format, 0 with the wrong match count, 0 duplicate pairings, 0 impossible half-time scores.
+- Bundesliga against OpenLigaDB, 17 seasons: 4931 compared, 4931 agree, 0 disagree, 0 in one source only.
+- Only the Bundesliga has an independent check. Other leagues pass format checks, which show completeness and not that a score is true.
+
+## Team mapping audit
+
+- 70 overrides, 537 resolved names.
+- Same-season collisions: 1 (2019-20 Gaziantep FK: Gaziantep FK / Gazişehir Gaziantep FK).
+- Country mismatches: 0. Ambiguous override targets: 0. Unused overrides: 0.
+- Unresolved: 227 with no similar LeagueCred team, 17 with a similar name, kept apart pending review:
+
+  - FC Blau Weiß Linz: similar to LASK Linz
+  - SK Austria Klagenfurt: similar to Austria Vienna, Austria Lustenau
+  - Eintracht Braunschweig: similar to Eintracht Frankfurt
+  - Fortuna Düsseldorf: similar to Fortuna Sittard
+  - CA Boston River (URU): similar to Boston Red Sox, Boston Bruins, Boston Celtics
+  - San Antonio Bulo Bulo (BOL): similar to San Antonio Spurs
+  - Sheffield Wednesday: similar to Sheffield United
+  - Sheffield Wednesday FC: similar to Sheffield United
+  - Córdoba CF: similar to Instituto (Córdoba), Central Córdoba (Santiago del Estero), Belgrano (Córdoba)
+  - Arsenal de Sarandí: similar to Arsenal
+  - Estudiantes: similar to Estudiantes de La Plata, Estudiantes de Río Cuarto
+  - Godoy Cruz: similar to Cruz Azul
+  - San Martín de Tucumán: similar to Atlético Tucumán
+  - Vitória Setúbal: similar to Vitória, Vitória de Guimaraes
+  - BSC Young Boys (SUI): similar to Newells Old Boys
+  - CSKA Moskva (RUS): similar to CSKA Sofia
+  - Dinamo Kiev (UKR): similar to Dinamo Zagreb
 
 ## LeagueCred identities and fixtures
 

@@ -141,5 +141,5 @@ export function parseOpenfootball(body: Uint8Array, logicalPath: string, publish
     }
   });
 
-  return { received: file.matches.length, fixtures: [...byKey.values()], canonical: [], quarantined };
+  return { received: file.matches.length, fixtures: [...byKey.values()], canonical: [], news: [], quarantined };
 }

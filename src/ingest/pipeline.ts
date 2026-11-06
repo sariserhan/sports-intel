@@ -157,7 +157,7 @@ async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClien
     }
   }
 
-  let body = planned.inlineBody;
+  let body = planned.inlineBody ?? (planned.load ? await planned.load() : undefined);
   let contentType: string | null = null;
   if (!body) {
     if (!http) throw new Error(`${sourceId} has nowhere to fetch ${planned.url} from.`);

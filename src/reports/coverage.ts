@@ -1,5 +1,7 @@
 import type { Sql } from "postgres";
 
+import { auditAliases } from "./aliases.js";
+import { auditSeasons, crossCheckBundesliga } from "./history.js";
 import { reconcile } from "./reconcile.js";
 import { sourceHealth } from "./status.js";
 
@@ -69,6 +71,8 @@ export async function buildCoverage(sql: Sql) {
     select entity_type, count(*) from current_canonical group by 1 order by 1`;
   const quarantine = await sql<{ reason: string; count: string }[]>`
     select left(reason, 80) as reason, count(*) from ingest_quarantine group by 1 order by 2 desc limit 10`;
+  const [versions] = await sql<{ fixtures: string; rows: string }[]>`
+    select count(distinct natural_key) as fixtures, count(*) as rows from fixture_snapshots where source_id = ${OPENFOOTBALL}`;
   const [storage] = await sql<{ artifacts: string; bytes: string; observations: string; snapshots: string; requests: string; cost: string }[]>`
     select (select count(*) from source_artifacts) as artifacts, (select coalesce(sum(byte_size), 0) from source_artifacts) as bytes,
       (select count(*) from artifact_observations) as observations, (select count(*) from fixture_snapshots) as snapshots,
@@ -81,8 +85,11 @@ export async function buildCoverage(sql: Sql) {
   }
 
   return {
-    asOf, totals, perSeason, rights, usable, aliasStates, unresolved, leaguecred, leaguecredRange, identities, quarantine, storage, empty,
+    asOf, totals, versions, perSeason, rights, usable, aliasStates, unresolved, leaguecred, leaguecredRange, identities, quarantine, storage, empty,
     reconciliation: await reconcile(sql),
+    seasons: await auditSeasons(sql),
+    bundesliga: await crossCheckBundesliga(sql),
+    aliasAudit: await auditAliases(sql),
     health: await sourceHealth(sql, asOf),
   };
 }
@@ -90,7 +97,10 @@ export async function buildCoverage(sql: Sql) {
 export type Coverage = Awaited<ReturnType<typeof buildCoverage>>;
 
 export function renderCoverage(report: Coverage) {
-  const { totals, reconciliation: rec, storage } = report;
+  const { totals, reconciliation: rec, storage, bundesliga } = report;
+  const audited = report.seasons.filter((row) => row.expected !== null);
+  const compared = bundesliga.seasons.reduce((sum, row) => sum + row.compared, 0);
+  const agreed = bundesliga.seasons.reduce((sum, row) => sum + row.agree, 0);
   const pct = (part: string | number | undefined, whole: string | number | undefined) =>
     Number(whole) ? `${((Number(part) / Number(whole)) * 100).toFixed(1)}%` : "n/a";
 
@@ -155,6 +165,23 @@ export function renderCoverage(report: Coverage) {
       ? ["| League | Date | Match | openfootball | LeagueCred |", "| --- | --- | --- | --- | --- |",
         ...rec.disagreements.slice(0, 40).map((row) => `| ${row.league} | ${row.date} | ${row.home} v ${row.away} | ${row.openfootball} | ${row.leaguecred} |`), ""]
       : []),
+    "## Historical checks",
+    "",
+    `A row is one version of a fixture: ${report.versions?.fixtures} fixtures have ${report.versions?.rows} versions, because a fixture gains a row when the source changes it.`,
+    "",
+    `- Season format audit: ${report.seasons.length} competition seasons, ${audited.length} with a checkable format, ${audited.filter((row) => row.regularMatches !== row.expected).length} with the wrong match count, ${report.seasons.reduce((sum, row) => sum + row.duplicatePairs, 0)} duplicate pairings, ${report.seasons.reduce((sum, row) => sum + row.impossibleHalfTime, 0)} impossible half-time scores.`,
+    `- Bundesliga against OpenLigaDB, ${bundesliga.seasons.length} seasons: ${compared} compared, ${agreed} agree, ${bundesliga.disagreements.length} disagree, ${bundesliga.seasons.reduce((sum, row) => sum + row.onlyOpenfootball + row.onlyOpenLigaDb, 0)} in one source only.`,
+    "- Only the Bundesliga has an independent check. Other leagues pass format checks, which show completeness and not that a score is true.",
+    "",
+    "## Team mapping audit",
+    "",
+    `- ${report.aliasAudit.overrides} overrides, ${report.aliasAudit.resolved} resolved names.`,
+    `- Same-season collisions: ${report.aliasAudit.sameSeasonCollisions.length}${report.aliasAudit.sameSeasonCollisions.map((row) => ` (${row.season} ${row.team}: ${row.names.join(" / ")})`).join("")}.`,
+    `- Country mismatches: ${report.aliasAudit.countryMismatches.length}. Ambiguous override targets: ${report.aliasAudit.duplicateTargets.length}. Unused overrides: ${report.aliasAudit.unusedOverrides.length}.`,
+    `- Unresolved: ${report.aliasAudit.unresolvedNoCandidate.length} with no similar LeagueCred team, ${report.aliasAudit.unresolvedWithCandidate.length} with a similar name, kept apart pending review:`,
+    "",
+    ...report.aliasAudit.unresolvedWithCandidate.map((row) => `  - ${row.raw}: similar to ${row.possible.slice(0, 3).join(", ")}`),
+    "",
     "## LeagueCred identities and fixtures",
     "",
     `Observed fixture range: ${report.leaguecredRange?.first ?? "none"} to ${report.leaguecredRange?.last ?? "none"}.`,

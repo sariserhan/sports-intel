@@ -3,7 +3,7 @@ import { assertCollectable, type SourceDefinition } from "../registry/sources.js
 const MAX_ATTEMPTS = 4;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RETRY_AFTER_MS = 60_000;
-const USER_AGENT = "sports-intel/0.1 (research ingestion; no scraping)";
+const USER_AGENT = "sports-intel/0.2 (+https://leaguecred.com; research ingestion; no scraping)";
 
 export class AccessDeniedError extends Error {
   constructor(url: string, status: number) {
@@ -100,9 +100,10 @@ export class GuardedHttpClient {
       }
 
       const body = new Uint8Array(await response.arrayBuffer());
-      if (body.byteLength > MAX_BYTES) {
+      const limit = this.source.quota.maxResponseBytes ?? MAX_BYTES;
+      if (body.byteLength > limit) {
         await this.deps.record({ ...entry, httpStatus: status, outcome: "too_large", bytes: body.byteLength });
-        throw new HttpFetchError(`${rawUrl} is ${body.byteLength} bytes, over the ${MAX_BYTES} limit.`);
+        throw new HttpFetchError(`${rawUrl} is ${body.byteLength} bytes, over the ${limit} limit.`);
       }
       await this.deps.record({ ...entry, httpStatus: status, outcome: "ok", bytes: body.byteLength });
       return { body, contentType: response.headers.get("content-type"), url: rawUrl };

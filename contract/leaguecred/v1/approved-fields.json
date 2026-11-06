@@ -1,0 +1,12 @@
+{
+  "contractVersion": "1.0.0",
+  "purpose": "Identities for joining, plus fixture rows kept under their upstream provider's rights.",
+  "fields": {
+    "leagues": ["id", "slug", "name", "short_name", "sport", "region", "country", "enabled", "upstream_provider", "upstream_id"],
+    "seasons": ["id", "league_id", "provider_season", "name", "start_date", "end_date", "is_current"],
+    "teams": ["id", "slug", "name", "short_name", "country", "upstream_provider", "upstream_id"],
+    "teamAliases": ["provider", "provider_external_id", "team_id", "source_name"],
+    "memberships": ["league_id", "season_id", "team_id"],
+    "fixtures": ["id", "upstream_provider", "upstream_id", "league_id", "season_id", "home_team_id", "away_team_id", "kickoff_at", "status", "home_score", "away_score", "winner_team_id"]
+  }
+}

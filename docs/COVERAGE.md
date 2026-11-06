@@ -1,13 +1,13 @@
 # Coverage and missing data
 
-Generated from the database at 2026-11-06T16:38:26.064Z by `pnpm intel report`. Do not edit by hand.
+Generated from the database at 2026-11-06T17:14:36.562Z by `pnpm intel report`. Do not edit by hand.
 
 ## Collected
 
 - 54995 matches across 19 competitions and 21 season labels, 2010-07-17 to 2027-05-30.
 - 51135 have a played result. 86.4% have a half-time score and 95.9% a local kickoff time.
 - 0 have a UTC kickoff, because the source states no timezone and none is invented.
-- 195 raw artifacts (25.8 MiB), 354 observations, 61943 snapshots, 200 HTTP attempts, $0.00 spent.
+- 682 raw artifacts (28.8 MiB), 841 observations, 61943 snapshots, 708 HTTP attempts, $0.00 spent.
 
 ## Usable by purpose
 
@@ -24,13 +24,58 @@ Generated from the database at 2026-11-06T16:38:26.064Z by `pnpm intel report`. 
 | openfootball-football-json | 54995 | yes | yes | no |
 | openligadb | 5202 | yes | no | no |
 
+## News
+
+- 3381 football headlines from 832 publishers, 2026-11-02 00:00:00+00 to 2026-11-06 16:30:00+00, across 451 15-minute windows (0 not published upstream).
+- 2415 give their own publish time. The others have only the time GDELT saw them.
+- 500 claims extracted: 500 tied to a team, 103 to a player, 488 to an upcoming fixture, 65 from a club's own site.
+- 285 Wikidata clubs, 207 linked to LeagueCred teams. 2520 players, 2690 candidate club links (not squad lists).
+
+| Category | Certainty | Claims | With player |
+| --- | --- | ---: | ---: |
+| confirmed_lineup | reported | 4 | 0 |
+| expected_lineup | confirmed | 1 | 0 |
+| expected_lineup | reported | 39 | 1 |
+| injury | confirmed | 2 | 2 |
+| injury | reported | 35 | 16 |
+| injury | rumored | 3 | 1 |
+| manager_press | confirmed | 6 | 1 |
+| manager_press | reported | 10 | 1 |
+| official_announcement | confirmed | 55 | 0 |
+| recovery | reported | 6 | 6 |
+| suspension | reported | 16 | 10 |
+| transfer_rumor | disputed | 1 | 0 |
+| transfer_rumor | reported | 54 | 5 |
+| transfer_rumor | rumored | 268 | 60 |
+
+## Source permissions
+
+| Source | Collected | Licence | Research | ML | Commercial | Redistribution |
+| --- | --- | --- | --- | --- | --- | --- |
+| openfootball-football-json | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
+| leaguecred-contract | enabled | none found | prohibited | prohibited | prohibited | prohibited |
+| espn-web | blocked | none found | unverified | unverified | unverified | unverified |
+| leaguecred-seed | blocked | none found | prohibited | prohibited | prohibited | prohibited |
+| football-data-uk | blocked | none found | unverified | unverified | unverified | unverified |
+| football-data-org | blocked | none found | unverified | unverified | unverified | unverified |
+| api-football | blocked | none found | unverified | unverified | unverified | unverified |
+| thesportsdb | blocked | none found | unverified | unverified | unverified | unverified |
+| openligadb | enabled | ODbL-1.0 | permitted | unverified | unverified | unverified |
+| wikidata | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
+| gdelt | enabled | GDELT terms: unrestricted use with citation | permitted | permitted | unverified | unverified |
+| the-odds-api | blocked | none found | permitted | unverified | unverified | unverified |
+
+## Infrastructure usage
+
+Latest snapshot: database 97 MB, raw artifacts 29 MB, 708 requests and 2194 MB downloaded in 24 hours, 691 seconds of ingest time, $0.00 total cost.
+
 ## Missing
 
 | Domain | Rows | Why |
 | --- | ---: | --- |
-| players | 0 | No permitted player source is integrated. Wikidata is the M2 candidate. |
-| availability_events | 0 | No source with verified permission and free access was found. Nothing here is inferred. |
-| news_evidence | 0 | No news source is integrated. GDELT metadata is the M2 candidate. |
+| players | 2520 | Wikidata identities only: no minutes, appearances, or lineups. |
+| availability_events | 0 | No source states availability directly. Injury and suspension claims live in news_events, as claims. |
+| news_evidence | 3381 | Headlines and URLs from GDELT. Article bodies are never stored. |
 | odds_snapshots | 0 | No free odds source with verified permission was found. football-data.co.uk has no licence; The Odds API is metered. |
 | prediction_records | 0 | No model exists. No accuracy or profitability claim can be made. |
 
@@ -38,9 +83,11 @@ Generated from the database at 2026-11-06T16:38:26.064Z by `pnpm intel report`. 
 
 | Source | Latest data | Age (hours) | SLA (hours) | Stale | Last run |
 | --- | --- | ---: | ---: | --- | --- |
-| leaguecred-contract | 2026-11-06T16:18:22.091Z | 0 | 48 | no | succeeded |
-| openfootball-football-json | 2026-09-22T09:33:49.000Z | 1087 | 192 | **yes** | succeeded |
-| openligadb | 2026-11-06T16:36:18.602Z | 0 | 48 | no | succeeded |
+| gdelt | 2026-11-06T16:30:00.000Z | 1 | 48 | no | succeeded |
+| leaguecred-contract | 2026-11-06T16:18:22.091Z | 1 | 48 | no | succeeded |
+| openfootball-football-json | 2026-09-22T09:33:49.000Z | 1088 | 192 | **yes** | succeeded |
+| openligadb | 2026-11-06T16:36:18.602Z | 1 | 48 | no | succeeded |
+| wikidata | 2026-11-06T16:50:06.964Z | 0 | 192 | no | succeeded |
 
 ## Quality
 
@@ -91,10 +138,10 @@ A row is one version of a fixture: 54995 fixtures have 55087 versions, because a
 
 ## Team mapping audit
 
-- 70 overrides, 537 resolved names.
+- 71 overrides, 536 resolved names.
 - Same-season collisions: 1 (2019-20 Gaziantep FK: Gaziantep FK / Gazişehir Gaziantep FK).
 - Country mismatches: 0. Ambiguous override targets: 0. Unused overrides: 0.
-- Unresolved: 227 with no similar LeagueCred team, 17 with a similar name, kept apart pending review:
+- Unresolved: 228 with no similar LeagueCred team, 17 with a similar name, kept apart pending review:
 
   - FC Blau Weiß Linz: similar to LASK Linz
   - SK Austria Klagenfurt: similar to Austria Vienna, Austria Lustenau
@@ -133,9 +180,10 @@ Observed fixture range: 2026-01-22 to 2026-10-15.
 
 | State | Method | Names |
 | --- | --- | ---: |
+| ambiguous | normalized_exact_v1 | 2 |
 | resolved | manual_override_v1 | 78 |
-| resolved | normalized_exact_v1 | 459 |
-| unresolved | normalized_exact_v1 | 244 |
+| resolved | normalized_exact_v1 | 458 |
+| unresolved | normalized_exact_v1 | 243 |
 
 Not resolved, so these names are not linked to a LeagueCred team:
 
@@ -143,7 +191,7 @@ Not resolved, so these names are not linked to a LeagueCred team:
 - **belgium-jupiler-pro-league**: FCV Dender EH, K Beerschot VA, KAS Eupen, KV Oostende, Royal Excel Mouscron, Sporting Lokeren
 - **brasileirao-serie-a**: Atlético Goianiense, Avaí SC, CSA AL, Ceará CE, Ceará SC, EC Juventude, Fortaleza CE, Fortaleza EC, Goiás GO, SC Recife, Sport Recife PE
 - **bundesliga**: 1. FC Heidenheim 1846, 1. FC Kaiserslautern, 1. FC Nürnberg, Arminia Bielefeld, Eintracht Braunschweig, FC Ingolstadt 04, FC St. Pauli, FC St. Pauli 1910, Fortuna Düsseldorf, Hannover 96, Hertha BSC, Holstein Kiel, SV Darmstadt 98, SpVgg Greuther Fürth, SpVgg Greuther Fürth 1903, VfL Bochum 1848, VfL Wolfsburg
-- **copa-libertadores**: CA Boston River (URU), CA Bucaramanga (COL), CD Blooming (BOL), CD Iquique (CHI), CD Nublense (CHI), CDC Atlético Nacional (COL), CF Universidad de Chile (CHI), CSCyD El Nacional (ECU), CSD Colo-Colo (CHI), Club Nacional de Football (URU), Defensor SC (URU), FBC Melgar (PER), Fortaleza EC (BRA), Monagas SC (VEN), Olimpia Asuncion (PAR), San Antonio Bulo Bulo (BOL), Universidad Central de Venezuela FC (VEN)
+- **copa-libertadores**: CA Boston River (URU), CA Bucaramanga (COL), CD Blooming (BOL), CD Iquique (CHI), CD Nublense (CHI), CDC Atlético Nacional (COL), CF Universidad de Chile (CHI), CSCyD El Nacional (ECU), CSD Colo-Colo (CHI), Club Nacional (PAR) (ambiguous), Club Nacional de Football (URU) (ambiguous), Defensor SC (URU), FBC Melgar (PER), Fortaleza EC (BRA), Monagas SC (VEN), Olimpia Asuncion (PAR), San Antonio Bulo Bulo (BOL), Universidad Central de Venezuela FC (VEN)
 - **efl-championship**: Barnsley FC, Blackpool FC, Doncaster Rovers, Huddersfield Town, Huddersfield Town AFC, Leicester City, Leicester City FC, Luton Town, Luton Town FC, Milton Keynes Dons, Oxford United FC, Peterborough United, Peterborough United FC, Plymouth Argyle FC, Reading FC, Rotherham United, Rotherham United FC, Scunthorpe United, Sheffield Wednesday, Sheffield Wednesday FC, Wigan Athletic, Wigan Athletic FC, Wycombe Wanderers FC, Yeovil Town
 - **eredivisie**: AZ, Almere City FC, De Graafschap, FC Emmen, FC Volendam, Heracles Almelo, NAC Breda, NEC, RKC Waalwijk, SBV Vitesse, VVV-Venlo, Vitesse
 - **la-liga**: CD Leganés, Cádiz CF, Córdoba CF, Deportivo La Coruña, Girona FC, Granada CF, RC Deportivo La Coruña, RCD Mallorca, Real Oviedo, Real Valladolid, Real Valladolid CF, Real Zaragoza, SD Eibar, SD Huesca, Sporting Gijón, UD Almería, UD Las Palmas

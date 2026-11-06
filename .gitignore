@@ -3,3 +3,13 @@ node_modules
 .env.*
 !.env.example
 *.tsbuildinfo
+# Data never belongs in Git: dumps, backups and exports hold real rows.
+exports/
+backups/
+*.dump
+*.dump.gz
+*.sql.gz
+*.bak
+*.tar.gz
+pg_dump*
+reports-coverage.md

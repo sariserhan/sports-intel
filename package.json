@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit",
@@ -13,6 +15,7 @@
     "intel": "tsx --env-file-if-exists=.env src/cli.ts"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "postgres": "^3.4.5",
     "zod": "^3.25.0"
   },

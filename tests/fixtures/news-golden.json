@@ -1,0 +1,1218 @@
+{
+ "note": "Blind evaluation set. Labelled from headline and publisher only, before the extractor ran on it. Headlines include data from The GDELT Project (https://www.gdeltproject.org/).",
+ "sampledFrom": "news_evidence with known_at before 2026-11-05",
+ "extractorFrozenAt": "rules-2",
+ "rows": [
+  {
+   "publisher": "arsenalnews.co.uk",
+   "headline": "Former Arsenal defender reveals stunning Max Dowman verdict from Alex Oxlade-Chamberlain",
+   "url": "https://arsenalnews.co.uk/2026/11/01/former-arsenal-defender-reveals-stunning-max-dowman-verdict-from-alex-oxlade-chamberlain/",
+   "gold": null
+  },
+  {
+   "publisher": "japanherald.com",
+   "headline": "Real Sociedad, Celta Vigo seek crucial Europa League wins",
+   "url": "http://www.japanherald.com/news/279411003/real-sociedad-celta-vigo-seek-crucial-europa-league-wins",
+   "gold": null
+  },
+  {
+   "publisher": "sparksunderland.com",
+   "headline": "Premier League survival the \"priority\" for struggling Sunderland side – Spark",
+   "url": "https://www.sparksunderland.com/2026/11/03/premier-league-survival-the-priority-for-struggling-sunderland-side/",
+   "gold": null
+  },
+  {
+   "publisher": "brentwoodlive.co.uk",
+   "headline": "Safety review after train crash at London Liverpool Street",
+   "url": "https://www.brentwoodlive.co.uk/news/26699172.safety-review-train-crash-london-liverpool-street/",
+   "gold": null
+  },
+  {
+   "publisher": "justarsenal.com",
+   "headline": "Steven Gerrard is convinced Arsenal will retain the league title",
+   "url": "https://www.justarsenal.com/steven-gerrard-is-convinced-arsenal-will-retain-the-league-title/425055",
+   "gold": null
+  },
+  {
+   "publisher": "fourfourtwo.com",
+   "headline": "Watch RB Leipzig vs Manchester City for FREE: Live Streams",
+   "url": "https://www.fourfourtwo.com/competition/watch-rb-leipzig-vs-manchester-city-champions-league-2026-27-free",
+   "gold": null
+  },
+  {
+   "publisher": "cyprus-mail.com",
+   "headline": "Coventry investigate footage of fan taunting Sunderland over dead boy",
+   "url": "https://cyprus-mail.com/2026/11/02/coventry-investigate-footage-of-fan-taunting-sunderland-over-dead-boy",
+   "gold": null
+  },
+  {
+   "publisher": "enfieldindependent.co.uk",
+   "headline": "Ex-Tottenham Hotspur star Sebastien Bassong convicted over Tube fare",
+   "url": "https://www.enfieldindependent.co.uk/news/26693223.ex-tottenham-hotspur-star-sebastien-bassong-convicted-tube-fare/",
+   "gold": null
+  },
+  {
+   "publisher": "thepeoplesperson.com",
+   "headline": "Lisandro Martinez: Barcelona interested in Man United defender transfer",
+   "url": "https://thepeoplesperson.com/2026/11/02/lisandro-martinez-barcelona-interested-in-man-united-defender-transfer-321080/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Barcelona",
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "jsu.edu",
+   "headline": "Jax State's David Lyon Honored for Supporting Employee Chloe White's Military Service  -",
+   "url": "https://www.jsu.edu/news/articles/2026/11/jax-states-david-lyon-honored-for-supporting-employee-chloe-whites-military-service.html",
+   "gold": null
+  },
+  {
+   "publisher": "gazettelive.co.uk",
+   "headline": "Middlesbrough owner left horse's leg 'oozing blood and infected' and covered it with nappies",
+   "url": "https://www.gazettelive.co.uk/news/teesside-news/kirsty-oliver-eston-horse-rspca-34848738",
+   "gold": null
+  },
+  {
+   "publisher": "indiatimes.com",
+   "headline": "Real Madrid star Jude Bellingham's Calvin Klein debut is turning heads",
+   "url": "https://timesofindia.indiatimes.com/life-style/fashion/buzz/real-madrid-star-jude-bellinghams-calvin-klein-debut-is-turning-heads/articleshow/135485244.cms",
+   "gold": null
+  },
+  {
+   "publisher": "retailtimes.co.uk",
+   "headline": "Abbott Lyon celebrates the joy of thoughtful gifting with hero ITV Christmas campaign",
+   "url": "https://retailtimes.co.uk/abbott-lyon-celebrates-the-joy-of-thoughtful-gifting-with-hero-itv-christmas-campaign/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Thierry Henry makes Arsenal comparison in new Manchester United verdict",
+   "url": "https://www.aol.co.uk/articles/thierry-henry-makes-arsenal-comparison-225731000.html",
+   "gold": null
+  },
+  {
+   "publisher": "themag.co.uk",
+   "headline": "Newcastle United v Everton preview ahead of tonight's St James' Park match",
+   "url": "https://www.themag.co.uk/2026/11/newcastle-united-v-everton-preview-ahead-of-tonights-st-james-park-match/",
+   "gold": null
+  },
+  {
+   "publisher": "ancient-origins.net",
+   "headline": "Mes Aynak | Atlas of the Ancient World | Ancient Origins",
+   "url": "https://www.ancient-origins.net/ancient-sites/mes-aynak",
+   "gold": null
+  },
+  {
+   "publisher": "ansa.it",
+   "headline": "World's first kidney transplants using a new anti-rejection drug performed in Bologna - Science & Tecnology",
+   "url": "https://www.ansa.it/english/news/science_tecnology/2026/11/04/worlds-first-kidney-transplants-using-a-new-anti-rejection-drug-performed_e784e181-ba8b-4a8d-92d9-2caa93f70855.html",
+   "gold": null
+  },
+  {
+   "publisher": "cruiseindustrynews.com",
+   "headline": "Port of Barcelona Okays New Cruise Terminal, Extends Concession to 2050 - Cruise Industry News",
+   "url": "https://cruiseindustrynews.com/cruise-news/2026/11/port-of-barcelona-okays-new-cruise-terminal-extends-concession-to-2050/",
+   "gold": null
+  },
+  {
+   "publisher": "riotimesonline.com",
+   "headline": "Grêmio Beat Atlético Mineiro in Brazil Cup",
+   "url": "https://www.riotimesonline.com/gremio-beat-atletico-mg-2-0-brazil-cup-semifinal/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Man City row erupts as rival Premier League clubs 'demand second investigation'",
+   "url": "https://www.aol.co.uk/articles/man-city-row-erupts-rival-072800000.html",
+   "gold": null
+  },
+  {
+   "publisher": "blueprint.ng",
+   "headline": "UCL: Osimhen inspires Galatasaray victory over Stuttgart, Arsenal, Man City face opponents *Full fixtures",
+   "url": "https://blueprint.ng/ucl-osimhen-inspires-galatasaray-victory-over-stuttgart-arsenal-man-city-face-opponents-full-fixtures/",
+   "gold": null
+  },
+  {
+   "publisher": "the42.ie",
+   "headline": "Interim Fenerbahce boss Dirk Kuyt's divided loyalties as old club Liverpool visit Istanbul",
+   "url": "https://www.the42.ie/liverpool-champions-league-durk-kuyt-7214295-Nov2026/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Matthias Jaissle points finger of blame at Newcastle players after worrying Everton loss",
+   "url": "https://www.aol.co.uk/articles/matthias-jaissle-points-finger-blame-060000000.html",
+   "gold": {
+    "category": "manager_press",
+    "certainty": "reported",
+    "teams": [
+     "Newcastle United"
+    ]
+   }
+  },
+  {
+   "publisher": "the72.co.uk",
+   "headline": "Reporter backs Middlesbrough's Will Lankshear for England call-up",
+   "url": "https://the72.co.uk/2026/11/02/middlesbrough-will-lankshear-england-call-up-adam-cottier/",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "Bayer Leverkusen vs Marseille Preview: Prediction, Probable Lineups, Tactics, Team News & Key Stats",
+   "url": "https://thehardtackle.com/round-up/2026/11/04/bayer-leverkusen-vs-marseille-preview-prediction-probable-lineups-tactics-team-news-key-stats/",
+   "gold": {
+    "category": "expected_lineup",
+    "certainty": "reported",
+    "teams": [
+     "Bayer Leverkusen",
+     "Marseille"
+    ]
+   }
+  },
+  {
+   "publisher": "thetelegraphandargus.co.uk",
+   "headline": "Leeds United to honour lifelong fan Colin Westby at match | Bradford Telegraph and Argus",
+   "url": "https://www.thetelegraphandargus.co.uk/news/26693118.leeds-united-honour-lifelong-fan-colin-westby-match/",
+   "gold": null
+  },
+  {
+   "publisher": "lancashiretelegraph.co.uk",
+   "headline": "Burnley vets raise nearly £2,000 in memory of colleague",
+   "url": "https://www.lancashiretelegraph.co.uk/news/26688963.burnley-vets-raise-nearly-2-000-memory-colleague/",
+   "gold": null
+  },
+  {
+   "publisher": "sthelensstar.co.uk",
+   "headline": "Paw Patrol Live! Heroes Unite coming to Liverpool arena",
+   "url": "https://www.sthelensstar.co.uk/news/26694184.paw-patrol-live-heroes-unite-coming-liverpool-arena/",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "Manchester United given Bruno Fernandes warning amid poor form",
+   "url": "https://thehardtackle.com/reactions/manchester-united-given-bruno-fernandes-warning-amid-poor-form/",
+   "gold": null
+  },
+  {
+   "publisher": "thechronicle.com.gh",
+   "headline": "Lamine Yamal, Raphinha both score a brace as Barcelona thump Alaves",
+   "url": "https://thechronicle.com.gh/lamine-yamal-raphinha-both-score-a-brace-as-barcelona-thump-alaves/",
+   "gold": null
+  },
+  {
+   "publisher": "katu.com",
+   "headline": "Halloween hooligans: Lincoln City Police say masked suspects stole candy from kids",
+   "url": "https://katu.com/news/local/halloween-hooligans-lincoln-city-police-say-masked-suspects-stole-candy-from-kids",
+   "gold": null
+  },
+  {
+   "publisher": "sbnation.com",
+   "headline": "Kuyt: \"Everyone Knows How Much Fenerbahce and Liverpool Mean to Me\"",
+   "url": "https://liverpooloffside.sbnation.com/liverpool-fc-news-coverage/84833/kuyt-everyone-knows-how-much-fenerbahce-and-liverpool-mean-to-me",
+   "gold": {
+    "category": "manager_press",
+    "certainty": "reported",
+    "teams": [
+     "Fenerbahçe"
+    ]
+   }
+  },
+  {
+   "publisher": "gazettelive.co.uk",
+   "headline": "Middlesbrough murder that left region on 'red alert' at centre of documentary",
+   "url": "https://www.gazettelive.co.uk/news/tv/middlesbrough-murder-left-region-red-34860456",
+   "gold": null
+  },
+  {
+   "publisher": "leaderlive.co.uk",
+   "headline": "Readers share memories of Wrexham's Red Wither Inn",
+   "url": "https://www.leaderlive.co.uk/news/26690032.readers-share-memories-wrexhams-red-wither-inn/",
+   "gold": null
+  },
+  {
+   "publisher": "screenrant.com",
+   "headline": "New Power Rangers Image Brings Back 90s Zords With Jaw-Dropping Redesign",
+   "url": "https://screenrant.com/power-rangers-new-designs-zords-mmpr/",
+   "gold": null
+  },
+  {
+   "publisher": "twtd.co.uk",
+   "headline": "Town Fan Thompson Appointed Head of Academy Recruitment - Ipswich Town News",
+   "url": "https://www.twtd.co.uk/ipswich-town-news/53110/town-fan-thompson-appointed-head-of-academy-recruitment",
+   "gold": null
+  },
+  {
+   "publisher": "chathamdailynews.ca",
+   "headline": "Torino Announces 2.82 Billion Pounds of Copper, 2.88 Million Ounces of Gold in Maiden NI 43-101 Inferred Resource at Zonda Project in San Juan, Argentina",
+   "url": "https://www.chathamdailynews.ca/press-releases/globe-newswire/torino-announces-2-82-billion-pounds-of-copper-2-88-million-ounces-of-gold-in-maiden-ni-43-101-inferred-resource-at-zonda-project-in-san-juan-argentina/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Viktor Gyökeres the difference as Arsenal claim nervy win against Slavia Prague",
+   "url": "https://www.aol.co.uk/articles/viktor-gy-keres-difference-arsenal-220511000.html",
+   "gold": null
+  },
+  {
+   "publisher": "thebull.com.au",
+   "headline": "Santos Shares Slip Below A$9 as Momentum Test Looms",
+   "url": "https://thebull.com.au/news/santos-shares-slip-below-a9-as-momentum-test-looms/",
+   "gold": null
+  },
+  {
+   "publisher": "architectsjournal.co.uk",
+   "headline": "AJBL project of the month: Villa Valldoreix, Barcelona, by Mangera Yvars Architects (2006)",
+   "url": "https://www.architectsjournal.co.uk/specification/ajbl-project-of-the-month-villa-valldoreix-barcelona-by-mangera-yvars-architects-2006",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "Flamengo eyeing 2027 move for Alisson Becker, a complication remains",
+   "url": "https://thehardtackle.com/transfer-news/2026/11/04/flamengo-eyeing-2027-move-for-alisson-becker-a-complication-remains/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Liverpool"
+    ]
+   }
+  },
+  {
+   "publisher": "tamilguardian.com",
+   "headline": "Belgium Tamils mark Eelam Tamil Women's Day in Antwerp",
+   "url": "https://www.tamilguardian.com/index.php/content/belgium-tamils-mark-eelam-tamil-womens-day-antwerp",
+   "gold": null
+  },
+  {
+   "publisher": "itbrief.news",
+   "headline": "Thought Industries launches Lens AI knowledge platform",
+   "url": "https://itbrief.news/story/thought-industries-launches-lens-ai-knowledge-platform",
+   "gold": null
+  },
+  {
+   "publisher": "thepeoplesperson.com",
+   "headline": "Erik ten Hag warns Man United fans over Premier League relegation",
+   "url": "https://thepeoplesperson.com/2026/11/02/erik-ten-hag-warns-man-united-fans-over-premier-league-relegation-321015/",
+   "gold": null
+  },
+  {
+   "publisher": "metro.co.uk",
+   "headline": "JJ Gabriel reaches verbal agreement with Real Madrid after Man Utd transfer request | Football",
+   "url": "https://metro.co.uk/2026/11/04/jj-gabriel-reaches-verbal-agreement-real-madrid-man-utd-transfer-request-29764677/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "reported",
+    "teams": [
+     "Real Madrid",
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "femalefirst.co.uk",
+   "headline": "'It would have been nice to be considered': Fleur East reflects on missing out on Strictly Come Dancing presenting job",
+   "url": "http://www.femalefirst.co.uk/tv/news/nice-considered-fleur-east-reflects-missing-strictly-come-dancing-presenting-job-1453170.html",
+   "gold": null
+  },
+  {
+   "publisher": "fox23.com",
+   "headline": "George Santos calls Republicans' election losses 'a f***ing disaster,' it's 'a s**t show'",
+   "url": "https://fox23.com/news/nation-world/george-santos-calls-republicans-election-losses-a-fing-disaster-its-a-st-show-congress-democrats-president-trump-john-thune-mike-johnson-press-secretary-robert-garcia-rrt",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Liverpool news: Andoni Iraola decision lamented as fresh tunnel footage sparks fury",
+   "url": "https://www.aol.co.uk/articles/liverpool-news-andoni-iraola-decision-050000000.html",
+   "gold": null
+  },
+  {
+   "publisher": "el-balad.com",
+   "headline": "Universitario's comeback in Trujillo underlines the Atlético Grau Vs Universitario Head-to-head Record",
+   "url": "https://www.el-balad.com/17063109",
+   "gold": null
+  },
+  {
+   "publisher": "tribune.com.pk",
+   "headline": "Demichelis set for Manchester City reunion",
+   "url": "https://tribune.com.pk/story/2638413/demichelis-set-for-manchester-city-reunion",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Manchester City"
+    ]
+   }
+  },
+  {
+   "publisher": "manchesterjournal.com",
+   "headline": "Sunderland School sale approved",
+   "url": "https://www.manchesterjournal.com/local-news/sunderland-school-sale-approved/5054961",
+   "gold": null
+  },
+  {
+   "publisher": "asianews.network",
+   "headline": "North Korea's cyber arsenal: The Korea Herald – Asia News Network",
+   "url": "https://asianews.network/north-koreas-cyber-arsenal-the-korea-herald/",
+   "gold": null
+  },
+  {
+   "publisher": "dailyexcelsior.com",
+   "headline": "Jammu's Next Urban Chapter - Daily Excelsior",
+   "url": "https://www.dailyexcelsior.com/jammus-next-urban-chapter-2/",
+   "gold": null
+  },
+  {
+   "publisher": "dailyexcelsior.com",
+   "headline": "Women's Employment Paradox - Daily Excelsior",
+   "url": "https://www.dailyexcelsior.com/womens-employment-paradox/",
+   "gold": null
+  },
+  {
+   "publisher": "arsenalnews.co.uk",
+   "headline": "'Great News': Arsenal handed major William Saliba injury boost ahead of Slavia Prague game",
+   "url": "https://arsenalnews.co.uk/2026/11/03/great-news-arsenal-handed-major-william-saliba-injury-boost-ahead-of-slavia-prague-game/",
+   "gold": {
+    "category": "recovery",
+    "certainty": "reported",
+    "teams": [
+     "Arsenal"
+    ]
+   }
+  },
+  {
+   "publisher": "gizmodo.com",
+   "headline": "Reolink Goes All-In on Its New Dual-Lens Outdoor Security Camera, With a Surprise Discount of More Than 20%",
+   "url": "https://gizmodo.com/reolink-goes-all-in-on-its-new-dual-lens-outdoor-security-camera-with-a-surprise-discount-of-more-than-20-2000834675",
+   "gold": null
+  },
+  {
+   "publisher": "ukiahdailyjournal.com",
+   "headline": "5 Thanksgiving travel alternatives: From Paella in Valencia to the Pyramids of Giza",
+   "url": "https://www.ukiahdailyjournal.com/2026/11/03/thanksgiving-travel-alternatives/",
+   "gold": null
+  },
+  {
+   "publisher": "english.pravda.ru",
+   "headline": "Bristol City Council rescinds six-month bans on two women",
+   "url": "https://english.pravda.ru/news/world/171260-bristol-council/",
+   "gold": null
+  },
+  {
+   "publisher": "el-balad.com",
+   "headline": "Lens Vs Como live stream and TV guide as Champions League clash takes centre stage",
+   "url": "https://www.el-balad.com/17064111",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "Erik ten Hag sends relegation warning to Manchester United amid plummeting form",
+   "url": "https://thehardtackle.com/reactions/erik-ten-hag-sends-relegation-warning-to-manchester-united-amid-plummeting-form/",
+   "gold": null
+  },
+  {
+   "publisher": "caughtoffside.com",
+   "headline": "Liverpool left angry as Iraola changes stance after controversial call",
+   "url": "https://www.caughtoffside.com/2026/11/02/liverpool-left-angry-as-iraola-changes-stance-controversial-call/",
+   "gold": null
+  },
+  {
+   "publisher": "cityam.com",
+   "headline": "TSG 1899 Hoffenheim: How SAP and AI can topple Crystal Palace, and scouts",
+   "url": "https://www.cityam.com/tsg-1899-hoffenheim-how-sap-and-ai-can-topple-crystal-palace-and-scouts/",
+   "gold": null
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "David Ornstein reveals whether Aston Villa think Unai Emery wants to replace Michael Carrick at Man Utd",
+   "url": "https://www.teamtalk.com/manchester-united/unai-emery-man-utd-aston-villa-david-ornstein-latest-update",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Aston Villa",
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "caughtoffside.com",
+   "headline": "Leeds United keen on signing Galatasaray star Gabriel Sara",
+   "url": "https://www.caughtoffside.com/2026/11/04/leeds-target-30m-rated-midfielder-to-solve-creativity-problem-in-five-club-battle/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Leeds United",
+     "Galatasaray"
+    ]
+   }
+  },
+  {
+   "publisher": "nagalandpost.com",
+   "headline": "La Liga: Raphinha, Yamal score brace as Barac beat Alaves to remain on top",
+   "url": "https://nagalandpost.com/la-liga-raphinha-yamal-score-brace-as-barac-beat-alaves-to-remain-on-top/",
+   "gold": null
+  },
+  {
+   "publisher": "htxt.co.za",
+   "headline": "Power Rangers Re-Ignition Zords: Worth your Rands?",
+   "url": "https://htxt.co.za/2026/11/power-rangers-re-ignition-zords-worth-your-rands/",
+   "gold": null
+  },
+  {
+   "publisher": "nottinghampost.com",
+   "headline": "Footage shows knifeman confronted by Nottingham Forest fan stumbling around before train attack",
+   "url": "https://www.nottinghampost.com/news/local-news/footage-shows-knifeman-confronted-nottingham-11226576",
+   "gold": null
+  },
+  {
+   "publisher": "liverpoolfc.com",
+   "headline": "Liverpool set to reward Trey Nyoni with new contract as talks advance for improved deal",
+   "url": "https://www.liverpoolfc.com/news/liverpool-set-to-reward-trey-nyoni-with-new-contract-as-talks-advance-for-improved-deal",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Liverpool"
+    ]
+   }
+  },
+  {
+   "publisher": "leaderlive.co.uk",
+   "headline": "Wrexham city centre property sells for £330k at auction",
+   "url": "https://www.leaderlive.co.uk/news/26694366.wrexham-city-centre-property-sells-330k-auction/",
+   "gold": null
+  },
+  {
+   "publisher": "theeagleonline.com.ng",
+   "headline": "Emery tips Barcelona for Champions League glory, backs Yamal to become world's best",
+   "url": "https://theeagleonline.com.ng/emery-tips-barcelona-for-champions-league-glory-backs-yamal-to-become-worlds-best/",
+   "gold": {
+    "category": "manager_press",
+    "certainty": "reported",
+    "teams": [
+     "Aston Villa"
+    ]
+   }
+  },
+  {
+   "publisher": "twtd.co.uk",
+   "headline": "Former Blues Winger Carayol Retires - Ipswich Town News",
+   "url": "https://www.twtd.co.uk/ipswich-town-news/53108/former-blues-winger-carayol-retires",
+   "gold": null
+  },
+  {
+   "publisher": "liverpoolecho.co.uk",
+   "headline": "Man vowed to burn down neighbour's Everton house if he was convicted",
+   "url": "https://www.liverpoolecho.co.uk/news/liverpool-news/man-vowed-burn-down-neighbours-34851817",
+   "gold": null
+  },
+  {
+   "publisher": "leaderlive.co.uk",
+   "headline": "Housing scheme near Wrexham war memorial granted approval",
+   "url": "https://www.leaderlive.co.uk/news/26697841.housing-scheme-near-wrexham-war-memorial-granted-approval/",
+   "gold": null
+  },
+  {
+   "publisher": "foxrochester.com",
+   "headline": "George Santos calls Republicans' election losses 'a f***ing disaster,' it's 'a s**t show'",
+   "url": "https://foxrochester.com/news/nation-world/george-santos-calls-republicans-election-losses-a-fing-disaster-its-a-st-show-congress-democrats-president-trump-john-thune-mike-johnson-press-secretary-robert-garcia-rrt",
+   "gold": null
+  },
+  {
+   "publisher": "fool.com",
+   "headline": "Atlas Energy (AESI) Q3 2026 Earnings Call Transcript",
+   "url": "https://www.fool.com/earnings/call-transcripts/2026/11/03/atlas-energy-aesi-q3-2026-earnings-call-transcript/?source=iedfolrf0000001",
+   "gold": null
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "Unai Emery reaches decision on joining Man Utd as Aston Villa release statement",
+   "url": "https://www.teamtalk.com/news/unai-emery-reaches-decision-joining-man-utd-aston-villa-release-statement",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "reported",
+    "teams": [
+     "Aston Villa",
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "wsls.com",
+   "headline": "Champions League: Real Madrid and Liverpool defending perfect records",
+   "url": "https://www.wsls.com/news/2026/11/04/champions-league-real-madrid-and-liverpool-defending-perfect-records/",
+   "gold": null
+  },
+  {
+   "publisher": "dailypress.com",
+   "headline": "Barcelona 'grandmas' dish out cooking wisdom. And find nourishment themselves",
+   "url": "https://www.dailypress.com/2026/11/04/travel-spain-grandmas-cooking/",
+   "gold": null
+  },
+  {
+   "publisher": "bundesliga.com",
+   "headline": "Niko Iličević, Youssoufa Moukoko, Tom Bischof and the 10 youngest players in Bundesliga history",
+   "url": "https://www.bundesliga.com/en/bundesliga/news/gio-reyna-moukoko-ilicevic-top-10-youngest-players-in-league-history-9529",
+   "gold": null
+  },
+  {
+   "publisher": "thedailystar.net",
+   "headline": "Cristiano Ronaldo Jr Portugal U17 call up | Cristiano Ronaldo son football career stats | Cristiano Ronaldo Jr Al Nassr youth team | players following in famous fathers footsteps football | Cristiano Ronaldo Jr age and current team | The weight of being Cristiano Ronaldo's son",
+   "url": "https://www.thedailystar.net/life-living/news/the-weight-being-cristiano-ronaldos-son-4315466",
+   "gold": null
+  },
+  {
+   "publisher": "blueprint.ng",
+   "headline": "Nadal joins Real Madrid board of directors - Blueprint Newspapers Limited",
+   "url": "https://blueprint.ng/nadal-joins-real-madrid-board-of-directors/",
+   "gold": null
+  },
+  {
+   "publisher": "kickoff.com",
+   "headline": "Downs Ladies up and running in Champions League",
+   "url": "https://www.kickoff.com/psl/mamelodi-sundowns/women-s-caf-champions-league-report-lekie-v-mamelodi-sundowns-ladies-1",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "QPR vs Burnley Preview: Prediction, Probable Lineups, Tactics, Team News & Key Stats",
+   "url": "https://thehardtackle.com/round-up/2026/11/03/qpr-vs-burnley-preview-prediction-probable-lineups-tactics-team-news-key-stats/",
+   "gold": {
+    "category": "expected_lineup",
+    "certainty": "reported",
+    "teams": [
+     "Queens Park Rangers",
+     "Burnley"
+    ]
+   }
+  },
+  {
+   "publisher": "barcablaugranes.com",
+   "headline": "Real Madrid set to win race to land Man Utd wonderkid JJ Gabriel",
+   "url": "https://www.barcablaugranes.com/fc-barcelona-transfer-rumors-news/137077/real-madrid-race-man-utd-wonderkid-jj-gabriel",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Real Madrid",
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "tribune.com.pk",
+   "headline": "Lazio pull clear at Serie A summit",
+   "url": "https://tribune.com.pk/story/2638207/lazio-pull-clear-at-serie-a-summit",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Arsenal face Eli Junior Kroupi transfer struggle after European elite enter race for French star",
+   "url": "https://www.aol.co.uk/articles/arsenal-face-eli-junior-kroupi-131820000.html",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Arsenal"
+    ]
+   }
+  },
+  {
+   "publisher": "europesun.com",
+   "headline": "UEFA Champions League: Manchester United stage stunning comeback against Roma; Bayern Munich beat Atletico",
+   "url": "http://www.europesun.com/news/279410320/uefa-champions-league-manchester-united-stage-stunning-comeback-against-roma-bayern-munich-beat-atletico",
+   "gold": null
+  },
+  {
+   "publisher": "middle-east-online.com",
+   "headline": "Watkins double earns Al-Hilal Asian Champions League victory",
+   "url": "https://www.middle-east-online.com/en/watkins-double-earns-al-hilal-asian-champions-league-victory",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Aston Villa U-turn on Jamie Carragher legal threat after pundit's grovelling apology",
+   "url": "https://www.aol.co.uk/articles/aston-villa-u-turn-jamie-112713000.html",
+   "gold": null
+  },
+  {
+   "publisher": "si.com",
+   "headline": "Rangers Claim Jose Butto to Bolster Bullpen, Outright Michael Helman",
+   "url": "https://www.si.com/mlb/rangers/onsi/rangers-claim-jose-butto-bolster-bullpen-outright-michael-helman",
+   "gold": null
+  },
+  {
+   "publisher": "mirror.co.uk",
+   "headline": "Plane crashes in Pachuca before huge fire as two crew members killed",
+   "url": "https://www.mirror.co.uk/news/world-news/pachuca-plane-crash-mexico-deaths-37836245",
+   "gold": null
+  },
+  {
+   "publisher": "sciencealert.com",
+   "headline": "Ancient DNA Rewrites The Story of How Germanic And Celtic Languages Spread Across Europe",
+   "url": "https://www.sciencealert.com/ancient-dna-rewrites-the-story-of-how-germanic-and-celtic-languages-spread-across-europe",
+   "gold": null
+  },
+  {
+   "publisher": "fourfourtwo.com",
+   "headline": "Fenerbahce vs Liverpool FREE live streams: TV channels, kick-off time and preview",
+   "url": "https://www.fourfourtwo.com/competition/watch-fenerbahce-vs-liverpool-champions-league-2026-27-free",
+   "gold": null
+  },
+  {
+   "publisher": "twincities.com",
+   "headline": "Loons dominate LAFC in 3-1 win, take playoff chances to Decision Day",
+   "url": "https://www.twincities.com/2026/11/01/loons-dominate-lafc-in-3-1-win-to-take-playoff-chances-to-decision-day/",
+   "gold": null
+  },
+  {
+   "publisher": "wakingthered.com",
+   "headline": "Toronto FC's playoff hopes end with 3-1 defeat in Atlanta",
+   "url": "https://wakingthered.com/2026/11/02/27281/toronto-fcs-playoff-hopes-end-with-3-1-defeat-in-atlanta-reds-give-up-soft-goals/",
+   "gold": null
+  },
+  {
+   "publisher": "leadertelegram.com",
+   "headline": "Referee halts Feyenoord-Inter Champions League game after fans fire flares on to field",
+   "url": "http://www.leadertelegram.com/news/nation-world/referee-halts-feyenoord-inter-champions-league-game-after-fans-fire-flares-on-to-field/article_d91842bc-a540-5c98-b43d-95dcfda4a720.html",
+   "gold": null
+  },
+  {
+   "publisher": "artnews.com",
+   "headline": "Miquel Navarro Dead: Sculptor of Valencia's 'Pink Panther' Dies at 81",
+   "url": "https://www.artnews.com/art-news/news/miquel-navarro-sculptor-dead-1234804567/",
+   "gold": null
+  },
+  {
+   "publisher": "dailyecho.co.uk",
+   "headline": "Police called to street brawl outside popular Southampton pub",
+   "url": "https://www.dailyecho.co.uk/news/26698576.police-called-street-brawl-outside-popular-southampton-pub/",
+   "gold": null
+  },
+  {
+   "publisher": "themag.co.uk",
+   "headline": "Jamie Carragher declares 'I fear a little bit for Newcastle United...'",
+   "url": "https://www.themag.co.uk/2026/11/jamie-carragher-declares-i-fear-a-little-bit-for-newcastle-united/",
+   "gold": null
+  },
+  {
+   "publisher": "trinidadexpress.com",
+   "headline": "A 'nice, loving' man | Local News | trinidadexpress.com",
+   "url": "https://trinidadexpress.com/news/local/a-nice-loving-man/article_6e03d913-c4ac-48ae-933d-6beedcc5095b.html",
+   "gold": null
+  },
+  {
+   "publisher": "barcablaugranes.com",
+   "headline": "Barcelona vs Aston Villa, Champions League: Team News, Preview, Lineups, Prediction",
+   "url": "https://www.barcablaugranes.com/barcelona-uefa-champions-league/136911/barcelona-aston-villa-champions-league-team-news-match-preview-lineups-prediction",
+   "gold": {
+    "category": "expected_lineup",
+    "certainty": "reported",
+    "teams": [
+     "Barcelona",
+     "Aston Villa"
+    ]
+   }
+  },
+  {
+   "publisher": "news4jax.com",
+   "headline": "Champions League: Real Madrid and Liverpool defending perfect records",
+   "url": "https://www.news4jax.com/news/2026/11/04/champions-league-real-madrid-and-liverpool-defending-perfect-records/",
+   "gold": null
+  },
+  {
+   "publisher": "vanityteen.com",
+   "headline": "A Conversation With Viktor&Rolf On Spectrum At 10 Corso Como And Fashion As Language Of Hope Vanity Teen",
+   "url": "https://www.vanityteen.com/viktorrolf-interview-10-corso-como/",
+   "gold": null
+  },
+  {
+   "publisher": "caughtoffside.com",
+   "headline": "Real Madrid ready to keep Trent Alexander-Arnold amid exit links",
+   "url": "https://www.caughtoffside.com/2026/11/04/liverpool-handed-transfer-obstacle-as-spanish-giants-make-decision-on-28-year-old-target/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Real Madrid"
+    ]
+   }
+  },
+  {
+   "publisher": "nairobiwire.com",
+   "headline": "No Legends, No Reserves: PS Mwangi Reveals Teams Bayern Munich and Ajax Will Bring to Kenya",
+   "url": "https://nairobiwire.com/2026/11/bayern-munich-ajax-kenya-match-january-2027.html",
+   "gold": null
+  },
+  {
+   "publisher": "watfordobserver.co.uk",
+   "headline": "Mr Bull Noodle Bar to open in Watford's former TUI unit",
+   "url": "https://www.watfordobserver.co.uk/news/26691987.mr-bull-noodle-bar-open-watfords-former-tui-unit/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Should VAR be scrapped after Liverpool vs Arsenal controversies?",
+   "url": "https://www.aol.co.uk/articles/var-scrapped-liverpool-vs-arsenal-164700000.html",
+   "gold": null
+  },
+  {
+   "publisher": "yachtsandyachting.com",
+   "headline": "Charles Caudrelier and the Maxi Edmond de Rothschild turn back towards Lorient",
+   "url": "https://www.yachtsandyachting.com/news/301284/Charles-Caudrelier-turns-back-towards-Lorient",
+   "gold": null
+  },
+  {
+   "publisher": "moneycontrol.com",
+   "headline": "After ChatGPT Atlas, OpenAI is 'killing' another app as ChatGPT Classic faces retirement",
+   "url": "https://www.moneycontrol.com/technology/openai-to-retire-chatgpt-classic-app-in-january-2027-users-asked-to-switch-to-new-desktop-app-article-14067792.html",
+   "gold": null
+  },
+  {
+   "publisher": "theprideoflondon.com",
+   "headline": "Another international break, potential 9 points and much more: Everything that could happen at Chelsea this month",
+   "url": "https://theprideoflondon.com/another-international-break-potential-9-points-and-much-more-everything-that-could-happen-at-chelsea-this-month",
+   "gold": null
+  },
+  {
+   "publisher": "bignewsnetwork.com",
+   "headline": "Shanghai Port beats Newcastle Jets in AFC Champions League Elite",
+   "url": "http://www.bignewsnetwork.com/news/279409393/shanghai-port-beats-newcastle-jets-in-afc-champions-league-elite",
+   "gold": null
+  },
+  {
+   "publisher": "fourfourtwo.com",
+   "headline": "Manchester United star Lisandro Martinez agrees exit: report",
+   "url": "https://www.fourfourtwo.com/transfer/manchester-united-star-lisandro-martinez-agrees-exit-report",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "reported",
+    "teams": [
+     "Manchester United"
+    ]
+   }
+  },
+  {
+   "publisher": "blueshirtbanter.com",
+   "headline": "Game #16: St. Louis Blues vs. New York Rangers Open Thread",
+   "url": "https://www.blueshirtbanter.com/game-16-st-louis-blues-vs-new-york-rangers-open-thread/",
+   "gold": null
+  },
+  {
+   "publisher": "elitetraveler.com",
+   "headline": "London's Favorite Sushi Chef Has Opened in Chelsea",
+   "url": "https://elitetraveler.com/travel/destination-guides/europe/london-destination-guide/endo-kazutoshi-chelsea-restaurant-review",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "The two Premier League records Tottenham broke in Crystal Palace win",
+   "url": "https://www.aol.co.uk/articles/two-premier-league-records-tottenham-070000000.html",
+   "gold": null
+  },
+  {
+   "publisher": "thenews.com.pk",
+   "headline": "China's CCTV suspends La Liga broadcasts following Kylian Mbappé's Mao meme controversy",
+   "url": "https://www.thenews.com.pk/latest/1422197-chinas-cctv-suspends-la-liga-broadcasts-following-kylian-mbapps-mao-meme-controversy",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Liverpool player ratings vs Fenerbahce with four 4/10s as Alisson rages in defeat",
+   "url": "https://www.aol.co.uk/articles/liverpool-player-ratings-vs-fenerbahce-193600000.html",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Man City disagreement breaks out as Premier League clubs 'push for second investigation'",
+   "url": "https://www.aol.co.uk/articles/man-city-disagreement-breaks-premier-040000000.html",
+   "gold": null
+  },
+  {
+   "publisher": "dailyecho.co.uk",
+   "headline": "Sarnia Court Southampton fire - residents expected home today",
+   "url": "https://www.dailyecho.co.uk/news/26696303.sarnia-court-southampton-fire---residents-expected-home-today/",
+   "gold": null
+  },
+  {
+   "publisher": "el-balad.com",
+   "headline": "Where To Watch Cruz Azul Vs Club León: Matchday 15 at Banorte Stadium Opens a Big Standings Test",
+   "url": "https://www.el-balad.com/17063139",
+   "gold": null
+  },
+  {
+   "publisher": "empireofthekop.com",
+   "headline": "Mac Allister speaks out about 'painful' contract situation at Liverpool",
+   "url": "https://www.empireofthekop.com/2026/11/04/mac-allister-painful-unpleasant-contract-situation-liverpool/",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "reported",
+    "teams": [
+     "Liverpool"
+    ]
+   }
+  },
+  {
+   "publisher": "banglamirrornews.com",
+   "headline": "Barcelona's Rodri ruled out of Atletico clash with hamstring injury",
+   "url": "https://banglamirrornews.com/2026/11/04/214165/",
+   "gold": {
+    "category": "injury",
+    "certainty": "reported",
+    "teams": [
+     "Barcelona"
+    ]
+   }
+  },
+  {
+   "publisher": "barcablaugranes.com",
+   "headline": "Fiery Fermín López leads the hunt as Barcelona overwhelm Aston Villa",
+   "url": "https://www.barcablaugranes.com/cant-del-blog-barcelona-opinion/137032/fiery-fermin-lopez-leads-aston-villa",
+   "gold": null
+  },
+  {
+   "publisher": "mercurynews.com",
+   "headline": "Election results, Santa Clara County, November 2026",
+   "url": "https://www.mercurynews.com/2026/11/03/santa-clara-county-election-results-november-2026/",
+   "gold": null
+  },
+  {
+   "publisher": "insidefutbol.com",
+   "headline": "Applaud David Moyes - Presenter Hails Everton Boss",
+   "url": "http://insidefutbol.com/2026/11/03/stand-back-and-applaud-david-moyes-at-everton-insists-presenter/732006/",
+   "gold": null
+  },
+  {
+   "publisher": "ejpress.org",
+   "headline": "Pro-Palestinian activists invited to speak at Catholic school in Antwerp",
+   "url": "https://ejpress.org/pro-palestinian-activists-invited-to-speak-at-catholic-school-in-antwerp/",
+   "gold": null
+  },
+  {
+   "publisher": "caughtoffside.com",
+   "headline": "Arsenal backed to win the Premier League title by Steven Gerrard",
+   "url": "https://www.caughtoffside.com/2026/11/03/gerrard-makes-arsenal-prediction-after-statement-win-liverpool/",
+   "gold": null
+  },
+  {
+   "publisher": "surinenglish.com",
+   "headline": "E-scooter rider five times over alcohol limit after Málaga crash",
+   "url": "https://www.surinenglish.com/malaga/malaga-city/woman-scooter-blood-20261103000500-nt.html",
+   "gold": null
+  },
+  {
+   "publisher": "kickoff.com",
+   "headline": "Pirates & Liverpool bring the drip with adidas s…",
+   "url": "https://www.kickoff.com/psl/lifestyle/soweto-derby-heroes-orlando-pirates-and-liverpool-stars-turn-heads-with-stylish-outfits",
+   "gold": null
+  },
+  {
+   "publisher": "dailyexcelsior.com",
+   "headline": "Safeguard Bank Customers - Daily Excelsior",
+   "url": "https://www.dailyexcelsior.com/safeguard-bank-customers/",
+   "gold": null
+  },
+  {
+   "publisher": "dailypost.ng",
+   "headline": "EPL: Rio Ferdinand reveals Arsenal star Manchester United should have signed",
+   "url": "https://dailypost.ng/2026/11/02/epl-rio-ferdinand-reveals-arsenal-star-manchester-united-should-have-signed/",
+   "gold": null
+  },
+  {
+   "publisher": "greeleytribune.com",
+   "headline": "Barcelona 'grandmas' dish out cooking wisdom. And find nourishment themselves",
+   "url": "https://www.greeleytribune.com/2026/11/04/travel-spain-grandmas-cooking/",
+   "gold": null
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "Liverpool on cusp of contract 'breakthrough' with 'top' star",
+   "url": "https://www.teamtalk.com/liverpool/contract-breakthrough-trey-nyoni-talks-advanced-top-star-not-alexis-mac-allister",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Liverpool"
+    ]
+   }
+  },
+  {
+   "publisher": "tvwise.co.uk",
+   "headline": "Fenerbahce v Liverpool LIVE, TV Channel, live stream details",
+   "url": "https://www.tvwise.co.uk/news/fenerbahce-v-liverpool-live-tv-channel-live-stream-details/",
+   "gold": null
+  },
+  {
+   "publisher": "coventrytelegraph.net",
+   "headline": "Police update on boy, 14, arrested after 'heartbreaking' Bradley Lowery taunt at Coventry City game",
+   "url": "https://www.coventrytelegraph.net/news/coventry-news/police-update-boy-14-arrested-34849865",
+   "gold": null
+  },
+  {
+   "publisher": "queenslandcountrylife.com.au",
+   "headline": "Cape York female rangers qualify for aerial pest shooting",
+   "url": "https://www.queenslandcountrylife.com.au/story/9384089/cape-york-female-rangers-qualify-for-aerial-pest-shooting/",
+   "gold": null
+  },
+  {
+   "publisher": "nypost.com",
+   "headline": "Everton vs. Newcastle prediction: Monday Premier League pick, best bet, odds",
+   "url": "https://nypost.com/2026/11/02/betting/everton-vs-newcastle-prediction-monday-premier-league-pick-best-bet-odds/",
+   "gold": null
+  },
+  {
+   "publisher": "twtd.co.uk",
+   "headline": "Diop in Morocco Squad - Ipswich Town News",
+   "url": "https://www.twtd.co.uk/ipswich-town-news/53124/diop-in-morocco-squad",
+   "gold": null
+  },
+  {
+   "publisher": "nairobiwire.com",
+   "headline": "Court Declines Urgent Hearing in Talanta Stadium's 'Bayern Munich - Ajax' Friendly Opener",
+   "url": "https://nairobiwire.com/2026/11/court-declines-urgent-hearing-talanta-stadium-friendly-funding-case.html",
+   "gold": null
+  },
+  {
+   "publisher": "caughtoffside.com",
+   "headline": "Bruno Fernandes growing unsettled at Manchester United",
+   "url": "https://www.caughtoffside.com/2026/11/04/manchester-united-fan-favourite-considering-his-options-amid-stalled-contract-negotiations/",
+   "gold": null
+  },
+  {
+   "publisher": "cbc.ca",
+   "headline": "Former CEO sues Celtic Colours for alleged wrongful dismissal",
+   "url": "https://www.cbc.ca/news/canada/nova-scotia/wrongful-dismissal-lawsuit-celtic-colours-9.7407542",
+   "gold": null
+  },
+  {
+   "publisher": "juniorminingnetwork.com",
+   "headline": "Aris Mining Reports Q3 2026 Results",
+   "url": "https://www.juniorminingnetwork.com/junior-miner-news/press-releases/2767-tsx/aris/214177-aris-mining-reports-q3-2026-results.html",
+   "gold": null
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "Liverpool: Game over for suffering star now expected to leave Anfield in January",
+   "url": "https://www.teamtalk.com/liverpool/game-over-federico-chiesa-expected-leave-anfield-january",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Liverpool"
+    ]
+   }
+  },
+  {
+   "publisher": "tvwise.co.uk",
+   "headline": "Wrexham v Middlesbrough LIVE, TV Channel, live stream details",
+   "url": "https://www.tvwise.co.uk/news/wrexham-v-middlesbrough-live-tv-channel-live-stream-details/",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Man Utd vs Roma suddenly halted as referee forced to stop Champions League tie",
+   "url": "https://www.aol.co.uk/articles/man-utd-vs-roma-suddenly-202400000.html",
+   "gold": null
+  },
+  {
+   "publisher": "thehardtackle.com",
+   "headline": "Barcelona vs Aston Villa Preview: Prediction, Probable Lineups, Tactics, Team News & Stats",
+   "url": "https://thehardtackle.com/round-up/2026/11/02/barcelona-vs-aston-villa-preview-prediction-probable-lineups-tactics-team-news-stats/",
+   "gold": {
+    "category": "expected_lineup",
+    "certainty": "reported",
+    "teams": [
+     "Barcelona",
+     "Aston Villa"
+    ]
+   }
+  },
+  {
+   "publisher": "ghafla.co.ke",
+   "headline": "Bayern Munich And Ajax to Clash In Historic Opening Of Raila Odinga Talanta Stadium",
+   "url": "https://www.ghafla.co.ke/bayern-munich-and-ajax-to-clash-in-historic-opening-of-raila-odinga-talanta-stadium/",
+   "gold": null
+  },
+  {
+   "publisher": "deadline.com",
+   "headline": "GuadaLAjara Film Festival: Manuel García-Rulfo Set For Honorary Award",
+   "url": "https://deadline.com/2026/11/guadalajara-film-festival-manuel-garcia-rulfo-2026-1237211152/",
+   "gold": null
+  },
+  {
+   "publisher": "el-balad.com",
+   "headline": "Roma 2-0 up at home through Soule strike and Donyell Malen penalty — Roma Vs Manchester United",
+   "url": "https://www.el-balad.com/17063681",
+   "gold": null
+  },
+  {
+   "publisher": "ghanafa.org",
+   "headline": "2026-27 Premier League: TV schedule for Matchday 10 announced",
+   "url": "https://www.ghanafa.org/2026-27-premier-league-tv-schedule-for-matchday-10-announced",
+   "gold": null
+  },
+  {
+   "publisher": "theprideoflondon.com",
+   "headline": "Chelsea will be delighted to welcome three stars back into training",
+   "url": "https://theprideoflondon.com/chelsea-will-be-delighted-to-welcome-three-stars-back-into-training",
+   "gold": {
+    "category": "recovery",
+    "certainty": "reported",
+    "teams": [
+     "Chelsea"
+    ]
+   }
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "Man Utd: INEOS react to Real Madrid 'winning race' to sign JJ Gabriel",
+   "url": "https://www.teamtalk.com/manchester-united/man-utd-ineos-react-real-madrid-winning-race-sign-jj-gabriel",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Manchester United",
+     "Real Madrid"
+    ]
+   }
+  },
+  {
+   "publisher": "portstrategy.com",
+   "headline": "Valencia hosts global port innovation summit",
+   "url": "https://www.portstrategy.com/news/port-terminal-news/valencia-hosts-global-port-innovation-summit/",
+   "gold": null
+  },
+  {
+   "publisher": "newyorktelegraph.com",
+   "headline": "Dylan Garand makes 32 saves as Rangers top Blues",
+   "url": "http://www.newyorktelegraph.com/news/279410349/dylan-garand-makes-32-saves-as-rangers-top-blues",
+   "gold": null
+  },
+  {
+   "publisher": "teamtalk.com",
+   "headline": "Dirk Kuyt fires warning at Liverpool ahead of Fenerbahce clash - 'We have a very good plan'",
+   "url": "https://www.teamtalk.com/liverpool/dirk-kuyt-fires-warning-hostile-fenerbahce-clash",
+   "gold": {
+    "category": "manager_press",
+    "certainty": "reported",
+    "teams": [
+     "Fenerbahçe"
+    ]
+   }
+  },
+  {
+   "publisher": "thegamenashville.com",
+   "headline": "Did Man United's thrilling Champions League comeback save Michael Carrick from being fired?",
+   "url": "https://www.thegamenashville.com/2026/11/03/did-man-uniteds-thrilling-champions-league-comeback-save-michael-carrick-from-being-fired/",
+   "gold": null
+  },
+  {
+   "publisher": "the72.co.uk",
+   "headline": "Ali Maxwell delivers verdict on Sheffield United pre-Preston trip",
+   "url": "https://the72.co.uk/2026/11/03/sheffield-united-verdict-ali-maxwell-pre-preston/",
+   "gold": null
+  },
+  {
+   "publisher": "thestar.com.my",
+   "headline": "EPL's alive as Arsenal win at Anfield, United sink deeper and Brighton make history",
+   "url": "https://www.thestar.com.my/opinion/columnists/a-winning-factor/2026/11/03/epls-alive-as-arsenal-win-at-anfield-united-sink-deeper-and-brighton-make-history",
+   "gold": null
+  },
+  {
+   "publisher": "aol.co.uk",
+   "headline": "Arsenal injury update: Eberechi Eze, Bukayo Saka, William Saliba latest news and return dates",
+   "url": "https://www.aol.co.uk/articles/arsenal-injury-eberechi-eze-bukayo-060045000.html",
+   "gold": {
+    "category": "injury",
+    "certainty": "reported",
+    "teams": [
+     "Arsenal"
+    ]
+   }
+  },
+  {
+   "publisher": "southernstar.ie",
+   "headline": "A scare at Samhain marks a return to the Celtic old ways",
+   "url": "https://www.southernstar.ie/subscriber-exclusives/a-scare-at-samhain-marks-a-return-to-the-celtic-old-ways-4379857",
+   "gold": null
+  },
+  {
+   "publisher": "haitisun.com",
+   "headline": "Manchester United Captain Bruno Fernandes Joins Blutik to Meet Fans Through the App",
+   "url": "http://www.haitisun.com/news/279407714/manchester-united-captain-bruno-fernandes-joins-blutik-to-meet-fans-through-the-app",
+   "gold": null
+  },
+  {
+   "publisher": "africanews.com",
+   "headline": "China excludes La Liga matches from broadcast schedule after Mbappé's Mao remarks",
+   "url": "https://www.africanews.com/2026/11/02/china-excludes-la-liga-matches-from-broadcast-schedule-after-mbappes-mao-remarks/",
+   "gold": null
+  },
+  {
+   "publisher": "liverpoolecho.co.uk",
+   "headline": "PAW Patrol Live is coming to Liverpool – dates, times and how to get tickets",
+   "url": "https://www.liverpoolecho.co.uk/whats-on/family-kids-news/paw-patrol-live-coming-liverpool-34859595",
+   "gold": null
+  },
+  {
+   "publisher": "highlandernews.org",
+   "headline": "Barcelona is still the favorite to win the Champions League - The Highlander Newspaper",
+   "url": "https://www.highlandernews.org/97444/barcelona-is-still-the-favorite-to-win-the-champions-league/",
+   "gold": null
+  },
+  {
+   "publisher": "eastbaytimes.com",
+   "headline": "Santa Clara, Alameda, Contra Costa and San Mateo county election result reporting schedule",
+   "url": "https://www.eastbaytimes.com/2026/11/02/california-election-2026-results-bay-area-vote-count/",
+   "gold": null
+  },
+  {
+   "publisher": "thepeninsulaqatar.com",
+   "headline": "Al Duhail suffer first Gulf Champions League defeat | The Peninsula Qatar",
+   "url": "http://thepeninsulaqatar.com/article/04/11/2026/al-duhail-suffer-first-gulf-champions-league-defeat",
+   "gold": null
+  },
+  {
+   "publisher": "hubcityradio.com",
+   "headline": "Plaque recognizing Aberdeen for honoring veterans arrived",
+   "url": "https://hubcityradio.com/plaque-recognizing-aberdeen-for-honoring-veterans-arrived/",
+   "gold": null
+  },
+  {
+   "publisher": "fourfourtwo.com",
+   "headline": "Barcelona have a new Premier League threat in the transfer market - and it's not who you might think",
+   "url": "https://www.fourfourtwo.com/transfer/barcelona-have-a-new-premier-league-threat-in-the-transfer-market-and-its-not-who-you-might-think",
+   "gold": {
+    "category": "transfer_rumor",
+    "certainty": "rumored",
+    "teams": [
+     "Barcelona"
+    ]
+   }
+  },
+  {
+   "publisher": "leaderlive.co.uk",
+   "headline": "Wrexham planning decisions include HSBC and gaming lounge",
+   "url": "https://www.leaderlive.co.uk/news/26691520.wrexham-planning-decisions-include-hsbc-gaming-lounge/",
+   "gold": null
+  },
+  {
+   "publisher": "the72.co.uk",
+   "headline": "John Eustace has say on Derby County future",
+   "url": "https://the72.co.uk/2026/11/04/derby-county-john-eustace-on-future/",
+   "gold": {
+    "category": "manager_press",
+    "certainty": "reported",
+    "teams": [
+     "Derby County"
+    ]
+   }
+  }
+ ]
+}

@@ -4,13 +4,14 @@ import { auditAliases } from "./aliases.js";
 import { auditSeasons, crossCheckBundesliga } from "./history.js";
 import { reconcile } from "./reconcile.js";
 import { sourceHealth } from "./status.js";
+import { permissionMatrix } from "../export/dataset.js";
 
 const OPENFOOTBALL = "openfootball-football-json";
 
 const EMPTY_DOMAIN_REASON: Record<string, string> = {
-  players: "No permitted player source is integrated. Wikidata is the M2 candidate.",
-  availability_events: "No source with verified permission and free access was found. Nothing here is inferred.",
-  news_evidence: "No news source is integrated. GDELT metadata is the M2 candidate.",
+  players: "Wikidata identities only: no minutes, appearances, or lineups.",
+  availability_events: "No source states availability directly. Injury and suspension claims live in news_events, as claims.",
+  news_evidence: "Headlines and URLs from GDELT. Article bodies are never stored.",
   odds_snapshots: "No free odds source with verified permission was found. football-data.co.uk has no licence; The Odds API is metered.",
   prediction_records: "No model exists. No accuracy or profitability claim can be made.",
 };
@@ -78,6 +79,26 @@ export async function buildCoverage(sql: Sql) {
       (select count(*) from artifact_observations) as observations, (select count(*) from fixture_snapshots) as snapshots,
       (select count(*) from request_ledger) as requests, (select coalesce(sum(cost_usd), 0) from request_ledger) as cost`;
 
+  const news = await sql<{ category: string; certainty: string; events: string; with_player: string }[]>`
+    select category, certainty, count(*) as events, count(player_ref) as with_player from news_events
+    where extractor_version = current_extractor() group by 1, 2 order by 1, 2`;
+  const [newsTotals] = await sql<{ articles: string; publishers: string; dated: string; first: string | null; last: string | null; windows: string; missing_windows: string; events: string; team_linked: string; player_linked: string; fixture_linked: string; official: string }[]>`
+    select (select count(*) from news_evidence) as articles, (select count(distinct publisher) from news_evidence) as publishers,
+      (select count(*) from news_evidence where source_published_at is not null) as dated,
+      (select min(known_at)::text from news_evidence) as first, (select max(known_at)::text from news_evidence) as last,
+      (select count(*) from artifact_observations o join source_artifacts a on a.id = o.artifact_id where a.source_id = 'gdelt') as windows,
+      (select count(*) from source_artifacts where source_id = 'gdelt' and convert_from(body, 'UTF8')::jsonb #>> '{upstream,missing}' = 'true') as missing_windows,
+      (select count(*) from news_events where extractor_version = current_extractor()) as events,
+      (select count(team_ref) from news_events where extractor_version = current_extractor()) as team_linked,
+      (select count(player_ref) from news_events where extractor_version = current_extractor()) as player_linked,
+      (select count(distinct event_id) from news_event_fixtures f join news_events e on e.id = f.event_id where e.extractor_version = current_extractor()) as fixture_linked,
+      (select count(*) from news_events where extractor_version = current_extractor() and (evidence->>'official_publisher')::boolean) as official`;
+  const [people] = await sql<{ clubs: string; resolved: string; players: string; links: string }[]>`
+    select (select count(*) from current_team_identities) as clubs,
+      (select count(*) from current_aliases where source_id = 'wikidata' and entity_type = 'team' and state = 'resolved') as resolved,
+      (select count(distinct external_id) from players) as players, (select count(*) from player_memberships) as links`;
+  const [usage] = await sql<Record<string, string>[]>`select * from usage_snapshots order by taken_at desc limit 1`;
+
   const empty: Record<string, { rows: number; reason: string }> = {};
   for (const [table, reason] of Object.entries(EMPTY_DOMAIN_REASON)) {
     const [row] = await sql.unsafe<{ count: string }[]>(`select count(*) from ${table}`);
@@ -85,7 +106,7 @@ export async function buildCoverage(sql: Sql) {
   }
 
   return {
-    asOf, totals, versions, perSeason, rights, usable, aliasStates, unresolved, leaguecred, leaguecredRange, identities, quarantine, storage, empty,
+    asOf, totals, versions, perSeason, rights, news, newsTotals, people, usage, permissions: permissionMatrix(), usable, aliasStates, unresolved, leaguecred, leaguecredRange, identities, quarantine, storage, empty,
     reconciliation: await reconcile(sql),
     seasons: await auditSeasons(sql),
     bundesliga: await crossCheckBundesliga(sql),
@@ -127,6 +148,29 @@ export function renderCoverage(report: Coverage) {
     "| Rights owner | Matches | Research | ML | Commercial |",
     "| --- | ---: | --- | --- | --- |",
     ...report.rights.map((row) => `| ${row.rights_source_id} | ${row.matches} | ${row.research ? "yes" : "no"} | ${row.ml ? "yes" : "no"} | ${row.commercial ? "yes" : "no"} |`),
+    "",
+    "## News",
+    "",
+    `- ${report.newsTotals?.articles} football headlines from ${report.newsTotals?.publishers} publishers, ${report.newsTotals?.first} to ${report.newsTotals?.last}, across ${report.newsTotals?.windows} 15-minute windows (${report.newsTotals?.missing_windows} not published upstream).`,
+    `- ${report.newsTotals?.dated} give their own publish time. The others have only the time GDELT saw them.`,
+    `- ${report.newsTotals?.events} claims extracted: ${report.newsTotals?.team_linked} tied to a team, ${report.newsTotals?.player_linked} to a player, ${report.newsTotals?.fixture_linked} to an upcoming fixture, ${report.newsTotals?.official} from a club's own site.`,
+    `- ${report.people?.clubs} Wikidata clubs, ${report.people?.resolved} linked to LeagueCred teams. ${report.people?.players} players, ${report.people?.links} candidate club links (not squad lists).`,
+    "",
+    "| Category | Certainty | Claims | With player |",
+    "| --- | --- | ---: | ---: |",
+    ...report.news.map((row) => `| ${row.category} | ${row.certainty} | ${row.events} | ${row.with_player} |`),
+    "",
+    "## Source permissions",
+    "",
+    "| Source | Collected | Licence | Research | ML | Commercial | Redistribution |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+    ...report.permissions.map((row) => `| ${row.source} | ${row.collection} | ${row.license ?? "none found"} | ${row.research} | ${row.ml} | ${row.commercial} | ${row.redistribution} |`),
+    "",
+    "## Infrastructure usage",
+    "",
+    report.usage
+      ? `Latest snapshot: database ${(Number(report.usage.database_bytes) / 1_048_576).toFixed(0)} MB, raw artifacts ${(Number(report.usage.artifact_bytes) / 1_048_576).toFixed(0)} MB, ${report.usage.requests_24h} requests and ${(Number(report.usage.downloaded_bytes_24h) / 1_048_576).toFixed(0)} MB downloaded in 24 hours, ${Number(report.usage.run_seconds_24h).toFixed(0)} seconds of ingest time, $${Number(report.usage.cost_usd_total).toFixed(2)} total cost.`
+      : "No usage recorded yet.",
     "",
     "## Missing",
     "",

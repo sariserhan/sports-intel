@@ -57,6 +57,9 @@ export type NewsObservation = {
   raw: unknown;
 };
 
+export type ClubIdentity = { externalId: string; leagueSlug: string; label: string; officialDomains: string[] };
+export type PlayerIdentity = { externalId: string; displayName: string; clubExternalId: string; startedOn: string | null };
+
 export type QuarantinedRow = { rowIndex: number; reason: string; raw: unknown };
 
 export type ParseResult = {
@@ -64,6 +67,8 @@ export type ParseResult = {
   fixtures: FixtureObservation[];
   canonical: CanonicalObservation[];
   news: NewsObservation[];
+  clubs?: ClubIdentity[];
+  players?: PlayerIdentity[];
   quarantined: QuarantinedRow[];
 };
 

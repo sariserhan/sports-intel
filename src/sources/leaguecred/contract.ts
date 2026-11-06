@@ -22,20 +22,28 @@ export const UPSTREAM_RIGHTS: Readonly<Record<string, string>> = {
 
 const STATUSES = new Set<FixtureStatus>(["scheduled", "live", "finished", "postponed", "cancelled", "abandoned", "suspended", "unknown"]);
 
-const snapshotSchema = z.object({
+/** The approved fields, and only those. An extra column fails here rather than being carried along. */
+export const snapshotSchema = z.object({
   contractVersion: z.string(),
-  leagues: z.array(z.object({ id: z.string(), slug: z.string(), name: z.string(), sport: z.string(), country: z.string() }).passthrough()),
-  seasons: z.array(z.object({ id: z.string(), league_id: z.string(), provider_season: z.string() }).passthrough()),
-  teams: z.array(z.object({ id: z.string(), name: z.string(), short_name: z.string() }).passthrough()),
-  teamAliases: z.array(z.object({ provider: z.string(), provider_external_id: z.string(), team_id: z.string(), source_name: z.string() })),
-  memberships: z.array(z.object({ league_id: z.string(), season_id: z.string(), team_id: z.string() })),
+  leagues: z.array(z.object({
+    id: z.string(), slug: z.string(), name: z.string(), short_name: z.string(), sport: z.string(), region: z.string(), country: z.string(),
+    enabled: z.boolean(), upstream_provider: z.string(), upstream_id: z.string(),
+  }).strict()),
+  seasons: z.array(z.object({
+    id: z.string(), league_id: z.string(), provider_season: z.string(), name: z.string(), start_date: z.string(), end_date: z.string(), is_current: z.boolean(),
+  }).strict()),
+  teams: z.array(z.object({
+    id: z.string(), slug: z.string(), name: z.string(), short_name: z.string(), country: z.string().nullable(), upstream_provider: z.string(), upstream_id: z.string(),
+  }).strict()),
+  teamAliases: z.array(z.object({ provider: z.string(), provider_external_id: z.string(), team_id: z.string(), source_name: z.string() }).strict()),
+  memberships: z.array(z.object({ league_id: z.string(), season_id: z.string(), team_id: z.string() }).strict()),
   fixtures: z.array(z.object({
     id: z.string(), upstream_provider: z.string(), upstream_id: z.string(), league_id: z.string(), season_id: z.string(),
     home_team_id: z.string(), away_team_id: z.string(), kickoff_at: z.string(), status: z.string(),
     home_score: z.number().nullable(), away_score: z.number().nullable(), winner_team_id: z.string().nullable(),
-  })),
-});
-type ContractSnapshot = z.infer<typeof snapshotSchema>;
+  }).strict()),
+}).strict();
+export type ContractSnapshot = z.infer<typeof snapshotSchema>;
 
 /**
  * Refuses to read through anything broader than the contract role. If someone
@@ -148,6 +156,18 @@ export function parseContractSnapshot(body: Uint8Array): ParseResult {
   return { received: canonical.length + snapshot.fixtures.length, fixtures, canonical, news: [], quarantined };
 }
 
+function planSnapshot(snapshot: ContractSnapshot): PlannedArtifact[] {
+  const body = new TextEncoder().encode(canonicalJson(snapshot));
+  return [{
+    logicalPath: "leaguecred/contract-v1.json",
+    url: "postgres://intel_contract_v1",
+    ref: `contract-${snapshot.contractVersion}@${sha256(body)}`,
+    publishedAt: null,
+    upstreamContentId: null,
+    inlineBody: body,
+  }];
+}
+
 export class LeagueCredContractAdapter implements SourceAdapter {
   readonly source = getSource(SOURCE_ID);
   readonly job = "leaguecred-contract-snapshot";
@@ -157,20 +177,21 @@ export class LeagueCredContractAdapter implements SourceAdapter {
   constructor(private readonly connectionUrl: string) {}
 
   async plan(_context: AdapterContext): Promise<PlannedArtifact[]> {
-    const snapshot = await readContract(this.connectionUrl);
-    const body = new TextEncoder().encode(canonicalJson(snapshot));
-    const hash = sha256(body);
-    return [{
-      logicalPath: "leaguecred/contract-v1.json",
-      url: "postgres://intel_contract_v1",
-      ref: `contract-${snapshot.contractVersion}@${hash}`,
-      publishedAt: null,
-      upstreamContentId: null,
-      inlineBody: body,
-    }];
+    return planSnapshot(await readContract(this.connectionUrl));
   }
 
   parse(body: Uint8Array): ParseResult {
     return parseContractSnapshot(body);
+  }
+}
+
+/** Reads a verified one-way export, for runs that hold no database credential. */
+export class LeagueCredExportAdapter extends LeagueCredContractAdapter {
+  constructor(private readonly snapshot: ContractSnapshot) {
+    super("");
+  }
+
+  override async plan(_context: AdapterContext): Promise<PlannedArtifact[]> {
+    return planSnapshot(this.snapshot);
   }
 }

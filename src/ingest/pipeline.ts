@@ -3,7 +3,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { contentHash, sha256 } from "../canonical.js";
 import { assertCollectable } from "../registry/sources.js";
 import { AccessDeniedError, BudgetExceededError, GuardedHttpClient, type HttpDeps } from "./http.js";
-import type { CanonicalObservation, FixtureObservation, PlannedArtifact, SourceAdapter } from "./types.js";
+import type { CanonicalObservation, ClubIdentity, FixtureObservation, NewsObservation, PlannedArtifact, PlayerIdentity, SourceAdapter } from "./types.js";
 
 /** Below this, the shape probably changed and the file must not be trusted. */
 const MIN_UNDERSTOOD_FRACTION = 0.95;
@@ -20,6 +20,8 @@ export type RunCounts = {
   fixtureRowsSeen: number;
   fixtureSnapshotsAdded: number;
   canonicalSnapshotsAdded: number;
+  newsAdded: number;
+  identitiesAdded: number;
   quarantined: number;
   faults: string[];
 };
@@ -54,7 +56,7 @@ export async function runIngest(sql: Sql, adapter: SourceAdapter, httpOverrides:
 
   const counts: RunCounts = {
     planned: 0, downloaded: 0, reusedContent: 0, alreadyObserved: 0, outOfOrder: 0,
-    fixtureRowsSeen: 0, fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, quarantined: 0, faults: [],
+    fixtureRowsSeen: 0, fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, newsAdded: 0, identitiesAdded: 0, quarantined: 0, faults: [],
   };
   const http = adapter.source.allowedHosts.length
     ? new GuardedHttpClient(adapter.source, ledgerDeps(sql, adapter.source.sourceId, run.id, httpOverrides))
@@ -126,7 +128,7 @@ async function processArtifact(
     if (!observation) throw new Error("Could not record the observation.");
 
     const parsed = adapter.parse(artifact.body, planned);
-    const understood = parsed.fixtures.length + parsed.canonical.length;
+    const understood = parsed.fixtures.length + parsed.canonical.length + parsed.news.length + (parsed.clubs?.length ?? 0) + (parsed.players?.length ?? 0);
     if (parsed.received > 0 && understood / parsed.received < MIN_UNDERSTOOD_FRACTION && parsed.quarantined.length > parsed.received * (1 - MIN_UNDERSTOOD_FRACTION)) {
       throw new ShapeChangedError(`${parsed.quarantined.length} of ${parsed.received} rows could not be read; the shape may have changed.`);
     }
@@ -136,6 +138,8 @@ async function processArtifact(
     counts.fixtureRowsSeen += parsed.fixtures.length;
     counts.fixtureSnapshotsAdded += await insertFixtures(context, parsed.fixtures);
     counts.canonicalSnapshotsAdded += await insertCanonical(context, parsed.canonical);
+    counts.newsAdded += await insertNews(context, parsed.news);
+    counts.identitiesAdded += await insertIdentities(context, parsed.clubs ?? [], parsed.players ?? []);
 
     for (const row of parsed.quarantined) {
       await tx`insert into ingest_quarantine (artifact_id, parser_version, row_index, reason, raw)
@@ -157,8 +161,12 @@ async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClien
     }
   }
 
-  let body = planned.inlineBody ?? (planned.load ? await planned.load() : undefined);
+  let body = planned.inlineBody;
   let contentType: string | null = null;
+  if (!body && planned.load) {
+    body = await planned.load();
+    counts.downloaded += 1;
+  }
   if (!body) {
     if (!http) throw new Error(`${sourceId} has nowhere to fetch ${planned.url} from.`);
     const response = await http.get(planned.url);
@@ -283,6 +291,57 @@ async function insertCanonical(context: InsertContext, rows: CanonicalObservatio
   return fresh.length;
 }
 
+async function insertNews(context: InsertContext, rows: NewsObservation[]) {
+  const { tx, sourceId } = context;
+  if (rows.length === 0) return 0;
+  // Unique on URL and content: a re-crawl adds nothing, but a changed headline is
+  // a new fact and keeps its own first-seen time.
+  const fresh = rows.map((row) => ({
+    source_id: sourceId,
+    rights_source_id: row.rightsSourceId,
+    artifact_id: context.artifactId,
+    observation_id: context.observationId,
+    url: row.url,
+    publisher: row.publisher,
+    headline: row.headline,
+    language: row.language,
+    content_hash: contentHash({ url: row.url, headline: row.headline, publisher: row.publisher }),
+    source_published_at: row.publishedAt,
+    known_at: row.seenAt,
+  }));
+  let added = 0;
+  for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
+    added += (await tx`insert into news_evidence ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`).count;
+  }
+  return added;
+}
+
+async function insertIdentities(context: InsertContext, clubs: ClubIdentity[], players: PlayerIdentity[]) {
+  const { tx, sourceId, knownAt, artifactId } = context;
+  let added = 0;
+  for (let start = 0; start < clubs.length; start += INSERT_BATCH) {
+    const rows = clubs.slice(start, start + INSERT_BATCH).map((club) => ({
+      source_id: sourceId, rights_source_id: sourceId, artifact_id: artifactId, external_id: club.externalId, league_slug: club.leagueSlug,
+      label: club.label, official_domains: tx.array(club.officialDomains, 25), content_hash: contentHash(club), known_at: knownAt,
+    }));
+    added += (await tx`insert into external_team_identities ${tx(rows as never)} on conflict do nothing`).count;
+  }
+  for (let start = 0; start < players.length; start += INSERT_BATCH) {
+    const batch = players.slice(start, start + INSERT_BATCH);
+    const identities = [...new Map(batch.map((player) => [player.externalId, player])).values()].map((player) => ({
+      source_id: sourceId, rights_source_id: sourceId, artifact_id: artifactId, external_id: player.externalId,
+      display_name: player.displayName, content_hash: contentHash({ name: player.displayName }),
+    }));
+    added += (await tx`insert into players ${tx(identities as never)} on conflict do nothing`).count;
+    const links = batch.map((player) => ({
+      source_id: sourceId, rights_source_id: sourceId, artifact_id: artifactId, player_external_id: player.externalId,
+      club_external_id: player.clubExternalId, started_on: player.startedOn, content_hash: contentHash({ club: player.clubExternalId, start: player.startedOn }), known_at: knownAt,
+    }));
+    await tx`insert into player_memberships ${tx(links as never)} on conflict do nothing`;
+  }
+  return added;
+}
+
 /** Re-parses every stored artifact and checks the rows match what is on record. */
 export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
   const sourceId = adapter.source.sourceId;
@@ -298,9 +357,13 @@ export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
       logicalPath: observation.logical_path, url: observation.url, ref: observation.ref,
       publishedAt: observation.source_published_at, upstreamContentId: null,
     });
-    const hashes = new Set(parsed.fixtures.map(fixtureHash));
+    const hashes = new Set([
+      ...parsed.fixtures.map(fixtureHash),
+      ...parsed.news.map((row) => contentHash({ url: row.url, headline: row.headline, publisher: row.publisher })),
+    ]);
     const stored = await sql<{ content_hash: string }[]>`
-      select content_hash from fixture_snapshots where observation_id = ${observation.id}`;
+      select content_hash from fixture_snapshots where observation_id = ${observation.id}
+      union all select content_hash from news_evidence where observation_id = ${observation.id}`;
     rows += stored.length;
     mismatched += stored.filter((row) => !hashes.has(row.content_hash)).length;
   }

@@ -37,7 +37,6 @@ export const TEAM_OVERRIDES: Readonly<Record<string, Readonly<Record<string, str
     "RCD Espanyol de Barcelona": "Espanyol",
     "Rayo Vallecano de Madrid": "Rayo Vallecano",
     "Real Racing Club de Santander": "Racing Santander",
-    "Real Sociedad de Fútbol": "Real Sociedad",
     "SBV Excelsior": "Excelsior",
     "SC Cambuur-Leeuwarden": "SC Cambuur",
     "Willem II Tilburg": "Willem II",
@@ -71,7 +70,6 @@ export const TEAM_OVERRIDES: Readonly<Record<string, Readonly<Record<string, str
     "Atiker Konyaspor": "Konyaspor",
     "Gazişehir Gaziantep FK": "Gaziantep FK",
     "AC Sparta Praha": "Sparta Prague",
-    "FC København": "F.C. København",
     "GNK Dinamo Zagreb": "Dinamo Zagreb",
     "CAR Independiente del Valle": "Independiente del Valle",
     "Club Libertad Asuncion": "Libertad",
@@ -79,7 +77,17 @@ export const TEAM_OVERRIDES: Readonly<Record<string, Readonly<Record<string, str
     "CS Cristal": "Sporting Cristal",
     "CD Tolima": "Deportes Tolima",
   },
+  // Wikidata labels. Scoped, because each rests on the league's club list.
+  "serie-a": { "Inter Milan": "Internazionale" },
+  "la-liga": { "Club Atlético Osasuna": "Osasuna", "Deportivo de A Coruña": "Deportivo" },
   "copa-libertadores": {
     "CA Talleres": "Talleres (Córdoba)",
   },
 };
+
+/**
+ * Names that must stay unresolved although they appear to match. Two clubs called
+ * Nacional played the 2025 Copa Libertadores, and LeagueCred's Nacional has no
+ * country to tell them apart, so a match on the name proves nothing.
+ */
+export const NEVER_RESOLVE: ReadonlySet<string> = new Set(["Club Nacional", "Club Nacional de Football"]);

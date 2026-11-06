@@ -12,6 +12,17 @@ import { resolveTeams } from "./resolve/teams.js";
 import { LeagueCredContractAdapter } from "./sources/leaguecred/contract.js";
 import { OpenfootballAdapter } from "./sources/openfootball/adapter.js";
 import { FIRST_SEASON, OpenLigaDbAdapter } from "./sources/openligadb/adapter.js";
+import { GdeltGkgAdapter } from "./sources/gdelt/adapter.js";
+import { WikidataClubsAdapter, WikidataSquadsAdapter, resolveWikidataClubs } from "./sources/wikidata/adapter.js";
+import { readFile as readFileAsync } from "node:fs/promises";
+import { evaluate, type GoldRow } from "./news/evaluate.js";
+import { prepareCatalogue } from "./news/extract.js";
+import { extractNews, loadCatalogue } from "./news/run.js";
+import { collect } from "./collector/collect.js";
+import { dailySteps } from "./collector/steps.js";
+import { exportDataset, type DatasetName } from "./export/dataset.js";
+import { writeExport } from "./sources/leaguecred/export.js";
+import { recordUsage } from "./reports/usage.js";
 import { auditAliases } from "./reports/aliases.js";
 import { auditSeasons, crossCheckBundesliga } from "./reports/history.js";
 
@@ -20,9 +31,17 @@ const [command, ...args] = process.argv.slice(2);
 const USAGE = `Commands:
   migrate                      apply this project's migrations
   registry:sync                record source definitions
+  collect                      run every daily step, resuming from what is on record
+  usage                        record storage, requests, and run time
+  export:leaguecred [dir]      write a verified one-way LeagueCred export
+  export:dataset <name> <purpose> [path]  export through the rights boundary
   ingest:leaguecred            snapshot identities through the read contract
   ingest:openfootball [ref]    ingest a commit (default master); run older refs first
   ingest:openligadb [year|--all]  ingest Bundesliga seasons for cross-checking
+  ingest:wikidata              refresh club identities and candidate player links
+  ingest:gdelt [max | from until]  collect headlines from the cursor, or backfill a range
+  extract:news                 turn new headlines into attributed claims
+  eval:news [--snapshot]       score the extractor on the blind labelled set
   audit:aliases                look for evidence a team mapping is wrong
   audit:history                check seasons and compare Bundesliga history
   resolve:teams                map provider team names to LeagueCred teams
@@ -62,6 +81,58 @@ async function main() {
         report(await runIngest(sql, new OpenLigaDbAdapter(seasons)));
         break;
       }
+      case "ingest:wikidata":
+        report(await runIngest(sql, new WikidataClubsAdapter()));
+        console.info(await resolveWikidataClubs(sql));
+        report(await runIngest(sql, new WikidataSquadsAdapter()));
+        break;
+      case "ingest:gdelt":
+        report(await runIngest(sql, new GdeltGkgAdapter(args[1] ? { from: new Date(args[0]!), until: new Date(args[1]) , maxWindows: 400 } : args[0] ? { maxWindows: Number(args[0]) } : {})));
+        break;
+      case "extract:news":
+        console.info(await extractNews(sql));
+        break;
+      case "collect": {
+        const contractUrl = process.env.LEAGUECRED_CONTRACT_URL?.trim() || undefined;
+        if (contractUrl) assertSeparateDatabases(requireEnv("INTEL_DATABASE_URL"), contractUrl);
+        const storageLimitMb = process.env.INTEL_STORAGE_LIMIT_MB ? Number(process.env.INTEL_STORAGE_LIMIT_MB) : undefined;
+        const outcome = await collect(sql, dailySteps(sql, { contractUrl, exportFile: process.env.LEAGUECRED_EXPORT_FILE?.trim() || undefined }), { storageLimitMb });
+        console.info(JSON.stringify(outcome, null, 1));
+        if (!outcome.ok) process.exitCode = 1;
+        break;
+      }
+      case "usage":
+        console.info(await recordUsage(sql));
+        break;
+      case "export:leaguecred": {
+        const contractUrl = requireEnv("LEAGUECRED_CONTRACT_URL");
+        assertSeparateDatabases(requireEnv("INTEL_DATABASE_URL"), contractUrl);
+        console.info(await writeExport(contractUrl, args[0] ?? "exports"));
+        break;
+      }
+      case "export:dataset": {
+        const [dataset, purpose, path] = args;
+        const result = await exportDataset(sql, { dataset: dataset as DatasetName, purpose: purpose as Purpose, asOf: new Date(), mode: "historical_replay" });
+        console.info(result.manifest);
+        if (path) await writeFile(path, JSON.stringify(result, null, 1));
+        break;
+      }
+      case "eval:news": {
+        const catalogue = await loadCatalogue(sql);
+        if (args[0] === "--snapshot") {
+          // Names only, with stable ids, so the regression test needs no database.
+          const portable = {
+            teams: catalogue.teams.map((team) => ({ ...team, teamId: team.names[0]! })).sort((a, b) => a.teamId.localeCompare(b.teamId)),
+            players: [...catalogue.players].sort((a, b) => a.playerId.localeCompare(b.playerId)).map((player) => ({
+              ...player, teamIds: player.teamIds.map((id) => catalogue.teams.find((team) => team.teamId === id)?.names[0] ?? id),
+            })),
+          };
+          await writeFile("tests/fixtures/news-catalogue.json", JSON.stringify(portable));
+        }
+        const golden = JSON.parse(await readFileAsync("tests/fixtures/news-golden.json", "utf8")) as { rows: GoldRow[] };
+        console.info(JSON.stringify(evaluate(golden.rows, prepareCatalogue(catalogue)), null, 1));
+        break;
+      }
       case "audit:aliases":
         console.info(JSON.stringify(await auditAliases(sql), null, 1));
         break;
@@ -73,7 +144,7 @@ async function main() {
         console.info(await resolveTeams(sql));
         break;
       case "replay:verify": {
-        for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter("")]) {
+        for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter(""), new GdeltGkgAdapter()]) {
           const result = await verifyReplay(sql, adapter);
           console.info(adapter.source.sourceId, result);
           if (result.mismatched > 0) process.exitCode = 1;

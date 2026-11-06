@@ -62,7 +62,7 @@ No table holds players, lineups, injuries, suspensions, odds, or news.
 
 ## Source permissions
 
-The registry in `src/registry/sources.ts` is authoritative. Each entry cites what was read. Unverified means blocked.
+As of M1. `docs/DATA_INVENTORY.md` has the current matrix. The registry in `src/registry/sources.ts` is authoritative: each entry cites what was read, and unverified means blocked.
 
 | Source | Finding on 2026-11-06 | Collect | ML | Commercial |
 | --- | --- | --- | --- | --- |

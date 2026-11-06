@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -62,6 +63,39 @@ describe("readContract", () => {
     const before = await count();
     await readContract(leaguecred.readerUrl);
     expect(await count()).toEqual(before);
+  });
+});
+
+describe("sanitizing a branch", () => {
+  const script = () => readFile("contract/leaguecred/v1/sanitize.sql", "utf8");
+
+  it("refuses to run without the wrapper's confirmation", async () => {
+    const owner = postgres(leaguecred.ownerUrl, { max: 1, onnotice: () => {} });
+    await expect(owner.unsafe(await script())).rejects.toThrow(/refusing to run/);
+    await owner.end({ timeout: 1 });
+  });
+
+  it("removes member data and leaves everything the contract reads", async () => {
+    const copy = await createLeagueCredDatabase();
+    const owner = postgres(copy.ownerUrl, { max: 1, onnotice: () => {}, connection: { "intel.branch_confirmed": "yes" } as never });
+    await owner.unsafe(await script());
+    await owner.end({ timeout: 1 });
+    const [state] = await copy.sql<{ users: string; picks: string; fixtures: string; teams: string }[]>`
+      select (select count(*) from "user") as users, (select count(*) from picks) as picks,
+        (select count(*) from fixtures) as fixtures, (select count(*) from teams) as teams`;
+    expect(state).toEqual({ users: "0", picks: "0", fixtures: "2", teams: "2" });
+    await expect(readContract(copy.readerUrl)).resolves.toBeDefined();
+    await copy.drop();
+  });
+});
+
+describe("approved fields", () => {
+  it("match what the reader returns, field for field", async () => {
+    const approved = JSON.parse(await readFile("contract/leaguecred/v1/approved-fields.json", "utf8")) as { fields: Record<string, string[]> };
+    const snapshot = await readContract(leaguecred.readerUrl) as unknown as Record<string, Array<Record<string, unknown>>>;
+    for (const [table, fields] of Object.entries(approved.fields)) {
+      expect(Object.keys(snapshot[table]![0]!).sort(), table).toEqual([...fields].sort());
+    }
   });
 });
 

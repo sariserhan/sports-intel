@@ -2,7 +2,7 @@
 
 A sports prediction research platform, separate from LeagueCred. It can read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
 
-**Status: M1.** It stores match results with provenance. There is no model, so it makes no claim about accuracy or profitability.
+**Status: M2 complete locally, not deployed.** It collects results, identities, and news claims with provenance. There is no model, so it makes no claim about accuracy or profitability. See `docs/M3_READINESS.md`.
 
 ## Rules enforced in code
 
@@ -11,6 +11,9 @@ A sports prediction research platform, separate from LeagueCred. It can read Lea
 - **Rights follow the origin.** A LeagueCred row of ESPN origin keeps ESPN's rights.
 - **Evidence is append-only.** Triggers reject update, delete, and truncate.
 - **Nothing is invented.** An absent value stays null, and an unmatched name stays unresolved.
+- **A rumour stays a rumour.** Only a club's own site can make a claim confirmed, and no field can hold an injury's impact.
+- **Data leaves through one door.** Exports read rights-filtered functions and re-check every row.
+- **Time is honest.** Backtests and live predictions have separate rules. See `docs/POINT_IN_TIME.md`.
 
 ## Run it
 
@@ -22,9 +25,8 @@ pnpm install
 pnpm db:up
 pnpm intel migrate
 pnpm intel registry:sync
-pnpm intel ingest:leaguecred        # needs LEAGUECRED_CONTRACT_URL, see docs/CONTRACT.md
-pnpm intel ingest:openfootball      # pass a commit SHA to pin one; run older commits first
-pnpm intel resolve:teams
+pnpm intel collect                  # every daily step; safe to rerun
+pnpm intel ingest:openligadb --all  # Bundesliga history, once, for cross-checks
 pnpm intel replay:verify
 pnpm intel report
 pnpm intel status                   # exits 1 when a source is stale or a run failed
@@ -49,5 +51,10 @@ Raw storage, dedupe, retries, throttling, budgets, and provenance come from the 
 
 - `docs/AUDIT.md`: what LeagueCred actually contains
 - `docs/CONTRACT.md`: the read contract and how to enable it
-- `docs/COVERAGE.md`: generated coverage and missing data
-- `docs/M2_PLAN.md`: what comes next
+- `docs/COVERAGE.md`: generated coverage, quality, permissions, and usage
+- `docs/DATA_INVENTORY.md`: source permissions, open datasets, and the odds design
+- `docs/NEWS.md`: how claims are extracted, and measured quality
+- `docs/POINT_IN_TIME.md`: rules that prevent leakage
+- `docs/DEPLOYMENT.md`: exact hosting steps and recovery
+- `docs/M3_READINESS.md`: what a model can and cannot use
+- `docs/M2_PLAN.md`: the original M2 plan

@@ -11,6 +11,9 @@ describe("normalizeTeamName", () => {
     expect(normalizeTeamName("Manchester City FC")).toBe("manchester city");
     expect(normalizeTeamName("Bayer 04 Leverkusen")).toBe("bayer leverkusen");
     expect(normalizeTeamName("Arsenal FC (ENG)")).toBe("arsenal");
+    expect(normalizeTeamName("Arsenal F.C.")).toBe("arsenal");
+    expect(normalizeTeamName("Real Madrid Club de Fútbol")).toBe("real madrid");
+    expect(normalizeTeamName("A.F.C. Bournemouth")).toBe("bournemouth");
   });
 });
 
@@ -34,6 +37,16 @@ describe("matchTeam", () => {
 
   it("does not fuzzy-match a near miss", () => {
     expect(matchTeam("Manchester City", [united], [united]).state).toBe("unresolved");
+  });
+
+  it("will not resolve a name two clubs share", () => {
+    const nacional = team("7", "Nacional");
+    expect(matchTeam("Club Nacional (PAR)", [nacional], [nacional]).state).toBe("ambiguous");
+    expect(matchTeam("Club Nacional de Football (URU)", [nacional], [nacional]).state).toBe("ambiguous");
+  });
+
+  it("keeps two clubs apart when only the word football differs", () => {
+    expect(normalizeTeamName("Club Nacional de Football")).not.toBe(normalizeTeamName("Club Nacional"));
   });
 
   it("leaves a name that normalizes to nothing unresolved", () => {

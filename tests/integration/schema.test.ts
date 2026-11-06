@@ -18,6 +18,7 @@ const APPEND_ONLY = [
   "source_versions", "ingest_runs", "ingest_run_outcomes", "request_ledger", "source_artifacts", "artifact_observations",
   "ingest_quarantine", "fixture_snapshots", "canonical_snapshots", "provider_aliases", "players",
   "availability_events", "news_evidence", "odds_snapshots", "prediction_records",
+  "usage_snapshots", "external_team_identities", "player_memberships", "news_events", "news_event_fixtures", "extractor_versions", "news_extraction_marks",
 ];
 
 async function insertSnapshot(overrides: Record<string, unknown> = {}) {
@@ -120,6 +121,41 @@ describe("rights-aware reads", () => {
     expect(await at("2026-02-28T00:00:00Z")).toEqual([]);
     expect(await at("2026-03-05T00:00:00Z")).toEqual([1]);
     expect(await at("2026-03-20T00:00:00Z")).toEqual([2]);
+  });
+});
+
+describe("odds snapshots", () => {
+  const quote = (seeded: { artifactId: string }, overrides: Record<string, unknown> = {}) => ({
+    source_id: "openfootball-football-json", rights_source_id: "the-odds-api", artifact_id: seeded.artifactId, fixture_natural_key: "k", bookmaker: "b",
+    market: "1x2", selection: "home", decimal_odds: 2.1, quoted_at: new Date("2026-01-01T00:00:00Z"), known_at: new Date("2026-01-01T00:00:01Z"), content_hash: `q${Math.random()}`, ...overrides,
+  });
+
+  it("refuses a paid or unpermitted source outright", async () => {
+    await expect(seedArtifact(sql, "the-odds-api")).rejects.toThrow(/not enabled for collection/);
+    await expect(seedArtifact(sql, "football-data-uk")).rejects.toThrow(/not enabled for collection/);
+  });
+
+  it("rejects a quote stamped after it was observed", async () => {
+    const seeded = await seedArtifact(sql);
+    await expect(sql`insert into odds_snapshots ${sql(quote(seeded, { quoted_at: new Date("2099-01-01T00:00:00Z") }) as never)}`).rejects.toThrow(/quote_precedes_observation/);
+  });
+
+  it("rejects an impossible price", async () => {
+    const seeded = await seedArtifact(sql);
+    await expect(sql`insert into odds_snapshots ${sql(quote(seeded, { decimal_odds: 1 }) as never)}`).rejects.toThrow(/check/);
+  });
+
+  it("returns only quotes the rights owner permits, and only those seen by the date", async () => {
+    const seeded = await seedArtifact(sql);
+    await sql`insert into odds_snapshots ${sql(quote(seeded) as never)}`;
+    expect(await sql`select 1 from usable_odds('infinity', 'commercial')`).toHaveLength(0);
+    expect(await sql`select 1 from usable_odds('infinity', 'research')`).toHaveLength(1);
+    expect(await sql`select 1 from usable_odds('2020-01-01', 'research')`).toHaveLength(0);
+  });
+
+  it("has no opening or closing column to fill in early", async () => {
+    const columns = await sql<{ column_name: string }[]>`select column_name from information_schema.columns where table_name = 'odds_snapshots'`;
+    expect(columns.map((row) => row.column_name).filter((name) => /open|clos/.test(name))).toEqual([]);
   });
 });
 

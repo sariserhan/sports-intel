@@ -232,34 +232,62 @@ export const SOURCES: readonly SourceDefinition[] = [
     requiresApiKey: false,
     notes: "Volunteer-entered. ODbL carries attribution and share-alike obligations if a derived database is used publicly.",
   },
-  blocked({
+  {
     sourceId: "wikidata",
     provider: "Wikidata",
+    kind: "open_dataset",
+    collection: "enabled",
     licenseName: "CC0-1.0",
     licenseUrl: "https://www.wikidata.org/wiki/Wikidata:Licensing",
     termsUrl: "https://www.wikidata.org/wiki/Wikidata:Licensing",
     termsStatus: "verified",
+    termsCheckedOn: CHECKED,
+    evidence: "Wikidata:Licensing read on 2026-11-06: 'All data in Wikidata has a CC0 license.'",
+    identityJoinUse: "permitted",
     researchUse: "permitted",
     mlUse: "permitted",
-    identityJoinUse: "permitted",
-    evidence: "Wikidata:Licensing read on 2026-11-06: 'All data in Wikidata has a CC0 license.'",
-    notes: "M2 candidate for player identities. Blocked only because no adapter exists yet; commercial use still needs review.",
+    commercialUse: "unverified",
+    redistributionUse: "unverified",
+    resultsRole: "none",
+    thirdPartyRights: "review_required",
     endpoints: ["https://query.wikidata.org/sparql"],
-  }),
-  blocked({
+    allowedHosts: ["query.wikidata.org"],
+    supportedLeagues: ["13 top European divisions, see src/sources/wikidata/leagues.ts"],
+    freshnessSlaHours: 192,
+    quota: { minIntervalMs: 2000, maxRequestsPerDay: 60, publishedLimit: "60 seconds of query time per minute per client; descriptive User-Agent required" },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes: "Club identities, official websites and candidate player links. Missing end dates mean it is not a reliable squad list. Dates of birth are filtered on but not stored.",
+  },
+  {
     sourceId: "gdelt",
-    provider: "The GDELT Project",
+    provider: "The GDELT Project, GKG 15-minute files",
+    kind: "open_dataset",
+    collection: "enabled",
+    licenseName: "GDELT terms: unrestricted use with citation",
+    licenseUrl: "https://www.gdeltproject.org/about.html",
     termsUrl: "https://www.gdeltproject.org/about.html",
     termsStatus: "verified",
+    termsCheckedOn: CHECKED,
+    evidence:
+      "about.html read on 2026-11-06: datasets 'available for unlimited and unrestricted use for any academic, commercial, or governmental use of any kind without fee', and may be redistributed with a citation and link.",
+    identityJoinUse: "permitted",
     researchUse: "permitted",
     mlUse: "permitted",
-    identityJoinUse: "permitted",
-    evidence:
-      "about.html read on 2026-11-06: datasets 'available for unlimited and unrestricted use for any academic, commercial, or governmental use of any kind without fee', with attribution required.",
-    notes:
-      "M2 candidate for news metadata. The grant covers GDELT's datasets, not the linked articles, so only URLs and metadata may be stored. Blocked until an adapter exists and commercial use is reviewed.",
-    endpoints: ["https://api.gdeltproject.org/api/v2/doc/doc"],
-  }),
+    // GDELT can license its dataset, not the publishers' headlines inside it.
+    commercialUse: "unverified",
+    redistributionUse: "unverified",
+    resultsRole: "none",
+    thirdPartyRights: "review_required",
+    endpoints: ["https://data.gdeltproject.org/gdeltv2/{window}.gkg.csv.zip"],
+    allowedHosts: ["data.gdeltproject.org"],
+    supportedLeagues: ["all, by headline matching"],
+    freshnessSlaHours: 48,
+    quota: { minIntervalMs: 400, maxRequestsPerDay: 500, publishedLimit: "static files, none published; the DOC API asks for one request per 5 seconds and is not used", maxResponseBytes: 30 * 1024 * 1024 },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes: "Stores URL, publisher, headline and times only, never article bodies. Any use must cite GDELT with a link. The full 15-minute files are filtered, not retained.",
+  },
   blocked({
     sourceId: "the-odds-api",
     provider: "The Odds API",
@@ -306,4 +334,13 @@ export function assertUse(sourceId: string, purpose: Purpose): void {
 export function assertCollectable(source: SourceDefinition): void {
   if (source.collection !== "enabled") throw new SourceBlockedError(`${source.sourceId} is blocked from collection: ${source.notes}`);
   if (source.costUsdPerRequest !== 0) throw new SourceBlockedError(`${source.sourceId} costs money and the paid-API limit is zero.`);
+}
+
+/** Citations a dataset must carry when it leaves this system. */
+export function attributionFor(sourceIds: readonly string[]) {
+  const required: Readonly<Record<string, string>> = {
+    gdelt: "Includes data from The GDELT Project (https://www.gdeltproject.org/).",
+    openligadb: "Contains information from OpenLigaDB, made available under the Open Database License (ODbL).",
+  };
+  return [...new Set(sourceIds)].sort().flatMap((sourceId) => required[sourceId] ?? []);
 }

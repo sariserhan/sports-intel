@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+import type { GuardedHttpClient } from "../../ingest/http.js";
 import type { AdapterContext, ParseResult, PlannedArtifact, SourceAdapter } from "../../ingest/types.js";
 import { getSource } from "../../registry/sources.js";
 import { COMPETITION_TO_LEAGUE } from "./catalog.js";
 import { PARSER_VERSION, SOURCE_ID, parseOpenfootball, parsePath } from "./parser.js";
 
 const REPO = "openfootball/football.json";
+/** Keeps one run inside GitHub's unauthenticated limit; the next run continues. */
+const MAX_COMMITS_PER_RUN = 12;
 
 const commitSchema = z.object({ sha: z.string(), commit: z.object({ committer: z.object({ date: z.string() }) }) });
 const treeSchema = z.object({
@@ -17,6 +20,8 @@ const treeSchema = z.object({
  * Every read is pinned to a commit: a raw URL at a SHA never changes, and the
  * commit date is the earliest moment this repository can show the data existed.
  */
+const decode = (body: Uint8Array) => JSON.parse(new TextDecoder().decode(body));
+
 export class OpenfootballAdapter implements SourceAdapter {
   readonly source = getSource(SOURCE_ID);
   readonly job = "openfootball-fixtures";
@@ -26,9 +31,11 @@ export class OpenfootballAdapter implements SourceAdapter {
 
   async plan({ http }: AdapterContext): Promise<PlannedArtifact[]> {
     if (!http) throw new Error("openfootball needs an HTTP client.");
-    const decode = (body: Uint8Array) => JSON.parse(new TextDecoder().decode(body));
+    return this.planCommit(http, this.pinnedRef);
+  }
 
-    const commit = commitSchema.parse(decode((await http.get(`https://api.github.com/repos/${REPO}/commits/${this.pinnedRef}`)).body));
+  protected async planCommit(http: GuardedHttpClient, ref: string): Promise<PlannedArtifact[]> {
+    const commit = commitSchema.parse(decode((await http.get(`https://api.github.com/repos/${REPO}/commits/${ref}`)).body));
     const tree = treeSchema.parse(decode((await http.get(`https://api.github.com/repos/${REPO}/git/trees/${commit.sha}?recursive=1`)).body));
     if (tree.truncated) throw new Error("GitHub truncated the tree; refusing to plan from a partial listing.");
 
@@ -49,5 +56,37 @@ export class OpenfootballAdapter implements SourceAdapter {
   parse(body: Uint8Array, artifact: PlannedArtifact): ParseResult {
     if (!artifact.publishedAt) throw new Error("An openfootball artifact must have a commit date.");
     return parseOpenfootball(body, artifact.logicalPath, artifact.publishedAt);
+  }
+}
+
+const commitListSchema = z.array(z.object({ sha: z.string() }));
+
+/**
+ * Walks every commit since the last one ingested, oldest first, so a missed day
+ * loses nothing and each change keeps the date it really appeared. With nothing
+ * ingested yet it takes the latest commit alone.
+ */
+export class OpenfootballCatchUpAdapter extends OpenfootballAdapter {
+  constructor() {
+    super("master");
+  }
+
+  override async plan({ http, sql }: AdapterContext): Promise<PlannedArtifact[]> {
+    if (!http) throw new Error("openfootball needs an HTTP client.");
+    const [latest] = await sql<{ ref: string; published: Date }[]>`
+      select o.ref, o.source_published_at as published from artifact_observations o
+      join source_artifacts a on a.id = o.artifact_id
+      where a.source_id = ${SOURCE_ID} and o.source_published_at is not null
+      order by o.source_published_at desc limit 1`;
+    if (!latest) return this.planCommit(http, this.pinnedRef);
+
+    const listed = commitListSchema.parse(decode((await http.get(
+      `https://api.github.com/repos/${REPO}/commits?since=${latest.published.toISOString()}&per_page=100`,
+    )).body));
+    const pending = listed.map((commit) => commit.sha).filter((sha) => sha !== latest.ref).reverse().slice(0, MAX_COMMITS_PER_RUN);
+
+    const planned: PlannedArtifact[] = [];
+    for (const sha of pending) planned.push(...await this.planCommit(http, sha));
+    return planned;
   }
 }

@@ -2,12 +2,29 @@ import type { Sql } from "postgres";
 
 import { COMPETITION_TO_LEAGUE } from "../sources/openfootball/catalog.js";
 import { SOURCE_ID } from "../sources/openfootball/parser.js";
-import { TEAM_OVERRIDES } from "./overrides.js";
+import { NEVER_RESOLVE, TEAM_OVERRIDES } from "./overrides.js";
 
 export const METHOD = "normalized_exact_v1";
 
+type AliasAssertion = {
+  entity_type: string; source_id: string; scope: string; raw_value: string; state: string;
+  canonical_ref: string | null; method: string; evidence: unknown;
+};
+
+/** Records an assertion only when it changes what is currently believed. */
+export async function assertAliases(sql: Sql, sourceId: string, rows: readonly AliasAssertion[]) {
+  const current = await sql<{ scope: string; raw_value: string; state: string; canonical_ref: string | null }[]>`
+    select scope, raw_value, state, canonical_ref from current_aliases where entity_type = 'team' and source_id = ${sourceId}`;
+  const believed = new Map(current.map((row) => [`${row.scope}|${row.raw_value}`, `${row.state}|${row.canonical_ref}`]));
+  const changed = rows.filter((row) => believed.get(`${row.scope}|${row.raw_value}`) !== `${row.state}|${row.canonical_ref}`);
+  for (let start = 0; start < changed.length; start += 500) {
+    await sql`insert into provider_aliases ${sql(changed.slice(start, start + 500) as never)}`;
+  }
+  return changed.length;
+}
+
 /** Legal-form tokens only. Anything that distinguishes one club from another stays. */
-const NOISE = new Set(["fc", "afc", "cf", "sc", "ac", "as", "ssc", "rc", "cd", "ca", "ec", "se", "club", "de", "fk", "sk", "sv", "bk", "kv", "krc", "rsc", "vfb", "vfl", "tsg", "fsv", "1", "tsv", "ogc", "ud", "sd", "rcd", "ss", "ssd", "us", "aj", "fbpa", "fr", "cr", "fbc", "cfr", "sad", "calcio"]);
+const NOISE = new Set(["fc", "afc", "cf", "sc", "ac", "as", "ssc", "rc", "cd", "ca", "ec", "se", "club", "de", "futbol", "fk", "sk", "sv", "bk", "kv", "krc", "rsc", "vfb", "vfl", "tsg", "fsv", "1", "tsv", "ogc", "ud", "sd", "rcd", "ss", "ssd", "us", "aj", "fbpa", "fr", "cr", "fbc", "cfr", "sad", "calcio"]);
 
 /** openfootball's UEFA and CONMEBOL files append a country code. */
 function withoutCountryCode(name: string) {
@@ -17,15 +34,23 @@ function withoutCountryCode(name: string) {
 export function normalizeTeamName(name: string) {
   const tokens = withoutCountryCode(name)
     .normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/\./g, "") // "F.C." is the legal form "fc", not two stray letters.
     .replace(/[^a-z0-9 ]+/g, " ")
     .split(/\s+/)
     .filter((token) => token && !NOISE.has(token) && !/^\d+$/.test(token));
   return tokens.join(" ");
 }
 
+/** The reviewed name for a raw value, if there is one. */
+export function overrideFor(scope: string, raw: string) {
+  const bare = withoutCountryCode(raw);
+  return TEAM_OVERRIDES[scope]?.[bare] ?? TEAM_OVERRIDES["*"]?.[bare];
+}
+
 type Candidate = { teamId: string; names: Set<string> };
 
 export function matchTeam(raw: string, scoped: Candidate[], everywhere: Candidate[]) {
+  if (NEVER_RESOLVE.has(withoutCountryCode(raw))) return { state: "ambiguous" as const, candidates: [] as string[] };
   const key = normalizeTeamName(raw);
   if (!key) return { state: "unresolved" as const, candidates: [] as string[] };
   for (const pool of [scoped, everywhere]) {
@@ -78,8 +103,7 @@ export async function resolveTeams(sql: Sql) {
     if (!scope) return [];
     if (!leagueSlugs.has(scope) && !counts.missingLeagues.includes(scope)) counts.missingLeagues.push(scope);
 
-    const bare = withoutCountryCode(raw);
-    const override = TEAM_OVERRIDES[scope]?.[bare] ?? TEAM_OVERRIDES["*"]?.[bare];
+    const override = overrideFor(scope, raw);
     const overriddenId = override ? teams.find((team) => team.name === override)?.id : undefined;
     if (override && !overriddenId && !counts.brokenOverrides.includes(override)) counts.brokenOverrides.push(override);
     const match = overriddenId
@@ -99,8 +123,6 @@ export async function resolveTeams(sql: Sql) {
   });
 
   if (counts.brokenOverrides.length) throw new Error(`Overrides point at unknown teams: ${counts.brokenOverrides.join(", ")}`);
-  for (let start = 0; start < rows.length; start += 500) {
-    await sql`insert into provider_aliases ${sql(rows.slice(start, start + 500) as never)} on conflict do nothing`;
-  }
+  await assertAliases(sql, SOURCE_ID, rows);
   return counts;
 }

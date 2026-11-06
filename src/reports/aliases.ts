@@ -55,11 +55,30 @@ export async function auditAliases(sql: Sql) {
     return [{ scope: row.scope, raw: row.raw_value, team: target.name, teamCountry: target.country, leagueCountry: country, method: row.method }];
   });
 
+  // Overrides also serve Wikidata labels, which are stored against the club's id.
+  const wikidataAliases = (await sql<{ raw_value: string }[]>`
+    select evidence->>'label' as raw_value from current_aliases where entity_type = 'team' and source_id = 'wikidata'`);
+
+  // Continental names carry a country code, which gives them the same check.
+  const CODES: Readonly<Record<string, string>> = {
+    ENG: "England", ESP: "Spain", GER: "Germany", ITA: "Italy", FRA: "France", NED: "Netherlands", POR: "Portugal", TUR: "Türkiye", BEL: "Belgium",
+    SCO: "Scotland", GRE: "Greece", AUT: "Austria", SUI: "Switzerland", RUS: "Russia", UKR: "Ukraine", CRO: "Croatia", SRB: "Serbia", CZE: "Czech Republic",
+    DEN: "Denmark", ARG: "Argentina", BRA: "Brazil", URU: "Uruguay", PAR: "Paraguay", CHI: "Chile", COL: "Colombia", ECU: "Ecuador", PER: "Peru", BOL: "Bolivia", VEN: "Venezuela",
+  };
+  for (const row of aliases) {
+    const code = /\(([A-Z]{3})\)$/.exec(row.raw_value)?.[1];
+    const target = row.canonical_ref ? team.get(row.canonical_ref) : undefined;
+    const expected = code ? CODES[code] : undefined;
+    if (target?.country && expected && target.country !== expected) {
+      countryMismatches.push({ scope: row.scope, raw: row.raw_value, team: target.name, teamCountry: target.country, leagueCountry: expected, method: row.method });
+    }
+  }
+
   const nameCounts = Map.groupBy(teams, (row) => row.name);
   const overrideTargets = Object.values(TEAM_OVERRIDES).flatMap((map) => Object.values(map));
   const duplicateTargets = [...new Set(overrideTargets)].filter((name) => (nameCounts.get(name)?.length ?? 0) !== 1);
 
-  const seenNames = new Set(aliases.map((row) => row.raw_value.replace(/\s*\([A-Z]{3}\)$/, "")));
+  const seenNames = new Set([...aliases, ...wikidataAliases].map((row) => row.raw_value.replace(/\s*\([A-Z]{3}\)$/, "")));
   const unusedOverrides = Object.values(TEAM_OVERRIDES).flatMap((map) => Object.keys(map)).filter((name) => !seenNames.has(name));
 
   // An override must change something. One that matches the automatic result is noise.

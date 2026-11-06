@@ -1,5 +1,7 @@
 # M2 implementation plan
 
+*Superseded by the M2 brief. Kept as a record. Outcome: `docs/M3_READINESS.md`.*
+
 M1 stores results with provenance. M2 adds evidence and the first honest baseline. Each step ends in a gate; nothing is claimed past a failed gate.
 
 ## Decisions needed first

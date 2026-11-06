@@ -5,6 +5,7 @@ import type { Sql } from "postgres";
 import { sha256 } from "../canonical.js";
 import { toCsv } from "../export/modeling.js";
 import { logTransfer } from "../reports/budget.js";
+import { linkOddsEvents } from "../sources/odds/link.js";
 import { buildForwardData, recordFreshness } from "./dataset.js";
 
 export const FORWARD_MODEL_VERSION = "m3-1";
@@ -21,6 +22,7 @@ export async function exportForward(sql: Sql, directory: string, today = new Dat
   await sql`insert into holdout_access (config_hash, code_ref, purpose)
     values (${configHash}, ${codeRef}, 'forward forecasting with the frozen config, after evaluation') on conflict do nothing`;
 
+  await linkOddsEvents(sql);
   const data = await buildForwardData(sql, today);
   await recordFreshness(sql, data.freshness);
 
@@ -28,6 +30,6 @@ export async function exportForward(sql: Sql, directory: string, today = new Dat
   const csv = toCsv([...data.history, ...data.upcoming]);
   await writeFile(join(directory, "forward-matches.csv"), csv);
   await logTransfer(sql, "forward-export", Buffer.byteLength(csv));
-  await writeFile(join(directory, "forward-context.json"), JSON.stringify({ asOf: today.toISOString(), configHash, freshness: data.freshness, skips: data.skips, join: data.join }, null, 1));
+  await writeFile(join(directory, "forward-context.json"), JSON.stringify({ asOf: today.toISOString(), configHash, freshness: data.freshness, skips: data.skips, join: data.join, kickoffs: data.kickoffs }, null, 1));
   return { history: data.history.length, upcoming: data.upcoming.length, skipped: data.skips.length, freshness: data.freshness.map((row) => `${row.code} ${row.status} ${row.lastResultDate}`), disputed: data.join.disputed };
 }

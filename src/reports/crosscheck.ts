@@ -8,6 +8,10 @@ const OPENLIGADB_NAMES: Readonly<Record<string, Readonly<Record<string, string>>
   "es.1": { "Racing Santander": "Racing de Santander", "FC Villareal": "Villarreal CF", "Deportivo A Coruña": "Deportivo de A Coruña" },
 };
 
+export function openLigaDbName(code: string, raw: string) {
+  return matchKey(code, OPENLIGADB_NAMES[code]?.[raw] ?? raw);
+}
+
 export type RecentCheck = { league: string; compared: number; agree: number; onlyWikipedia: number; onlyOpenLigaDb: number; disagreements: string[]; unmatched: string[]; disputedKeys: string[] };
 
 /**
@@ -17,7 +21,7 @@ export type RecentCheck = { league: string; compared: number; agree: number; onl
 export async function crossCheckRecent(sql: Sql): Promise<RecentCheck[]> {
   const results: RecentCheck[] = [];
   for (const [shortcut, code] of Object.entries(OPENLIGADB_LEAGUES)) {
-    const norm = (raw: string) => matchKey(code, OPENLIGADB_NAMES[code]?.[raw] ?? raw);
+    const norm = (raw: string) => openLigaDbName(code, raw);
     const wiki = await sql<{ home: string; away: string; ft_home: number; ft_away: number }[]>`
       select home_raw as home, away_raw as away, ft_home, ft_away from fixtures_as_of('infinity')
       where source_id = 'wikipedia-results' and competition_code = ${code} and season_label = '2026-27'

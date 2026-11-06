@@ -33,7 +33,17 @@ async function fixture(key: string, date: string) {
   } as never)}`;
 }
 
-async function wikiResult(home: number, away: number) {
+async function secondResult(home: number, away: number) {
+  const seeded = await seedArtifact(sql, "openligadb");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "openligadb", rights_source_id: "openligadb", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: "second", content_hash: "second", competition_code: "pl", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "finished", ft_home: home, ft_away: away,
+    raw: sql.json({}), known_at: new Date("2026-11-03T00:00:00Z"),
+  } as never)}`;
+}
+
+async function wikiResult(home: number, away: number, second: number[] | null = [home, away]) {
+  if (second) await secondResult(second[0]!, second[1]!);
   const seeded = await seedArtifact(sql, "wikipedia-results");
   await sql`insert into fixture_snapshots ${sql({
     source_id: "wikipedia-results", rights_source_id: "wikipedia-results", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",

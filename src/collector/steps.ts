@@ -4,6 +4,7 @@ import { runIngest } from "../ingest/pipeline.js";
 import { extractNews } from "../news/run.js";
 import { syncRegistry } from "../registry/sync.js";
 import { resolveTeams } from "../resolve/teams.js";
+import { OddsApiScoresAdapter } from "../sources/odds/scores.js";
 import { OddsApiAdapter } from "../sources/odds/theoddsapi.js";
 import { registerStudy } from "../paper/run.js";
 import { recordResolutions } from "../reports/crosscheck.js";
@@ -70,6 +71,10 @@ export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: s
     {
       name: "odds",
       run: () => env.oddsApiKey ? runIngest(sql, new OddsApiAdapter(env.oddsApiKey)) : Promise.resolve({ skipped: "ODDS_API_KEY is not set, so no market prices exist." }),
+    },
+    {
+      name: "scores",
+      run: () => env.oddsApiKey ? runIngest(sql, new OddsApiScoresAdapter(env.oddsApiKey)) : Promise.resolve({ skipped: "ODDS_API_KEY is not set, so no scores were checked." }),
     },
   ];
 }

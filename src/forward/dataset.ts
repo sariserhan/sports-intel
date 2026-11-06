@@ -70,7 +70,31 @@ export function judgeFreshness(code: string, asOf: string, played: ReadonlyArray
   return { code, asOf, lastResultDate, expectedPlayed: due.length, haveResult, status: reason ? "stale" : "fresh", reason };
 }
 
+/**
+ * A bookmaker's kickoff is observed and the schedule's date is often a round's nominal
+ * one, so a linked match takes the observed date before any feature is computed.
+ */
+export function moveKickoff(row: Pick<Schedule, "date">, commence: Date) {
+  const observed = commence.toISOString().slice(0, 10);
+  return { date: observed, moved: row.date !== observed, source: "provider" as const, scheduleDate: row.date };
+}
+
+async function applyProviderKickoffs(sql: Sql, schedule: Map<string, Schedule>) {
+  const links = await sql<{ key: string; commence: Date }[]>`select fixture_natural_key as key, commence_time as commence from current_odds_links where state = 'matched'`;
+  const byKey = new Map(links.map((link) => [link.key, link.commence]));
+  const kickoffs: Record<string, { source: string; scheduleDate: string | null; observedDate: string }> = {};
+  for (const row of schedule.values()) {
+    const commence = byKey.get(row.key);
+    if (!commence) continue;
+    const moved = moveKickoff(row, commence);
+    kickoffs[row.key] = { source: moved.source, scheduleDate: moved.scheduleDate, observedDate: moved.date };
+    row.date = moved.date;
+  }
+  return kickoffs;
+}
+
 export type ForwardData = {
+  kickoffs: Record<string, { source: string; scheduleDate: string | null; observedDate: string }>;
   history: Array<Record<string, unknown>>;
   upcoming: Array<Record<string, unknown>>;
   skips: Array<{ source: string; key: string; code: string; date: string | null; reason: string; detail: Record<string, unknown> }>;
@@ -112,6 +136,7 @@ export async function buildForwardData(sql: Sql, today: Date, horizonDays = 4): 
 
   const seasons = [...new Set(["2026-27", "2025-26"])];
   const schedule = await loadSchedule(sql, seasons);
+  const kickoffs = await applyProviderKickoffs(sql, schedule);
   const wiki = await loadWikiResults(sql);
   const resultFor = new Map(wiki.map((row) => [pairKey(row.code, row.season, row.home, row.away), row]));
 
@@ -179,7 +204,7 @@ export async function buildForwardData(sql: Sql, today: Date, horizonDays = 4): 
       });
     }
   }
-  return { history, upcoming, skips, freshness, join };
+  return { history, upcoming, skips, freshness, join, kickoffs };
 }
 
 export async function recordFreshness(sql: Sql, freshness: readonly LeagueFreshness[]) {

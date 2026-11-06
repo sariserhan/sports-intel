@@ -49,7 +49,17 @@ async function world(options: { probabilities?: Record<string, number>; prices?:
   return prediction!.id;
 }
 
-async function wikiResult(home: number, away: number) {
+async function secondResult(home: number, away: number) {
+  const seeded = await seedArtifact(sql, "openligadb");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "openligadb", rights_source_id: "openligadb", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: "second", content_hash: "second", competition_code: "pl", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "finished", ft_home: home, ft_away: away,
+    raw: sql.json({}), known_at: new Date("2026-11-03T00:00:00Z"),
+  } as never)}`;
+}
+
+async function wikiResult(home: number, away: number, second: number[] | null = [home, away]) {
+  if (second) await secondResult(second[0]!, second[1]!);
   const seeded = await seedArtifact(sql, "wikipedia-results");
   await sql`insert into fixture_snapshots ${sql({
     source_id: "wikipedia-results", rights_source_id: "wikipedia-results", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
@@ -131,6 +141,51 @@ describe("paper decisions", () => {
       study_id: PROTOCOL_V1.study, fixture_source_id: "openfootball-country", fixture_natural_key: KEY, competition_code: "en.1", prediction_id: prediction, decision: "bet", selection: "home",
       decimal_odds: 2, stake: 20, commence_time: KICKOFF, odds_observed_at: new Date(), detail: sql.json({}),
     } as never)}`).rejects.toThrow(/bet_is_complete/);
+  });
+});
+
+describe("corroborated settlement", () => {
+  it("waits while one source stands alone", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0, null);
+    expect(await settlePaperBets(sql)).toMatchObject({ settled: 0, unverified: 1 });
+  });
+
+  it("holds a result the second source contradicts", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0, [2, 1]);
+    expect(await settlePaperBets(sql)).toMatchObject({ settled: 0, disputed: 1 });
+  });
+
+  it("records which source agreed", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0);
+    await settlePaperBets(sql);
+    expect(await sql`select corroborated_by from paper_settlements`).toEqual([{ corroborated_by: "openligadb" }]);
+  });
+
+  it("accepts the scores source through the odds link", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0, null);
+    const seeded = await seedArtifact(sql, "the-odds-api-scores");
+    await sql`insert into fixture_snapshots ${sql({
+      source_id: "the-odds-api-scores", rights_source_id: "the-odds-api-scores", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+      natural_key: "oddsapi|e", content_hash: "s", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal", away_raw: "Chelsea", status: "finished", ft_home: 2, ft_away: 0,
+      raw: sql.json({}), known_at: new Date("2026-11-03T00:00:00Z"),
+    } as never)}`;
+    expect(await settlePaperBets(sql)).toMatchObject({ settled: 1 });
+    expect(await sql`select corroborated_by from paper_settlements`).toEqual([{ corroborated_by: "the-odds-api-scores" }]);
+  });
+
+  it("cannot be stored without a second source", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    const [decision] = await sql<{ id: string }[]>`select id from paper_decisions`;
+    await expect(sql`insert into paper_settlements (decision_id, ft_home, ft_away, outcome, won, profit, result_source_id) values (${decision!.id}, 1, 0, 'home', true, 10, 'wikipedia-results')`).rejects.toThrow(/corroborated_by/);
   });
 });
 

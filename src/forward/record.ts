@@ -14,6 +14,7 @@ type Line = {
 type Context = {
   configHash: string; freshness: LeagueFreshness[];
   skips: Array<{ source: string; key: string; code: string; date: string | null; reason: string; detail: Record<string, unknown> }>;
+  kickoffs?: Record<string, unknown>;
 };
 
 /**
@@ -41,7 +42,7 @@ export async function recordForward(sql: Sql, directory: string) {
       fixture_source_id: COUNTRY, fixture_natural_key: line.key, model_id: line.model, model_version: FORWARD_MODEL_VERSION, code_ref: frozen.code_ref,
       evaluation_kind: "forward_shadow", market: line.market, probabilities: sql.json(line.probabilities), feature_cutoff_at: new Date(line.data_cutoff),
       input_snapshot_ids: sql.array([], 2950), model_version_ref: versions.get(line.model)!, target_date: line.date, features: sql.json(line.features as never),
-      training_cutoff_at: new Date(line.training_cutoff), source_freshness: sql.json((freshness.get(line.code) ?? {}) as never),
+      training_cutoff_at: new Date(line.training_cutoff), source_freshness: sql.json({ ...freshness.get(line.code), kickoff: context.kickoffs?.[line.key] ?? { source: "schedule" } } as never),
     } as never)} on conflict (model_version_ref, fixture_source_id, fixture_natural_key, market) where evaluation_kind = 'forward_shadow' do nothing`;
     added += inserted.count;
   }

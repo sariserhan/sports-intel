@@ -69,23 +69,23 @@ export async function decidePaperBets(sql: Sql, now = new Date()) {
 }
 
 export async function settlePaperBets(sql: Sql) {
-  const open = await sql<{ id: string; selection: Selection; decimal_odds: string; stake: string; code: string; season: string; home: string; away: string }[]>`
-    select d.id, d.selection, d.decimal_odds, d.stake, d.competition_code as code, f.season_label as season, f.home_raw as home, f.away_raw as away
+  const open = await sql<{ id: string; key: string; selection: Selection; decimal_odds: string; stake: string; code: string; season: string; home: string; away: string }[]>`
+    select d.id, d.fixture_natural_key as key, d.selection, d.decimal_odds, d.stake, d.competition_code as code, f.season_label as season, f.home_raw as home, f.away_raw as away
     from paper_decisions d
     join lateral (select * from fixture_snapshots s where s.source_id = d.fixture_source_id and s.natural_key = d.fixture_natural_key order by known_at desc limit 1) f on true
     where d.decision = 'bet' and not exists (select 1 from paper_settlements x where x.decision_id = d.id)`;
-  const counts = { open: open.length, settled: 0, waiting: 0, disputed: 0 };
+  const counts = { open: open.length, settled: 0, waiting: 0, unverified: 0, disputed: 0 };
   if (open.length === 0) return counts;
   const results = await loadResults(sql);
   for (const bet of open) {
-    const found = resultFor(results, bet.code, bet.season, bet.home, bet.away);
+    const found = resultFor(results, bet.code, bet.season, bet.home, bet.away, bet.key);
     if (found.state !== "result") {
       counts[found.state] += 1;
       continue;
     }
     const settled = settleBet(bet.selection, Number(bet.decimal_odds), Number(bet.stake), found.ftHome, found.ftAway);
-    await sql`insert into paper_settlements (decision_id, ft_home, ft_away, outcome, won, profit, result_source_id)
-      values (${bet.id}, ${found.ftHome}, ${found.ftAway}, ${actualClass("1x2", found.ftHome, found.ftAway)}, ${settled.won}, ${settled.profit}, 'wikipedia-results') on conflict do nothing`;
+    await sql`insert into paper_settlements (decision_id, ft_home, ft_away, outcome, won, profit, result_source_id, corroborated_by)
+      values (${bet.id}, ${found.ftHome}, ${found.ftAway}, ${actualClass("1x2", found.ftHome, found.ftAway)}, ${settled.won}, ${settled.profit}, 'wikipedia-results', ${found.corroboratedBy}) on conflict do nothing`;
     counts.settled += 1;
   }
   return counts;

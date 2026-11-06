@@ -5,7 +5,7 @@ Each of these needs your account, your email, or your signature.
 ## 1. Neon project
 
 1. Sign in at console.neon.tech, or create a Free-plan account. Do not add a payment method.
-2. Create a project named `sports-intel`, separate from LeagueCred. Choose Postgres 17.
+2. Create a project named `sports-intel`, separate from LeagueCred.
 3. Copy the **direct** connection string, without `-pooler` in the host.
 4. Add it, and do not paste it anywhere else:
 

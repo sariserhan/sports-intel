@@ -37,6 +37,8 @@ export async function paperReport(sql: Sql) {
   const bets = await sql<{ code: string; stake: string; decimal_odds: string; won: boolean | null; profit: string | null }[]>`
     select d.competition_code as code, d.stake, d.decimal_odds, x.won, x.profit from paper_decisions d
     left join paper_settlements x on x.decision_id = d.id where d.decision = 'bet' and d.study_id = ${PROTOCOL_V1.study} order by d.commence_time`;
+  const decided = await sql<{ decision: string; candidates: Candidate[] }[]>`
+    select decision, detail->'candidates' as candidates from paper_decisions where study_id = ${PROTOCOL_V1.study} and jsonb_array_length(detail->'candidates') = 3`;
   const scored = await sql<{ code: string; candidates: Candidate[]; outcome: string }[]>`
     select d.competition_code as code, d.detail->'candidates' as candidates, x.outcome
     from paper_decisions d join prediction_settlements x on x.prediction_id = d.prediction_id
@@ -65,8 +67,16 @@ export async function paperReport(sql: Sql) {
   const differences = scored.map((row) => logLoss(row.candidates, row.outcome, "model") - logLoss(row.candidates, row.outcome, "consensus"));
   const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
+  const gaps = decided.flatMap((row) => row.candidates.map((candidate) => Math.abs(candidate.advantage)));
+  const disagreement = decided.length ? {
+    matches: decided.length,
+    betRate: decided.filter((row) => row.decision === "bet").length / decided.length,
+    meanGap: gaps.reduce((sum, value) => sum + value, 0) / gaps.length,
+    extremeBets: decided.filter((row) => row.decision === "bet" && Math.max(...row.candidates.filter((candidate) => candidate.qualifies).map((candidate) => candidate.expectedValue)) > 0.5).length,
+  } : null;
+
   return {
-    study, decisions, forecasts, coverage, provider, skips, budget: await monthlyBudget(sql), paper, roiInterval: bootstrapMean(returns),
+    disagreement, study, decisions, forecasts, coverage, provider, skips, budget: await monthlyBudget(sql), paper, roiInterval: bootstrapMean(returns),
     open: bets.length - settled.length,
     market: differences.length ? { matches: differences.length, modelMinusConsensus: mean(differences), interval: bootstrapMean(differences) } : null,
     byLeague: [...Map.groupBy(settled, (bet) => bet.code)].map(([code, rows]) => ({ code, ...paperResults(rows.map((bet) => ({ stake: Number(bet.stake), decimalOdds: Number(bet.decimal_odds), won: bet.won! })))! })),
@@ -74,7 +84,7 @@ export async function paperReport(sql: Sql) {
 }
 
 export function renderPaper(report: Awaited<ReturnType<typeof paperReport>>) {
-  const { study, decisions, forecasts, coverage, provider, skips, budget, paper, roiInterval, market, byLeague, open } = report;
+  const { disagreement, study, decisions, forecasts, coverage, provider, skips, budget, paper, roiInterval, market, byLeague, open } = report;
   const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
   return [
     "### Paper study", "",
@@ -88,6 +98,7 @@ export function renderPaper(report: Awaited<ReturnType<typeof paperReport>>) {
       ? ["| League | Events | Matched | Ambiguous | Unmatched | With BetMGM | Mean books | Newest price |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
         ...coverage.map((row) => `| ${row.code} | ${row.events} | ${row.matched} | ${row.ambiguous} | ${row.unmatched} | ${row.betmgm} | ${row.books} | ${row.latest?.toISOString() ?? "none"} |`), ""]
       : ["No odds observed, so no forecast has a price and no paper bet exists.", ""]),
+    ...(disagreement ? [`Model against market: ${disagreement.matches} matches, mean gap ${(disagreement.meanGap * 100).toFixed(1)} points, ${percent(disagreement.betRate)} qualify as bets, ${disagreement.extremeBets} with stated value above 50%. Large gaps from a many-book consensus usually mean the model is wrong, so these are not evidence of value.`, ""] : []),
     ...(market ? [`Model minus de-vigged consensus log loss on ${market.matches} matches: ${market.modelMinusConsensus.toFixed(4)}${market.interval ? ` (${market.interval.low.toFixed(4)} to ${market.interval.high.toFixed(4)})` : ""}. Negative favours the model.`, ""] : []),
     ...(paper
       ? [`Simulated: ${paper.bets} settled bets, $${paper.staked.toFixed(0)} staked, $${paper.profit.toFixed(2)} profit, ROI ${percent(paper.roi)}${roiInterval ? ` (${percent(roiInterval.low)} to ${percent(roiInterval.high)})` : ""}, max drawdown $${paper.maxDrawdown.toFixed(2)}.`,

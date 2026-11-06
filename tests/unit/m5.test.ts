@@ -109,6 +109,18 @@ describe("linkEvent", () => {
     expect(linkEvent(event, [fixture("k", "Chelsea FC", "Arsenal FC", "2026-11-07")]).state).toBe("unmatched");
   });
 
+  it("matches a moved fixture and says so, since a pairing happens once a season", () => {
+    expect(linkEvent(event, [fixture("k", "Arsenal FC", "Chelsea FC", "2026-11-15")])).toMatchObject({ state: "matched", moved: true });
+    expect(linkEvent(event, [fixture("k", "Arsenal FC", "Chelsea FC", "2026-11-07")])).toMatchObject({ moved: false });
+  });
+
+  it("uses the reviewed spellings", () => {
+    const bayern = { ...event, code: "de.1", home: "Bayern Munich", away: "Borussia Dortmund" };
+    expect(linkEvent(bayern, [fixture("k", "FC Bayern München", "Borussia Dortmund", "2026-11-07")]).state).toBe("matched");
+    const lyon = { ...event, code: "fr.1", home: "Brest", away: "Lyon" };
+    expect(linkEvent(lyon, [fixture("k", "Stade Brestois 29", "Olympique Lyonnais", "2026-11-07")]).state).toBe("matched");
+  });
+
   it("does not match the same pairing on a far date", () => {
     expect(linkEvent(event, [fixture("k", "Arsenal FC", "Chelsea FC", "2027-02-01")]).state).toBe("unmatched");
   });

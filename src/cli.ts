@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import { assertSeparateDatabases, requireEnv } from "./config.js";
 import { auditPaperStudy } from "./audit/paper.js";
-import { connect } from "./db/client.js";
+import { assertReadOnly, connect } from "./db/client.js";
 import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
 import { runIngest, verifyReplay } from "./ingest/pipeline.js";
@@ -96,6 +96,7 @@ async function main() {
   const access = resolveAccess(requireEnv("INTEL_DATABASE_URL"), process.env, { production });
   if (access.readOnly) console.error(`Read-only: ${access.reason}. Writing needs --production and INTEL_PRODUCTION_CONFIRM.`);
   const sql = connect(access.url, { readOnly: access.readOnly });
+  if (access.readOnly) await assertReadOnly(sql);
   try {
     switch (command) {
       case "migrate":

@@ -6,7 +6,7 @@ import { PROTOCOL_V1 } from "../../src/paper/protocol.js";
 import { applyOperationalPause } from "../../src/paper/status.js";
 import { paperReport, renderPaper } from "../../src/paper/report.js";
 import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
-import { connect } from "../../src/db/client.js";
+import { ReadOnlyNotEnforcedError, assertReadOnly, connect } from "../../src/db/client.js";
 import { createIntelDatabase, databaseUrl, seedArtifact } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
@@ -217,11 +217,16 @@ describe("resolving a dispute", () => {
 });
 
 describe("a read-only session", () => {
+  it("is refused if the server did not apply the setting", async () => {
+    await expect(assertReadOnly(sql)).rejects.toThrow(ReadOnlyNotEnforcedError);
+  });
+
   it("cannot write, even if a command tries", async () => {
     const reader = connect(databaseUrl(database.name), { readOnly: true });
     try {
       await expect(reader`insert into transfer_log (kind, bytes) values ('x', 1)`).rejects.toThrow(/read-only/);
       await expect(reader`select count(*) from transfer_log`).resolves.toBeDefined();
+      await expect(assertReadOnly(reader)).resolves.toBeUndefined();
     } finally {
       await reader.end({ timeout: 1 });
     }

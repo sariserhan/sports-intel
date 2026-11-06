@@ -175,3 +175,5 @@ INTEL_PRODUCTION_CONFIRM=<endpoint id> pnpm intel --production <command>
 ```
 
 The flag alone is refused, and so is the wrong endpoint. The error names the endpoint expected. Direct `psql` and `pg_dump` are outside this guard.
+
+Every read-only run asks the server to confirm the setting and stops if it was not applied. Neon's proxy silently dropped the first version of this guard, and two 1-byte `guard-test` rows in `transfer_log` on 6 Nov are the trace of that. They are harmless and stay on the record.

@@ -31,6 +31,13 @@ describe("what Git can hold", () => {
     expect(tracked.filter((path) => path !== "pnpm-lock.yaml" && statSync(path).size > 1_500_000)).toEqual([]);
   });
 
+  it("keeps forecasting and paper decisions running after a failed source", () => {
+    const workflow = readFileSync(".github/workflows/daily-collect.yml", "utf8");
+    for (const step of ["Forecast upcoming fixtures", "Run the paper study"]) {
+      expect(workflow.slice(workflow.indexOf(step), workflow.indexOf(step) + 220)).toContain("!cancelled()");
+    }
+  });
+
   it("refers to secrets in workflows only through the secrets store", () => {
     const workflow = readFileSync(".github/workflows/daily-collect.yml", "utf8");
     expect(workflow).toMatch(/secrets\.INTEL_DATABASE_URL/);

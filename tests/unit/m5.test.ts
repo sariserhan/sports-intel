@@ -141,6 +141,11 @@ describe("odds requests", () => {
     expect(MARKETS).toBe("h2h");
   });
 
+  it("lets several runs a day through, leaving the monthly ceiling as the real limit", async () => {
+    const { getSource } = await import("../../src/registry/sources.js");
+    expect(getSource("the-odds-api-free").quota.maxRequestsPerDay).toBeGreaterThanOrEqual(Object.keys(ODDS_SPORTS).length * 6);
+  });
+
   it("costs 10 credits a run, so a month stays under the ceiling", () => {
     expect(REGIONS.split(",").length * MARKETS.split(",").length * Object.keys(ODDS_SPORTS).length * 31).toBeLessThan(450);
   });

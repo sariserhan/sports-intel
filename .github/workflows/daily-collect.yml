@@ -80,13 +80,18 @@ jobs:
         id: collect
         run: pnpm intel collect
 
+      # A failed source must not stop a decision before kickoff. The freshness gate
+      # already guards the data, and the failure still raises an alert below.
       - uses: actions/setup-python@v5
+        if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         with:
           python-version: "3.14"
           cache: pip
           cache-dependency-path: research/requirements.txt
 
       - name: Forecast upcoming fixtures
+        id: forecast
+        if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         run: |
           pip install -q -r research/requirements.txt
           pnpm intel forward:export exports/forward
@@ -95,11 +100,13 @@ jobs:
           pnpm intel forward:settle
 
       - name: Run the paper study
+        if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         run: |
           pnpm intel paper:decide
           pnpm intel paper:settle
 
       - name: Prove the state survived
+        if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         run: |
           pnpm --silent intel summary >> "$GITHUB_STEP_SUMMARY"
           pnpm --silent intel forward:report | tee -a "$GITHUB_STEP_SUMMARY"

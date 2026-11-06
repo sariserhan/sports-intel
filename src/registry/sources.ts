@@ -257,7 +257,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     allowedHosts: ["en.wikipedia.org"],
     supportedLeagues: ["en.1", "es.1", "it.1", "de.1", "fr.1", "tr.1"],
     freshnessSlaHours: 96,
-    quota: { minIntervalMs: 1500, maxRequestsPerDay: 40, publishedLimit: "no hard read limit; requests in series with a descriptive User-Agent" },
+    quota: { minIntervalMs: 1500, maxRequestsPerDay: 120, publishedLimit: "no hard read limit; requests in series with a descriptive User-Agent" },
     costUsdPerRequest: 0,
     requiresApiKey: false,
     notes: "Community-edited and undated: a cell has a score and no match date, so dates come from a schedule. Any edit can be wrong or vandalised, so results are compared with an independent source.",
@@ -286,7 +286,8 @@ export const SOURCES: readonly SourceDefinition[] = [
     allowedHosts: ["api.the-odds-api.com"],
     supportedLeagues: ["soccer_epl", "soccer_spain_la_liga", "soccer_italy_serie_a", "soccer_germany_bundesliga", "soccer_france_ligue_one"],
     freshnessSlaHours: 48,
-    quota: { minIntervalMs: 1000, maxRequestsPerDay: 15, publishedLimit: "Starter: 500 credits a month. Self-imposed ceiling of 450" },
+    // The monthly credit ceiling is the real limit; this only stops a runaway loop.
+    quota: { minIntervalMs: 1000, maxRequestsPerDay: 40, publishedLimit: "Starter: 500 credits a month. Self-imposed ceiling of 450" },
     costUsdPerRequest: 0,
     requiresApiKey: true,
     notes: "Collected only when ODDS_API_KEY is set. Never upgrades: at the credit ceiling the step stops. Paid plans remain the separate blocked entry.",

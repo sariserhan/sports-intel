@@ -93,5 +93,5 @@ export interface SourceAdapter {
   readonly parserVersion: string;
   readonly pinnedRef: string | null;
   plan(context: AdapterContext): Promise<PlannedArtifact[]>;
-  parse(body: Uint8Array, artifact: PlannedArtifact): ParseResult;
+  parse(body: Uint8Array, artifact: PlannedArtifact, observedAt?: Date): ParseResult;
 }

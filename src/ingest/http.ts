@@ -3,7 +3,7 @@ import { assertCollectable, type SourceDefinition } from "../registry/sources.js
 const MAX_ATTEMPTS = 4;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_RETRY_AFTER_MS = 60_000;
-const USER_AGENT = "sports-intel/0.2 (+https://leaguecred.com; research ingestion; no scraping)";
+const USER_AGENT = "sports-intel/0.3 (+https://leaguecred.com; research ingestion; no scraping)";
 
 export class AccessDeniedError extends Error {
   constructor(url: string, status: number) {

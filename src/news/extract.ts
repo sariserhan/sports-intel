@@ -1,4 +1,4 @@
-export const EXTRACTOR_VERSION = "rules-3";
+export const EXTRACTOR_VERSION = "rules-4";
 
 export type Category = "official_announcement" | "injury" | "recovery" | "suspension" | "expected_lineup" | "confirmed_lineup" | "manager_press" | "transfer_rumor";
 export type Certainty = "confirmed" | "reported" | "rumored" | "disputed";
@@ -39,7 +39,7 @@ const AVAILABILITY: ReadonlySet<Category> = new Set(["injury", "recovery", "susp
 
 const RUMOUR = /\b(rumou?rs?|linked|links|keeping tabs|keen on|plot(s|ting)?|eye(s|ing)?|interest(ed)? in|considering|monitoring|could|might|may|set to|ready to|in talks|target(s|ing)?|swoop|tipped|speculation|race to|expected to leave|on cusp)\b/i;
 /** A completed move stated flatly is reported, not rumoured. It still is not confirmed. */
-const COMPLETED_MOVE = /\b(extends?|signs?|signed|joins?|joined|completes?|seals?|agrees?|agreement|decision on)\b/i;
+const COMPLETED_MOVE = /(?<!\bto )\b(extends?|signs?|signed|joins?|joined|completes?|seals?|agrees?|agreement|decision on)\b/i;
 const REPORTING = /\b(report(s|ed|edly)?|sources?|understood|according to|claims?|fears?|doubt|concern|expected|likely|awaits?|sweating|worry)\b/i;
 
 const FOOTBALL_WORDS = /\b(football|soccer|striker|forward|midfielder|winger|defender|goalkeeper|centre-back|full-back|manager|head coach|boss|transfer|premier league|la liga|bundesliga|serie a|ligue 1|champions league|europa league|conference league|eredivisie|primeira liga|efl|fixture|derby|matchday|gameweek|line-?up|starting xi|squad|signing|red card|hamstring)\b/i;

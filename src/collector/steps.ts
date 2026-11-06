@@ -4,6 +4,8 @@ import { runIngest } from "../ingest/pipeline.js";
 import { extractNews } from "../news/run.js";
 import { syncRegistry } from "../registry/sync.js";
 import { resolveTeams } from "../resolve/teams.js";
+import { checkLicenses } from "../compliance/licenses.js";
+import { FootballTxtAdapter } from "../sources/footballtxt/adapter.js";
 import { GdeltGkgAdapter } from "../sources/gdelt/adapter.js";
 import { LeagueCredContractAdapter, LeagueCredExportAdapter } from "../sources/leaguecred/contract.js";
 import { readExport } from "../sources/leaguecred/export.js";
@@ -18,6 +20,11 @@ const WIKIDATA_REFRESH_DAYS = 7;
 export function currentSeasons(now: Date) {
   const year = now.getUTCFullYear();
   return now.getUTCMonth() >= 6 ? [year] : [year - 1];
+}
+
+export function footballSeason(now: Date) {
+  const [start] = currentSeasons(now);
+  return `${start}-${String(start! + 1).slice(-2)}`;
 }
 
 async function wikidataIsDue(sql: Sql, now: Date) {
@@ -37,6 +44,8 @@ export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: s
       },
     },
     { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter()) },
+    { name: "licenses", run: () => checkLicenses(sql) },
+    { name: "openfootball-country", run: () => runIngest(sql, new FootballTxtAdapter([footballSeason(now)])) },
     { name: "openligadb", run: () => runIngest(sql, new OpenLigaDbAdapter(currentSeasons(now))) },
     {
       name: "wikidata",

@@ -1,0 +1,40 @@
+import type { Sql } from "postgres";
+
+import { contentHash } from "../canonical.js";
+
+/**
+ * Permissions rest on a sentence someone read. This re-reads it. A phrase that
+ * disappears does not revoke anything by itself, but the run fails and a person
+ * has to look, instead of collection continuing on a licence that has changed.
+ */
+export const LICENSE_CHECKS: ReadonlyArray<{ sourceId: string; url: string; phrases: readonly string[] }> = [
+  { sourceId: "openfootball-football-json", url: "https://raw.githubusercontent.com/openfootball/football.json/master/LICENSE.md", phrases: ["CC0 1.0 Universal"] },
+  { sourceId: "openfootball-country", url: "https://raw.githubusercontent.com/openfootball/england/master/LICENSE.md", phrases: ["CC0 1.0 Universal"] },
+  { sourceId: "gdelt", url: "https://www.gdeltproject.org/about.html", phrases: ["unlimited and unrestricted use", "any academic, commercial, or governmental use"] },
+  { sourceId: "wikidata", url: "https://www.wikidata.org/wiki/Wikidata:Licensing", phrases: ["All data in Wikidata has a CC0 license"] },
+  { sourceId: "openligadb", url: "https://www.openligadb.de", phrases: ["Open Database License"] },
+];
+
+export type LicenseResult = { sourceId: string; ok: boolean; missing: string[]; error: string | null };
+
+/** Terms pages are outside the data budget, and a transient outage is not a licence change. */
+export async function checkLicenses(sql: Sql, fetcher: typeof fetch = globalThis.fetch) {
+  const results: LicenseResult[] = [];
+  for (const check of LICENSE_CHECKS) {
+    let result: LicenseResult;
+    try {
+      const response = await fetcher(check.url, { headers: { "User-Agent": "sports-intel/0.3 (+https://leaguecred.com; licence check)" }, signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = (await response.text()).replace(/\s+/g, " ");
+      const missing = check.phrases.filter((phrase) => !text.includes(phrase));
+      result = { sourceId: check.sourceId, ok: missing.length === 0, missing, error: null };
+    } catch (error) {
+      result = { sourceId: check.sourceId, ok: true, missing: [], error: error instanceof Error ? error.message : String(error) };
+    }
+    await sql`insert into license_checks (source_id, url, phrases_hash, passed, missing, error)
+      values (${check.sourceId}, ${check.url}, ${contentHash(check.phrases)}, ${result.ok}, ${sql.array(result.missing, 25)}, ${result.error})`;
+    results.push(result);
+  }
+  const failed = results.filter((result) => !result.ok);
+  return { checked: results.length, unreachable: results.filter((result) => result.error).length, failed: failed.map((result) => result.sourceId), status: failed.length ? "failed" : "succeeded", results };
+}

@@ -13,3 +13,6 @@ backups/
 *.tar.gz
 pg_dump*
 reports-coverage.md
+research/.venv/
+__pycache__/
+research/results/*.log

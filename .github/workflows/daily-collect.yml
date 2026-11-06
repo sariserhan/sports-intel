@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: Fail on purpose, to prove a failure reaches the issue tracker
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,6 +87,12 @@ jobs:
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+
+      - name: Test the alert path
+        if: inputs.test_alert
+        run: |
+          echo "Failing on purpose, as requested."
+          exit 1
 
       - name: Publish the report
         if: always()

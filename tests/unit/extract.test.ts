@@ -44,6 +44,11 @@ describe("certainty", () => {
     expect(first("Arsenal boss denies Bukayo Saka injury concern")?.certainty).toBe("disputed");
   });
 
+  it("keeps a wish to sign as a rumour", () => {
+    expect(first("Chelsea want to sign Bukayo Saka from Arsenal")?.certainty).toBe("rumored");
+    expect(first("Arsenal forced to wait until summer to sign Chelsea defender")?.certainty).toBe("rumored");
+  });
+
   it("reports a completed move without confirming it", () => {
     expect(first("Bukayo Saka signs new contract at Arsenal")?.certainty).toBe("reported");
   });
@@ -116,6 +121,22 @@ describe("blind evaluation", () => {
     expect(result.falsePositives).toBeLessThanOrEqual(1);
     expect(result.categoryCorrect).toBeGreaterThanOrEqual(14);
     expect(result.certaintyCorrect).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe("second blind evaluation", () => {
+  const golden = JSON.parse(readFileSync("tests/fixtures/news-golden-v2.json", "utf8")) as { rows: GoldRow[] };
+  const frozen = prepareCatalogue(JSON.parse(readFileSync("tests/fixtures/news-catalogue.json", "utf8")) as Catalogue);
+  const result = evaluate(golden.rows, frozen);
+
+  it("never confirms a rumour", () => {
+    expect(result.rumoursConfirmed).toBe(0);
+  });
+
+  it("holds the rules-3 blind baseline", () => {
+    expect(result.truePositives).toBeGreaterThanOrEqual(21);
+    expect(result.falsePositives).toBeLessThanOrEqual(4);
+    expect(result.certaintyCorrect).toBeGreaterThanOrEqual(18);
   });
 });
 

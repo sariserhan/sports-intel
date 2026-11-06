@@ -127,7 +127,7 @@ async function processArtifact(
       values (${artifact.id}, ${runId}, ${planned.ref}, ${planned.url}, ${planned.publishedAt}) returning id, observed_at`;
     if (!observation) throw new Error("Could not record the observation.");
 
-    const parsed = adapter.parse(artifact.body, planned);
+    const parsed = adapter.parse(artifact.body, planned, observation.observed_at);
     const understood = parsed.fixtures.length + parsed.canonical.length + parsed.news.length + (parsed.clubs?.length ?? 0) + (parsed.players?.length ?? 0);
     if (parsed.received > 0 && understood / parsed.received < MIN_UNDERSTOOD_FRACTION && parsed.quarantined.length > parsed.received * (1 - MIN_UNDERSTOOD_FRACTION)) {
       throw new ShapeChangedError(`${parsed.quarantined.length} of ${parsed.received} rows could not be read; the shape may have changed.`);
@@ -345,8 +345,8 @@ async function insertIdentities(context: InsertContext, clubs: ClubIdentity[], p
 /** Re-parses every stored artifact and checks the rows match what is on record. */
 export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
   const sourceId = adapter.source.sourceId;
-  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; body: Uint8Array; id: string }[]>`
-    select a.logical_path, o.ref, o.url, o.source_published_at, a.body, o.id from artifact_observations o
+  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; observed_at: Date; body: Uint8Array; id: string }[]>`
+    select a.logical_path, o.ref, o.url, o.source_published_at, o.observed_at, a.body, o.id from artifact_observations o
     join source_artifacts a on a.id = o.artifact_id where a.source_id = ${sourceId}
     order by a.logical_path, o.source_published_at nulls first`;
 
@@ -356,7 +356,7 @@ export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
     const parsed = adapter.parse(observation.body, {
       logicalPath: observation.logical_path, url: observation.url, ref: observation.ref,
       publishedAt: observation.source_published_at, upstreamContentId: null,
-    });
+    }, observation.observed_at);
     const hashes = new Set([
       ...parsed.fixtures.map(fixtureHash),
       ...parsed.news.map((row) => contentHash({ url: row.url, headline: row.headline, publisher: row.publisher })),

@@ -43,7 +43,6 @@ jobs:
       LEAGUECRED_CONTRACT_URL: ${{ secrets.LEAGUECRED_CONTRACT_URL }}
       INTEL_STORAGE_LIMIT_MB: "800"
       GH_TOKEN: ${{ github.token }}
-      DB_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -57,6 +56,8 @@ jobs:
 
       - name: Restore state from the previous run
         if: env.STATE_MODE == 'artifact'
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
         run: scripts/ci-restore-state.sh
 
       - run: pnpm intel migrate
@@ -67,6 +68,8 @@ jobs:
 
       - name: Save state for the next run
         if: env.STATE_MODE == 'artifact'
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec "$DB_CONTAINER" pg_dump -U intel --no-owner sports_intel | gzip -9 > intel-state.sql.gz
           ls -l intel-state.sql.gz

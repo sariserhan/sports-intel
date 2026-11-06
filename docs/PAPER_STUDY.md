@@ -6,6 +6,8 @@ Simulated only. No money is staked, and nothing here is a recommendation.
 
 The rules live in `src/paper/protocol.ts`, and the first run stores them with this hash in `paper_studies`. Any change fails the check, so a changed rule must be a new study.
 
+**Paused since M5.1.** New decisions stop in the code and in a database trigger, recorded in `paper_study_status`. The rules, forecasts and 16 bets are unchanged, and those bets still settle. See `docs/M5_1_AUDIT.md`. Lifting the pause takes a recorded decision. Corrected rules would be a separate study, registered before use.
+
 ## Rules
 
 | Rule | Value |

@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 
 import { assertSeparateDatabases, requireEnv } from "./config.js";
+import { auditPaperStudy } from "./audit/paper.js";
 import { connect } from "./db/client.js";
 import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
@@ -207,6 +208,9 @@ async function main() {
         break;
       case "forward:report":
         console.info(renderForward(await forwardReport(sql)));
+        break;
+      case "audit:paper":
+        console.info(await auditPaperStudy(sql, args[0] ?? "exports/audit"));
         break;
       case "audit:recent":
         console.info(JSON.stringify(await crossCheckRecent(sql), null, 1));

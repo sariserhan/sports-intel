@@ -152,7 +152,7 @@ gh release list --repo sariserhan/sports-intel
 gh release download backup-YYYY-Www --repo sariserhan/sports-intel --pattern intel-state.sql.gz
 psql "$EMPTY_DATABASE_URL" -c "create role intel_consumer nologin"
 gunzip -c intel-state.sql.gz | psql "$EMPTY_DATABASE_URL" -v ON_ERROR_STOP=1
-INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" pnpm intel migrate
+INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" INTEL_PRODUCTION_CONFIRM=<endpoint id> pnpm intel --production migrate
 INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" pnpm intel replay:verify
 ```
 
@@ -163,3 +163,15 @@ Never commit that file. Once Neon is live, the workflow's artifact steps stop, s
 - `contract/leaguecred/v1/rollback.sql` removes the contract.
 - Delete the `intel-contract` branch. LeagueCred production was never changed.
 - Delete the `sports-intel` Neon project and repository.
+
+## Writing to production by hand
+
+A `.env` can point anywhere, so `pnpm intel` opens any remote database read-only, in the session itself. The hosted workflow writes normally. Local databases are unaffected.
+
+To write by hand, pass `--production` and type out the endpoint:
+
+```sh
+INTEL_PRODUCTION_CONFIRM=<endpoint id> pnpm intel --production <command>
+```
+
+The flag alone is refused, and so is the wrong endpoint. The error names the endpoint expected. Direct `psql` and `pg_dump` are outside this guard.

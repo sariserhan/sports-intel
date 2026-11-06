@@ -1,4 +1,4 @@
-export const EXTRACTOR_VERSION = "rules-2";
+export const EXTRACTOR_VERSION = "rules-3";
 
 export type Category = "official_announcement" | "injury" | "recovery" | "suspension" | "expected_lineup" | "confirmed_lineup" | "manager_press" | "transfer_rumor";
 export type Certainty = "confirmed" | "reported" | "rumored" | "disputed";
@@ -26,23 +26,25 @@ const RULES: readonly Rule[] = [
   { id: "lineup.confirmed", category: "confirmed_lineup", pattern: /\b(confirmed|starting) (line-?up|xi|eleven)\b|\bteam news:? (confirmed|starting)\b|\bline-?ups?\b.{0,30}\b(confirmed|announced|revealed)\b/i },
   { id: "lineup.expected", category: "expected_lineup", pattern: /\b(predicted|probable|possible|expected|likely|projected) (line-?ups?|xi|eleven)\b|\bline-?ups?\b.*\b(predicted|expected)\b|\bteam news\b/i },
   { id: "suspension.ban", category: "suspension", pattern: /\b(suspended|suspension|banned|ban for|red card|sent off|misses? .{0,30}through suspension)\b/i },
-  { id: "recovery.return", category: "recovery", pattern: /\b(returns? (from|to) (injury|training|fitness|action)|back (in|from) (training|injury)|injury (return|boost|comeback)|fit again|recover(ed|s|y)|nears? (a )?return|passed fit|back to full fitness)\b/i },
+  { id: "recovery.return", category: "recovery", pattern: /\b(returns? (from|to) (injury|training|fitness|action)|back (in|into|from|to) (full )?(training|injury)|injury (return|boost|comeback)|fit again|recover(ed|s|y)|nears? (a )?return|passed fit|back to full fitness)\b/i },
   { id: "injury.named", category: "injury", pattern: /\b(injur(y|ies|ed)|ruled out|sidelined|hamstring|knee|ankle|groin|calf|concussion|scan|surgery|fitness (doubt|concern|test)|out for (the )?(season|weeks|months)|miss(es)? training|limped off|setback)\b/i },
-  { id: "transfer.movement", category: "transfer_rumor", pattern: /\b(transfer|sign(s|ing)?|bid|loan|move for|keeping tabs|target(s|ing)?|scouted?|linked|keen on|interested in|plots? (a )?move|deal for|swoop|eye(s|ing)? (a )?(move|deal|transfer|swoop)|sell|contract (talks|extension)|new (contract|deal)|extends?\b.{0,40}\b(contract|deal)|january window)\b/i },
+  { id: "transfer.movement", category: "transfer_rumor", pattern: /\b(transfer|sign(s|ing)?|bid|loan|move for|keeping tabs|target(s|ing)?|scouted?|linked|keen on|interested in|plots? (a )?move|deal for|swoop|eye(s|ing)? (a )?(move|deal|transfer|swoop)|sell|contract (talks|extension|situation|breakthrough)|contract '?breakthrough|new (contract|deal)|extends?\b.{0,40}\b(contract|deal)|january window|race to (sign|land)|exit links|agrees? exit|verbal agreement|expected to leave|to leave (in|this|next)|wonderkid)\b/i },
   { id: "manager.press", category: "manager_press", pattern: /\b(press conference|pre-match|post-match|manager|boss|head coach|gaffer)\b.*\b(says?|said|explains?|reveals?|admits?|insists?|confirms?|speaks|provides?|gives?|update|hints?)\b|\b(says?|explains?|reveals?|admits?|insists?|confirms?)\b.*\b(manager|boss|head coach)\b|\bpress conference\b/i },
 ];
 
 const DISPUTE = /\b(den(y|ies|ied)|rejects?|refutes?|dismiss(es|ed)|rubbish(es)?|not true|fake news|false (claim|report)s?|shuts? down)\b/i;
 /** A club named after these is the opposition, not the subject. */
 const OPPONENT_MARKER = /\b(ahead of|before|against|versus|vs\.?|v\.?|clash with|trip to|visit of)\s|\bpre-|\bfor\s+.{0,30}\bclash\b/i;
-const AVAILABILITY: ReadonlySet<Category> = new Set(["injury", "recovery", "suspension", "expected_lineup", "confirmed_lineup"]);
+const AVAILABILITY: ReadonlySet<Category> = new Set(["injury", "recovery", "suspension"]);
 
-const RUMOUR = /\b(rumou?rs?|linked|keeping tabs|keen on|plot(s|ting)?|eye(s|ing)?|interest(ed)? in|considering|monitoring|could|might|may|set to|in talks|target(s|ing)?|swoop|tipped|speculation)\b/i;
+const RUMOUR = /\b(rumou?rs?|linked|links|keeping tabs|keen on|plot(s|ting)?|eye(s|ing)?|interest(ed)? in|considering|monitoring|could|might|may|set to|ready to|in talks|target(s|ing)?|swoop|tipped|speculation|race to|expected to leave|on cusp)\b/i;
 /** A completed move stated flatly is reported, not rumoured. It still is not confirmed. */
-const COMPLETED_MOVE = /\b(extends?|signs?|signed|joins?|joined|completes?|seals?|agrees?)\b/i;
+const COMPLETED_MOVE = /\b(extends?|signs?|signed|joins?|joined|completes?|seals?|agrees?|agreement|decision on)\b/i;
 const REPORTING = /\b(report(s|ed|edly)?|sources?|understood|according to|claims?|fears?|doubt|concern|expected|likely|awaits?|sweating|worry)\b/i;
 
 const FOOTBALL_WORDS = /\b(football|soccer|striker|forward|midfielder|winger|defender|goalkeeper|centre-back|full-back|manager|head coach|boss|transfer|premier league|la liga|bundesliga|serie a|ligue 1|champions league|europa league|conference league|eredivisie|primeira liga|efl|fixture|derby|matchday|gameweek|line-?up|starting xi|squad|signing|red card|hamstring)\b/i;
+/** Phrases that mean football once a verified club is also named. */
+const FOOTBALL_PHRASES = /\b(injury (update|news|latest|blow|boost|concern)|transfer (news|update|race|target|talks)|press conference|team news|contract (talks|situation))\b/i;
 const FOOTBALL_PATH = /\/(sport|sports|football|soccer|premier-league|champions-league|transfers?|la-liga|bundesliga|serie-a|ligue-1)(\/|-)/i;
 const FOOTBALL_PUBLISHERS = new Set(["skysports.com", "caughtoffside.com", "fourfourtwo.com", "90min.com", "goal.com", "football365.com", "teamtalk.com", "bundesliga.com", "premierleague.com", "uefa.com", "footballtransfers.com", "football.london", "the72.co.uk", "thehardtackle.com", "toffeeweb.com", "justarsenal.com", "insidefutbol.com", "arsenalnews.co.uk", "thepeoplesperson.com", "themag.co.uk"]);
 
@@ -88,6 +90,7 @@ function footballContext(article: Article, official: boolean) {
   if (official) return "official_publisher";
   if (FOOTBALL_PUBLISHERS.has(article.publisher ?? "")) return "football_publisher";
   if (FOOTBALL_WORDS.test(article.headline ?? "")) return "football_word";
+  if (FOOTBALL_PHRASES.test(article.headline ?? "")) return "football_phrase";
   if (FOOTBALL_PATH.test(article.url)) return "football_path";
   return null;
 }
@@ -147,7 +150,8 @@ export function extractEvents(article: Article, prepared: Prepared): ExtractedEv
   if (!context) return [];
 
   const rule = RULES.find((candidate) => candidate.pattern.test(headline));
-  // On availability, a headline is about the side before "vs" or "ahead of".
+  // On availability, a headline is about the side before "vs" or "ahead of". A
+  // lineup preview is about both sides, so it is not cut.
   const marker = rule && AVAILABILITY.has(rule.category) ? OPPONENT_MARKER.exec(headline) : null;
   const subjectText = marker && marker.index > 0 ? headline.slice(0, marker.index) : headline;
   const hits = prepared.teams.flatMap((team) => {

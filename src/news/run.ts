@@ -19,10 +19,15 @@ export async function loadCatalogue(sql: Sql): Promise<Catalogue> {
   const identities = await sql<{ team_id: string; label: string; official_domains: string[] }[]>`
     select a.canonical_ref as team_id, i.label, i.official_domains from current_team_identities i
     join current_aliases a on a.source_id = i.source_id and a.raw_value = i.external_id and a.scope = i.league_slug and a.state = 'resolved'`;
+  // A player's newest link only. Missing end dates would otherwise leave them
+  // attached to every club they have passed through.
   const players = await sql<{ id: string; name: string; team_id: string }[]>`
     select distinct p.id, p.display_name as name, a.canonical_ref as team_id
     from players p
-    join player_memberships m on m.source_id = p.source_id and m.player_external_id = p.external_id
+    join (
+      select distinct on (source_id, player_external_id) source_id, player_external_id, club_external_id
+      from player_memberships order by source_id, player_external_id, started_on desc nulls last, club_external_id
+    ) m on m.source_id = p.source_id and m.player_external_id = p.external_id
     join current_aliases a on a.source_id = m.source_id and a.raw_value = m.club_external_id and a.state = 'resolved'`;
 
   const names = new Map<string, Set<string>>();

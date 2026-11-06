@@ -2,7 +2,7 @@
 
 A sports prediction research platform, separate from LeagueCred. It can read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
 
-**Status: M2 complete locally, not deployed.** It collects results, identities, and news claims with provenance. There is no model, so it makes no claim about accuracy or profitability. See `docs/M3_READINESS.md`.
+**Status: M3.** It collects daily on GitHub Actions and has evaluated prediction models on a sealed holdout. It makes no claim about profitability: there are no odds to measure that against. See `docs/M3_READINESS.md`.
 
 ## Rules enforced in code
 
@@ -40,6 +40,17 @@ pnpm db:up
 pnpm check
 ```
 
+## Model research
+
+```sh
+python3 -m venv research/.venv && research/.venv/bin/pip install -r research/requirements.txt
+pnpm intel export:modeling
+cd research && .venv/bin/python -m pytest tests
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python run_development.py ../exports/modeling/development.csv results/development.json
+```
+
+The holdout is sealed. `holdout:unseal` needs a frozen config hash, and each config opens it once. This config has already used it.
+
 ## Add a source
 
 1. Read its terms and add an entry to `src/registry/sources.ts`, citing what you read.
@@ -56,5 +67,6 @@ Raw storage, dedupe, retries, throttling, budgets, and provenance come from the 
 - `docs/NEWS.md`: how claims are extracted, and measured quality
 - `docs/POINT_IN_TIME.md`: rules that prevent leakage
 - `docs/DEPLOYMENT.md`: exact hosting steps and recovery
-- `docs/M3_READINESS.md`: what a model can and cannot use
+- `docs/MODEL_RESULTS.md`: generated model results by league, calibration, and goal quality
+- `docs/M3_READINESS.md`: findings, failed experiments, and the recommendation
 - `docs/M2_PLAN.md`: the original M2 plan

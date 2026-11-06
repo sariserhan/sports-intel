@@ -30,6 +30,8 @@ GDELT 15-minute file → football filter → news_evidence → rules → news_ev
 
 `certainty` and `confidence` are different things. A rumour can be read with high confidence and still be only a rumour.
 
+Availability is kept apart from rumour. `usable_availability_claims` returns only injury, recovery, suspension, and confirmed-lineup claims that are `confirmed` or `reported`. Repetition cannot promote a rumour into it.
+
 A `confirmed_lineup` with `reported` certainty means a third party says the lineup is confirmed. The category is the topic; the certainty says who is vouching for it.
 
 ## How certainty is decided
@@ -58,28 +60,32 @@ These came from reading real output.
 
 ## Measured quality
 
-Blind test: 170 headlines from days the rules were not tuned on, labelled from headline and publisher only, before the extractor ran. See `tests/fixtures/news-golden.json`.
+**Current figures, rules-3 on a blind set of 220 headlines with 48 events.** The labels were committed with the frozen rules before the extractor ran on them (`bdcba88`).
 
-| Measure | Result |
-| --- | --- |
-| Gold events | 30 |
-| Precision | 14 of 14 (95% interval about 77% to 100%) |
-| Recall | 14 of 30, 47% (95% interval about 30% to 64%) |
-| Category correct | 14 of 14 |
-| Certainty correct | 12 of 14 |
-| Team correct | 14 of 14 |
-| Wrong-team events | 0 |
-| Rumours marked confirmed | 0 |
+| Measure | rules-2 | rules-3 |
+| --- | ---: | ---: |
+| True positives | 19 | 21 |
+| False positives | 4 | 4 |
+| Precision | 83% | 84% |
+| Recall | 40% | 44% |
+| Rumours marked confirmed | 0 | 0 |
 
-**Read this as a small sample.** One person labelled it, and the same person wrote the rules. Precision here is for headlines the rules matched, so treat it as promising rather than established.
+Intervals are wide at this size: rules-3 precision is roughly 64% to 95%, and recall 30% to 59%. One person labelled both sets, and that person wrote the rules.
 
-**Recall is the real weakness.** The extractor misses roughly half of events, usually when a headline implies something without a rule word. Examples: "Real Madrid set to win race to land Man Utd wonderkid", and "Arsenal injury update" from a general publisher that fails the football gate.
+**Corrections to earlier figures.**
 
-Do not tune the rules against this set: it is the only blind measure. A later rule version needs a new blind sample.
+- M2 reported 14 of 14 precision. On this larger set it is about 83%, so that figure was lucky.
+- Recall on the set rules-3 was tuned on rose to 67%, but only to 44% on unseen data. Tuning-set scores overstate quality.
+
+**rules-4** is rules-3 with one safety fix: "want to sign" no longer counts as a completed move. Scored once, that bug affected 3 headlines. The fix was made after seeing this set, so it has no blind figure of its own.
+
+The first set, `news-golden.json`, is now a regression test. The second, `news-golden-v2.json`, has been seen, so a later version needs a third blind sample.
+
+Most misses are manager stories with no keyword, and headlines that imply a move without a transfer word. Coach identities from Wikidata could help with the first.
 
 ## Why no LLM yet
 
-M2's rule was to add an LLM only for a measurable gain within cost limits. The potential gain is real, since recall is low. But any hosted LLM is a paid API and M2's limit is zero. If that limit changes, compare it against this blind set, and use a fresh sample for the final figure.
+The rule is to add an LLM only for a measurable gain within cost limits. The potential gain is real, since recall is low. But any hosted LLM is a paid API, and the limit is zero. No model yet shows that news helps predictions, so better extraction has no proven value yet.
 
 ## Known limits
 

@@ -1,68 +1,61 @@
-# M3 prediction-model readiness
+# M3 outcome and next steps
 
-Assessed on 2026-11-06. Figures come from `docs/COVERAGE.md`.
+Assessed on 2026-11-06. Full numbers are in `docs/MODEL_RESULTS.md`, which is generated from recorded results.
 
-**Verdict: ready for team-level baselines evaluated by historical replay. Not ready for player-level, news-driven, or market-relative models, and not ready to claim anything about live performance.**
+**Recommendation: do not advance to paper betting. Advance to probability-only forward tracking once a fresh results feed exists.**
 
-## Scorecard
+Paper betting needs market prices, and there are none. A paper bet with no price cannot be scored.
 
-| Input | State | Ready? |
-| --- | --- | --- |
-| Historical results | 51,135 usable, 19 competitions, 2010 to 2026 | **Yes** |
-| Result accuracy | Bundesliga 4,931 of 4,931 agree with OpenLigaDB. 2026 overlap 380 of 380 agree. Elsewhere, format checks only | **Mostly** |
-| Point-in-time rules | Two modes, enforced by the database, tested | **Yes** |
-| Rights boundary | Training reads go through rights-filtered functions | **Yes**, research and ML only |
-| Team identity | 536 names resolved, audit clean | **Yes** for 2026 links. Models can also use source names |
-| Live collection | Works when run, not scheduled | **No** |
-| Forward fixtures | Depends on openfootball, last updated 2026-09-22 | **No** |
-| News features | About 5 days, 62 clubs, 47% recall on a small blind sample | **No** |
-| Availability | Claims only, no structured source | **No** |
-| Player minutes and lineups | None | **No** |
-| Market odds | None | **No** |
+## What the models showed
 
-## What M3 can honestly do
+On 4,329 holdout matches the system cannot have seen during selection:
 
-1. Fit always-home, base rates, Elo, and a Poisson goals model on results.
-2. Use date-based walk-forward windows from `src/evaluation/splits.ts`.
-3. Fix metrics first: log loss, Brier score, calibration.
-4. Report the holdout once, with sample sizes and intervals.
+- **Home / draw / away:** LightGBM log loss 1.0014, base rate 1.0760. That is a real gain over naive rates. Its edge over Dixon-Coles is small but clear (-0.0031, interval -0.0053 to -0.0008). Its edge over plain Elo is not established (-0.0042, interval -0.0084 to +0.0002).
+- **Over 2.5:** LightGBM 0.6822, base rate 0.6873. A real but very small gain.
+- **Both teams to score:** LightGBM 0.6852, base rate 0.6881. A real but very small gain.
 
-The result is a statement about historical predictive skill against simple baselines. It says nothing about betting value.
+## Failed experiments
 
-## What M3 cannot claim
-
-| Claim | Why not |
+| Experiment | Result |
 | --- | --- |
-| Beating the market | No odds, so no benchmark |
-| Profitability | Needs market prices and realistic costs |
-| Live performance | Needs forward predictions recorded before kickoff, over a long enough period |
-| News improves predictions | News history is days long. It needs months of forward collection |
-| Injuries affect results by a given amount | No structured data, and claims carry no impact on purpose |
-| Accuracy across all leagues equally | Coverage and verification differ by league |
+| Ensemble of Dixon-Coles and LightGBM | Failed its pre-set bar in all three markets, so it is not used |
+| Poisson and Dixon-Coles on over 2.5 | No better than the base rate on the holdout |
+| Poisson and Dixon-Coles on both teams to score | No better than the base rate on validation or holdout |
+| Goal-model calibration on those markets | Too extreme: slope about 0.6 on the holdout |
+| Dixon-Coles over Poisson | No overall gain on the holdout. It cannot affect over 2.5 at all, by construction |
+| LightGBM everywhere | Not best everywhere. Elo was better in the Championship and Brazil |
+| News recall work | Rules-3 scored 67% recall on its tuning set and 44% blind. The true gain over rules-2 was 2 headlines of 48 |
+| M2's news precision | The reported 14 of 14 was lucky. On a larger blind set it is about 83% |
+| Country repositories for freshness | Newer commits, same last results (2026-09-20) |
+| GDELT DOC API | Answered 429, even at 7-second spacing |
 
-## Risks to plan around
+Goal models were tuned on home / draw / away only, which may explain part of their weakness on goal markets. That was not tested, since the holdout is now spent for this config.
 
-1. **Uneven final holdout.** Training has 46,777 results. The holdout from 2025-07-01 has 4,358, across only 15 of 19 competitions. Nine leagues have 340 to 650 each. Belgium, Turkey, Austria, Scotland, Greece, and Copa Libertadores have 29 to 104, and MLS, Argentina, Mexico, and the Champions League have none. Report holdout results by league, and do not pool away the gaps.
-2. **Corrections leak slightly in replay.** See `docs/POINT_IN_TIME.md`.
-3. **Date-only history.** 4% of matches have no kickoff time, and none has a UTC kickoff outside OpenLigaDB's cross-check data. Rest-day features must work in whole days.
-4. **Promotion breaks identity.** Names are per-source, and 243 are unresolved in LeagueCred. Build rating history from source names plus reviewed links.
-5. **Unknown fixtures in predictions.** Tighten this check first. See `docs/POINT_IN_TIME.md`.
-6. **Awarded matches.** They are excluded as results, but standings features must handle them.
+## Limits on these results
 
-## Recommended order
+1. **The holdout is thin in places.** Scotland, Austria, and Greece have 62 to 71 matches. MLS, Argentina, Mexico, and the Champions League have none.
+2. **No market benchmark.** Beating a base rate says nothing about beating bookmakers. Do not infer betting value.
+3. **Historical replay, not live.** These are backtests. Corrections to results can leak slightly. See `docs/POINT_IN_TIME.md`.
+4. **Results are checked independently only for the Bundesliga.**
+5. **The holdout has now been used.** Any change to a model needs new data to evaluate it. Forward data is the only clean source left.
+6. **Only finished matches are in the data**, so abandoned or cancelled fixtures are not scored.
 
-1. Deploy now. Every day without collection is forward evidence that cannot be recovered.
-2. Tighten the unknown-fixture rule.
-3. Solve forward fixtures. Parse Football.TXT from the country repositories, which are CC0 and were newer when checked. Otherwise forward predictions lack a schedule.
-4. Build the baselines and report historical replay.
-5. Start `forward_shadow` predictions. They cost nothing and start the only clock that matters.
-6. After several months of news, test whether claims add anything, against the blind-measured quality.
+## Blockers
 
-## Decisions needed from you
-
-| Decision | Why it blocks | Recommendation |
+| Blocker | Why it matters | Action |
 | --- | --- | --- |
-| Deploy | No scheduled collection until authorized | Follow `docs/DEPLOYMENT.md` |
-| Odds | No market benchmark otherwise | Ask Football-Data.co.uk's owner first, since it is free |
-| Commercial intent | Nothing is exportable commercially | Get legal advice before investing in commercial features |
-| LLM budget | Recall is limited by rules | Wait until a model shows news is worth improving |
+| No Neon project | Artifact state is lost after 7 days without a success | Your login, see `docs/DEPLOYMENT.md` |
+| No fresh results outside the Bundesliga | Forward predictions would rest on ratings 7 weeks old | Find a permitted feed. OpenLigaDB covers Germany only. Its terms page still needs reading before ML use |
+| No odds | No market benchmark and no paper betting | Written permission from Football-Data.co.uk, or a paid budget you approve |
+| Commercial rights | Nothing can be used commercially | Legal view, Football DataCo especially |
+| GitHub billing not readable | Cannot confirm usage against your plan | Check Settings, Billing |
+
+## Suggested M4
+
+1. Set up Neon.
+2. Find a permitted fresh results source. Everything forward depends on it.
+3. Then start `forward_shadow` predictions with the frozen LightGBM. They cost nothing and are the only honest test left.
+4. Fix calibration of the goal markets, evaluated on forward data only.
+5. Test whether availability claims add anything, once months of news exist.
+
+Move to paper betting only after a permitted odds source exists and forward probabilities have held up for a meaningful sample.

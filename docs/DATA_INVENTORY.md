@@ -9,6 +9,7 @@ Nothing here is legal advice. "Permitted" means the licence text allows it. It d
 | Source | Data | Collect | Research | ML | Commercial | Redistribute | Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | openfootball | Fixtures, results | **Yes** | Yes | Yes | Review | Review | $0 |
+| openfootball country repos | Schedules, results, cross-check | **Yes**, cross-check | Yes | Yes | Review | Review | $0 |
 | OpenLigaDB | Bundesliga results, goals | **Yes**, cross-check | Yes | Unverified | Review | Review | $0 |
 | Wikidata | Identities, websites | **Yes** | Yes | Yes | Review | Review | $0 |
 | GDELT | News metadata | **Yes** | Yes | Yes | Review | Review | $0 |
@@ -66,6 +67,12 @@ The schema is ready and deliberately has no data.
 
 1. Ask Football-Data.co.uk's owner for written permission, or
 2. Approve a paid budget. Its terms do not address ML, so read them against the use first.
+
+Code that would use odds goes through `requireOddsSource` in `src/sources/odds/interface.ts`, which refuses every source today.
+
+## Continuous licence checks
+
+Each run re-reads the sentence each permission rests on. If it disappears, the `licenses` step fails, the run is marked failed, and an issue opens. Results are stored in `license_checks`. An outage is recorded but is not treated as a licence change.
 
 ## Real timestamps
 

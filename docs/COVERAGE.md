@@ -1,13 +1,13 @@
 # Coverage and missing data
 
-Generated from the database at 2026-11-06T17:14:36.562Z by `pnpm intel report`. Do not edit by hand.
+Generated from the database at 2026-11-06T17:47:41.744Z by `pnpm intel report`. Do not edit by hand.
 
 ## Collected
 
 - 54995 matches across 19 competitions and 21 season labels, 2010-07-17 to 2027-05-30.
 - 51135 have a played result. 86.4% have a half-time score and 95.9% a local kickoff time.
 - 0 have a UTC kickoff, because the source states no timezone and none is invented.
-- 682 raw artifacts (28.8 MiB), 841 observations, 61943 snapshots, 708 HTTP attempts, $0.00 spent.
+- 1003 raw artifacts (29.6 MiB), 1162 observations, 63941 snapshots, 1034 HTTP attempts, $0.00 spent.
 
 ## Usable by purpose
 
@@ -21,32 +21,34 @@ Generated from the database at 2026-11-06T17:14:36.562Z by `pnpm intel report`. 
 | --- | ---: | --- | --- | --- |
 | espn-web | 1650 | no | no | no |
 | leaguecred-seed | 4 | no | no | no |
+| openfootball-country | 1998 | yes | yes | no |
 | openfootball-football-json | 54995 | yes | yes | no |
 | openligadb | 5202 | yes | no | no |
 
 ## News
 
-- 3381 football headlines from 832 publishers, 2026-11-02 00:00:00+00 to 2026-11-06 16:30:00+00, across 451 15-minute windows (0 not published upstream).
-- 2415 give their own publish time. The others have only the time GDELT saw them.
-- 500 claims extracted: 500 tied to a team, 103 to a player, 488 to an upcoming fixture, 65 from a club's own site.
+- 5951 football headlines from 1163 publishers, 2026-10-27 00:00:00+00 to 2026-11-06 16:30:00+00, across 767 15-minute windows (0 not published upstream).
+- 4347 give their own publish time. The others have only the time GDELT saw them.
+- 1026 claims extracted: 1026 tied to a team, 231 to a player, 1003 to an upcoming fixture, 100 from a club's own site.
 - 285 Wikidata clubs, 207 linked to LeagueCred teams. 2520 players, 2690 candidate club links (not squad lists).
 
 | Category | Certainty | Claims | With player |
 | --- | --- | ---: | ---: |
-| confirmed_lineup | reported | 4 | 0 |
-| expected_lineup | confirmed | 1 | 0 |
-| expected_lineup | reported | 39 | 1 |
-| injury | confirmed | 2 | 2 |
-| injury | reported | 35 | 16 |
+| confirmed_lineup | reported | 21 | 0 |
+| expected_lineup | confirmed | 2 | 0 |
+| expected_lineup | reported | 139 | 2 |
+| injury | confirmed | 3 | 2 |
+| injury | reported | 99 | 41 |
 | injury | rumored | 3 | 1 |
-| manager_press | confirmed | 6 | 1 |
-| manager_press | reported | 10 | 1 |
-| official_announcement | confirmed | 55 | 0 |
-| recovery | reported | 6 | 6 |
-| suspension | reported | 16 | 10 |
+| manager_press | confirmed | 10 | 1 |
+| manager_press | reported | 17 | 3 |
+| official_announcement | confirmed | 83 | 0 |
+| recovery | reported | 15 | 7 |
+| recovery | rumored | 1 | 0 |
+| suspension | reported | 46 | 39 |
 | transfer_rumor | disputed | 1 | 0 |
-| transfer_rumor | reported | 54 | 5 |
-| transfer_rumor | rumored | 268 | 60 |
+| transfer_rumor | reported | 22 | 6 |
+| transfer_rumor | rumored | 564 | 129 |
 
 ## Source permissions
 
@@ -60,6 +62,7 @@ Generated from the database at 2026-11-06T17:14:36.562Z by `pnpm intel report`. 
 | football-data-org | blocked | none found | unverified | unverified | unverified | unverified |
 | api-football | blocked | none found | unverified | unverified | unverified | unverified |
 | thesportsdb | blocked | none found | unverified | unverified | unverified | unverified |
+| openfootball-country | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
 | openligadb | enabled | ODbL-1.0 | permitted | unverified | unverified | unverified |
 | wikidata | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
 | gdelt | enabled | GDELT terms: unrestricted use with citation | permitted | permitted | unverified | unverified |
@@ -75,19 +78,20 @@ Latest snapshot: database 97 MB, raw artifacts 29 MB, 708 requests and 2194 MB d
 | --- | ---: | --- |
 | players | 2520 | Wikidata identities only: no minutes, appearances, or lineups. |
 | availability_events | 0 | No source states availability directly. Injury and suspension claims live in news_events, as claims. |
-| news_evidence | 3381 | Headlines and URLs from GDELT. Article bodies are never stored. |
+| news_evidence | 5951 | Headlines and URLs from GDELT. Article bodies are never stored. |
 | odds_snapshots | 0 | No free odds source with verified permission was found. football-data.co.uk has no licence; The Odds API is metered. |
-| prediction_records | 0 | No model exists. No accuracy or profitability claim can be made. |
+| prediction_records | 12987 | No model exists. No accuracy or profitability claim can be made. |
 
 ## Source freshness
 
 | Source | Latest data | Age (hours) | SLA (hours) | Stale | Last run |
 | --- | --- | ---: | ---: | --- | --- |
-| gdelt | 2026-11-06T16:30:00.000Z | 1 | 48 | no | succeeded |
+| gdelt | 2026-11-06T16:30:00.000Z | 1 | 48 | no | never |
 | leaguecred-contract | 2026-11-06T16:18:22.091Z | 1 | 48 | no | succeeded |
+| openfootball-country | 2026-11-06T17:23:39.627Z | 0 | 720 | no | succeeded |
 | openfootball-football-json | 2026-09-22T09:33:49.000Z | 1088 | 192 | **yes** | succeeded |
 | openligadb | 2026-11-06T16:36:18.602Z | 1 | 48 | no | succeeded |
-| wikidata | 2026-11-06T16:50:06.964Z | 0 | 192 | no | succeeded |
+| wikidata | 2026-11-06T16:50:06.964Z | 1 | 192 | no | succeeded |
 
 ## Quality
 

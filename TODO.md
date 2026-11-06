@@ -2,26 +2,23 @@
 
 ## Next
 
-Owner decisions come first. See `docs/DEPLOYMENT.md` and `docs/M3_READINESS.md`.
+See `docs/M3_READINESS.md`.
 
-- [ ] Authorize the GitHub repository, Neon project, and LeagueCred Neon branch.
-- [ ] Get a legal view on commercial use, Football DataCo especially.
-- [ ] Decide on odds: written permission from Football-Data.co.uk, a paid budget, or no market benchmark.
-- [ ] Decide on the LLM question. Recall is 47%, and any hosted LLM is a paid API.
+- [ ] Create the Neon project. Needs your login. See `docs/DEPLOYMENT.md`.
+- [ ] Find a permitted fresh results feed. Everything forward depends on it.
+- [ ] Decide on odds: written permission, a paid budget, or no benchmark.
+- [ ] Get a legal view on commercial use.
+- [ ] Start forward shadow predictions once results are fresh.
 
 ## Known gaps
 
-- Not deployed, so collection only runs when started by hand. Real `observed_at` history accrues only while it runs.
-- `status` reports when LeagueCred was read, not how old its data is.
-- openfootball has not updated since 2026-09-22, and `status` exits 1 until it does. Its country repositories are newer (2026-10-15) but use Football.TXT, which needs a parser.
+- State lives in a 7-day artifact until Neon exists. A week without a successful run loses it.
+- Local research data and hosted state have diverged: the Oct 27 to Nov 1 news backfill, and the holdout records, are local only.
+- `status` reports when LeagueCred was read, not how old its data is. LeagueCred identities are frozen at the seed.
 - Stored bytes cannot yet be re-parsed under a new parser version.
-- A fixture removed upstream leaves no tombstone. A renamed team changes natural keys.
-- LeagueCred id merges and deletions are not detected.
-- A prediction naming an unknown fixture skips three checks. Tighten this in M3.
-- Production LeagueCred data has never been observed.
-- OpenLigaDB's terms page renders client-side and was not read, so ML use stays unverified.
-- News claims are not deduplicated across syndicated publishers.
-- The extractor's blind sample is small, and should be redone at a larger size with a second labeller.
+- A fixture removed upstream leaves no tombstone.
+- OpenLigaDB's terms page was not readable, so ML use stays unverified.
+- Goal models are poorly calibrated on over 2.5 and both teams to score.
 
 ## Completed
 
@@ -30,3 +27,4 @@ Owner decisions come first. See `docs/DEPLOYMENT.md` and `docs/M3_READINESS.md`.
 - [x] M2B: sanitizer, one-way export, catch-up, collector, usage limits, workflows, secret checks, deployment guide. Not deployed.
 - [x] M2C: Wikidata identities, GDELT collection, deterministic extraction, blind evaluation.
 - [x] M2D: data inventory, permission matrix, odds design.
+- [x] M3: private repository, hosted daily collection with alerts, country-repository parser, licence checks, odds interface, prediction engine, sealed holdout evaluation.

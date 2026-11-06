@@ -5,6 +5,8 @@ import { extractNews } from "../news/run.js";
 import { syncRegistry } from "../registry/sync.js";
 import { resolveTeams } from "../resolve/teams.js";
 import { OddsApiAdapter } from "../sources/odds/theoddsapi.js";
+import { registerStudy } from "../paper/run.js";
+import { recordResolutions } from "../reports/crosscheck.js";
 import { checkLicenses } from "../compliance/licenses.js";
 import { FootballTxtAdapter } from "../sources/footballtxt/adapter.js";
 import { GdeltGkgAdapter } from "../sources/gdelt/adapter.js";
@@ -37,6 +39,8 @@ async function wikidataIsDue(sql: Sql, now: Date) {
 export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: string; oddsApiKey?: string }, now = new Date()): CollectStep[] {
   return [
     { name: "registry", run: () => syncRegistry(sql) },
+    { name: "paper-study", run: () => registerStudy(sql, process.env.GITHUB_SHA ?? "local") },
+    { name: "resolutions", run: () => recordResolutions(sql) },
     {
       name: "leaguecred",
       run: async () => {

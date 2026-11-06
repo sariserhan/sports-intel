@@ -10,10 +10,10 @@ export const SOURCE_ID = "the-odds-api-free";
 /** Our competition code to the provider's sport key. */
 export const ODDS_SPORTS: Readonly<Record<string, string>> = {
   "en.1": "soccer_epl", "es.1": "soccer_spain_la_liga", "it.1": "soccer_italy_serie_a",
-  "de.1": "soccer_germany_bundesliga", "fr.1": "soccer_france_ligue_one", "tr.1": "soccer_turkey_super_league",
+  "de.1": "soccer_germany_bundesliga", "fr.1": "soccer_france_ligue_one",
 };
 
-/** Credits cost markets times regions. One market in two regions over six sports is 12 a run. */
+/** Credits cost markets times regions. One market in two regions over five leagues is 10 a run. */
 export const REGIONS = "us,eu";
 export const MARKETS = "h2h";
 /** Under the free 500 credits. Reaching this stops collection for the month; it never upgrades. */
@@ -75,6 +75,11 @@ export async function creditsUsedThisMonth(sql: Sql, now: Date) {
 
 export class CreditCeilingError extends Error {}
 
+/** Requests to the free sports list and paid history are never made: only this path exists. */
+export function oddsUrl(sport: string) {
+  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?regions=${encodeURIComponent(REGIONS)}&markets=${MARKETS}&oddsFormat=decimal&dateFormat=iso`;
+}
+
 /**
  * Prices are snapshots of a moment, so each request is a new observation. The key
  * goes only into the request, never a stored URL, and the provider's own usage
@@ -94,7 +99,7 @@ export class OddsApiAdapter implements SourceAdapter {
     for (const [code, sport] of Object.entries(ODDS_SPORTS)) {
       const used = await creditsUsedThisMonth(sql, this.now());
       if (used >= MONTHLY_CREDIT_CEILING) throw new CreditCeilingError(`${used} credits used this month; the ceiling is ${MONTHLY_CREDIT_CEILING}.`);
-      const url = `https://api.the-odds-api.com/v4/sports/${sport}/odds?regions=${encodeURIComponent(REGIONS)}&markets=${MARKETS}&oddsFormat=decimal&dateFormat=iso`;
+      const url = oddsUrl(sport);
       const response = await http.get(url, "application/json", { apiKey: this.apiKey });
       const header = (name: string) => {
         const value = response.headers[name];

@@ -67,6 +67,14 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: scripts/ci-restore-state.sh
 
+      # Loads an empty hosted database once, and refuses one that looks wrong.
+      - name: Prepare the hosted database
+        id: prepare
+        if: env.STATE_MODE == 'hosted'
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: scripts/ci-prepare-hosted.sh
+
       - run: pnpm intel migrate
       - name: Collect
         id: collect
@@ -86,21 +94,28 @@ jobs:
           pnpm intel forward:record exports/forward
           pnpm intel forward:settle
 
+      - name: Run the paper study
+        run: |
+          pnpm intel paper:decide
+          pnpm intel paper:settle
+
       - name: Prove the state survived
         run: |
           pnpm --silent intel summary >> "$GITHUB_STEP_SUMMARY"
           pnpm --silent intel forward:report | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm --silent intel paper:report | tee -a "$GITHUB_STEP_SUMMARY"
 
       # A dump is only saved after it has been restored and compared. Forecasts
       # already made must survive even if a later step failed.
       - name: Save and verify state
-        if: env.STATE_MODE == 'artifact' && !cancelled() && steps.restore.outcome == 'success'
+        id: save
+        if: "!cancelled() && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: scripts/ci-save-state.sh
 
       - uses: actions/upload-artifact@v4
-        if: env.STATE_MODE == 'artifact' && !cancelled() && steps.restore.outcome == 'success'
+        if: "!cancelled() && steps.save.outputs.saved == 'true'"
         with:
           name: intel-state
           path: intel-state.sql.gz

@@ -51,6 +51,34 @@ export async function crossCheckRecent(sql: Sql): Promise<RecentCheck[]> {
   return results;
 }
 
+/**
+ * Disputes settled by evidence. A resolution needs a stated reason, because a feed
+ * being outvoted proves nothing by itself.
+ */
+export const RESOLUTIONS = [
+  {
+    code: "en.1", season: "2026-27", home: "AFC Bournemouth", away: "Brentford F.C.", ftHome: 2, ftAway: 2, rejectedSource: "openligadb",
+    evidence: {
+      decided: "2-2",
+      reason: "OpenLigaDB's own goal list has three entries, ending 2-1, where match reports name four scorers. It is missing a goal, not reporting a different match.",
+      agreeing: ["openfootball-football-json (CC0)", "openfootball-country (CC0)", "wikipedia-results (CC BY-SA)"],
+      corroboration: ["https://www.11v11.com/matches/afc-bournemouth-v-brentford-12-september-2026-394429/", "https://www.corrieredellosport.it/live/partita/bournemouth-brentford-2645225"],
+      limits: "The Premier League's own record was not read. Press pages were read for this one fact and are not a data source.",
+    },
+  },
+] as const;
+
+export async function recordResolutions(sql: Sql) {
+  let added = 0;
+  for (const row of RESOLUTIONS) {
+    added += (await sql`insert into result_resolutions (competition_code, season_label, home_key, away_key, ft_home, ft_away, rejected_source, evidence)
+      values (${row.code}, ${row.season}, ${matchKey(row.code, row.home)}, ${matchKey(row.code, row.away)}, ${row.ftHome}, ${row.ftAway}, ${row.rejectedSource}, ${sql.json(row.evidence as never)})
+      on conflict do nothing`).count;
+  }
+  return { resolutions: RESOLUTIONS.length, added };
+}
+
 export async function disputedPairs(sql: Sql) {
-  return new Set((await crossCheckRecent(sql)).flatMap((check) => check.disputedKeys));
+  const resolved = new Set((await sql<{ key: string }[]>`select competition_code || '|' || home_key || '|' || away_key as key from result_resolutions`).map((row) => row.key));
+  return new Set((await crossCheckRecent(sql)).flatMap((check) => check.disputedKeys).filter((key) => !resolved.has(key)));
 }

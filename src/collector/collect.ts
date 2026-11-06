@@ -1,5 +1,6 @@
 import type { Sql } from "postgres";
 
+import { assertBudget } from "../reports/budget.js";
 import { assertStorageHeadroom, recordUsage } from "../reports/usage.js";
 
 export class CollectorBusyError extends Error {}
@@ -22,6 +23,7 @@ export async function collect(sql: Sql, steps: readonly CollectStep[], options: 
     if (!lock?.held) throw new CollectorBusyError("Another collector is running.");
 
     await assertStorageHeadroom(sql, options.storageLimitMb);
+    await assertBudget(sql);
     const results: StepResult[] = [];
     for (const step of steps) {
       try {

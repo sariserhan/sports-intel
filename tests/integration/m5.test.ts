@@ -1,0 +1,174 @@
+import type { Sql } from "postgres";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { decidePaperBets, ProtocolChangedError, registerStudy, settlePaperBets } from "../../src/paper/run.js";
+import { PROTOCOL_V1 } from "../../src/paper/protocol.js";
+import { paperReport, renderPaper } from "../../src/paper/report.js";
+import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
+import { createIntelDatabase, seedArtifact } from "./harness.js";
+
+let database: Awaited<ReturnType<typeof createIntelDatabase>>;
+let sql: Sql;
+
+beforeEach(async () => {
+  database = await createIntelDatabase();
+  sql = database.sql;
+});
+afterEach(() => database.drop());
+
+const NOW = new Date(Date.now() + 86_400_000);
+const KICKOFF = new Date(Date.now() + 2 * 86_400_000);
+const KEY = "txt|en.1|2026-27|Matchday 9|Arsenal FC|Chelsea FC";
+
+async function world(options: { probabilities?: Record<string, number>; prices?: boolean; kickoff?: Date; oddsHome?: string } = {}) {
+  const { probabilities = { home: 0.6, draw: 0.2, away: 0.2 }, prices = true, kickoff = KICKOFF, oddsHome = "Arsenal" } = options;
+  await registerStudy(sql, "test");
+  const seeded = await seedArtifact(sql, "openfootball-country");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "openfootball-country", rights_source_id: "openfootball-country", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: KEY, content_hash: "h", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "scheduled", raw: sql.json({}),
+    kickoff_local_date: kickoff.toISOString().slice(0, 10), known_at: new Date("2026-10-01T00:00:00Z"),
+  } as never)}`;
+  const [version] = await sql<{ id: string }[]>`insert into model_versions (model_id, model_version, code_ref, config, config_hash) values ('lightgbm', 'm3-1', 'abc', '{}', 'h') returning id`;
+  const [prediction] = await sql<{ id: string }[]>`insert into prediction_records ${sql({
+    fixture_source_id: "openfootball-country", fixture_natural_key: KEY, model_id: "lightgbm", model_version: "m3-1", code_ref: "abc", evaluation_kind: "forward_shadow", market: "1x2",
+    probabilities: sql.json(probabilities), feature_cutoff_at: new Date(Date.now() - 3_600_000), input_snapshot_ids: sql.array([], 2950), model_version_ref: version!.id, target_date: kickoff.toISOString().slice(0, 10),
+  } as never)} returning id`;
+  if (!prices) return prediction!.id;
+  const odds = await seedArtifact(sql, "the-odds-api-free");
+  for (const bookmaker of ["betmgm", "pinnacle", "unibet"]) {
+    for (const [selection, price] of [["home", 2], ["draw", 3.5], ["away", 4]] as const) {
+      await sql`insert into odds_snapshots ${sql({
+        source_id: "the-odds-api-free", rights_source_id: "the-odds-api-free", artifact_id: odds.artifactId, fixture_natural_key: "oddsapi|e", provider_event_id: "e", bookmaker, market: "1x2", selection,
+        decimal_odds: price, quoted_at: new Date(Date.now() - 60_000), known_at: new Date(), content_hash: `${bookmaker}${selection}`, home_raw: oddsHome, away_raw: "Chelsea", commence_time: kickoff, competition_code: "en.1",
+      } as never)}`;
+    }
+  }
+  return prediction!.id;
+}
+
+async function wikiResult(home: number, away: number) {
+  const seeded = await seedArtifact(sql, "wikipedia-results");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "wikipedia-results", rights_source_id: "wikipedia-results", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: "wiki", content_hash: "w", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal F.C.", away_raw: "Chelsea F.C.", status: "finished", ft_home: home, ft_away: away, raw: sql.json({}), known_at: new Date(),
+  } as never)}`;
+}
+
+describe("registration", () => {
+  it("keeps the first registration, and its time", async () => {
+    const first = await registerStudy(sql, "abc");
+    const second = await registerStudy(sql, "later");
+    expect(second.registered_at).toEqual(first.registered_at);
+    expect(await sql`select code_ref from paper_studies`).toEqual([{ code_ref: "abc" }]);
+  });
+
+  it("refuses to run if the rules no longer match", async () => {
+    await sql`insert into paper_studies (id, protocol, protocol_hash, code_ref) values (${PROTOCOL_V1.study}, '{}', 'different', 'x')`;
+    await expect(registerStudy(sql, "abc")).rejects.toThrow(ProtocolChangedError);
+    await expect(decidePaperBets(sql)).rejects.toThrow(/different rules/);
+  });
+
+  it("cannot be edited", async () => {
+    await registerStudy(sql, "abc");
+    await expect(sql`update paper_studies set protocol_hash = 'x'`).rejects.toThrow(/append-only/);
+  });
+});
+
+describe("paper decisions", () => {
+  it("places a bet on a qualifying match, at the recorded price", async () => {
+    await world();
+    expect(await decidePaperBets(sql, NOW)).toMatchObject({ considered: 1, bets: 1 });
+    const [bet] = await sql<{ selection: string; decimal_odds: string; stake: string }[]>`select selection, decimal_odds, stake from paper_decisions`;
+    expect(bet).toMatchObject({ selection: "home", decimal_odds: "2.0000", stake: "10" });
+  });
+
+  it("treats a forecast with no price as no bet, and no decision", async () => {
+    await world({ prices: false });
+    await decidePaperBets(sql, NOW);
+    expect(await sql`select 1 from paper_decisions`).toHaveLength(0);
+  });
+
+  it("records no_edge as a decision, with no stake", async () => {
+    await world({ probabilities: { home: 0.48, draw: 0.28, away: 0.24 } });
+    await decidePaperBets(sql, NOW);
+    expect(await sql`select decision, stake from paper_decisions`).toEqual([{ decision: "no_edge", stake: null }]);
+  });
+
+  it("decides each match once, even if it runs again", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    expect(await decidePaperBets(sql, NOW)).toMatchObject({ considered: 0 });
+    expect(await sql`select 1 from paper_decisions`).toHaveLength(1);
+  });
+
+  it("makes no decision once a match has kicked off", async () => {
+    await world();
+    expect(await decidePaperBets(sql, new Date(KICKOFF.getTime() + 60_000))).toMatchObject({ considered: 0 });
+  });
+
+  it("excludes an event it cannot match to a fixture", async () => {
+    await world({ oddsHome: "Some Other Club" });
+    expect(await decidePaperBets(sql, NOW)).toMatchObject({ considered: 0 });
+    const [link] = await sql<{ state: string }[]>`select state from current_odds_links`;
+    expect(link?.state).toBe("unmatched");
+    expect(renderPaper(await paperReport(sql))).toContain("| en.1 | 1 | 0 | 0 | 1 |");
+  });
+
+  it("has a database that refuses a late bet, whatever the code does", async () => {
+    const prediction = await world();
+    await expect(sql`insert into paper_decisions ${sql({
+      study_id: PROTOCOL_V1.study, fixture_source_id: "openfootball-country", fixture_natural_key: KEY, competition_code: "en.1", prediction_id: prediction, decision: "bet", selection: "home",
+      decimal_odds: 2, stake: 10, commence_time: new Date(Date.now() - 3_600_000), odds_observed_at: new Date(Date.now() - 7_200_000), detail: sql.json({}),
+    } as never)}`).rejects.toThrow(/before the study was registered/);
+  });
+
+  it("has a database that refuses any stake but the registered one", async () => {
+    const prediction = await world();
+    await expect(sql`insert into paper_decisions ${sql({
+      study_id: PROTOCOL_V1.study, fixture_source_id: "openfootball-country", fixture_natural_key: KEY, competition_code: "en.1", prediction_id: prediction, decision: "bet", selection: "home",
+      decimal_odds: 2, stake: 20, commence_time: KICKOFF, odds_observed_at: new Date(), detail: sql.json({}),
+    } as never)}`).rejects.toThrow(/bet_is_complete/);
+  });
+});
+
+describe("paper settlement", () => {
+  it("settles a winner once, and the decision is untouched", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0);
+    expect(await settlePaperBets(sql)).toMatchObject({ settled: 1 });
+    expect(await settlePaperBets(sql)).toMatchObject({ open: 0 });
+    expect(await sql`select won, profit from paper_settlements`).toEqual([{ won: true, profit: "10" }]);
+  });
+
+  it("waits for a result", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    expect(await settlePaperBets(sql)).toMatchObject({ waiting: 1, settled: 0 });
+  });
+
+  it("reports a small sample without claiming an edge", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await wikiResult(2, 0);
+    await settlePaperBets(sql);
+    const text = renderPaper(await paperReport(sql));
+    expect(text).toContain("does not show an edge");
+    expect(text).toContain("13,800");
+  });
+});
+
+describe("resolving a dispute", () => {
+  it("records the evidence, and a repeat changes nothing", async () => {
+    expect(await recordResolutions(sql)).toMatchObject({ added: 1 });
+    expect(await recordResolutions(sql)).toMatchObject({ added: 0 });
+    const [row] = await sql<{ ft_home: number; ft_away: number; rejected_source: string }[]>`select ft_home, ft_away, rejected_source from result_resolutions`;
+    expect(row).toEqual({ ft_home: 2, ft_away: 2, rejected_source: "openligadb" });
+  });
+
+  it("leaves nothing disputed on an empty record", async () => {
+    await recordResolutions(sql);
+    expect((await disputedPairs(sql)).size).toBe(0);
+  });
+});

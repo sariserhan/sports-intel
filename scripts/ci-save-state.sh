@@ -1,19 +1,38 @@
 #!/usr/bin/env bash
-# Dumps the database, restores the dump into a scratch database, and only keeps it
-# if the two match. Each week a copy also goes to a private release, since workflow
-# artifacts expire and a release does not.
+# Dumps the live database, restores the dump into a scratch database, and only keeps
+# it if the two match. Each week a copy also goes to a private release, since workflow
+# artifacts expire. A hosted dump counts against Neon's transfer limit, so after the
+# first week it runs weekly, and the artifact chain simply stops being refreshed.
 set -euo pipefail
 
 : "${DB_CONTAINER:?}" "${GITHUB_REPOSITORY:?}"
-docker exec "$DB_CONTAINER" pg_dump -U intel --no-owner sports_intel | gzip -9 > intel-state.sql.gz
+tag="backup-$(date -u +%G-W%V)"
+has_release=true
+gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || has_release=false
+
+if [ "${STATE_MODE:-artifact}" = "hosted" ]; then
+  checks=$(pnpm --silent intel backup:count hosted)
+  if [ "$has_release" = "true" ] && [ "$checks" -ge 7 ]; then
+    echo "Hosted backup not due."
+    echo "saved=false" >> "$GITHUB_OUTPUT"
+    exit 0
+  fi
+  docker exec -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'pg_dump "$PGURL" --no-owner --no-privileges' | gzip -9 > intel-state.sql.gz
+  kind=hosted
+else
+  docker exec "$DB_CONTAINER" pg_dump -U intel --no-owner sports_intel | gzip -9 > intel-state.sql.gz
+  kind=artifact
+fi
 ls -l intel-state.sql.gz
 
 docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "create database restore_check"
+docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'intel_consumer') then create role intel_consumer nologin; end if; end \$\$"
 gunzip -c intel-state.sql.gz | docker exec -i "$DB_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U intel -d restore_check > /dev/null
-RESTORED_DATABASE_URL="postgresql://intel:intel@localhost:55450/restore_check" pnpm --silent intel backup:verify artifact
+RESTORED_DATABASE_URL="${RESTORE_CHECK_URL:-postgresql://intel:intel@localhost:55450/restore_check}" pnpm --silent intel backup:verify "$kind"
+pnpm --silent intel transfer:log dump "$(gunzip -c intel-state.sql.gz | wc -c)"
+echo "saved=true" >> "$GITHUB_OUTPUT"
 
-tag="backup-$(date -u +%G-W%V)"
-if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+if [ "$has_release" = "false" ]; then
   gh release create "$tag" intel-state.sql.gz --repo "$GITHUB_REPOSITORY" --title "State backup $tag" --notes "Private weekly backup, verified by restoring it." --latest=false
   # Keep the eight newest, so storage stays small.
   gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \

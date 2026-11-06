@@ -115,8 +115,8 @@ describe("the odds credit ceiling", () => {
     const fake = (async () => { used += 2; return new Response(body, { headers: { "x-requests-used": String(used), "x-requests-remaining": String(500 - used), "x-requests-last": "2" } }); }) as unknown as typeof fetch;
     const result = await runIngest(sql, new OddsApiAdapter("TOPSECRET"), { fetch: fake, sleep: async () => {} });
     expect(result.status).toBe("succeeded");
-    expect(await creditsUsedThisMonth(sql, new Date())).toBe(12);
-    expect(result.counts.oddsAdded).toBe(18);
+    expect(await creditsUsedThisMonth(sql, new Date())).toBe(10);
+    expect(result.counts.oddsAdded).toBe(15);
     expect(JSON.stringify(await sql`select url from request_ledger`)).not.toContain("TOPSECRET");
     expect(JSON.stringify(await sql`select url, ref from artifact_observations`)).not.toContain("TOPSECRET");
   });

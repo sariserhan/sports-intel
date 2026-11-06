@@ -173,8 +173,8 @@ describe("the odds adapter", () => {
     expect(selectionFor("Someone else", "Arsenal", "Chelsea")).toBeNull();
   });
 
-  it("covers the six forward leagues and stays under the free allowance", () => {
-    expect(Object.keys(ODDS_SPORTS)).toHaveLength(6);
+  it("covers the five study leagues and stays under the free allowance", () => {
+    expect(Object.keys(ODDS_SPORTS)).toHaveLength(5);
     expect(MONTHLY_CREDIT_CEILING).toBeLessThan(500);
   });
 

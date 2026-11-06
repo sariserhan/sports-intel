@@ -29,6 +29,9 @@ import { exportForward } from "./forward/export.js";
 import { recordForward } from "./forward/record.js";
 import { forwardReport, renderForward } from "./forward/report.js";
 import { settleForward } from "./forward/settle.js";
+import { decidePaperBets, registerStudy, settlePaperBets } from "./paper/run.js";
+import { paperReport, renderPaper } from "./paper/report.js";
+import { logTransfer, monthlyBudget } from "./reports/budget.js";
 import { crossCheckRecent } from "./reports/crosscheck.js";
 import { verifyBackup } from "./reports/backup.js";
 import { writeExport } from "./sources/leaguecred/export.js";
@@ -60,6 +63,13 @@ const USAGE = `Commands:
   forward:settle               score finished forward predictions, without changing them
   forward:report               forward validation summary
   backup:verify [kind]         compare this database with a restored copy
+  backup:count <kind>          count verified backups of a kind
+  transfer:log <kind> <bytes>  record outbound data against the free-tier limit
+  budget                       free-tier use this month
+  paper:register [ref]         register the paper study, once; its rules cannot change
+  paper:decide                 make each match's one paper decision
+  paper:settle                 settle paper bets on results
+  paper:report                 study coverage, results, and quotas
   audit:recent                 compare recent results across independent feeds
   record:holdout               store holdout results and predictions, immutably
   eval:news [--snapshot]       score the extractor on the blind labelled set
@@ -155,6 +165,29 @@ async function main() {
           console.info(outcome);
           if (!outcome.matched) process.exitCode = 1;
         }
+        break;
+      case "backup:count": {
+        const [row] = await sql<{ count: string }[]>`select count(*) from backup_checks where kind = ${args[0] ?? ""} and matched`;
+        console.info(row?.count ?? "0");
+        break;
+      }
+      case "transfer:log":
+        await logTransfer(sql, args[0] ?? "other", Number(args[1] ?? 0));
+        break;
+      case "budget":
+        console.info(await monthlyBudget(sql));
+        break;
+      case "paper:register":
+        console.info(await registerStudy(sql, args[0] ?? process.env.GITHUB_SHA ?? "local"));
+        break;
+      case "paper:decide":
+        console.info(await decidePaperBets(sql));
+        break;
+      case "paper:settle":
+        console.info(await settlePaperBets(sql));
+        break;
+      case "paper:report":
+        console.info(renderPaper(await paperReport(sql)));
         break;
       case "forward:export":
         console.info(await exportForward(sql, args[0] ?? "exports/forward"));

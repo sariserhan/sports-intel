@@ -4,6 +4,7 @@ import type { Sql } from "postgres";
 
 import { sha256 } from "../canonical.js";
 import { toCsv } from "../export/modeling.js";
+import { logTransfer } from "../reports/budget.js";
 import { buildForwardData, recordFreshness } from "./dataset.js";
 
 export const FORWARD_MODEL_VERSION = "m3-1";
@@ -24,7 +25,9 @@ export async function exportForward(sql: Sql, directory: string, today = new Dat
   await recordFreshness(sql, data.freshness);
 
   await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, "forward-matches.csv"), toCsv([...data.history, ...data.upcoming]));
+  const csv = toCsv([...data.history, ...data.upcoming]);
+  await writeFile(join(directory, "forward-matches.csv"), csv);
+  await logTransfer(sql, "forward-export", Buffer.byteLength(csv));
   await writeFile(join(directory, "forward-context.json"), JSON.stringify({ asOf: today.toISOString(), configHash, freshness: data.freshness, skips: data.skips, join: data.join }, null, 1));
   return { history: data.history.length, upcoming: data.upcoming.length, skipped: data.skips.length, freshness: data.freshness.map((row) => `${row.code} ${row.status} ${row.lastResultDate}`), disputed: data.join.disputed };
 }

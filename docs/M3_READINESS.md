@@ -10,7 +10,7 @@ Paper betting needs market prices, and there are none. A paper bet with no price
 
 On 4,329 holdout matches the system cannot have seen during selection:
 
-- **Home / draw / away:** LightGBM log loss 1.0014, base rate 1.0760. That is a real gain over naive rates. Its edge over Dixon-Coles is small but clear (-0.0031, interval -0.0053 to -0.0008). Its edge over plain Elo is not established (-0.0042, interval -0.0084 to +0.0002).
+- **Home / draw / away:** LightGBM log loss 1.0014, base rate 1.0759. That is a real gain over naive rates. Its edge over Dixon-Coles is small but clear (-0.0031, interval -0.0053 to -0.0008). Its edge over plain Elo is not established (-0.0042, interval -0.0084 to +0.0002).
 - **Over 2.5:** LightGBM 0.6822, base rate 0.6873. A real but very small gain.
 - **Both teams to score:** LightGBM 0.6852, base rate 0.6881. A real but very small gain.
 

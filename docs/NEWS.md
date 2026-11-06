@@ -70,7 +70,7 @@ These came from reading real output.
 | Recall | 40% | 44% |
 | Rumours marked confirmed | 0 | 0 |
 
-Intervals are wide at this size: rules-3 precision is roughly 64% to 95%, and recall 30% to 59%. One person labelled both sets, and that person wrote the rules.
+Intervals are wide at this size: rules-3 precision is roughly 65% to 94%, and recall 31% to 58%. One person labelled both sets, and that person wrote the rules.
 
 **Corrections to earlier figures.**
 

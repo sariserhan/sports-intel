@@ -1,6 +1,6 @@
 # Deployment and recovery
 
-**Status: live on GitHub Actions, on an interim state store. Neon is not set up.**
+**Status: live on GitHub Actions, on an interim state store. Neon is not set up, and has not been tested.**
 
 | Part | State |
 | --- | --- |
@@ -8,6 +8,9 @@
 | CI, including leakage tests | Live |
 | Daily collection, 05:17 UTC | Live, hosted run verified |
 | Missed-run recovery, idempotency, alerts | Verified on GitHub |
+| Forward forecasts | Live, recorded in hosted state |
+| Backups | Each dump is restored and compared before it is kept. A weekly copy goes to a private release |
+| Off-site restore | Tested: release `backup-2026-W45` restored in 3 seconds, replay clean |
 | State between runs | **Interim:** a private workflow artifact |
 | Neon | **Not created.** No login or token exists here |
 | LeagueCred contract | **Not connected.** Identities come from the seed |
@@ -18,9 +21,9 @@ With no `INTEL_DATABASE_URL` secret, each run restores the previous run's databa
 
 It works, and it was tested across runs, but know its limits:
 
-- Artifacts last 7 days. **If no run succeeds for 7 days, the chain is lost** and collection falls back to the seed. Forward history since the seed would be gone.
-- Only the newest artifact is used, so a bad run can overwrite good state.
-- It has no point-in-time recovery.
+- Artifacts last 7 days. If no run succeeds for 7 days, restore the newest weekly release by hand, or the run falls back to the seed and history since then is gone.
+- A run restores the newest artifact. A dump is checked before saving, so a damaged one should not be kept, but a logically wrong run would be.
+- Recovery is to the last daily or weekly copy, with no point-in-time option.
 
 Setting the secret switches to Neon with no code change. Do the state move in step 2 below first, using the newest artifact as the source.
 
@@ -120,6 +123,8 @@ A failed run opens one GitHub issue, adds later failures to it, and the next suc
 gh workflow run daily-collect.yml -f test_alert=true
 ```
 
+Quota tracking: `usage_snapshots` records database size, requests, and bytes downloaded on every run. Neon compute cannot be measured from inside, so check the Neon console once it exists. Credits for The Odds API are read from the provider's own headers into `odds_quota_log`.
+
 A sentence disappearing from a source's licence page fails the `licenses` step, and so the run, so a person looks before relying on that source further.
 
 ## Operating it
@@ -148,13 +153,20 @@ A sentence disappearing from a source's licence page fails the `licenses` step, 
 | Bad code deployed | Append-only rows remain | Revert. Add a correcting row or a new parser version. Never edit history |
 | Neon data lost | Rebuildable from sources, except real observation times | See below |
 
-**Backups matter.** Fixtures can be re-collected, but `observed_at` and our record of news first-seen times cannot. That proof is what prospective evaluation rests on. Take a dump regularly and keep it outside Git:
+**Backups matter.** Fixtures can be re-collected, but `observed_at`, news first-seen times, and forward predictions cannot. Prospective evaluation rests on them.
+
+To restore from the newest weekly release:
 
 ```sh
-pg_dump --no-owner --no-privileges "$NEON_DIRECT_URL" | gzip > backups/sports-intel-$(date +%F).sql.gz
+gh release list --repo sariserhan/sports-intel
+gh release download backup-YYYY-Www --repo sariserhan/sports-intel --pattern intel-state.sql.gz
+psql "$EMPTY_DATABASE_URL" -c "create role intel_consumer nologin"
+gunzip -c intel-state.sql.gz | psql "$EMPTY_DATABASE_URL" -v ON_ERROR_STOP=1
+INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" pnpm intel migrate
+INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" pnpm intel replay:verify
 ```
 
-To restore, load a dump into an empty database, run `pnpm intel migrate`, then `pnpm intel collect` to catch up. Then run `pnpm intel replay:verify`.
+Never commit that file. Once Neon is live, the workflow's artifact steps stop, so add a scheduled `pg_dump` to a private release first.
 
 ## Removing it
 

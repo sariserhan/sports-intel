@@ -1,13 +1,13 @@
 # Coverage and missing data
 
-Generated from the database at 2026-11-06T17:47:41.744Z by `pnpm intel report`. Do not edit by hand.
+Generated from the database at 2026-11-06T18:17:12.516Z by `pnpm intel report`. Do not edit by hand.
 
 ## Collected
 
 - 54995 matches across 19 competitions and 21 season labels, 2010-07-17 to 2027-05-30.
 - 51135 have a played result. 86.4% have a half-time score and 95.9% a local kickoff time.
 - 0 have a UTC kickoff, because the source states no timezone and none is invented.
-- 1003 raw artifacts (29.6 MiB), 1162 observations, 63941 snapshots, 1034 HTTP attempts, $0.00 spent.
+- 1014 raw artifacts (31.3 MiB), 1180 observations, 66899 snapshots, 1084 HTTP attempts, $0.00 spent.
 
 ## Usable by purpose
 
@@ -21,9 +21,10 @@ Generated from the database at 2026-11-06T17:47:41.744Z by `pnpm intel report`. 
 | --- | ---: | --- | --- | --- |
 | espn-web | 1650 | no | no | no |
 | leaguecred-seed | 4 | no | no | no |
-| openfootball-country | 1998 | yes | yes | no |
+| openfootball-country | 2610 | yes | yes | no |
 | openfootball-football-json | 54995 | yes | yes | no |
-| openligadb | 5202 | yes | no | no |
+| openligadb | 5962 | yes | no | no |
+| wikipedia-results | 1586 | yes | yes | no |
 
 ## News
 
@@ -63,6 +64,8 @@ Generated from the database at 2026-11-06T17:47:41.744Z by `pnpm intel report`. 
 | api-football | blocked | none found | unverified | unverified | unverified | unverified |
 | thesportsdb | blocked | none found | unverified | unverified | unverified | unverified |
 | openfootball-country | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
+| wikipedia-results | enabled | CC-BY-SA-4.0 | permitted | permitted | unverified | unverified |
+| the-odds-api-free | enabled | The Odds API terms | permitted | permitted | unverified | prohibited |
 | openligadb | enabled | ODbL-1.0 | permitted | unverified | unverified | unverified |
 | wikidata | enabled | CC0-1.0 | permitted | permitted | unverified | unverified |
 | gdelt | enabled | GDELT terms: unrestricted use with citation | permitted | permitted | unverified | unverified |
@@ -86,19 +89,21 @@ Latest snapshot: database 97 MB, raw artifacts 29 MB, 708 requests and 2194 MB d
 
 | Source | Latest data | Age (hours) | SLA (hours) | Stale | Last run |
 | --- | --- | ---: | ---: | --- | --- |
-| gdelt | 2026-11-06T16:30:00.000Z | 1 | 48 | no | never |
-| leaguecred-contract | 2026-11-06T16:18:22.091Z | 1 | 48 | no | succeeded |
-| openfootball-country | 2026-11-06T17:23:39.627Z | 0 | 720 | no | succeeded |
-| openfootball-football-json | 2026-09-22T09:33:49.000Z | 1088 | 192 | **yes** | succeeded |
-| openligadb | 2026-11-06T16:36:18.602Z | 1 | 48 | no | succeeded |
+| gdelt | 2026-11-06T16:30:00.000Z | 2 | 48 | no | never |
+| leaguecred-contract | 2026-11-06T16:18:22.091Z | 2 | 48 | **yes** | succeeded |
+| openfootball-country | 2026-11-06T18:00:12.423Z | 0 | 720 | **yes** | succeeded |
+| openfootball-football-json | 2026-09-22T09:33:49.000Z | 1089 | 192 | **yes** | succeeded |
+| openligadb | 2026-11-06T18:00:09.198Z | 0 | 96 | no | succeeded |
+| the-odds-api-free | never | n/a | 48 | **yes** | never |
 | wikidata | 2026-11-06T16:50:06.964Z | 1 | 192 | no | succeeded |
+| wikipedia-results | 2026-11-06T03:09:33.000Z | 15 | 96 | no | failed |
 
 ## Quality
 
 - 335 scores arrive in list form, read as full-time; 335 of them are 0-0.
 - 0 matches have a date outside their season and are excluded from use.
 - 1030 past matches have no result in the source.
-- Quarantined rows: 0.
+- Quarantined 2: cell is not a score
 
 ## LeagueCred overlap check
 

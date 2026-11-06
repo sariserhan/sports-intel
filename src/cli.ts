@@ -13,6 +13,8 @@ import { LeagueCredContractAdapter } from "./sources/leaguecred/contract.js";
 import { OpenfootballAdapter } from "./sources/openfootball/adapter.js";
 import { FIRST_SEASON, OpenLigaDbAdapter } from "./sources/openligadb/adapter.js";
 import { GdeltGkgAdapter } from "./sources/gdelt/adapter.js";
+import { FootballTxtAdapter } from "./sources/footballtxt/adapter.js";
+import { WikipediaResultsAdapter } from "./sources/wikipedia/adapter.js";
 import { WikidataClubsAdapter, WikidataSquadsAdapter, resolveWikidataClubs } from "./sources/wikidata/adapter.js";
 import { readFile as readFileAsync } from "node:fs/promises";
 import { evaluate, type GoldRow } from "./news/evaluate.js";
@@ -200,7 +202,7 @@ async function main() {
         console.info(await resolveTeams(sql));
         break;
       case "replay:verify": {
-        for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter(""), new GdeltGkgAdapter()]) {
+        for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter(""), new GdeltGkgAdapter(), new WikipediaResultsAdapter(), new FootballTxtAdapter([])]) {
           const result = await verifyReplay(sql, adapter);
           console.info(adapter.source.sourceId, result);
           if (result.mismatched > 0) process.exitCode = 1;

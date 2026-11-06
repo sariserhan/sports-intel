@@ -89,7 +89,7 @@ jobs:
       - name: Prove the state survived
         run: |
           pnpm --silent intel summary >> "$GITHUB_STEP_SUMMARY"
-          pnpm --silent intel forward:report >> "$GITHUB_STEP_SUMMARY"
+          pnpm --silent intel forward:report | tee -a "$GITHUB_STEP_SUMMARY"
 
       # A dump is only saved after it has been restored and compared. Forecasts
       # already made must survive even if a later step failed.

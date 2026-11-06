@@ -34,7 +34,7 @@ export async function checkLicenses(sql: Sql, fetcher: typeof fetch = globalThis
       result = { sourceId: check.sourceId, ok: true, missing: [], error: error instanceof Error ? error.message : String(error) };
     }
     await sql`insert into license_checks (source_id, url, phrases_hash, passed, missing, error)
-      values (${check.sourceId}, ${check.url}, ${contentHash(check.phrases)}, ${result.ok}, ${sql.array(result.missing, 25)}, ${result.error})`;
+      values (${check.sourceId}, ${check.url}, ${contentHash(check.phrases)}, ${result.ok}, ${result.missing}::text[], ${result.error})`;
     results.push(result);
   }
   const failed = results.filter((result) => !result.ok);

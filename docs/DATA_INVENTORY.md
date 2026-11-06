@@ -27,6 +27,43 @@ Nothing here is legal advice. "Permitted" means the licence text allows it. It d
 
 "Review" means a licence allows it but third-party rights need a human decision. Today nothing is usable commercially or for redistribution, and exports enforce that.
 
+## Current results (M4 audit, 2026-11-06)
+
+Needed for forward forecasts: Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Süper Lig.
+
+| Source | Leagues | Newest result seen | Key | Research | ML | Commercial | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Wikipedia matrices** | All six | 2 Nov (Turkey 25 Oct) | No | CC BY-SA | Allowed by licence | Attribution and share-alike; league rights need review | **Integrated** |
+| **OpenLigaDB** | Bundesliga, Premier League, La Liga | 1 Nov | No | ODbL | Unverified: terms page unreadable | Share-alike; needs review | **Integrated as cross-check only** |
+| openfootball | All six | 20 Sep | No | CC0 | CC0 | Review | Integrated, stale |
+| football-data.org | Five of six; no Süper Lig | Not tested | Yes | Terms have no ban found | Not addressed | Not addressed | Candidate. Free tier scores are delayed |
+| Football-Data.co.uk | All six | 2 Nov | No | No licence | No licence | No licence | **Quarantined** |
+| ESPN | All six | n/a | No | No licence | No licence | No licence | **Quarantined** |
+
+Limits of the integrated feeds:
+
+- **Wikipedia cells have no dates.** Dates come from the schedule. A schedule date after the page's own revision date means the match moved, so that result is left out.
+- **Both main feeds are volunteer-edited.** Any cell can be wrong or vandalised, so recent results are compared across independent feeds. A match they disagree on is excluded.
+- **Freshness uses the newest match with a result, never a page's edit time.** Turkey's page was edited on 28 Oct, but its newest result is 25 Oct, so it is stale.
+
+## Odds sources (M4 audit, 2026-11-06)
+
+Read from each provider's own pages unless marked.
+
+| Provider | Free tier | Historical | Soccer coverage | BetMGM | Refresh | Storage | ML | Commercial | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **The Odds API** | 500 credits a month, no card | Paid only. Snapshots from June 2020, every 5 to 10 minutes | All six | Yes: `us`, `ca`, `se` regions; not confirmed for each soccer league | Not stated on pages read | **Explicitly allowed, indefinitely** | **Explicitly allowed** | Allowed in products; no reselling as a raw feed | **Adapter built. Needs your key** |
+| OddsPapi | Vendor blog says 250 requests a month | Vendor says free. Unverified | Claims 300+ books | Not confirmed | Not stated | Not addressed | Not addressed | No reselling as a standalone product | Second candidate. Ask them about ML first |
+| Odds-API.io | New free keys are paused | Paid | Every sport | Yes | Not read | Not addressed | "Data modeling" allowed | No reselling without consent | Rejected: from £49 a month |
+| SportsGameOdds | 2.5k objects a month, 8 leagues; no Premier League | Paid | Paid for soccer leagues | Yes | 10 minutes on free | No bulk redistribution | Barred only if it competes | Limited | Rejected: free plan may need payment details, and trials can convert to charges |
+| football-data.org odds | Paid add-on, €15 a month | n/a | n/a | n/a | n/a | n/a | n/a | n/a | Rejected: paid |
+| API-Football | Page refused automated reading | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Not verified |
+| Football-Data.co.uk | Free download, no licence | Long history, with closing odds and BetMGM columns | All six | Yes | Weekly-ish | No licence | No licence | No licence | **Quarantined.** See `docs/REQUESTS.md` |
+
+**The plan for The Odds API.** Credits cost markets times regions. One market (`h2h`) in two regions (`us`, `eu`) across six leagues costs 12 a run, or about 360 a month against a ceiling of 450. Over/under is left out to stay inside that. The adapter stops at the ceiling and cannot spend money, because the Starter plan has no overage.
+
+**What that cannot give.** One snapshot a day is not a closing line. Closing-line value needs a snapshot just before each kickoff, and the free tier cannot afford that across six leagues. Historical comparison needs a paid plan.
+
 ## Historical player and match data
 
 | Dataset | What it offers | Licence evidence | Verdict |

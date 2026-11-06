@@ -1,6 +1,7 @@
 import type { Sql } from "postgres";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { checkLicenses } from "../../src/compliance/licenses.js";
 import { settleForward } from "../../src/forward/settle.js";
 import { verifyBackup } from "../../src/reports/backup.js";
 import { getSource } from "../../src/registry/sources.js";
@@ -122,6 +123,24 @@ describe("the odds credit ceiling", () => {
 
   it("cannot enable a keyed source that is not on a free plan", async () => {
     await expect(syncRegistry(sql, [{ ...getSource("the-odds-api-free"), costUsdPerRequest: 0.01 }])).rejects.toThrow(/collection_is_free/);
+  });
+});
+
+describe("the licence watch on a real database", () => {
+  const pages = (text: string) => (async () => new Response(text)) as unknown as typeof fetch;
+
+  it("records a missing sentence and reports it, instead of crashing", async () => {
+    const result = await checkLicenses(sql, pages("Our terms have changed."));
+    expect(result.status).toBe("failed");
+    const rows = await sql<{ passed: boolean; missing: string[] }[]>`select passed, missing from license_checks where source_id = 'gdelt'`;
+    expect(rows[0]?.passed).toBe(false);
+    expect(rows[0]?.missing.length).toBeGreaterThan(0);
+  });
+
+  it("records an outage without calling it a change", async () => {
+    const down = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+    expect((await checkLicenses(sql, down)).status).toBe("succeeded");
+    expect(await sql`select 1 from license_checks where error is not null`).not.toHaveLength(0);
   });
 });
 

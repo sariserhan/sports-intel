@@ -1,5 +1,7 @@
 # M3 outcome and next steps
 
+*M3 record. Some blockers below have since been resolved: results are current again, and forward forecasts have started. See `docs/FORWARD_VALIDATION.md`.*
+
 Assessed on 2026-11-06. Full numbers are in `docs/MODEL_RESULTS.md`, which is generated from recorded results.
 
 **Recommendation: do not advance to paper betting. Advance to probability-only forward tracking once a fresh results feed exists.**

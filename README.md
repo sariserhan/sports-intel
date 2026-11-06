@@ -2,7 +2,7 @@
 
 A sports prediction research platform, separate from LeagueCred. It can read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
 
-**Status: M3.** It collects daily on GitHub Actions and has evaluated prediction models on a sealed holdout. It makes no claim about profitability: there are no odds to measure that against. See `docs/M3_READINESS.md`.
+**Status: M4.** It collects daily on GitHub Actions, and records forecasts for upcoming matches before they are played. It makes no claim about profitability: there are no market prices to measure that against. See `docs/FORWARD_VALIDATION.md`.
 
 ## Rules enforced in code
 
@@ -69,4 +69,6 @@ Raw storage, dedupe, retries, throttling, budgets, and provenance come from the 
 - `docs/DEPLOYMENT.md`: exact hosting steps and recovery
 - `docs/MODEL_RESULTS.md`: generated model results by league, calibration, and goal quality
 - `docs/M3_READINESS.md`: findings, failed experiments, and the recommendation
+- `docs/FORWARD_VALIDATION.md`: how forward forecasts are made, gated, and scored
+- `docs/REQUESTS.md`: what needs your account or signature, with a draft permission request
 - `docs/M2_PLAN.md`: the original M2 plan

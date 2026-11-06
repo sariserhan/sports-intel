@@ -1,32 +1,49 @@
 # Deployment and recovery
 
-**Status: not deployed.** Nothing here has been run against Neon or GitHub, because that needs accounts and authorization M2 did not have. The pipeline was tested from an empty local database, running as CI would. Check each step as you go.
+**Status: live on GitHub Actions, on an interim state store. Neon is not set up.**
+
+| Part | State |
+| --- | --- |
+| Private repository `sariserhan/sports-intel` | Live |
+| CI, including leakage tests | Live |
+| Daily collection, 05:17 UTC | Live, hosted run verified |
+| Missed-run recovery, idempotency, alerts | Verified on GitHub |
+| State between runs | **Interim:** a private workflow artifact |
+| Neon | **Not created.** No login or token exists here |
+| LeagueCred contract | **Not connected.** Identities come from the seed |
+
+### The interim state store
+
+With no `INTEL_DATABASE_URL` secret, each run restores the previous run's database from a private artifact, collects, and saves it back. The first run restored from the private `seed` release. Neither is in Git.
+
+It works, and it was tested across runs, but know its limits:
+
+- Artifacts last 7 days. **If no run succeeds for 7 days, the chain is lost** and collection falls back to the seed. Forward history since the seed would be gone.
+- Only the newest artifact is used, so a bad run can overwrite good state.
+- It has no point-in-time recovery.
+
+Setting the secret switches to Neon with no code change. Do the state move in step 2 below first, using the newest artifact as the source.
 
 ## Costs and limits
 
 | Service | Plan | Limit that matters | Expected use |
 | --- | --- | --- | --- |
 | Neon | Free, $0 | 1 GB per project, 100 CU-hours a month. Writes fail at the limit; there is no overage bill | About 100 MB now, plus about 0.6 MB a day |
-| GitHub Actions | Free | Check your plan's private-repository minutes | About 2 to 5 minutes a run |
+| GitHub Actions | Free | Check your plan's private-repository minutes. The token here cannot read billing | About 1 to 2 minutes a run |
 | Data sources | Free | See `docs/DATA_INVENTORY.md` | $0 |
 
 Neon figures come from its docs as of 2026-11. Confirm before relying on them. Do not upgrade either plan to fix a limit without deciding to: the collector stops itself at 800 MB (`INTEL_STORAGE_LIMIT_MB`) so writes never start failing.
 
-## What needs your authorization
+## What needs you
 
-1. Creating the GitHub repository and pushing.
-2. Creating the Neon project.
-3. Creating a branch inside LeagueCred's Neon project.
-4. Adding repository secrets.
+Creating a Neon project needs an account step that cannot be done from here:
 
-**Use the private repository option.** Public repositories have free minutes, but this repository holds third-party headlines in test fixtures, and scheduled workflows there stop after 60 days without activity.
+1. Sign in at console.neon.tech, or create a Free-plan account. Do not add a payment method.
+2. Create a project named `sports-intel`, separate from LeagueCred.
+3. Copy the **direct** connection string, without `-pooler` in the host.
+4. Run `gh secret set INTEL_DATABASE_URL --repo sariserhan/sports-intel` and paste it.
 
-## 1. Push the repository
-
-```sh
-cd ~/projects/sports-intel
-gh repo create sariserhan/sports-intel --private --source . --push
-```
+Nothing else is needed for hosted collection. The LeagueCred contract in step 3 is optional, and needs a branch inside LeagueCred's own Neon project, which is your decision.
 
 ## 2. Create the database
 
@@ -34,10 +51,14 @@ Create a new Neon project named `sports-intel`, separate from LeagueCred, so its
 
 Copy the **direct** connection string, without `-pooler` in the host. The collector's lock needs one session, which a pooler does not give.
 
-Move what is already collected. `observed_at` cannot be recreated, so this preserves real history:
+Move what is already collected. `observed_at` cannot be recreated, so this preserves real history. Do it before setting the secret:
 
 ```sh
-docker compose exec -T intel-db pg_dump -U intel --no-owner --no-privileges sports_intel | psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1
+id=$(gh api "repos/sariserhan/sports-intel/actions/artifacts?name=intel-state&per_page=1" --jq '.artifacts[0].id')
+gh api "repos/sariserhan/sports-intel/actions/artifacts/$id/zip" > state.zip && unzip -o state.zip
+psql "$NEON_DIRECT_URL" -c "create role intel_consumer nologin"
+gunzip -c intel-state.sql.gz | psql "$NEON_DIRECT_URL" -v ON_ERROR_STOP=1
+rm state.zip intel-state.sql.gz
 ```
 
 Never commit that output. `.gitignore` excludes dump files, and `tests/unit/repo-safety.test.ts` fails on one.
@@ -74,25 +95,32 @@ The reader's own checks refuse an owner credential, so a wrong secret fails loud
 
 Alternatively, skip the database connection: run `pnpm intel export:leaguecred` wherever the reader URL is available, and give the collector the file through `LEAGUECRED_EXPORT_FILE`.
 
-## 4. Add secrets
+## 4. Add the contract secret, if used
 
 ```sh
-gh secret set INTEL_DATABASE_URL          # the direct Neon URL
 gh secret set LEAGUECRED_CONTRACT_URL     # the branch reader URL, never an owner URL
 ```
 
-## 5. First run
+## 5. Confirm it works
 
 ```sh
 gh workflow run daily-collect.yml
 gh run watch
 ```
 
-## 6. Confirm it works
+The run summary shows row counts. They should match or exceed the last run's. `usage_snapshots` should show cost 0.
 
-Over seven days, `status` should show every source fresh except where a source itself is stale. `usage_snapshots` should show cost 0.
+openfootball is stale upstream, so `status` exits 1 until it updates. The workflow treats that as information, not a failure.
 
-openfootball is currently stale upstream, so `status` exits 1 until it updates. The workflow treats that as information, not a failure.
+## Alerts
+
+A failed run opens one GitHub issue, adds later failures to it, and the next success closes it. GitHub emails the issue to you if notifications are on. Test it with:
+
+```sh
+gh workflow run daily-collect.yml -f test_alert=true
+```
+
+A sentence disappearing from a source's licence page fails the `licenses` step, and so the run, so a person looks before relying on that source further.
 
 ## Operating it
 

@@ -22,6 +22,7 @@ import { collect } from "./collector/collect.js";
 import { dailySteps } from "./collector/steps.js";
 import { exportDataset, type DatasetName } from "./export/dataset.js";
 import { exportDevelopment, unsealHoldout } from "./export/modeling.js";
+import { recordRun } from "./export/predictions.js";
 import { writeExport } from "./sources/leaguecred/export.js";
 import { recordUsage } from "./reports/usage.js";
 import { stateSummary } from "./reports/summary.js";
@@ -46,6 +47,7 @@ const USAGE = `Commands:
   extract:news                 turn new headlines into attributed claims
   export:modeling [dir]        export pre-holdout results for model development
   holdout:unseal <hash> <ref> <why>  open the holdout once for a frozen config
+  record:holdout               store holdout results and predictions, immutably
   eval:news [--snapshot]       score the extractor on the blind labelled set
   audit:aliases                look for evidence a team mapping is wrong
   audit:history                check seasons and compare Bundesliga history
@@ -133,6 +135,9 @@ async function main() {
         console.info(await unsealHoldout(sql, { configHash: configHash ?? "", codeRef: codeRef ?? "", purpose: purpose ?? "", directory: "exports/modeling" }));
         break;
       }
+      case "record:holdout":
+        console.info(await recordRun(sql, { resultsPath: "research/results/holdout.json", predictionsPath: "exports/modeling/holdout-predictions.jsonl", frozenPath: "research/frozen_config.json", scope: "holdout" }));
+        break;
       case "eval:news": {
         const catalogue = await loadCatalogue(sql);
         if (args[0] === "--snapshot") {

@@ -1,0 +1,76 @@
+import type { Sql } from "postgres";
+
+import type { SourceDefinition } from "../registry/sources.js";
+import type { GuardedHttpClient } from "./http.js";
+
+export type FixtureStatus =
+  | "scheduled" | "live" | "finished" | "result_missing" | "postponed"
+  | "cancelled" | "abandoned" | "awarded" | "suspended" | "unknown";
+
+/** One observation of a match. Every field is what the source said, or null. */
+export type FixtureObservation = {
+  rightsSourceId: string;
+  naturalKey: string;
+  competitionCode: string;
+  seasonLabel: string;
+  stage: string | null;
+  round: string | null;
+  homeRaw: string;
+  awayRaw: string;
+  homeTeamRef: string | null;
+  awayTeamRef: string | null;
+  kickoffLocalDate: string | null;
+  kickoffLocalTime: string | null;
+  kickoffUtc: string | null;
+  status: FixtureStatus;
+  sourceStatus: string | null;
+  htHome: number | null;
+  htAway: number | null;
+  ftHome: number | null;
+  ftAway: number | null;
+  etHome: number | null;
+  etAway: number | null;
+  penHome: number | null;
+  penAway: number | null;
+  qualityFlags: string[];
+  raw: unknown;
+};
+
+export type CanonicalObservation = {
+  rightsSourceId: string;
+  contractVersion: string;
+  entityType: "league" | "season" | "team" | "team_alias" | "membership";
+  entityId: string;
+  payload: Record<string, unknown>;
+};
+
+export type QuarantinedRow = { rowIndex: number; reason: string; raw: unknown };
+
+export type ParseResult = {
+  received: number;
+  fixtures: FixtureObservation[];
+  canonical: CanonicalObservation[];
+  quarantined: QuarantinedRow[];
+};
+
+export type PlannedArtifact = {
+  logicalPath: string;
+  url: string;
+  ref: string;
+  publishedAt: Date | null;
+  /** Upstream's own content id, when one lets us skip a download. */
+  upstreamContentId: string | null;
+  inlineBody?: Uint8Array;
+};
+
+export type AdapterContext = { sql: Sql; http: GuardedHttpClient | null };
+
+/** A new source is one of these. Dedup, retries and provenance come with the pipeline. */
+export interface SourceAdapter {
+  readonly source: SourceDefinition;
+  readonly job: string;
+  readonly parserVersion: string;
+  readonly pinnedRef: string | null;
+  plan(context: AdapterContext): Promise<PlannedArtifact[]>;
+  parse(body: Uint8Array, artifact: PlannedArtifact): ParseResult;
+}

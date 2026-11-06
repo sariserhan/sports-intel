@@ -1,0 +1,116 @@
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { runIngest } from "../../src/ingest/pipeline.js";
+import { reconcile } from "../../src/reports/reconcile.js";
+import { resolveTeams } from "../../src/resolve/teams.js";
+import { ContractSafetyError, LeagueCredContractAdapter, parseContractSnapshot, readContract } from "../../src/sources/leaguecred/contract.js";
+import { OpenfootballAdapter } from "../../src/sources/openfootball/adapter.js";
+import { createIntelDatabase, createLeagueCredDatabase } from "./harness.js";
+
+let leaguecred: Awaited<ReturnType<typeof createLeagueCredDatabase>>;
+let intel: Awaited<ReturnType<typeof createIntelDatabase>>;
+let reader: postgres.Sql;
+
+beforeAll(async () => {
+  leaguecred = await createLeagueCredDatabase();
+  intel = await createIntelDatabase();
+  reader = postgres(leaguecred.readerUrl, { max: 1, prepare: false, onnotice: () => {} });
+});
+afterAll(async () => {
+  await reader.end({ timeout: 1 });
+  await intel.drop();
+  await leaguecred.drop();
+});
+
+describe("the reader role", () => {
+  it("reads the contract", async () => {
+    expect(await reader`select contract_version from intel_contract_v1.meta`).toEqual([{ contract_version: "1.0.0" }]);
+  });
+
+  it.each(["user", "picks", "fixtures", "teams"])("cannot read public.%s", async (table) => {
+    await expect(reader.unsafe(`select * from public."${table}"`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("cannot write through a view or anywhere else", async () => {
+    await expect(reader`update intel_contract_v1.fixtures set home_score = 9`).rejects.toThrow(/read-only|permission denied/);
+    await expect(reader.begin("read write", (tx) => tx`insert into intel_contract_v1.meta values ('9')`)).rejects.toThrow(/permission denied|cannot insert/);
+  });
+
+  it("cannot create objects", async () => {
+    await expect(reader.begin("read write", (tx) => tx`create table public.stolen (id int)`)).rejects.toThrow(/permission denied/);
+    await expect(reader.begin("read write", (tx) => tx`create table intel_contract_v1.stolen (id int)`)).rejects.toThrow(/permission denied/);
+  });
+
+  it("exposes no member data in any contract column", async () => {
+    const columns = await reader<{ column_name: string }[]>`select column_name from information_schema.columns where table_schema = 'intel_contract_v1'`;
+    expect(columns.map((row) => row.column_name).filter((name) => /email|user|pick|password|token|session/.test(name))).toEqual([]);
+  });
+});
+
+describe("readContract", () => {
+  it("refuses an owner credential instead of quietly using it", async () => {
+    await expect(readContract(leaguecred.ownerUrl)).rejects.toThrow(ContractSafetyError);
+  });
+
+  it("returns stable bytes for unchanged data", async () => {
+    expect(JSON.stringify(await readContract(leaguecred.readerUrl))).toBe(JSON.stringify(await readContract(leaguecred.readerUrl)));
+  });
+
+  it("leaves LeagueCred's rows exactly as they were", async () => {
+    const count = async () => (await leaguecred.sql`select (select count(*) from fixtures) as f, (select count(*) from teams) as t, (select max(updated_at) from fixtures) as u`)[0];
+    const before = await count();
+    await readContract(leaguecred.readerUrl);
+    expect(await count()).toEqual(before);
+  });
+});
+
+describe("contract ingestion", () => {
+  it("tags rows with their real rights owner and is idempotent", async () => {
+    const adapter = new LeagueCredContractAdapter(leaguecred.readerUrl);
+    const first = await runIngest(intel.sql, adapter);
+    expect(first).toMatchObject({ status: "succeeded", counts: { fixtureSnapshotsAdded: 2 } });
+    expect((await runIngest(intel.sql, adapter)).counts).toMatchObject({ fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, alreadyObserved: 1 });
+
+    const rows = await intel.sql<{ rights_source_id: string }[]>`select rights_source_id from fixture_snapshots order by rights_source_id`;
+    expect(rows.map((row) => row.rights_source_id)).toEqual(["espn-web", "leaguecred-seed"]);
+  });
+
+  it("keeps ESPN-origin and seed results out of research and ML", async () => {
+    for (const purpose of ["research", "ml_training", "commercial"]) {
+      expect(await intel.sql`select 1 from usable_results(now(), ${purpose}) where source_id = 'leaguecred-contract'`).toHaveLength(0);
+    }
+  });
+
+  it("quarantines a fixture whose origin has no rights owner", () => {
+    const body = new TextEncoder().encode(JSON.stringify({
+      contractVersion: "1.0.0", leagues: [], seasons: [], teams: [], teamAliases: [], memberships: [],
+      fixtures: [{ id: "x", upstream_provider: "mystery", upstream_id: "1", league_id: "l", season_id: "s", home_team_id: "h", away_team_id: "a", kickoff_at: "2026-01-01T00:00:00Z", status: "finished", home_score: 1, away_score: 0, winner_team_id: null }],
+    }));
+    const parsed = parseContractSnapshot(body);
+    expect(parsed.fixtures).toHaveLength(0);
+    expect(parsed.quarantined[0]?.reason).toMatch(/no registered rights source/);
+  });
+
+  it("resolves names through the catalogue and reconciles across a UTC date shift", async () => {
+    const matches = [
+      { round: "Matchday 1", date: "2026-01-15", time: "20:00", team1: "Liverpool FC", team2: "AFC Bournemouth", score: [4, 2] },
+      { round: "Matchday 2", date: "2026-01-20", team1: "Unknown United", team2: "Liverpool FC" },
+    ];
+    const fake = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("/git/trees/")) return Response.json({ truncated: false, tree: [{ path: "2025-26/en.1.json", type: "blob", sha: "b1" }] });
+      if (url.includes("/commits/")) return Response.json({ sha: "c1", commit: { committer: { date: "2026-02-01T00:00:00Z" } } });
+      return Response.json({ name: "t", matches });
+    }) as typeof fetch;
+    await runIngest(intel.sql, new OpenfootballAdapter("c1"), { fetch: fake, sleep: async () => {} });
+
+    expect(await resolveTeams(intel.sql)).toMatchObject({ resolved: 2, unresolved: 1, ambiguous: 0, missingLeagues: [] });
+    const unresolved = await intel.sql`select canonical_ref from current_aliases where raw_value = 'Unknown United'`;
+    expect(unresolved).toEqual([{ canonical_ref: null }]);
+
+    expect(await reconcile(intel.sql)).toMatchObject({ linked: 1, bothFinished: 1, scoresAgree: 1, scoresDisagree: 0, listForm: { compared: 1, agree: 1 } });
+    await expect(resolveTeams(intel.sql)).resolves.toBeDefined();
+    expect(await intel.sql`select 1 from provider_aliases`).toHaveLength(3);
+  });
+});

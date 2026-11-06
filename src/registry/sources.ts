@@ -1,0 +1,268 @@
+/**
+ * The source registry. A permission here is a claim about the world, so it must
+ * cite what was actually read, on the day it was read. Anything not positively
+ * verified stays "unverified", and unverified means blocked.
+ *
+ * Checked on 2026-11-06. Changing a permission is a reviewed code change, and
+ * `registry:sync` records it as a new version, so past decisions stay readable.
+ */
+export type UsePermission = "permitted" | "prohibited" | "unverified";
+export type Purpose = "identity_join" | "research" | "ml_training" | "commercial";
+
+export type SourceDefinition = {
+  sourceId: string;
+  provider: string;
+  kind: "open_dataset" | "first_party_contract" | "rights_only";
+  collection: "enabled" | "blocked";
+  licenseName: string | null;
+  licenseUrl: string | null;
+  termsUrl: string | null;
+  termsStatus: "verified" | "unverified" | "unreachable" | "not_applicable";
+  termsCheckedOn: string | null;
+  evidence: string;
+  identityJoinUse: UsePermission;
+  researchUse: UsePermission;
+  mlUse: UsePermission;
+  commercialUse: UsePermission;
+  thirdPartyRights: "none_known" | "review_required" | "cleared";
+  endpoints: string[];
+  allowedHosts: string[];
+  supportedLeagues: string[];
+  freshnessSlaHours: number | null;
+  quota: { minIntervalMs: number; maxRequestsPerDay: number; publishedLimit: string };
+  costUsdPerRequest: number;
+  requiresApiKey: boolean;
+  notes: string;
+};
+
+const CHECKED = "2026-11-06";
+const NO_QUOTA = { minIntervalMs: 0, maxRequestsPerDay: 0, publishedLimit: "not applicable: not collected" };
+
+function blocked(definition: Pick<SourceDefinition, "sourceId" | "provider" | "evidence" | "notes"> & Partial<SourceDefinition>): SourceDefinition {
+  return {
+    kind: "rights_only",
+    collection: "blocked",
+    licenseName: null,
+    licenseUrl: null,
+    termsUrl: null,
+    termsStatus: "unverified",
+    termsCheckedOn: CHECKED,
+    identityJoinUse: "unverified",
+    researchUse: "unverified",
+    mlUse: "unverified",
+    commercialUse: "unverified",
+    thirdPartyRights: "review_required",
+    endpoints: [],
+    allowedHosts: [],
+    supportedLeagues: [],
+    freshnessSlaHours: null,
+    quota: NO_QUOTA,
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    ...definition,
+  };
+}
+
+export const SOURCES: readonly SourceDefinition[] = [
+  {
+    sourceId: "openfootball-football-json",
+    provider: "openfootball (github.com/openfootball/football.json)",
+    kind: "open_dataset",
+    collection: "enabled",
+    licenseName: "CC0-1.0",
+    licenseUrl: "https://github.com/openfootball/football.json/blob/master/LICENSE.md",
+    termsUrl: "https://github.com/openfootball/football.json/blob/master/LICENSE.md",
+    termsStatus: "verified",
+    termsCheckedOn: CHECKED,
+    evidence:
+      "LICENSE.md read from the repository on 2026-11-06: full CC0 1.0 Universal text. README describes the data as free open public domain with no API key.",
+    identityJoinUse: "permitted",
+    researchUse: "permitted",
+    mlUse: "permitted",
+    // CC0 only waives what the compilers own. Football DataCo states that betting
+    // and gaming companies need a licence to reuse Official Data "from any
+    // source", and this project is prediction-adjacent, so commercial use waits
+    // for a human decision rather than resting on the waiver alone.
+    commercialUse: "unverified",
+    thirdPartyRights: "review_required",
+    endpoints: [
+      "https://api.github.com/repos/openfootball/football.json/commits/{ref}",
+      "https://api.github.com/repos/openfootball/football.json/git/trees/{sha}?recursive=1",
+      "https://raw.githubusercontent.com/openfootball/football.json/{sha}/{season}/{code}.json",
+    ],
+    allowedHosts: ["api.github.com", "raw.githubusercontent.com"],
+    supportedLeagues: [
+      "en.1", "en.2", "de.1", "es.1", "it.1", "fr.1", "nl.1", "pt.1", "tr.1", "be.1",
+      "sco.1", "gr.1", "at.1", "mx.1", "br.1", "ar.1", "mls", "uefa.cl", "copa.l",
+    ],
+    // README claims daily updates; the last commit observed on 2026-11-06 was
+    // 2026-09-22. Eight days is the alarm, not a promise the source makes.
+    freshnessSlaHours: 192,
+    // Unauthenticated GitHub REST allows 60 requests an hour per IP. Raw hosting
+    // publishes no limit, so these are self-imposed and conservative.
+    quota: { minIntervalMs: 500, maxRequestsPerDay: 600, publishedLimit: "GitHub REST: 60/hour unauthenticated; raw hosting: none published" },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes:
+      "Kickoff times carry no timezone and are stored as local. Fixed by pinning every read to a commit SHA. Community-maintained; no accuracy guarantee.",
+  },
+  {
+    sourceId: "leaguecred-contract",
+    provider: "LeagueCred read contract v1",
+    kind: "first_party_contract",
+    collection: "enabled",
+    licenseName: null,
+    licenseUrl: null,
+    termsUrl: null,
+    termsStatus: "not_applicable",
+    termsCheckedOn: CHECKED,
+    evidence: "First-party. Owner is the same as this project's. Grants identity joins only: its results inherit upstream rights.",
+    identityJoinUse: "permitted",
+    researchUse: "prohibited",
+    mlUse: "prohibited",
+    commercialUse: "prohibited",
+    thirdPartyRights: "none_known",
+    endpoints: ["postgres: schema intel_contract_v1 as sports_intel_reader"],
+    allowedHosts: [],
+    supportedLeagues: ["all leagues in LeagueCred"],
+    freshnessSlaHours: 48,
+    quota: { minIntervalMs: 0, maxRequestsPerDay: 24, publishedLimit: "self-imposed; role connection limit 2, statement timeout 15s" },
+    costUsdPerRequest: 0,
+    requiresApiKey: true,
+    notes: "Identities only. Fixture rows are recorded under the upstream provider's rights via rights_source_id.",
+  },
+  blocked({
+    sourceId: "espn-web",
+    provider: "ESPN site.api.espn.com",
+    termsUrl: "https://disney.go.com/corporate/legal/terms.html",
+    identityJoinUse: "permitted",
+    evidence:
+      "Undocumented endpoints (LeagueCred's own upstream-shape.ts says so). No API licence found. Terms were not retrievable on 2026-11-06, so nothing is claimed either way.",
+    notes:
+      "Origin of every non-seed LeagueCred fixture. Never collected directly. Rows arriving through the contract may be used to join identities only.",
+    endpoints: ["https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"],
+  }),
+  blocked({
+    sourceId: "leaguecred-seed",
+    provider: "LeagueCred seed data",
+    researchUse: "prohibited",
+    mlUse: "prohibited",
+    commercialUse: "prohibited",
+    evidence: "Synthetic rows from LeagueCred's seed scripts (provider = 'seed'). Not real matches.",
+    notes: "Excluded everywhere. Must never reach a model.",
+  }),
+  blocked({
+    sourceId: "football-data-uk",
+    provider: "Football-Data.co.uk",
+    termsUrl: "https://www.football-data.co.uk/disclaimer.php",
+    evidence:
+      "disclaimer.php read on 2026-11-06 is a liability disclaimer. It grants no data licence and states no commercial or ML terms. data.php and notes.txt had no licence text either.",
+    notes: "Would add historical odds columns, but no permission was found. Ask the owner in writing before use.",
+    endpoints: ["https://www.football-data.co.uk/mmz4281/{season}/data.zip", "https://www.football-data.co.uk/fixtures.csv"],
+    supportedLeagues: ["E0", "E1", "SC0", "D1", "F1", "G1", "I1", "N1", "P1", "SP1", "T1", "B1"],
+  }),
+  blocked({
+    sourceId: "football-data-org",
+    provider: "football-data.org",
+    termsStatus: "unreachable",
+    termsUrl: "https://www.football-data.org",
+    requiresApiKey: true,
+    evidence:
+      "Terms pages tried on 2026-11-06 returned 404. Secondary sources describe the free tier as non-commercial, which is unconfirmed and conflicts on limits.",
+    notes: "Requires a key. Not collected.",
+    endpoints: ["https://api.football-data.org/v4/competitions/{code}/matches"],
+  }),
+  blocked({
+    sourceId: "api-football",
+    provider: "API-Football (api-sports.io)",
+    termsStatus: "unreachable",
+    termsUrl: "https://www.api-football.com/terms",
+    requiresApiKey: true,
+    costUsdPerRequest: 0.001,
+    evidence: "Terms returned 403 to automated fetch on 2026-11-06. Metered service with paid plans.",
+    notes: "Would carry player and injury data, but it is paid and metered, so the zero-cost limit blocks it. The per-request cost is a nominal non-zero marker, not a quoted price.",
+    endpoints: ["https://v3.football.api-sports.io/fixtures"],
+  }),
+  blocked({
+    sourceId: "thesportsdb",
+    provider: "TheSportsDB",
+    termsStatus: "unreachable",
+    termsUrl: "https://www.thesportsdb.com",
+    evidence: "Terms page returned 502/404 on 2026-11-06. LeagueCred uses the public test key.",
+    notes: "Not collected. A test key is not a licence.",
+    endpoints: ["https://www.thesportsdb.com/api/v1/json/{key}/searchteams.php"],
+  }),
+  blocked({
+    sourceId: "wikidata",
+    provider: "Wikidata",
+    licenseName: "CC0-1.0",
+    licenseUrl: "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    termsUrl: "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    termsStatus: "verified",
+    researchUse: "permitted",
+    mlUse: "permitted",
+    identityJoinUse: "permitted",
+    evidence: "Wikidata:Licensing read on 2026-11-06: 'All data in Wikidata has a CC0 license.'",
+    notes: "M2 candidate for player identities. Blocked only because no adapter exists yet; commercial use still needs review.",
+    endpoints: ["https://query.wikidata.org/sparql"],
+  }),
+  blocked({
+    sourceId: "gdelt",
+    provider: "The GDELT Project",
+    termsUrl: "https://www.gdeltproject.org/about.html",
+    termsStatus: "verified",
+    researchUse: "permitted",
+    mlUse: "permitted",
+    identityJoinUse: "permitted",
+    evidence:
+      "about.html read on 2026-11-06: datasets 'available for unlimited and unrestricted use for any academic, commercial, or governmental use of any kind without fee', with attribution required.",
+    notes:
+      "M2 candidate for news metadata. The grant covers GDELT's datasets, not the linked articles, so only URLs and metadata may be stored. Blocked until an adapter exists and commercial use is reviewed.",
+    endpoints: ["https://api.gdeltproject.org/api/v2/doc/doc"],
+  }),
+  blocked({
+    sourceId: "the-odds-api",
+    provider: "The Odds API",
+    termsUrl: "https://the-odds-api.com/terms-and-conditions.html",
+    termsStatus: "verified",
+    researchUse: "permitted",
+    requiresApiKey: true,
+    costUsdPerRequest: 0.001,
+    evidence:
+      "Terms read on 2026-11-06 permit storing data and use in research and commercial apps, and forbid reselling it as a standalone data product. ML use is not addressed.",
+    notes: "The only odds source with readable terms, but it is keyed and metered, so the zero-cost limit blocks it. The per-request cost is a nominal non-zero marker, not a quoted price.",
+    endpoints: ["https://api.the-odds-api.com/v4/sports/{sport}/odds"],
+  }),
+];
+
+export function getSource(sourceId: string): SourceDefinition {
+  const source = SOURCES.find((candidate) => candidate.sourceId === sourceId);
+  if (!source) throw new SourceBlockedError(`Source ${sourceId} is not registered.`);
+  return source;
+}
+
+export class SourceBlockedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SourceBlockedError";
+  }
+}
+
+/** Fails closed: any purpose not positively permitted is refused. */
+export function assertUse(sourceId: string, purpose: Purpose): void {
+  const source = getSource(sourceId);
+  const permission = {
+    identity_join: source.identityJoinUse,
+    research: source.researchUse,
+    ml_training: source.mlUse,
+    commercial: source.commercialUse,
+  }[purpose];
+  if (permission !== "permitted") {
+    throw new SourceBlockedError(`${sourceId} is ${permission} for ${purpose}: ${source.evidence}`);
+  }
+}
+
+export function assertCollectable(source: SourceDefinition): void {
+  if (source.collection !== "enabled") throw new SourceBlockedError(`${source.sourceId} is blocked from collection: ${source.notes}`);
+  if (source.costUsdPerRequest !== 0) throw new SourceBlockedError(`${source.sourceId} costs money and the paid-API limit is zero.`);
+}

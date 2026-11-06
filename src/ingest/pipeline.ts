@@ -1,0 +1,308 @@
+import type { Sql, TransactionSql } from "postgres";
+
+import { contentHash, sha256 } from "../canonical.js";
+import { assertCollectable } from "../registry/sources.js";
+import { AccessDeniedError, BudgetExceededError, GuardedHttpClient, type HttpDeps } from "./http.js";
+import type { CanonicalObservation, FixtureObservation, PlannedArtifact, SourceAdapter } from "./types.js";
+
+/** Below this, the shape probably changed and the file must not be trusted. */
+const MIN_UNDERSTOOD_FRACTION = 0.95;
+const INSERT_BATCH = 500;
+
+export class ShapeChangedError extends Error {}
+
+export type RunCounts = {
+  planned: number;
+  downloaded: number;
+  reusedContent: number;
+  alreadyObserved: number;
+  outOfOrder: number;
+  fixtureRowsSeen: number;
+  fixtureSnapshotsAdded: number;
+  canonicalSnapshotsAdded: number;
+  quarantined: number;
+  faults: string[];
+};
+
+export type RunResult = { runId: string; status: "succeeded" | "partial" | "failed"; counts: RunCounts };
+
+export function ledgerDeps(sql: Sql, sourceId: string, runId: string, overrides: Partial<HttpDeps> = {}): HttpDeps {
+  return {
+    fetch: globalThis.fetch,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now: () => Date.now(),
+    requestsToday: async () => {
+      const [row] = await sql<{ count: string }[]>`
+        select count(*) from request_ledger
+        where source_id = ${sourceId} and requested_at > now() - interval '24 hours'`;
+      return Number(row?.count ?? 0);
+    },
+    record: async (entry) => {
+      await sql`insert into request_ledger (run_id, source_id, url, host, attempt, http_status, outcome, bytes)
+        values (${runId}, ${entry.sourceId}, ${entry.url}, ${entry.host}, ${entry.attempt}, ${entry.httpStatus}, ${entry.outcome}, ${entry.bytes})`;
+    },
+    ...overrides,
+  };
+}
+
+export async function runIngest(sql: Sql, adapter: SourceAdapter, httpOverrides: Partial<HttpDeps> = {}): Promise<RunResult> {
+  assertCollectable(adapter.source);
+  const [run] = await sql<{ id: string }[]>`
+    insert into ingest_runs (source_id, job, pinned_ref, parser_version)
+    values (${adapter.source.sourceId}, ${adapter.job}, ${adapter.pinnedRef}, ${adapter.parserVersion}) returning id`;
+  if (!run) throw new Error("Could not start an ingest run.");
+
+  const counts: RunCounts = {
+    planned: 0, downloaded: 0, reusedContent: 0, alreadyObserved: 0, outOfOrder: 0,
+    fixtureRowsSeen: 0, fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, quarantined: 0, faults: [],
+  };
+  const http = adapter.source.allowedHosts.length
+    ? new GuardedHttpClient(adapter.source, ledgerDeps(sql, adapter.source.sourceId, run.id, httpOverrides))
+    : null;
+
+  let fatal: string | null = null;
+  try {
+    const planned = await adapter.plan({ sql, http });
+    counts.planned = planned.length;
+    for (const artifact of planned) {
+      try {
+        await processArtifact(sql, adapter, http, artifact, run.id, counts);
+      } catch (error) {
+        // One bad file costs only itself. Denied access or an exhausted budget
+        // ends the run, because carrying on would mean pressing past a limit.
+        if (error instanceof AccessDeniedError || error instanceof BudgetExceededError) throw error;
+        counts.faults.push(`${artifact.logicalPath}: ${message(error)}`);
+      }
+    }
+  } catch (error) {
+    fatal = message(error);
+  }
+
+  const status = fatal ? "failed" : counts.faults.length ? "partial" : "succeeded";
+  await sql`insert into ingest_run_outcomes (run_id, status, counts, error)
+    values (${run.id}, ${status}, ${sql.json(counts as never)}, ${fatal ?? (counts.faults.join(" | ") || null)})`;
+  return { runId: run.id, status, counts };
+}
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function processArtifact(
+  sql: Sql,
+  adapter: SourceAdapter,
+  http: GuardedHttpClient | null,
+  planned: PlannedArtifact,
+  runId: string,
+  counts: RunCounts,
+) {
+  const sourceId = adapter.source.sourceId;
+  const artifact = await obtainArtifact(sql, sourceId, http, planned, runId, counts);
+
+  await sql.begin(async (tx) => {
+    const [seen] = await tx`select 1 from artifact_observations where artifact_id = ${artifact.id} and ref = ${planned.ref}`;
+    if (seen) {
+      counts.alreadyObserved += 1;
+      return;
+    }
+
+    // Snapshots dedupe against their predecessor, so histories must be written
+    // forwards. Refusing an older ref keeps the same inputs producing the same rows.
+    if (planned.publishedAt) {
+      const [latest] = await tx<{ latest: Date | null }[]>`
+        select max(o.source_published_at) as latest from artifact_observations o
+        join source_artifacts a on a.id = o.artifact_id
+        where a.source_id = ${sourceId} and a.logical_path = ${planned.logicalPath}`;
+      if (latest?.latest && latest.latest > planned.publishedAt) {
+        counts.outOfOrder += 1;
+        counts.faults.push(`${planned.logicalPath}: ${planned.ref} is older than data already ingested`);
+        return;
+      }
+    }
+
+    const [observation] = await tx<{ id: string; observed_at: Date }[]>`
+      insert into artifact_observations (artifact_id, run_id, ref, url, source_published_at)
+      values (${artifact.id}, ${runId}, ${planned.ref}, ${planned.url}, ${planned.publishedAt}) returning id, observed_at`;
+    if (!observation) throw new Error("Could not record the observation.");
+
+    const parsed = adapter.parse(artifact.body, planned);
+    const understood = parsed.fixtures.length + parsed.canonical.length;
+    if (parsed.received > 0 && understood / parsed.received < MIN_UNDERSTOOD_FRACTION && parsed.quarantined.length > parsed.received * (1 - MIN_UNDERSTOOD_FRACTION)) {
+      throw new ShapeChangedError(`${parsed.quarantined.length} of ${parsed.received} rows could not be read; the shape may have changed.`);
+    }
+
+    const knownAt = planned.publishedAt ?? observation.observed_at;
+    const context = { tx, sourceId, artifactId: artifact.id, observationId: observation.id, knownAt, parserVersion: adapter.parserVersion, publishedAt: planned.publishedAt };
+    counts.fixtureRowsSeen += parsed.fixtures.length;
+    counts.fixtureSnapshotsAdded += await insertFixtures(context, parsed.fixtures);
+    counts.canonicalSnapshotsAdded += await insertCanonical(context, parsed.canonical);
+
+    for (const row of parsed.quarantined) {
+      await tx`insert into ingest_quarantine (artifact_id, parser_version, row_index, reason, raw)
+        values (${artifact.id}, ${adapter.parserVersion}, ${row.rowIndex}, ${row.reason}, ${tx.json(row.raw as never)})
+        on conflict do nothing`;
+      counts.quarantined += 1;
+    }
+  });
+}
+
+async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClient | null, planned: PlannedArtifact, runId: string, counts: RunCounts) {
+  if (planned.upstreamContentId) {
+    const [known] = await sql<{ id: string; body: Uint8Array }[]>`
+      select id, body from source_artifacts
+      where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and upstream_content_id = ${planned.upstreamContentId} limit 1`;
+    if (known) {
+      counts.reusedContent += 1;
+      return known;
+    }
+  }
+
+  let body = planned.inlineBody;
+  let contentType: string | null = null;
+  if (!body) {
+    if (!http) throw new Error(`${sourceId} has nowhere to fetch ${planned.url} from.`);
+    const response = await http.get(planned.url);
+    body = response.body;
+    contentType = response.contentType;
+    counts.downloaded += 1;
+  }
+
+  const hash = sha256(body);
+  await sql`insert into source_artifacts ${sql({
+    source_id: sourceId,
+    logical_path: planned.logicalPath,
+    sha256: hash,
+    upstream_content_id: planned.upstreamContentId,
+    byte_size: body.byteLength,
+    content_type: contentType,
+    body: Buffer.from(body),
+    first_run_id: runId,
+  } as never)} on conflict (source_id, logical_path, sha256) do nothing`;
+  const [artifact] = await sql<{ id: string; body: Uint8Array }[]>`
+    select id, body from source_artifacts where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and sha256 = ${hash}`;
+  if (!artifact) throw new Error("Could not store the artifact.");
+  return artifact;
+}
+
+type InsertContext = {
+  tx: TransactionSql;
+  sourceId: string;
+  artifactId: string;
+  observationId: string;
+  knownAt: Date;
+  parserVersion: string;
+  publishedAt: Date | null;
+};
+
+export function fixtureHash(row: FixtureObservation) {
+  return contentHash({ ...row, raw: undefined });
+}
+
+async function insertFixtures(context: InsertContext, rows: FixtureObservation[]) {
+  const { tx, sourceId, knownAt } = context;
+  if (rows.length === 0) return 0;
+
+  const latest = await tx<{ natural_key: string; content_hash: string }[]>`
+    select distinct on (natural_key) natural_key, content_hash from fixture_snapshots
+    where source_id = ${sourceId} and natural_key = any(${tx.array(rows.map((row) => row.naturalKey), 25)}) and known_at <= ${knownAt}
+    order by natural_key, known_at desc`;
+  const previous = new Map(latest.map((row) => [row.natural_key, row.content_hash]));
+
+  const fresh = rows
+    .map((row) => ({ row, hash: fixtureHash(row) }))
+    .filter(({ row, hash }) => previous.get(row.naturalKey) !== hash)
+    .map(({ row, hash }) => ({
+      source_id: sourceId,
+      rights_source_id: row.rightsSourceId,
+      artifact_id: context.artifactId,
+      observation_id: context.observationId,
+      parser_version: context.parserVersion,
+      natural_key: row.naturalKey,
+      content_hash: hash,
+      competition_code: row.competitionCode,
+      season_label: row.seasonLabel,
+      stage: row.stage,
+      round: row.round,
+      home_raw: row.homeRaw,
+      away_raw: row.awayRaw,
+      home_team_ref: row.homeTeamRef,
+      away_team_ref: row.awayTeamRef,
+      kickoff_local_date: row.kickoffLocalDate,
+      kickoff_local_time: row.kickoffLocalTime,
+      kickoff_utc: row.kickoffUtc,
+      status: row.status,
+      source_status: row.sourceStatus,
+      ht_home: row.htHome,
+      ht_away: row.htAway,
+      ft_home: row.ftHome,
+      ft_away: row.ftAway,
+      et_home: row.etHome,
+      et_away: row.etAway,
+      pen_home: row.penHome,
+      pen_away: row.penAway,
+      quality_flags: tx.array(row.qualityFlags, 25),
+      raw: tx.json(row.raw as never),
+      source_published_at: context.publishedAt,
+      known_at: knownAt,
+    }));
+
+  for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
+    await tx`insert into fixture_snapshots ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`;
+  }
+  return fresh.length;
+}
+
+async function insertCanonical(context: InsertContext, rows: CanonicalObservation[]) {
+  const { tx, sourceId, knownAt } = context;
+  if (rows.length === 0) return 0;
+
+  const latest = await tx<{ entity_type: string; entity_id: string; content_hash: string }[]>`
+    select distinct on (entity_type, entity_id) entity_type, entity_id, content_hash from canonical_snapshots
+    where known_at <= ${knownAt} order by entity_type, entity_id, known_at desc`;
+  const previous = new Map(latest.map((row) => [`${row.entity_type}:${row.entity_id}`, row.content_hash]));
+
+  const fresh = rows
+    .map((row) => ({ row, hash: contentHash(row.payload) }))
+    .filter(({ row, hash }) => previous.get(`${row.entityType}:${row.entityId}`) !== hash)
+    .map(({ row, hash }) => ({
+      source_id: sourceId,
+      rights_source_id: row.rightsSourceId,
+      artifact_id: context.artifactId,
+      observation_id: context.observationId,
+      contract_version: row.contractVersion,
+      entity_type: row.entityType,
+      entity_id: row.entityId,
+      content_hash: hash,
+      payload: tx.json(row.payload as never),
+      known_at: knownAt,
+    }));
+
+  for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
+    await tx`insert into canonical_snapshots ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`;
+  }
+  return fresh.length;
+}
+
+/** Re-parses every stored artifact and checks the rows match what is on record. */
+export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
+  const sourceId = adapter.source.sourceId;
+  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; body: Uint8Array; id: string }[]>`
+    select a.logical_path, o.ref, o.url, o.source_published_at, a.body, o.id from artifact_observations o
+    join source_artifacts a on a.id = o.artifact_id where a.source_id = ${sourceId}
+    order by a.logical_path, o.source_published_at nulls first`;
+
+  let rows = 0;
+  let mismatched = 0;
+  for (const observation of observations) {
+    const parsed = adapter.parse(observation.body, {
+      logicalPath: observation.logical_path, url: observation.url, ref: observation.ref,
+      publishedAt: observation.source_published_at, upstreamContentId: null,
+    });
+    const hashes = new Set(parsed.fixtures.map(fixtureHash));
+    const stored = await sql<{ content_hash: string }[]>`
+      select content_hash from fixture_snapshots where observation_id = ${observation.id}`;
+    rows += stored.length;
+    mismatched += stored.filter((row) => !hashes.has(row.content_hash)).length;
+  }
+  return { observations: observations.length, rows, mismatched };
+}

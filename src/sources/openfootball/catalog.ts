@@ -1,0 +1,22 @@
+/** openfootball file code to LeagueCred league slug. Verified against the contract at resolve time. */
+export const COMPETITION_TO_LEAGUE: Readonly<Record<string, string>> = {
+  "en.1": "premier-league",
+  "en.2": "efl-championship",
+  "de.1": "bundesliga",
+  "es.1": "la-liga",
+  "it.1": "serie-a",
+  "fr.1": "ligue-1",
+  "nl.1": "eredivisie",
+  "pt.1": "primeira-liga",
+  "tr.1": "super-lig",
+  "be.1": "belgium-jupiler-pro-league",
+  "sco.1": "scotland-premiership",
+  "gr.1": "super-league-greece",
+  "at.1": "austria-bundesliga",
+  "mx.1": "liga-mx",
+  "br.1": "brasileirao-serie-a",
+  "ar.1": "liga-profesional-argentina",
+  mls: "major-league-soccer",
+  "uefa.cl": "uefa-champions-league",
+  "copa.l": "copa-libertadores",
+};

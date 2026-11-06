@@ -1,0 +1,38 @@
+{
+ "code_ref": "e316bab579c607c5bc83a8663613f54e5a5dd9ba",
+ "configs": {
+  "elo": {
+   "home_advantage": 65.0,
+   "k": 30.0,
+   "promoted_gap": 100.0,
+   "season_regression": 0.15,
+   "use_margin": true
+  },
+  "ensemble_weights": {
+   "1x2": 0.5,
+   "btts": 0.75,
+   "over25": 0.75
+  },
+  "gbm": {
+   "first_train_rows": 3000,
+   "learning_rate": 0.03,
+   "min_child_samples": 200,
+   "num_leaves": 5,
+   "refit_days": 182,
+   "rounds": 100
+  },
+  "goal": {
+   "decay_per_day": 0.002,
+   "dixon_coles": true,
+   "lookback_days": 1460,
+   "ridge": 3.0
+  }
+ },
+ "first_prediction": "2012-07-01",
+ "gbm_first_refit": "2015-07-01",
+ "selection": {
+  "1x2": "lightgbm",
+  "btts": "lightgbm",
+  "over25": "lightgbm"
+ }
+}

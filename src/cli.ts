@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 
 import { assertSeparateDatabases, requireEnv } from "./config.js";
 import { connect } from "./db/client.js";
+import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
 import { runIngest, verifyReplay } from "./ingest/pipeline.js";
 import { buildCoverage, renderCoverage } from "./reports/coverage.js";
@@ -31,6 +32,7 @@ import { forwardReport, renderForward } from "./forward/report.js";
 import { settleForward } from "./forward/settle.js";
 import { decidePaperBets, registerStudy, settlePaperBets } from "./paper/run.js";
 import { paperReport, renderPaper } from "./paper/report.js";
+import { applyOperationalPause } from "./paper/status.js";
 import { logTransfer, monthlyBudget } from "./reports/budget.js";
 import { crossCheckRecent } from "./reports/crosscheck.js";
 import { verifyBackup } from "./reports/backup.js";
@@ -40,7 +42,9 @@ import { stateSummary } from "./reports/summary.js";
 import { auditAliases } from "./reports/aliases.js";
 import { auditSeasons, crossCheckBundesliga } from "./reports/history.js";
 
-const [command, ...args] = process.argv.slice(2);
+const rawArguments = process.argv.slice(2);
+const production = rawArguments.includes("--production");
+const [command, ...args] = rawArguments.filter((argument) => argument !== "--production");
 
 const USAGE = `Commands:
   migrate                      apply this project's migrations
@@ -88,7 +92,9 @@ async function main() {
     return;
   }
 
-  const sql = connect(requireEnv("INTEL_DATABASE_URL"));
+  const access = resolveAccess(requireEnv("INTEL_DATABASE_URL"), process.env, { production });
+  if (access.readOnly) console.error(`Read-only: ${access.reason}. Writing needs --production and INTEL_PRODUCTION_CONFIRM.`);
+  const sql = connect(access.url, { readOnly: access.readOnly });
   try {
     switch (command) {
       case "migrate":
@@ -181,6 +187,7 @@ async function main() {
         console.info(await registerStudy(sql, args[0] ?? process.env.GITHUB_SHA ?? "local"));
         break;
       case "paper:decide":
+        await applyOperationalPause(sql);
         console.info(await decidePaperBets(sql));
         break;
       case "paper:settle":

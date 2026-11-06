@@ -26,6 +26,9 @@ export async function decidePaperBets(sql: Sql, now = new Date()) {
   if (study.protocol_hash !== PROTOCOL_HASH) throw new ProtocolChangedError(`${PROTOCOL_V1.study} was registered with different rules.`);
   await linkOddsEvents(sql);
 
+  const [state] = await sql<{ paused: boolean }[]>`select paper_study_is_paused(${PROTOCOL_V1.study}) as paused`;
+  if (state?.paused) return { paused: true, considered: 0, bets: 0, noEdge: 0, insufficientBooks: 0, noPrice: 0 };
+
   const open = await sql<{ prediction_id: string; source: string; key: string; code: string; probabilities: Record<Selection, number>; predicted_at: Date; event: string; commence: Date }[]>`
     select p.id as prediction_id, p.fixture_source_id as source, p.fixture_natural_key as key, l.competition_code as code, p.probabilities, p.predicted_at,
       l.provider_event_id as event, l.commence_time as commence
@@ -36,7 +39,7 @@ export async function decidePaperBets(sql: Sql, now = new Date()) {
       and l.commence_time > ${study.registered_at} and l.commence_time > ${now} and p.predicted_at < l.commence_time
       and not exists (select 1 from paper_decisions d where d.study_id = ${PROTOCOL_V1.study} and d.fixture_natural_key = p.fixture_natural_key)`;
 
-  const counts = { considered: open.length, bets: 0, noEdge: 0, insufficientBooks: 0, noPrice: 0 };
+  const counts = { paused: false, considered: open.length, bets: 0, noEdge: 0, insufficientBooks: 0, noPrice: 0 };
   for (const match of open) {
     const quotes = await sql<{ bookmaker: string; selection: Selection; price: string; observed_at: Date }[]>`
       select distinct on (bookmaker, selection) bookmaker, selection, decimal_odds as price, observed_at from odds_snapshots

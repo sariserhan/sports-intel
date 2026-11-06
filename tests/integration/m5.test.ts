@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { decidePaperBets, ProtocolChangedError, registerStudy, settlePaperBets } from "../../src/paper/run.js";
 import { PROTOCOL_V1 } from "../../src/paper/protocol.js";
+import { applyOperationalPause } from "../../src/paper/status.js";
 import { paperReport, renderPaper } from "../../src/paper/report.js";
 import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
-import { createIntelDatabase, seedArtifact } from "./harness.js";
+import { connect } from "../../src/db/client.js";
+import { createIntelDatabase, databaseUrl, seedArtifact } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
 let sql: Sql;
@@ -132,6 +134,47 @@ describe("paper decisions", () => {
   });
 });
 
+describe("the operational pause", () => {
+  it("stops new decisions, without touching the rules", async () => {
+    await world();
+    const before = await sql`select protocol_hash, registered_at from paper_studies`;
+    await applyOperationalPause(sql, "audit");
+    expect(await decidePaperBets(sql, NOW)).toMatchObject({ paused: true, considered: 0 });
+    expect(await sql`select 1 from paper_decisions`).toHaveLength(0);
+    expect(await sql`select protocol_hash, registered_at from paper_studies`).toEqual(before);
+  });
+
+  it("is enforced by the database, whatever the code does", async () => {
+    const prediction = await world();
+    await applyOperationalPause(sql, "audit");
+    await expect(sql`insert into paper_decisions ${sql({
+      study_id: PROTOCOL_V1.study, fixture_source_id: "openfootball-country", fixture_natural_key: KEY, competition_code: "en.1", prediction_id: prediction, decision: "bet", selection: "home",
+      decimal_odds: 2, stake: 10, commence_time: KICKOFF, odds_observed_at: new Date(), detail: sql.json({}),
+    } as never)}`).rejects.toThrow(/is paused/);
+  });
+
+  it("still settles a bet made before the pause", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    await applyOperationalPause(sql, "audit");
+    await wikiResult(2, 0);
+    expect(await settlePaperBets(sql)).toMatchObject({ settled: 1 });
+  });
+
+  it("is recorded once, however often the job runs", async () => {
+    await registerStudy(sql, "t");
+    await applyOperationalPause(sql, "audit");
+    await applyOperationalPause(sql, "audit");
+    expect(await sql`select 1 from paper_study_status`).toHaveLength(1);
+  });
+
+  it("shows in the report", async () => {
+    await registerStudy(sql, "t");
+    await applyOperationalPause(sql, "audit reason");
+    expect(renderPaper(await paperReport(sql))).toContain("New decisions are paused");
+  });
+});
+
 describe("paper settlement", () => {
   it("settles a winner once, and the decision is untouched", async () => {
     await world();
@@ -170,5 +213,17 @@ describe("resolving a dispute", () => {
   it("leaves nothing disputed on an empty record", async () => {
     await recordResolutions(sql);
     expect((await disputedPairs(sql)).size).toBe(0);
+  });
+});
+
+describe("a read-only session", () => {
+  it("cannot write, even if a command tries", async () => {
+    const reader = connect(databaseUrl(database.name), { readOnly: true });
+    try {
+      await expect(reader`insert into transfer_log (kind, bytes) values ('x', 1)`).rejects.toThrow(/read-only/);
+      await expect(reader`select count(*) from transfer_log`).resolves.toBeDefined();
+    } finally {
+      await reader.end({ timeout: 1 });
+    }
   });
 });

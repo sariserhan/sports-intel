@@ -33,6 +33,8 @@ export function bootstrapMean(values: readonly number[], draws = 4000, seed = 7)
 
 export async function paperReport(sql: Sql) {
   const [study] = await sql<{ registered_at: Date; protocol_hash: string; code_ref: string }[]>`select registered_at, protocol_hash, code_ref from paper_studies where id = ${PROTOCOL_V1.study}`;
+  const [pause] = await sql<{ status: string; reason: string; recorded_at: Date }[]>`
+    select status, reason, recorded_at from paper_study_status where study_id = ${PROTOCOL_V1.study} order by recorded_at desc, id desc limit 1`;
   const decisions = await sql<{ decision: string; count: string }[]>`select decision, count(*) from paper_decisions where study_id = ${PROTOCOL_V1.study} group by 1 order by 1`;
   const bets = await sql<{ code: string; stake: string; decimal_odds: string; won: boolean | null; profit: string | null }[]>`
     select d.competition_code as code, d.stake, d.decimal_odds, x.won, x.profit from paper_decisions d
@@ -76,7 +78,7 @@ export async function paperReport(sql: Sql) {
   } : null;
 
   return {
-    disagreement, study, decisions, forecasts, coverage, provider, skips, budget: await monthlyBudget(sql), paper, roiInterval: bootstrapMean(returns),
+    pause, disagreement, study, decisions, forecasts, coverage, provider, skips, budget: await monthlyBudget(sql), paper, roiInterval: bootstrapMean(returns),
     open: bets.length - settled.length,
     market: differences.length ? { matches: differences.length, modelMinusConsensus: mean(differences), interval: bootstrapMean(differences) } : null,
     byLeague: [...Map.groupBy(settled, (bet) => bet.code)].map(([code, rows]) => ({ code, ...paperResults(rows.map((bet) => ({ stake: Number(bet.stake), decimalOdds: Number(bet.decimal_odds), won: bet.won! })))! })),
@@ -84,11 +86,12 @@ export async function paperReport(sql: Sql) {
 }
 
 export function renderPaper(report: Awaited<ReturnType<typeof paperReport>>) {
-  const { disagreement, study, decisions, forecasts, coverage, provider, skips, budget, paper, roiInterval, market, byLeague, open } = report;
+  const { pause, disagreement, study, decisions, forecasts, coverage, provider, skips, budget, paper, roiInterval, market, byLeague, open } = report;
   const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
   return [
     "### Paper study", "",
     study ? `Study \`${PROTOCOL_V1.study}\`, registered ${study.registered_at.toISOString()}, rules \`${study.protocol_hash.slice(0, 16)}\`${study.protocol_hash === PROTOCOL_HASH ? "" : " **DOES NOT MATCH THE CODE**"}. Simulated only.` : "**Study not registered.**", "",
+    ...(pause?.status === "paused" ? [`**New decisions are paused** since ${pause.recorded_at.toISOString()}. ${pause.reason}`, ""] : []),
     `- Decisions: ${decisions.length ? decisions.map((row) => `${row.decision} ${row.count}`).join(", ") : "none"}. Open bets: ${open}.`,
     `- LightGBM forecasts: ${forecasts?.forecast}, settled ${forecasts?.settled}${forecasts?.log_loss ? `, log loss ${forecasts.log_loss}, Brier ${forecasts.brier}, accuracy ${forecasts.accuracy}` : ""}.`,
     `- Excluded for stale results: ${skips?.stale}. Undated fixtures: ${skips?.undated}.`,

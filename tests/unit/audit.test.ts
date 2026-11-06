@@ -47,6 +47,14 @@ describe("quotesAsOf", () => {
 });
 
 describe("the odds parser", () => {
+  it("keeps rows only for matches within a week, and everything when replaying raw bytes", () => {
+    const market = { key: "h2h", outcomes: [{ name: "A", price: 2 }, { name: "B", price: 3 }, { name: "Draw", price: 3.1 }] };
+    const event = (id: string, commence_time: string) => ({ id, commence_time, home_team: "A", away_team: "B", bookmakers: [{ key: "x", last_update: "2026-11-07T10:00:00Z", markets: [market] }] });
+    const body = new TextEncoder().encode(JSON.stringify([event("near", "2026-11-10T15:00:00Z"), event("far", "2026-11-30T15:00:00Z")]));
+    expect(new Set((parseOdds(body, "en.1", new Date("2026-11-07T05:00:00Z")).odds ?? []).map((row) => row.providerEventId))).toEqual(new Set(["near"]));
+    expect(new Set((parseOdds(body, "en.1").odds ?? []).map((row) => row.providerEventId))).toEqual(new Set(["near", "far"]));
+  });
+
   it("keeps back prices and drops the lay market the provider sends unasked", () => {
     const outcomes = [{ name: "A", price: 2 }, { name: "B", price: 3 }, { name: "Draw", price: 3.1 }];
     const body = new TextEncoder().encode(JSON.stringify([{

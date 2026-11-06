@@ -111,6 +111,13 @@ jobs:
           pnpm --silent intel summary >> "$GITHUB_STEP_SUMMARY"
           pnpm --silent intel forward:report | tee -a "$GITHUB_STEP_SUMMARY"
           pnpm --silent intel paper:report | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm --silent intel market:register "$GITHUB_SHA"
+          pnpm --silent intel benchmark:report | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Fails the run, and so raises the alert, if a sealed record changed or the pause lapsed.
+      - name: Verify the sealed records
+        if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
+        run: pnpm --silent intel verify:ledger
 
       # A dump is only saved after it has been restored and compared. Forecasts
       # already made must survive even if a later step failed.

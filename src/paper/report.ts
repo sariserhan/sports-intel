@@ -9,7 +9,7 @@ import type { Candidate } from "./decide.js";
 /** Bets needed to separate a 2% edge from zero, at about 1.2 units of spread per bet. */
 export const BETS_FOR_TWO_PERCENT = 13_800;
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

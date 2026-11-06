@@ -1,0 +1,14 @@
+{
+  "cutoff": "2026-11-07T00:00:00Z",
+  "forecasts": 180,
+  "forecastHash": "aadf0bdc102abf4fd128e614cde4335898413c2407540aafedd456b4bfb1b1c9",
+  "decisions": 44,
+  "bets": 16,
+  "decisionHash": "03cb0efb54aadc070cbeca769c28b5a4dae4a4a92db178ee870afb5b882ce128",
+  "oddsRows": 25233,
+  "oddsHash": "009844829011104575c55164078ed2a1939920902b1d741487368dc0765b6fe7",
+  "artifacts": 20,
+  "artifactHash": "21f22ce201c49aa53eda4e17a6171b9000bb274f023b69419b628efd481f58a4",
+  "protocolHash": "cde0b97ea3fd602f61220e8f0454ea6590b97786332be3f367fe8fe019aa6038",
+  "registeredAt": "2026-11-06T18:32:00.817Z"
+}

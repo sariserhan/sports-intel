@@ -38,7 +38,14 @@ export function selectionFor(name: string, home: string, away: string) {
   return null;
 }
 
-export function parseOdds(body: Uint8Array, code: string): ParseResult {
+/**
+ * Prices worth a row. The full response stays in the stored artifact, so a distant
+ * match loses nothing, and the rows last the season inside the free storage.
+ */
+export const ROW_HORIZON_DAYS = 7;
+
+export function parseOdds(body: Uint8Array, code: string, observedAt?: Date): ParseResult {
+  const horizon = observedAt ? observedAt.getTime() + ROW_HORIZON_DAYS * 86_400_000 : Infinity;
   const rows: unknown = JSON.parse(new TextDecoder().decode(body));
   if (!Array.isArray(rows)) throw new Error("The Odds API did not return a list.");
   const odds: OddsObservation[] = [];
@@ -50,6 +57,7 @@ export function parseOdds(body: Uint8Array, code: string): ParseResult {
       return;
     }
     const event = parsed.data;
+    if (Date.parse(event.commence_time) > horizon) return;
     for (const bookmaker of event.bookmakers) {
       for (const market of bookmaker.markets) {
         for (const outcome of market.outcomes) {
@@ -88,7 +96,7 @@ export function oddsUrl(sport: string) {
 export class OddsApiAdapter implements SourceAdapter {
   readonly source = getSource(SOURCE_ID);
   readonly job = "the-odds-api-free";
-  readonly parserVersion = "theoddsapi-1";
+  readonly parserVersion = "theoddsapi-2";
   readonly pinnedRef = null;
 
   constructor(private readonly apiKey: string, private readonly now: () => Date = () => new Date()) {}
@@ -115,7 +123,7 @@ export class OddsApiAdapter implements SourceAdapter {
     return planned;
   }
 
-  parse(body: Uint8Array, artifact: PlannedArtifact): ParseResult {
-    return parseOdds(body, artifact.logicalPath.split("/")[0]!);
+  parse(body: Uint8Array, artifact: PlannedArtifact, observedAt?: Date): ParseResult {
+    return parseOdds(body, artifact.logicalPath.split("/")[0]!, observedAt);
   }
 }

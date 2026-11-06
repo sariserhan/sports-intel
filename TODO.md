@@ -2,12 +2,12 @@
 
 ## Next
 
-- [ ] Confirm the 05:17 UTC schedule fires by itself, and that it applies the pause on Neon.
+- [ ] Confirm the 05:17 UTC schedule fires by itself, that it applies the pause on Neon, and that `verify:ledger` passes with the pause probe.
+- [ ] Confirm the first runs of migration 0014 and 0015, `market:register`, and the scores source.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.
-- [ ] Fix forecast dates: 10 of 45 kickoffs differ from the schedule date, so the rest feature can be a day out. Any fix goes in a later forecast cohort, never the frozen 180.
+- [ ] Add the command that records the freeze, with tests, then run `market_info.py fit` at 400 settled matches. `score` waits for 800 more.
 - [ ] Decide whether Athletic and Rayo being a game short in the 2026-27 results is a postponement or a gap.
-- [ ] Reduce odds storage before it matters: store a quote only when its price changes.
 - [ ] Ask Football-Data.co.uk for written permission.
 
 ## Known gaps
@@ -28,6 +28,7 @@
 - [x] M2B: sanitizer, one-way export, catch-up, collector, usage limits, workflows, secret checks, deployment guide. Not deployed.
 - [x] M2C: Wikidata identities, GDELT collection, deterministic extraction, blind evaluation.
 - [x] M2D: data inventory, permission matrix, odds design.
+- [x] M6 foundations: market benchmark in the daily report, `market-info-v1` written, settlement needs a second source, scores source added, kickoffs corrected for later forecasts, sealed ledger verified daily.
 - [x] M5.1: audit of the first 16 bets found no implementation error and a rule that rewards the model's compression. New decisions paused in code and the database; 44 decisions replayed exactly from raw responses; remote databases read-only from a local machine.
 - [x] M5: Neon live, odds live, paper study registered and deciding, budget guards, recovery from a Neon dump, Bournemouth v Brentford resolved.
 - [x] M4: current results for six leagues, freshness gate, forward forecasts and settlement, verified backups and off-site restore, odds adapter and provider audit.

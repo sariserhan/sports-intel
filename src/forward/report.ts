@@ -40,6 +40,6 @@ export function renderForward(report: Awaited<ReturnType<typeof forwardReport>>)
         ...byLeague.map((row) => `| ${row.code} | ${row.model} | ${row.market} | ${row.n}${Number(row.n) < MIN_SAMPLE ? " (too few)" : ""} | ${row.log_loss} | ${row.brier} | ${row.accuracy} |`), ""]
       : ["No settled predictions yet.", ""]),
     ...(skips.length ? ["| League | Skip reason | Fixtures |", "| --- | --- | ---: |", ...skips.map((row) => `| ${row.code} | ${row.reason} | ${row.count} |`), ""] : []),
-    "No market comparison exists until a permitted price feed does.", "",
+    "The comparison with the market is in the market benchmark.", "",
   ].join("\n");
 }

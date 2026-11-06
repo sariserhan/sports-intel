@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decidePaperBets, ProtocolChangedError, registerStudy, settlePaperBets } from "../../src/paper/run.js";
 import { PROTOCOL_V1 } from "../../src/paper/protocol.js";
 import { applyOperationalPause } from "../../src/paper/status.js";
+import { computeLedger, probePause } from "../../src/audit/ledger.js";
+import { loadBenchmark } from "../../src/benchmark/market.js";
+import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
 import { paperReport, renderPaper } from "../../src/paper/report.js";
 import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
 import { ReadOnlyNotEnforcedError, assertReadOnly, connect } from "../../src/db/client.js";
@@ -285,5 +288,70 @@ describe("a read-only session", () => {
     } finally {
       await reader.end({ timeout: 1 });
     }
+  });
+});
+
+describe("the sealed ledger", () => {
+  it("proves a pause without leaving anything behind", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    const before = await sql`select count(*) from paper_decisions`;
+    await applyOperationalPause(sql, "audit");
+    expect(await probePause(sql)).toMatchObject({ refused: true });
+    expect(await sql`select count(*) from paper_decisions`).toEqual(before);
+  });
+
+  it("notices a missing pause, and still rolls back", async () => {
+    await world();
+    await decidePaperBets(sql, NOW);
+    const before = await sql`select count(*) from paper_decisions`;
+    expect(await probePause(sql)).toMatchObject({ refused: false });
+    expect(await sql`select count(*) from paper_decisions`).toEqual(before);
+  });
+
+  it("changes its hash when a record is added before the cutoff", async () => {
+    await world();
+    const first = await computeLedger(sql);
+    await decidePaperBets(sql, NOW);
+    expect((await computeLedger(sql)).decisionHash).not.toBe(first.decisionHash);
+  });
+
+  it("gives the same hash twice", async () => {
+    await world();
+    expect(await computeLedger(sql)).toEqual(await computeLedger(sql));
+  });
+});
+
+describe("market-info-v1", () => {
+  it("keeps the first registration", async () => {
+    const first = await registerMarketInfo(sql, "a");
+    expect((await registerMarketInfo(sql, "b")).registered_at).toEqual(first.registered_at);
+  });
+
+  it("refuses rules that differ", async () => {
+    await sql`insert into forecast_studies (id, protocol, protocol_hash, code_ref) values (${MARKET_INFO_V1.study}, '{}', 'other', 'x')`;
+    await expect(registerMarketInfo(sql, "a")).rejects.toThrow(StudyChangedError);
+  });
+
+  it("can be frozen once only, and never edited", async () => {
+    await registerMarketInfo(sql, "a");
+    const freeze = sql`insert into forecast_study_freezes (study_id, config, config_hash, fit_matches, validation_matches) values (${MARKET_INFO_V1.study}, '{}', 'h', 300, 100)`;
+    await freeze;
+    await expect(sql`insert into forecast_study_freezes (study_id, config, config_hash, fit_matches, validation_matches) values (${MARKET_INFO_V1.study}, '{}', 'h2', 300, 100)`).rejects.toThrow();
+    await expect(sql`update forecast_study_freezes set config_hash = 'x'`).rejects.toThrow();
+  });
+});
+
+describe("the market benchmark", () => {
+  it("sets market and model side by side on a settled match, leaving out what is not eligible", async () => {
+    await world();
+    await sql`insert into prediction_settlements (prediction_id, ft_home, ft_away, outcome, log_loss, brier, correct, result_source_id, corroborated_by)
+      select id, 2, 0, 'home', 0.5, 0.2, true, 'wikipedia-results', 'openligadb' from prediction_records where model_id = 'lightgbm' and market = '1x2'`;
+    const { rows, counts } = await loadBenchmark(sql);
+    expect(counts.quotesAfterKickoff).toBe(0);
+    expect(counts.fixtures).toBeGreaterThan(0);
+    // A world without an Elo forecast is incomplete, and that is reported, not hidden.
+    expect(counts.usable + counts.incomplete + counts.noMarket + counts.unlinked + counts.forecastAfterKickoff).toBe(counts.fixtures);
+    expect(rows.length).toBe(counts.usable);
   });
 });

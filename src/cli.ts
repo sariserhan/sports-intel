@@ -1,7 +1,10 @@
 import { writeFile } from "node:fs/promises";
 
 import { assertSeparateDatabases, requireEnv } from "./config.js";
+import { verifyLedger, writeBaseline } from "./audit/ledger.js";
 import { auditPaperStudy } from "./audit/paper.js";
+import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
+import { registerMarketInfo } from "./benchmark/protocol.js";
 import { assertReadOnly, connect } from "./db/client.js";
 import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
@@ -209,6 +212,21 @@ async function main() {
         break;
       case "forward:report":
         console.info(renderForward(await forwardReport(sql)));
+        break;
+      case "verify:ledger":
+        console.info(await verifyLedger(sql, "research/baselines/m5-ledger.json", { probe: !access.readOnly }));
+        break;
+      case "ledger:baseline":
+        await writeBaseline(sql, "research/baselines/m5-ledger.json");
+        break;
+      case "market:register":
+        console.info(await registerMarketInfo(sql, args[0] ?? "unknown"));
+        break;
+      case "benchmark:report":
+        console.info(renderBenchmark(await loadBenchmark(sql)));
+        break;
+      case "benchmark:export":
+        console.info(await exportBenchmark(sql, args[0] ?? "exports/benchmark"));
         break;
       case "audit:paper":
         console.info(await auditPaperStudy(sql, args[0] ?? "exports/audit"));

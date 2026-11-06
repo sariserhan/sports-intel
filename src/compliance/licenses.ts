@@ -15,6 +15,7 @@ export const LICENSE_CHECKS: ReadonlyArray<{ sourceId: string; url: string; phra
   { sourceId: "openligadb", url: "https://www.openligadb.de", phrases: ["Open Database License"] },
   { sourceId: "wikipedia-results", url: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights", phrases: ["Creative Commons Attribution-ShareAlike 4.0"] },
   { sourceId: "the-odds-api-free", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Using our data to train statistical and machine learning models", "Storing our data and retaining it indefinitely"] },
+  { sourceId: "the-odds-api-scores", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Storing our data and retaining it indefinitely", "Do not resell, repackage, or redistribute our data"] },
 ];
 
 export type LicenseResult = { sourceId: string; ok: boolean; missing: string[]; error: string | null };

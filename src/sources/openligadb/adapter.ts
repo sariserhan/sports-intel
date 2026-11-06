@@ -26,7 +26,7 @@ export function seasonLabel(season: number) {
   return `${season}-${String(season + 1).slice(-2)}`;
 }
 
-export function parseOpenLigaDb(body: Uint8Array, season: number): ParseResult {
+export function parseOpenLigaDb(body: Uint8Array, season: number, league = "bl1"): ParseResult {
   const rows: unknown = JSON.parse(new TextDecoder().decode(body));
   if (!Array.isArray(rows)) throw new Error("OpenLigaDB did not return a list.");
 
@@ -50,8 +50,8 @@ export function parseOpenLigaDb(body: Uint8Array, season: number): ParseResult {
     }
     fixtures.push({
       rightsSourceId: SOURCE_ID,
-      naturalKey: `bl1|${match.matchID}`,
-      competitionCode: "bl1",
+      naturalKey: `${league}|${match.matchID}`,
+      competitionCode: league,
       seasonLabel: seasonLabel(season),
       stage: null,
       round: match.group?.groupName ?? null,
@@ -79,34 +79,40 @@ export function parseOpenLigaDb(body: Uint8Array, season: number): ParseResult {
   return { received: rows.length, fixtures, canonical: [], news: [], quarantined };
 }
 
+/** OpenLigaDB league shortcut to our competition code. Volunteer-kept, so all are cross-checks. */
+export const OPENLIGADB_LEAGUES: Readonly<Record<string, string>> = { bl1: "de.1", pl: "en.1", la1: "es.1" };
+
 /** The API has no pinned versions, so each read is identified by the hash of what came back. */
 export class OpenLigaDbAdapter implements SourceAdapter {
   readonly source = getSource(SOURCE_ID);
-  readonly job = "openligadb-bundesliga";
+  readonly job = "openligadb";
   readonly parserVersion = PARSER_VERSION;
   readonly pinnedRef = null;
 
-  constructor(private readonly seasons: readonly number[]) {}
+  constructor(private readonly seasons: readonly number[], private readonly leagues: readonly string[] = ["bl1"]) {}
 
   async plan({ http }: AdapterContext): Promise<PlannedArtifact[]> {
     if (!http) throw new Error("OpenLigaDB needs an HTTP client.");
     const planned: PlannedArtifact[] = [];
-    for (const season of this.seasons) {
-      const url = `https://api.openligadb.de/getmatchdata/bl1/${season}`;
-      const { body } = await http.get(url);
-      planned.push({
-        logicalPath: `bl1/${season}.json`,
-        url,
-        ref: `sha256:${sha256(body)}`,
-        publishedAt: null,
-        upstreamContentId: null,
-        inlineBody: body,
-      });
+    for (const league of this.leagues) {
+      for (const season of this.seasons) {
+        const url = `https://api.openligadb.de/getmatchdata/${league}/${season}`;
+        const { body } = await http.get(url);
+        planned.push({
+          logicalPath: `${league}/${season}.json`,
+          url,
+          ref: `sha256:${sha256(body)}`,
+          publishedAt: null,
+          upstreamContentId: null,
+          inlineBody: body,
+        });
+      }
     }
     return planned;
   }
 
   parse(body: Uint8Array, artifact: PlannedArtifact): ParseResult {
-    return parseOpenLigaDb(body, Number(artifact.logicalPath.slice(4, 8)));
+    const [league, name] = artifact.logicalPath.split("/") as [string, string];
+    return parseOpenLigaDb(body, Number(name.slice(0, 4)), league);
   }
 }

@@ -1,0 +1,144 @@
+import type { Sql } from "postgres";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { settleForward } from "../../src/forward/settle.js";
+import { verifyBackup } from "../../src/reports/backup.js";
+import { getSource } from "../../src/registry/sources.js";
+import { syncRegistry } from "../../src/registry/sync.js";
+import { runIngest } from "../../src/ingest/pipeline.js";
+import { CreditCeilingError, MONTHLY_CREDIT_CEILING, OddsApiAdapter, creditsUsedThisMonth } from "../../src/sources/odds/theoddsapi.js";
+import { createIntelDatabase, databaseUrl, seedArtifact } from "./harness.js";
+
+let database: Awaited<ReturnType<typeof createIntelDatabase>>;
+let sql: Sql;
+
+beforeEach(async () => {
+  database = await createIntelDatabase();
+  sql = database.sql;
+});
+afterEach(() => database.drop());
+
+async function version() {
+  const [row] = await sql<{ id: string }[]>`insert into model_versions (model_id, model_version, code_ref, config, config_hash) values ('lightgbm', 'm3-1', 'abc', '{}', 'h') returning id`;
+  return row!.id;
+}
+
+async function fixture(key: string, date: string) {
+  const seeded = await seedArtifact(sql, "openfootball-country");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "openfootball-country", rights_source_id: "openfootball-country", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: key, content_hash: key, competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "scheduled", raw: sql.json({}),
+    kickoff_local_date: date, known_at: new Date("2026-10-01T00:00:00Z"),
+  } as never)}`;
+}
+
+async function wikiResult(home: number, away: number) {
+  const seeded = await seedArtifact(sql, "wikipedia-results");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "wikipedia-results", rights_source_id: "wikipedia-results", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: "wiki", content_hash: "wiki", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal F.C.", away_raw: "Chelsea F.C.", status: "finished", ft_home: home, ft_away: away,
+    raw: sql.json({}), known_at: new Date("2026-11-03T00:00:00Z"),
+  } as never)}`;
+}
+
+async function forward(ref: string, key: string, date: string, predictedAt = new Date("2026-10-30T00:00:00Z")) {
+  const [row] = await sql<{ id: string; predicted_at: Date; probabilities: unknown }[]>`insert into prediction_records ${sql({
+    fixture_source_id: "openfootball-country", fixture_natural_key: key, model_id: "lightgbm", model_version: "m3-1", code_ref: "abc", evaluation_kind: "forward_shadow", market: "1x2",
+    probabilities: sql.json({ home: 0.5, draw: 0.3, away: 0.2 }), feature_cutoff_at: new Date("2026-10-29T00:00:00Z"), input_snapshot_ids: sql.array([], 2950),
+    predicted_at: predictedAt, model_version_ref: ref, target_date: date,
+  } as never)} returning id, predicted_at, probabilities`;
+  return row!;
+}
+
+describe("forward predictions", () => {
+  it("cannot be made on match day", async () => {
+    const ref = await version();
+    await fixture("k", "2026-11-01");
+    await expect(forward(ref, "k", "2026-11-01", new Date("2026-11-01T09:00:00Z"))).rejects.toThrow(/before match day/);
+  });
+
+  it("are settled by a new row, and the prediction is unchanged", async () => {
+    const ref = await version();
+    await fixture("k", "2026-11-01");
+    const before = await forward(ref, "k", "2026-11-01");
+    await wikiResult(2, 1);
+    expect(await settleForward(sql, new Date("2026-11-04T00:00:00Z"))).toMatchObject({ settled: 1 });
+    const [after] = await sql<{ predicted_at: Date; probabilities: unknown }[]>`select predicted_at, probabilities from prediction_records where id = ${before.id}`;
+    expect(after).toEqual({ predicted_at: before.predicted_at, probabilities: before.probabilities });
+    const [settlement] = await sql<{ outcome: string; correct: boolean; log_loss: string }[]>`select outcome, correct, log_loss from prediction_settlements`;
+    expect(settlement).toMatchObject({ outcome: "home", correct: true });
+    expect(Number(settlement!.log_loss)).toBeCloseTo(Math.log(2));
+  });
+
+  it("settle once, however often the job runs", async () => {
+    const ref = await version();
+    await fixture("k", "2026-11-01");
+    await forward(ref, "k", "2026-11-01");
+    await wikiResult(0, 0);
+    await settleForward(sql, new Date("2026-11-04T00:00:00Z"));
+    expect(await settleForward(sql, new Date("2026-11-05T00:00:00Z"))).toMatchObject({ open: 0 });
+    expect(await sql`select 1 from prediction_settlements`).toHaveLength(1);
+  });
+
+  it("wait for a result that does not exist yet", async () => {
+    const ref = await version();
+    await fixture("k", "2026-11-01");
+    await forward(ref, "k", "2026-11-01");
+    expect(await settleForward(sql, new Date("2026-11-04T00:00:00Z"))).toMatchObject({ settled: 0, waiting: 1 });
+  });
+
+  it("cannot have a settlement edited", async () => {
+    const ref = await version();
+    await fixture("k", "2026-11-01");
+    await forward(ref, "k", "2026-11-01");
+    await wikiResult(1, 0);
+    await settleForward(sql, new Date("2026-11-04T00:00:00Z"));
+    await expect(sql`update prediction_settlements set correct = false`).rejects.toThrow(/append-only/);
+  });
+});
+
+describe("the odds credit ceiling", () => {
+  it("stops the run at the ceiling, before any request", async () => {
+    await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values ('the-odds-api-free', ${MONTHLY_CREDIT_CEILING}, 50, 2)`;
+    let requests = 0;
+    const fake = (async () => { requests += 1; return new Response("[]"); }) as unknown as typeof fetch;
+    const result = await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} });
+    expect(result.status).toBe("failed");
+    expect(requests).toBe(0);
+    expect(CreditCeilingError.name).toBe("CreditCeilingError");
+  });
+
+  it("uses the provider's own count, stores prices, and keeps the key out of the ledger", async () => {
+    const body = JSON.stringify([{ id: "e", commence_time: "2026-11-07T15:00:00Z", home_team: "A", away_team: "B", bookmakers: [{ key: "betmgm", last_update: "2026-11-06T10:00:00Z", markets: [{ key: "h2h", outcomes: [{ name: "A", price: 2 }, { name: "B", price: 3 }, { name: "Draw", price: 3.2 }] }] }] }]);
+    let used = 0;
+    const fake = (async () => { used += 2; return new Response(body, { headers: { "x-requests-used": String(used), "x-requests-remaining": String(500 - used), "x-requests-last": "2" } }); }) as unknown as typeof fetch;
+    const result = await runIngest(sql, new OddsApiAdapter("TOPSECRET"), { fetch: fake, sleep: async () => {} });
+    expect(result.status).toBe("succeeded");
+    expect(await creditsUsedThisMonth(sql, new Date())).toBe(12);
+    expect(result.counts.oddsAdded).toBe(18);
+    expect(JSON.stringify(await sql`select url from request_ledger`)).not.toContain("TOPSECRET");
+    expect(JSON.stringify(await sql`select url, ref from artifact_observations`)).not.toContain("TOPSECRET");
+  });
+
+  it("cannot enable a keyed source that is not on a free plan", async () => {
+    await expect(syncRegistry(sql, [{ ...getSource("the-odds-api-free"), costUsdPerRequest: 0.01 }])).rejects.toThrow(/collection_is_free/);
+  });
+});
+
+describe("backup verification", () => {
+  it("passes for a matching copy, and catches a lost row", async () => {
+    await seedArtifact(sql);
+    const copy = await createIntelDatabase();
+    try {
+      await seedArtifact(copy.sql);
+      await copy.sql`select 1`;
+      const outcome = await verifyBackup(sql, databaseUrl(copy.name), "test");
+      expect(outcome.matched).toBe(false);
+      await seedArtifact(copy.sql);
+      await seedArtifact(sql);
+      expect((await verifyBackup(sql, databaseUrl(copy.name), "test")).differences).toEqual([]);
+    } finally {
+      await copy.drop();
+    }
+  });
+});

@@ -20,6 +20,7 @@ const APPEND_ONLY = [
   "availability_events", "news_evidence", "odds_snapshots", "prediction_records",
   "usage_snapshots", "external_team_identities", "player_memberships", "news_events", "news_event_fixtures", "extractor_versions", "news_extraction_marks",
   "license_checks", "model_versions", "evaluation_runs", "holdout_access",
+  "freshness_checks", "prediction_skips", "prediction_settlements", "market_gaps", "odds_quota_log", "backup_checks",
 ];
 
 async function insertSnapshot(overrides: Record<string, unknown> = {}) {

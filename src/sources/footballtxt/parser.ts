@@ -4,8 +4,12 @@ export const SOURCE_ID = "openfootball-country";
 export const PARSER_VERSION = "football-txt-1";
 
 const MONTHS: Readonly<Record<string, number>> = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
-const DATE_LINE = /^\s+(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(?: (\d{4}))?\s*$/;
+const DATE_LINE = /^\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(?: (\d{4}))?\s*$/;
 const MATCH_LINE = /^\s+(?:(\d{1,2}):(\d{2})\s+)?(\S.*?)\s+v\s+(\S.*)$/;
+/** Some files put the score between the teams: "21:30  Galatasaray  2-2 (0-0)  Çorum". */
+const MIDDLE_SCORE = /^\s+(?:(\d{1,2}):(\d{2})\s+)?(\S.*?)\s{2,}(\d+)-(\d+)(?:\s+\((\d+)-(\d+)\))?\s{2,}(\S.*?)\s*$/;
+/** Scorer lines under a match, such as "(Victor OSIMHEN 53', 90';". */
+const SCORER_LINE = /^\s+\(|\d+'[;),]?(\s|$)|\d+'\s*\(/;
 const TRAILING_SCORE = /\s+(\d+)-(\d+)(?:\s+\((\d+)-(\d+)\))?\s*$/;
 const ROUND_LINE = /^[▪»]\s*(.+?)\s*$/;
 
@@ -36,6 +40,9 @@ export function parseFootballTxt(text: string, file: TxtFile, publishedDate: str
     const roundMatch = ROUND_LINE.exec(line);
     if (roundMatch) {
       round = roundMatch[1]!;
+      // Later rounds can be undated. Carrying the last date on would misdate them.
+      date = null;
+      time = null;
       return;
     }
 
@@ -50,25 +57,31 @@ export function parseFootballTxt(text: string, file: TxtFile, publishedDate: str
       return;
     }
 
+    if (SCORER_LINE.test(line)) return;
+
     received += 1;
-    const match = MATCH_LINE.exec(line);
-    if (!match || !date) {
-      quarantined.push({ rowIndex, reason: match ? "match before any date" : "unrecognised line", raw: { line } });
+    const middle = MIDDLE_SCORE.exec(line);
+    const match = middle ? null : MATCH_LINE.exec(line);
+    if (!middle && !match) {
+      quarantined.push({ rowIndex, reason: "unrecognised line", raw: { line } });
       return;
     }
-    if (match[1]) time = `${match[1].padStart(2, "0")}:${match[2]}`;
+    const hour = middle?.[1] ?? match?.[1];
+    const minute = middle?.[2] ?? match?.[2];
+    if (hour) time = `${hour.padStart(2, "0")}:${minute}`;
 
-    const homeRaw = match[3]!.trim();
-    const score = TRAILING_SCORE.exec(match[4]!);
-    const awayRaw = (score ? match[4]!.slice(0, score.index) : match[4]!).trim();
+    const homeRaw = (middle?.[3] ?? match![3]!).trim();
+    const trailing = middle ? null : TRAILING_SCORE.exec(match![4]!);
+    const awayRaw = (middle?.[8] ?? (trailing ? match![4]!.slice(0, trailing.index) : match![4]!)).trim();
     if (/[\[\]]/.test(awayRaw) || /\d-\d/.test(awayRaw)) {
       quarantined.push({ rowIndex, reason: "unrecognised match suffix", raw: { line } });
       return;
     }
+    const score = middle ? [null, middle[4], middle[5], middle[6], middle[7]] : trailing;
 
     const played = Boolean(score);
-    const status: FixtureStatus = played ? "finished" : date < publishedDate ? "result_missing" : "scheduled";
-    const flags = [...(time ? [] : ["no_kickoff_time"]), ...(played && !score?.[3] ? ["no_halftime"] : [])];
+    const status: FixtureStatus = played ? "finished" : date && date < publishedDate ? "result_missing" : "scheduled";
+    const flags = [...(time ? [] : ["no_kickoff_time"]), ...(played && !score?.[3] ? ["no_halftime"] : []), ...(date ? [] : ["no_fixture_date"])];
     const observation: FixtureObservation = {
       rightsSourceId: SOURCE_ID,
       naturalKey: ["txt", file.code, file.seasonLabel, round ?? "", homeRaw, awayRaw].join("|"),

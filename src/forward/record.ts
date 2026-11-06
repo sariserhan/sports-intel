@@ -1,0 +1,61 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Sql } from "postgres";
+
+import { SOURCE_ID as COUNTRY } from "../sources/footballtxt/parser.js";
+import { FORWARD_MODEL_VERSION } from "./export.js";
+import type { LeagueFreshness } from "./dataset.js";
+
+type Line = {
+  key: string; code: string; model: string; market: string; date: string; training_cutoff: string; data_cutoff: string;
+  probabilities: Record<string, number>; features: Record<string, unknown>;
+};
+
+type Context = {
+  configHash: string; freshness: LeagueFreshness[];
+  skips: Array<{ source: string; key: string; code: string; date: string | null; reason: string; detail: Record<string, unknown> }>;
+};
+
+/**
+ * Stores forward predictions. Each model gets one prediction per match and market,
+ * and the first one stands, so a rerun cannot replace an earlier forecast. A match
+ * on or after today is refused by the database, and skips are kept as outcomes.
+ */
+export async function recordForward(sql: Sql, directory: string) {
+  const context = JSON.parse(await readFile(join(directory, "forward-context.json"), "utf8")) as Context;
+  const frozen = JSON.parse(await readFile("research/frozen_config.json", "utf8")) as { code_ref: string; configs: unknown };
+  const lines = (await readFile(join(directory, "forward-predictions.jsonl"), "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line) as Line);
+  const freshness = new Map(context.freshness.map((entry) => [entry.code, entry]));
+
+  const versions = new Map<string, string>();
+  for (const model of new Set(lines.map((line) => line.model))) {
+    await sql`insert into model_versions (model_id, model_version, code_ref, config, config_hash)
+      values (${model}, ${FORWARD_MODEL_VERSION}, ${frozen.code_ref}, ${sql.json(frozen.configs as never)}, ${context.configHash}) on conflict do nothing`;
+    const [row] = await sql<{ id: string }[]>`select id from model_versions where model_id = ${model} and model_version = ${FORWARD_MODEL_VERSION} and config_hash = ${context.configHash}`;
+    versions.set(model, row!.id);
+  }
+
+  let added = 0;
+  for (const line of lines) {
+    const inserted = await sql`insert into prediction_records ${sql({
+      fixture_source_id: COUNTRY, fixture_natural_key: line.key, model_id: line.model, model_version: FORWARD_MODEL_VERSION, code_ref: frozen.code_ref,
+      evaluation_kind: "forward_shadow", market: line.market, probabilities: sql.json(line.probabilities), feature_cutoff_at: new Date(line.data_cutoff),
+      input_snapshot_ids: sql.array([], 2950), model_version_ref: versions.get(line.model)!, target_date: line.date, features: sql.json(line.features as never),
+      training_cutoff_at: new Date(line.training_cutoff), source_freshness: sql.json((freshness.get(line.code) ?? {}) as never),
+    } as never)} on conflict (model_version_ref, fixture_source_id, fixture_natural_key, market) where evaluation_kind = 'forward_shadow' do nothing`;
+    added += inserted.count;
+  }
+
+  let skipped = 0;
+  for (const skip of context.skips) {
+    skipped += (await sql`insert into prediction_skips (fixture_source_id, fixture_natural_key, competition_code, target_date, reason, detail)
+      values (${skip.source}, ${skip.key}, ${skip.code}, ${skip.date}, ${skip.reason}, ${sql.json(skip.detail as never)}) on conflict do nothing`).count;
+  }
+
+  // With no permitted price feed, every forward prediction is a recorded gap.
+  const gaps = await sql`insert into market_gaps (prediction_id, reason)
+    select p.id, 'no_permitted_price_at_prediction' from prediction_records p
+    where p.evaluation_kind = 'forward_shadow' and not exists (select 1 from odds_snapshots o where o.fixture_natural_key = p.fixture_natural_key and o.observed_at <= p.predicted_at)
+    on conflict do nothing`;
+  return { lines: lines.length, added, unchanged: lines.length - added, skipped, gaps: gaps.count };
+}

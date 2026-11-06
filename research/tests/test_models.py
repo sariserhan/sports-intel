@@ -197,3 +197,22 @@ def test_pool_returns_a_distribution_and_its_endpoints():
     left, right = np.array([[0.6, 0.2, 0.2]]), np.array([[0.2, 0.3, 0.5]])
     np.testing.assert_allclose(wf.pool(left, right, 1.0), left)
     np.testing.assert_allclose(wf.pool(left, right, 0.5).sum(), 1.0)
+
+
+def test_a_future_row_cannot_affect_anything():
+    """Upcoming fixtures carry placeholder scores, which must never be read."""
+    frame = FRAME.copy()
+    tail = frame.index[-20:]
+    frame.loc[tail, "available_day"] = 10 ** 7
+    other = frame.copy()
+    other.loc[tail, "ft_home"] = 9
+    pd.testing.assert_frame_equal(elo.rate(frame), elo.rate(other))
+    first, last = int(frame["day"].iloc[200]), int(frame["day"].iloc[-1]) + 1
+    pd.testing.assert_frame_equal(wf.goal_rates(frame, goals.GoalConfig(), first, last, workers=1), wf.goal_rates(other, goals.GoalConfig(), first, last, workers=1))
+    pd.testing.assert_frame_equal(features.team_form(frame), features.team_form(other))
+
+
+def test_forward_refit_date_is_fixed_by_the_calendar():
+    import forward
+    assert forward.last_refit("2015-07-01", 182, data.day_of("2026-11-06")) == forward.last_refit("2015-07-01", 182, data.day_of("2026-11-07"))
+    assert forward.last_refit("2015-07-01", 182, data.day_of("2026-11-06")) <= data.day_of("2026-11-06")

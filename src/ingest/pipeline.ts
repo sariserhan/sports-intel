@@ -3,7 +3,7 @@ import type { Sql, TransactionSql } from "postgres";
 import { contentHash, sha256 } from "../canonical.js";
 import { assertCollectable } from "../registry/sources.js";
 import { AccessDeniedError, BudgetExceededError, GuardedHttpClient, type HttpDeps } from "./http.js";
-import type { CanonicalObservation, ClubIdentity, FixtureObservation, NewsObservation, PlannedArtifact, PlayerIdentity, SourceAdapter } from "./types.js";
+import type { CanonicalObservation, ClubIdentity, FixtureObservation, NewsObservation, OddsObservation, PlannedArtifact, PlayerIdentity, SourceAdapter } from "./types.js";
 
 /** Below this, the shape probably changed and the file must not be trusted. */
 const MIN_UNDERSTOOD_FRACTION = 0.95;
@@ -22,6 +22,7 @@ export type RunCounts = {
   canonicalSnapshotsAdded: number;
   newsAdded: number;
   identitiesAdded: number;
+  oddsAdded: number;
   quarantined: number;
   faults: string[];
 };
@@ -56,7 +57,7 @@ export async function runIngest(sql: Sql, adapter: SourceAdapter, httpOverrides:
 
   const counts: RunCounts = {
     planned: 0, downloaded: 0, reusedContent: 0, alreadyObserved: 0, outOfOrder: 0,
-    fixtureRowsSeen: 0, fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, newsAdded: 0, identitiesAdded: 0, quarantined: 0, faults: [],
+    fixtureRowsSeen: 0, fixtureSnapshotsAdded: 0, canonicalSnapshotsAdded: 0, newsAdded: 0, identitiesAdded: 0, oddsAdded: 0, quarantined: 0, faults: [],
   };
   const http = adapter.source.allowedHosts.length
     ? new GuardedHttpClient(adapter.source, ledgerDeps(sql, adapter.source.sourceId, run.id, httpOverrides))
@@ -128,7 +129,7 @@ async function processArtifact(
     if (!observation) throw new Error("Could not record the observation.");
 
     const parsed = adapter.parse(artifact.body, planned, observation.observed_at);
-    const understood = parsed.fixtures.length + parsed.canonical.length + parsed.news.length + (parsed.clubs?.length ?? 0) + (parsed.players?.length ?? 0);
+    const understood = parsed.fixtures.length + parsed.canonical.length + parsed.news.length + (parsed.clubs?.length ?? 0) + (parsed.players?.length ?? 0) + (parsed.odds?.length ?? 0);
     if (parsed.received > 0 && understood / parsed.received < MIN_UNDERSTOOD_FRACTION && parsed.quarantined.length > parsed.received * (1 - MIN_UNDERSTOOD_FRACTION)) {
       throw new ShapeChangedError(`${parsed.quarantined.length} of ${parsed.received} rows could not be read; the shape may have changed.`);
     }
@@ -140,6 +141,7 @@ async function processArtifact(
     counts.canonicalSnapshotsAdded += await insertCanonical(context, parsed.canonical);
     counts.newsAdded += await insertNews(context, parsed.news);
     counts.identitiesAdded += await insertIdentities(context, parsed.clubs ?? [], parsed.players ?? []);
+    counts.oddsAdded += await insertOdds(context, parsed.odds ?? []);
 
     for (const row of parsed.quarantined) {
       await tx`insert into ingest_quarantine (artifact_id, parser_version, row_index, reason, raw)
@@ -312,6 +314,22 @@ async function insertNews(context: InsertContext, rows: NewsObservation[]) {
   let added = 0;
   for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
     added += (await tx`insert into news_evidence ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`).count;
+  }
+  return added;
+}
+
+async function insertOdds(context: InsertContext, rows: OddsObservation[]) {
+  const { tx, sourceId, knownAt } = context;
+  const fresh = rows.map((row) => ({
+    source_id: sourceId, rights_source_id: row.rightsSourceId, artifact_id: context.artifactId, observation_id: context.observationId,
+    fixture_natural_key: row.fixtureKey, provider_event_id: row.providerEventId, bookmaker: row.bookmaker, market: row.market, selection: row.selection,
+    decimal_odds: row.decimalOdds, line: row.line, quoted_at: row.quotedAt, known_at: knownAt, home_raw: row.homeRaw, away_raw: row.awayRaw,
+    commence_time: row.commenceTime, competition_code: row.competitionCode,
+    content_hash: contentHash({ key: row.fixtureKey, bookmaker: row.bookmaker, selection: row.selection, price: row.decimalOdds, quoted: row.quotedAt }),
+  }));
+  let added = 0;
+  for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
+    added += (await tx`insert into odds_snapshots ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`).count;
   }
   return added;
 }

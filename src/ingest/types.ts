@@ -57,6 +57,22 @@ export type NewsObservation = {
   raw: unknown;
 };
 
+export type OddsObservation = {
+  rightsSourceId: string;
+  fixtureKey: string;
+  providerEventId: string;
+  bookmaker: string;
+  market: string;
+  selection: string;
+  decimalOdds: number;
+  line: number | null;
+  quotedAt: string | null;
+  homeRaw: string;
+  awayRaw: string;
+  commenceTime: string;
+  competitionCode: string;
+};
+
 export type ClubIdentity = { externalId: string; leagueSlug: string; label: string; officialDomains: string[] };
 export type PlayerIdentity = { externalId: string; displayName: string; clubExternalId: string; startedOn: string | null };
 
@@ -69,6 +85,7 @@ export type ParseResult = {
   news: NewsObservation[];
   clubs?: ClubIdentity[];
   players?: PlayerIdentity[];
+  odds?: OddsObservation[];
   quarantined: QuarantinedRow[];
 };
 

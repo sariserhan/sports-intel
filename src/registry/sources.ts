@@ -12,7 +12,7 @@ export type Purpose = "identity_join" | "research" | "ml_training" | "commercial
 export type SourceDefinition = {
   sourceId: string;
   provider: string;
-  kind: "open_dataset" | "first_party_contract" | "rights_only";
+  kind: "open_dataset" | "first_party_contract" | "rights_only" | "free_keyed";
   collection: "enabled" | "blocked";
   licenseName: string | null;
   licenseUrl: string | null;
@@ -233,6 +233,65 @@ export const SOURCES: readonly SourceDefinition[] = [
     notes: "Hand-maintained upstream; no automatic daily update. Kickoff times have no timezone. Same third-party rights question as football.json.",
   },
   {
+    sourceId: "wikipedia-results",
+    provider: "Wikipedia season results matrices",
+    kind: "open_dataset",
+    collection: "enabled",
+    licenseName: "CC-BY-SA-4.0",
+    licenseUrl: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+    termsUrl: "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
+    termsStatus: "verified",
+    termsCheckedOn: "2026-11-06",
+    evidence:
+      "Wikipedia:Copyrights read on 2026-11-06: everyone may reuse article text under CC BY-SA 4.0 with attribution and the same licence on changes. Terms of Use bar only abusive or disruptive automation. API:Etiquette asks for an informative User-Agent and requests in series.",
+    identityJoinUse: "permitted",
+    researchUse: "permitted",
+    mlUse: "permitted",
+    // Share-alike on derived data, and league rights in the underlying facts, both need a decision.
+    commercialUse: "unverified",
+    redistributionUse: "unverified",
+    // Fills the gap after 20 September for forward forecasts. Never joins historical training.
+    resultsRole: "cross_check",
+    thirdPartyRights: "review_required",
+    endpoints: ["https://en.wikipedia.org/w/api.php?action=query&prop=revisions"],
+    allowedHosts: ["en.wikipedia.org"],
+    supportedLeagues: ["en.1", "es.1", "it.1", "de.1", "fr.1", "tr.1"],
+    freshnessSlaHours: 96,
+    quota: { minIntervalMs: 1500, maxRequestsPerDay: 40, publishedLimit: "no hard read limit; requests in series with a descriptive User-Agent" },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes: "Community-edited and undated: a cell has a score and no match date, so dates come from a schedule. Any edit can be wrong or vandalised, so results are compared with an independent source.",
+  },
+  {
+    sourceId: "the-odds-api-free",
+    provider: "The Odds API, Starter plan",
+    kind: "free_keyed",
+    collection: "enabled",
+    licenseName: "The Odds API terms",
+    licenseUrl: "https://the-odds-api.com/terms-and-conditions.html",
+    termsUrl: "https://the-odds-api.com/terms-and-conditions.html",
+    termsStatus: "verified",
+    termsCheckedOn: "2026-11-06",
+    evidence:
+      "Terms read on 2026-11-06 permit 'Storing our data and retaining it indefinitely' and 'Using our data to train statistical and machine learning models', and forbid reselling it as a raw feed. Home page lists Starter at 500 credits a month for free. Historical data is paid only.",
+    identityJoinUse: "permitted",
+    researchUse: "permitted",
+    mlUse: "permitted",
+    // Allowed by these terms in user-facing products, but bookmaker and league rights need review.
+    commercialUse: "unverified",
+    redistributionUse: "prohibited",
+    resultsRole: "none",
+    thirdPartyRights: "review_required",
+    endpoints: ["https://api.the-odds-api.com/v4/sports/{sport}/odds"],
+    allowedHosts: ["api.the-odds-api.com"],
+    supportedLeagues: ["soccer_epl", "soccer_spain_la_liga", "soccer_italy_serie_a", "soccer_germany_bundesliga", "soccer_france_ligue_one", "soccer_turkey_super_league"],
+    freshnessSlaHours: 48,
+    quota: { minIntervalMs: 1000, maxRequestsPerDay: 18, publishedLimit: "Starter: 500 credits a month. Self-imposed ceiling of 450" },
+    costUsdPerRequest: 0,
+    requiresApiKey: true,
+    notes: "Collected only when ODDS_API_KEY is set. Never upgrades: at the credit ceiling the step stops. Paid plans remain the separate blocked entry.",
+  },
+  {
     sourceId: "openligadb",
     provider: "OpenLigaDB",
     kind: "open_dataset",
@@ -243,7 +302,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     termsStatus: "verified",
     termsCheckedOn: "2026-11-06",
     evidence:
-      "openligadb.de home page read on 2026-11-06: the API's data is under the Open Database License. The /lizenz and /nutzungsbedingungen pages render client-side and could not be read, so only research use is claimed.",
+      "openligadb.de home page and the API's own description read on 2026-11-06: data under ODbL 1.0, no key, no quota, 60 requests a minute. The /lizenz and /nutzungsbedingungen pages render client-side and could not be read, so only research use is claimed.",
     identityJoinUse: "permitted",
     researchUse: "permitted",
     mlUse: "unverified",
@@ -254,9 +313,9 @@ export const SOURCES: readonly SourceDefinition[] = [
     thirdPartyRights: "review_required",
     endpoints: ["https://api.openligadb.de/getmatchdata/{league}/{season}"],
     allowedHosts: ["api.openligadb.de"],
-    supportedLeagues: ["bl1"],
-    freshnessSlaHours: 48,
-    quota: { minIntervalMs: 2000, maxRequestsPerDay: 60, publishedLimit: "none published; self-imposed, community-funded service" },
+    supportedLeagues: ["bl1", "pl", "la1"],
+    freshnessSlaHours: 96,
+    quota: { minIntervalMs: 2000, maxRequestsPerDay: 60, publishedLimit: "60 requests a minute per IP, and asks for sparing use" },
     costUsdPerRequest: 0,
     requiresApiKey: false,
     notes: "Volunteer-entered. ODbL carries attribution and share-alike obligations if a derived database is used publicly.",

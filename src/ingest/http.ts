@@ -34,7 +34,7 @@ export type HttpDeps = {
   record: (entry: LedgerEntry) => Promise<void>;
 };
 
-export type HttpResponse = { body: Uint8Array; contentType: string | null; url: string };
+export type HttpResponse = { body: Uint8Array; contentType: string | null; url: string; headers: Record<string, string> };
 
 /**
  * The only way this project reaches the network. A source that is blocked,
@@ -52,7 +52,11 @@ export class GuardedHttpClient {
     assertCollectable(source);
   }
 
-  async get(rawUrl: string, accept = "application/json"): Promise<HttpResponse> {
+  /**
+   * `secretQuery` is added to the request alone. The URL that is logged, stored,
+   * or put in an error never contains it.
+   */
+  async get(rawUrl: string, accept = "application/json", secretQuery: Readonly<Record<string, string>> = {}): Promise<HttpResponse> {
     const url = new URL(rawUrl);
     if (url.protocol !== "https:") throw new HttpFetchError(`Refusing non-HTTPS URL ${rawUrl}.`);
     if (!this.source.allowedHosts.includes(url.hostname)) {
@@ -67,13 +71,15 @@ export class GuardedHttpClient {
       const entry = { sourceId: this.source.sourceId, url: rawUrl, host: url.hostname, attempt };
       let response: Response;
       try {
-        response = await this.deps.fetch(rawUrl, {
+        const requestUrl = new URL(rawUrl);
+        for (const [name, value] of Object.entries(secretQuery)) requestUrl.searchParams.set(name, value);
+        response = await this.deps.fetch(requestUrl.toString(), {
           headers: { "User-Agent": USER_AGENT, Accept: accept },
           redirect: "manual",
           signal: AbortSignal.timeout(30_000),
         });
       } catch (error) {
-        failure = error instanceof Error ? error.message : String(error);
+        failure = "network error";
         await this.deps.record({ ...entry, httpStatus: null, outcome: "network_error", bytes: 0 });
         await this.backoff(attempt, null);
         continue;
@@ -106,7 +112,7 @@ export class GuardedHttpClient {
         throw new HttpFetchError(`${rawUrl} is ${body.byteLength} bytes, over the ${limit} limit.`);
       }
       await this.deps.record({ ...entry, httpStatus: status, outcome: "ok", bytes: body.byteLength });
-      return { body, contentType: response.headers.get("content-type"), url: rawUrl };
+      return { body, contentType: response.headers.get("content-type"), url: rawUrl, headers: Object.fromEntries(response.headers.entries()) };
     }
     throw new HttpFetchError(`${rawUrl} failed after ${MAX_ATTEMPTS} attempts: ${failure}`);
   }

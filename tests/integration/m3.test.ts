@@ -132,8 +132,8 @@ describe("the Football.TXT feed", () => {
 
     const updated = text.replace("v Leeds United FC", "v Leeds United FC  1-1 (0-0)");
     const changed = await runIngest(sql, new FootballTxtAdapter(["2026-27"]), deps(updated));
-    expect(changed.counts.fixtureSnapshotsAdded).toBe(5);
-    expect(first).toBe(10);
+    expect(changed.counts.fixtureSnapshotsAdded).toBe(7);
+    expect(first).toBe(14);
   });
 
   it("replays from stored bytes", async () => {

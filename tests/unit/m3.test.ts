@@ -96,7 +96,7 @@ describe("the licence watch", () => {
   const pages = (text: string) => (async () => new Response(text)) as unknown as typeof fetch;
 
   it("covers every enabled third-party source", () => {
-    const enabled = SOURCES.filter((source) => source.collection === "enabled" && source.kind === "open_dataset").map((source) => source.sourceId).sort();
+    const enabled = SOURCES.filter((source) => source.collection === "enabled" && source.kind !== "first_party_contract").map((source) => source.sourceId).sort();
     expect(LICENSE_CHECKS.map((check) => check.sourceId).sort()).toEqual(enabled);
   });
 

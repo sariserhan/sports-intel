@@ -23,6 +23,12 @@ import { dailySteps } from "./collector/steps.js";
 import { exportDataset, type DatasetName } from "./export/dataset.js";
 import { exportDevelopment, unsealHoldout } from "./export/modeling.js";
 import { recordRun } from "./export/predictions.js";
+import { exportForward } from "./forward/export.js";
+import { recordForward } from "./forward/record.js";
+import { forwardReport, renderForward } from "./forward/report.js";
+import { settleForward } from "./forward/settle.js";
+import { crossCheckRecent } from "./reports/crosscheck.js";
+import { verifyBackup } from "./reports/backup.js";
 import { writeExport } from "./sources/leaguecred/export.js";
 import { recordUsage } from "./reports/usage.js";
 import { stateSummary } from "./reports/summary.js";
@@ -47,6 +53,12 @@ const USAGE = `Commands:
   extract:news                 turn new headlines into attributed claims
   export:modeling [dir]        export pre-holdout results for model development
   holdout:unseal <hash> <ref> <why>  open the holdout once for a frozen config
+  forward:export [dir]         write today's data for the frozen models, behind the freshness gate
+  forward:record [dir]         store forward predictions; the first per match stands
+  forward:settle               score finished forward predictions, without changing them
+  forward:report               forward validation summary
+  backup:verify [kind]         compare this database with a restored copy
+  audit:recent                 compare recent results across independent feeds
   record:holdout               store holdout results and predictions, immutably
   eval:news [--snapshot]       score the extractor on the blind labelled set
   audit:aliases                look for evidence a team mapping is wrong
@@ -85,7 +97,7 @@ async function main() {
       case "ingest:openligadb": {
         const year = new Date().getUTCFullYear();
         const seasons = args[0] === "--all" ? Array.from({ length: year - FIRST_SEASON + 1 }, (_, index) => FIRST_SEASON + index) : [Number(args[0] ?? year)];
-        report(await runIngest(sql, new OpenLigaDbAdapter(seasons)));
+        report(await runIngest(sql, new OpenLigaDbAdapter(seasons, ["bl1", "pl", "la1"])));
         break;
       }
       case "ingest:wikidata":
@@ -103,7 +115,7 @@ async function main() {
         const contractUrl = process.env.LEAGUECRED_CONTRACT_URL?.trim() || undefined;
         if (contractUrl) assertSeparateDatabases(requireEnv("INTEL_DATABASE_URL"), contractUrl);
         const storageLimitMb = process.env.INTEL_STORAGE_LIMIT_MB ? Number(process.env.INTEL_STORAGE_LIMIT_MB) : undefined;
-        const outcome = await collect(sql, dailySteps(sql, { contractUrl, exportFile: process.env.LEAGUECRED_EXPORT_FILE?.trim() || undefined }), { storageLimitMb });
+        const outcome = await collect(sql, dailySteps(sql, { contractUrl, exportFile: process.env.LEAGUECRED_EXPORT_FILE?.trim() || undefined, oddsApiKey: process.env.ODDS_API_KEY?.trim() || undefined }), { storageLimitMb });
         console.info(JSON.stringify(outcome, null, 1));
         if (!outcome.ok) process.exitCode = 1;
         break;
@@ -135,6 +147,28 @@ async function main() {
         console.info(await unsealHoldout(sql, { configHash: configHash ?? "", codeRef: codeRef ?? "", purpose: purpose ?? "", directory: "exports/modeling" }));
         break;
       }
+      case "backup:verify":
+        {
+          const outcome = await verifyBackup(sql, requireEnv("RESTORED_DATABASE_URL"), args[0] ?? "manual");
+          console.info(outcome);
+          if (!outcome.matched) process.exitCode = 1;
+        }
+        break;
+      case "forward:export":
+        console.info(await exportForward(sql, args[0] ?? "exports/forward"));
+        break;
+      case "forward:record":
+        console.info(await recordForward(sql, args[0] ?? "exports/forward"));
+        break;
+      case "forward:settle":
+        console.info(await settleForward(sql));
+        break;
+      case "forward:report":
+        console.info(renderForward(await forwardReport(sql)));
+        break;
+      case "audit:recent":
+        console.info(JSON.stringify(await crossCheckRecent(sql), null, 1));
+        break;
       case "record:holdout":
         console.info(await recordRun(sql, { resultsPath: "research/results/holdout.json", predictionsPath: "exports/modeling/holdout-predictions.jsonl", frozenPath: "research/frozen_config.json", scope: "holdout" }));
         break;

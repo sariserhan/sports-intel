@@ -4,6 +4,7 @@ import { runIngest } from "../ingest/pipeline.js";
 import { extractNews } from "../news/run.js";
 import { syncRegistry } from "../registry/sync.js";
 import { resolveTeams } from "../resolve/teams.js";
+import { OddsApiAdapter } from "../sources/odds/theoddsapi.js";
 import { checkLicenses } from "../compliance/licenses.js";
 import { FootballTxtAdapter } from "../sources/footballtxt/adapter.js";
 import { GdeltGkgAdapter } from "../sources/gdelt/adapter.js";
@@ -11,6 +12,7 @@ import { LeagueCredContractAdapter, LeagueCredExportAdapter } from "../sources/l
 import { readExport } from "../sources/leaguecred/export.js";
 import { OpenfootballCatchUpAdapter } from "../sources/openfootball/adapter.js";
 import { OpenLigaDbAdapter } from "../sources/openligadb/adapter.js";
+import { WikipediaResultsAdapter } from "../sources/wikipedia/adapter.js";
 import { WikidataClubsAdapter, WikidataSquadsAdapter, resolveWikidataClubs } from "../sources/wikidata/adapter.js";
 import type { CollectStep } from "./collect.js";
 
@@ -32,7 +34,7 @@ async function wikidataIsDue(sql: Sql, now: Date) {
   return !latest?.at || now.getTime() - latest.at.getTime() > WIKIDATA_REFRESH_DAYS * 86_400_000;
 }
 
-export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: string }, now = new Date()): CollectStep[] {
+export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: string; oddsApiKey?: string }, now = new Date()): CollectStep[] {
   return [
     { name: "registry", run: () => syncRegistry(sql) },
     {
@@ -46,7 +48,8 @@ export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: s
     { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter()) },
     { name: "licenses", run: () => checkLicenses(sql) },
     { name: "openfootball-country", run: () => runIngest(sql, new FootballTxtAdapter([footballSeason(now)])) },
-    { name: "openligadb", run: () => runIngest(sql, new OpenLigaDbAdapter(currentSeasons(now))) },
+    { name: "wikipedia-results", run: () => runIngest(sql, new WikipediaResultsAdapter()) },
+    { name: "openligadb", run: () => runIngest(sql, new OpenLigaDbAdapter(currentSeasons(now), ["bl1", "pl", "la1"])) },
     {
       name: "wikidata",
       run: async () => {
@@ -60,5 +63,9 @@ export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: s
     { name: "resolve-teams", run: () => resolveTeams(sql) },
     { name: "gdelt", run: () => runIngest(sql, new GdeltGkgAdapter()) },
     { name: "extract-news", run: () => extractNews(sql) },
+    {
+      name: "odds",
+      run: () => env.oddsApiKey ? runIngest(sql, new OddsApiAdapter(env.oddsApiKey)) : Promise.resolve({ skipped: "ODDS_API_KEY is not set, so no market prices exist." }),
+    },
   ];
 }

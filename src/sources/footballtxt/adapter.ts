@@ -13,6 +13,8 @@ export const COUNTRY_FILES: ReadonlyArray<{ repo: string; dir?: string; file: st
   { repo: "deutschland", file: "1-bundesliga.txt", code: "de.1" },
   { repo: "espana", file: "1-liga.txt", code: "es.1" },
   { repo: "italy", file: "1-seriea.txt", code: "it.1" },
+  { repo: "europe", dir: "france", file: "fr1.txt", code: "fr.1" },
+  { repo: "europe", dir: "turkey", file: "tr1.txt", code: "tr.1" },
 ];
 
 export class FootballTxtAdapter implements SourceAdapter {
@@ -27,8 +29,9 @@ export class FootballTxtAdapter implements SourceAdapter {
     if (!http) throw new Error("Football.TXT needs an HTTP client.");
     const planned: PlannedArtifact[] = [];
     for (const season of this.seasons) {
-      for (const { repo, file, code } of COUNTRY_FILES) {
-        const url = `https://raw.githubusercontent.com/openfootball/${repo}/master/${season}/${file}`;
+      for (const { repo, dir, file, code } of COUNTRY_FILES) {
+        const path = dir ? `${dir}/${season}_${file}` : `${season}/${file}`;
+        const url = `https://raw.githubusercontent.com/openfootball/${repo}/master/${path}`;
         const { body } = await http.get(url, "text/plain");
         planned.push({ logicalPath: `${code}/${season}.txt`, url, ref: `sha256:${sha256(body)}`, publishedAt: null, upstreamContentId: null, inlineBody: body });
       }

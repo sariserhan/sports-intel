@@ -23,6 +23,7 @@ import { dailySteps } from "./collector/steps.js";
 import { exportDataset, type DatasetName } from "./export/dataset.js";
 import { writeExport } from "./sources/leaguecred/export.js";
 import { recordUsage } from "./reports/usage.js";
+import { stateSummary } from "./reports/summary.js";
 import { auditAliases } from "./reports/aliases.js";
 import { auditSeasons, crossCheckBundesliga } from "./reports/history.js";
 
@@ -32,6 +33,7 @@ const USAGE = `Commands:
   migrate                      apply this project's migrations
   registry:sync                record source definitions
   collect                      run every daily step, resuming from what is on record
+  summary                      print a state record for the run summary
   usage                        record storage, requests, and run time
   export:leaguecred [dir]      write a verified one-way LeagueCred export
   export:dataset <name> <purpose> [path]  export through the rights boundary
@@ -101,6 +103,9 @@ async function main() {
         if (!outcome.ok) process.exitCode = 1;
         break;
       }
+      case "summary":
+        console.info(await stateSummary(sql));
+        break;
       case "usage":
         console.info(await recordUsage(sql));
         break;

@@ -2,6 +2,10 @@ name: Daily collection
 
 # Every step resumes from what the database holds, so a skipped schedule is
 # repaired by the next run, and rerunning a day changes nothing.
+#
+# With the INTEL_DATABASE_URL secret set, this collects into that database. Without
+# it, state lives in a private workflow artifact restored from the previous run.
+# That is an interim bridge until Neon exists: see docs/DEPLOYMENT.md.
 on:
   schedule:
     - cron: "17 5 * * *"
@@ -9,6 +13,8 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  issues: write
 
 concurrency:
   group: daily-collection
@@ -17,12 +23,27 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sports_intel
+          POSTGRES_USER: intel
+          POSTGRES_PASSWORD: intel
+        ports:
+          - 55450:5432
+        options: >-
+          --health-cmd "pg_isready -U intel -d sports_intel"
+          --health-interval 2s --health-timeout 3s --health-retries 20
     env:
-      # Use Neon's direct endpoint, not the pooler: the collector lock needs one
-      # session. Never print these.
-      INTEL_DATABASE_URL: ${{ secrets.INTEL_DATABASE_URL }}
+      # The secret stays out of every shell command, so it cannot reach a log.
+      INTEL_DATABASE_URL: ${{ secrets.INTEL_DATABASE_URL || 'postgresql://intel:intel@localhost:55450/sports_intel' }}
+      STATE_MODE: ${{ secrets.INTEL_DATABASE_URL != '' && 'hosted' || 'artifact' }}
       LEAGUECRED_CONTRACT_URL: ${{ secrets.LEAGUECRED_CONTRACT_URL }}
+      INTEL_STORAGE_LIMIT_MB: "800"
+      GH_TOKEN: ${{ github.token }}
+      DB_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,13 +54,38 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      - name: Restore state from the previous run
+        if: env.STATE_MODE == 'artifact'
+        run: scripts/ci-restore-state.sh
+
       - run: pnpm intel migrate
       - run: pnpm intel collect
-      - name: Publish the report to the run summary
+
+      - name: Prove the state survived
+        run: pnpm --silent intel summary >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save state for the next run
+        if: env.STATE_MODE == 'artifact'
+        run: |
+          docker exec "$DB_CONTAINER" pg_dump -U intel --no-owner sports_intel | gzip -9 > intel-state.sql.gz
+          ls -l intel-state.sql.gz
+
+      - uses: actions/upload-artifact@v4
+        if: env.STATE_MODE == 'artifact'
+        with:
+          name: intel-state
+          path: intel-state.sql.gz
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Publish the report
         if: always()
         run: |
-          pnpm --silent intel report reports-coverage.md
+          pnpm --silent intel report reports-coverage.md || true
           pnpm --silent intel status >> "$GITHUB_STEP_SUMMARY" || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,3 +93,11 @@ jobs:
           path: reports-coverage.md
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Raise an alert
+        if: failure()
+        run: scripts/ci-alert.sh open
+
+      - name: Clear the alert
+        if: success()
+        run: scripts/ci-alert.sh close

@@ -1,37 +1,25 @@
 # Deployment and recovery
 
-**Status: live on GitHub Actions, on an interim state store. Neon is not set up, and has not been tested.**
+**Status: live on Neon, Free plan, Postgres 18. Daily collection runs on GitHub Actions.**
 
 | Part | State |
 | --- | --- |
-| Private repository `sariserhan/sports-intel` | Live |
-| CI, including leakage tests | Live |
-| Daily collection, 05:17 UTC | Live, hosted run verified |
-| Missed-run recovery, idempotency, alerts | Verified on GitHub |
-| Forward forecasts | Live, recorded in hosted state |
-| Backups | Each dump is restored and compared before it is kept. A weekly copy goes to a private release |
-| Off-site restore | Tested: release `backup-2026-W45` restored in 3 seconds, replay clean |
-| State between runs | **Interim:** a private workflow artifact |
-| Neon | **Not created.** No login or token exists here |
-| LeagueCred contract | **Not connected.** Identities come from the seed |
+| Hosted database | Neon `sports-intel`, migrated 2026-11-06. Two successful hosted runs |
+| Forecast timestamps | Unchanged by the move. Checked by fingerprint |
+| Recovery | A dump of Neon restored into empty Postgres 18: replay clean, fingerprints equal |
+| Odds | The Odds API Starter, live |
+| Scheduled run | Not yet confirmed on Neon. See `TODO.md` |
+| LeagueCred contract | Not connected. Identities come from the seed |
 
-### The interim state store
+**The secret uses the direct host, without `channel_binding`.** The collector's lock needs one session, which a pooler cannot give. The URL in a local `.env` may be the pooled one: that is fine for reads, but do not use it for `collect`.
 
-With no `INTEL_DATABASE_URL` secret, each run restores the previous run's database from a private artifact, collects, and saves it back. The first run restored from the private `seed` release. Neither is in Git.
-
-It works, and it was tested across runs, but know its limits:
-
-- Artifacts last 7 days. If no run succeeds for 7 days, restore the newest weekly release by hand, or the run falls back to the seed and history since then is gone.
-- A run restores the newest artifact. A dump is checked before saving, so a damaged one should not be kept, but a logically wrong run would be.
-- Recovery is to the last daily or weekly copy, with no point-in-time option.
-
-Setting the secret switches to Neon with no code change. Do the state move in step 2 below first, using the newest artifact as the source.
+Artifacts and weekly releases stay as backups. Hosted dumps run daily for the first week, then weekly.
 
 ## Costs and limits
 
 | Service | Plan | Limit that matters | Expected use |
 | --- | --- | --- | --- |
-| Neon | Free, $0 | 1 GB per project, 100 CU-hours a month. Writes fail at the limit; there is no overage bill | About 100 MB now, plus about 0.6 MB a day |
+| Neon | Free, $0 | 1 GB per project, 100 CU-hours and 5 GB transfer a month. Over transfer or compute, the database is suspended for the month | 108 MB. Odds add about 3.5 MB a run, so about 8 months to the 800 MB stop unless reduced |
 | GitHub Actions | Free | Check your plan's private-repository minutes. The token here cannot read billing | About 1 to 2 minutes a run |
 | Data sources | Free | See `docs/DATA_INVENTORY.md` | $0 |
 

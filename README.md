@@ -2,7 +2,7 @@
 
 A sports prediction research platform, separate from LeagueCred. It can read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
 
-**Status: M5.** It collects daily on GitHub Actions and records forecasts before matches are played. A simulated betting study is registered and waits for market prices. It makes no claim about profitability. See `docs/PAPER_STUDY.md`.
+**Status: M5.** It collects daily on GitHub Actions into Neon, records forecasts before matches are played, and runs a simulated betting study on real prices. It makes no claim about profitability. See `docs/PAPER_STUDY.md`.
 
 ## Rules enforced in code
 

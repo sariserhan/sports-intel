@@ -146,6 +146,14 @@ describe("odds requests", () => {
     expect(getSource("the-odds-api-free").quota.maxRequestsPerDay).toBeGreaterThanOrEqual(Object.keys(ODDS_SPORTS).length * 6);
   });
 
+  it("sizes every collected source's daily cap for repeated runs", async () => {
+    const { SOURCES } = await import("../../src/registry/sources.js");
+    const perRun: Readonly<Record<string, number>> = { "wikipedia-results": 7, "openfootball-country": 7, openligadb: 3, "the-odds-api-free": 5 };
+    for (const [sourceId, requests] of Object.entries(perRun)) {
+      expect(SOURCES.find((source) => source.sourceId === sourceId)!.quota.maxRequestsPerDay, sourceId).toBeGreaterThanOrEqual(requests * 8);
+    }
+  });
+
   it("costs 10 credits a run, so a month stays under the ceiling", () => {
     expect(REGIONS.split(",").length * MARKETS.split(",").length * Object.keys(ODDS_SPORTS).length * 31).toBeLessThan(450);
   });

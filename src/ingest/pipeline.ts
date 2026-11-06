@@ -27,7 +27,7 @@ export type RunCounts = {
   faults: string[];
 };
 
-export type RunResult = { runId: string; status: "succeeded" | "partial" | "failed"; counts: RunCounts };
+export type RunResult = { runId: string; status: "succeeded" | "partial" | "failed"; counts: RunCounts; error?: string };
 
 export function ledgerDeps(sql: Sql, sourceId: string, runId: string, overrides: Partial<HttpDeps> = {}): HttpDeps {
   return {
@@ -84,7 +84,7 @@ export async function runIngest(sql: Sql, adapter: SourceAdapter, httpOverrides:
   const status = fatal ? "failed" : counts.faults.length ? "partial" : "succeeded";
   await sql`insert into ingest_run_outcomes (run_id, status, counts, error)
     values (${run.id}, ${status}, ${sql.json(counts as never)}, ${fatal ?? (counts.faults.join(" | ") || null)})`;
-  return { runId: run.id, status, counts };
+  return { runId: run.id, status, counts, ...(fatal ? { error: fatal } : {}) };
 }
 
 function message(error: unknown) {

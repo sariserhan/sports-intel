@@ -1,0 +1,74 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import type { Sql } from "postgres";
+
+import { LedgerChangedError, verifyLedger } from "../audit/ledger.js";
+import { FORECASTERS, calibration, loadBenchmark, matchType, pairedDifference, score, underdogCalibration, type MatchRow } from "../benchmark/market.js";
+import { loadResults, resultFor } from "../forward/settle.js";
+import { forwardReport } from "../forward/report.js";
+import { paperReport } from "../paper/report.js";
+import { PROTOCOL_V1 } from "../paper/protocol.js";
+
+const REPOSITORY = "sariserhan/sports-intel";
+
+export type Run = { id: number; event: string; status: string; conclusion: string; createdAt: string; startedAt: string; updatedAt: string; headSha: string; url: string };
+
+/** GitHub's own record of each run. If `gh` is missing the page says so and carries on. */
+export async function loadRuns(): Promise<Run[] | null> {
+  try {
+    const { stdout } = await promisify(execFile)("gh", ["run", "list", "--repo", REPOSITORY, "--workflow", "daily-collect.yml", "--limit", "12", "--json", "databaseId,event,status,conclusion,createdAt,startedAt,updatedAt,headSha,url"], { timeout: 20_000 });
+    return (JSON.parse(stdout) as Array<Omit<Run, "id"> & { databaseId: number }>).map(({ databaseId, ...run }) => ({ id: databaseId, ...run }));
+  } catch {
+    return null;
+  }
+}
+
+export type BetState = "won" | "lost" | "waiting" | "unverified" | "disputed" | "result";
+
+async function loadBets(sql: Sql) {
+  const bets = await sql<{ key: string; code: string; season: string; home: string; away: string; selection: string; odds: string; model: string; market: string; expected: string; stake: string; kickoff: Date; won: boolean | null; profit: string | null; ft_home: number | null; ft_away: number | null }[]>`
+    select d.fixture_natural_key as key, d.competition_code as code, f.season_label as season, f.home_raw as home, f.away_raw as away, d.selection, d.decimal_odds as odds, d.model_probability as model,
+      d.consensus_probability as market, d.expected_value as expected, d.stake, d.commence_time as kickoff, x.won, x.profit, x.ft_home, x.ft_away
+    from paper_decisions d
+    join lateral (select * from fixture_snapshots s where s.source_id = d.fixture_source_id and s.natural_key = d.fixture_natural_key order by known_at desc limit 1) f on true
+    left join paper_settlements x on x.decision_id = d.id
+    where d.decision = 'bet' and d.study_id = ${PROTOCOL_V1.study} order by d.commence_time, d.fixture_natural_key`;
+  const open = bets.some((bet) => bet.won === null);
+  const results = open ? await loadResults(sql) : null;
+  return bets.map((bet) => {
+    const state: BetState = bet.won === null ? resultFor(results!, bet.code, bet.season, bet.home, bet.away, bet.key).state : bet.won ? "won" : "lost";
+    return { code: bet.code, home: bet.home, away: bet.away, selection: bet.selection, odds: Number(bet.odds), model: Number(bet.model), market: Number(bet.market), expected: Number(bet.expected), stake: Number(bet.stake), kickoff: bet.kickoff, profit: bet.profit === null ? null : Number(bet.profit), score: bet.ft_home === null ? null : `${bet.ft_home}-${bet.ft_away}`, state };
+  });
+}
+
+export function summariseForecasts(rows: readonly MatchRow[]) {
+  const settled = rows.filter((row) => row.outcome);
+  const scores = FORECASTERS.flatMap((who) => {
+    const entry = score(rows, who);
+    return entry ? [{ who, ...entry, difference: who === "market" ? null : pairedDifference(rows, who, "market") }] : [];
+  });
+  const byType = ["favourite", "moderate", "balanced"].map((type) => ({ type, n: settled.filter((row) => matchType(row.market.probabilities) === type).length }));
+  return { settled: settled.length, scores, byType, underdogs: underdogCalibration(rows), calibration: FORECASTERS.map((who) => ({ who, buckets: calibration(rows, who) })) };
+}
+
+async function ledgerState(sql: Sql, baselinePath: string) {
+  try {
+    const ledger = await verifyLedger(sql, baselinePath, { probe: false });
+    return { verified: true as const, forecasts: ledger.forecasts, decisions: ledger.decisions, bets: ledger.bets, oddsRows: ledger.oddsRows, artifacts: ledger.artifacts };
+  } catch (error) {
+    if (error instanceof LedgerChangedError) return { verified: false as const, message: error.message };
+    throw error;
+  }
+}
+
+/** Reads only. The caller holds a session the server has confirmed is read-only. */
+export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
+  const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
+    await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
+  return {
+    loadedAt: new Date(), paper, forward, bets, ledger, runs, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
+    transfer: transfer.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) })),
+  };
+}
+
+export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;

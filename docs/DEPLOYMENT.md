@@ -179,3 +179,19 @@ INTEL_PRODUCTION_CONFIRM=<endpoint id> pnpm intel --production <command>
 The flag alone is refused, and so is the wrong endpoint. The error names the endpoint expected. Direct `psql` and `pg_dump` are outside this guard.
 
 Every read-only run asks the server to confirm the setting and stops if it was not applied. Neon's proxy silently dropped the first version of this guard, and two 1-byte `guard-test` rows in `transfer_log` on 6 Nov are the trace of that. They are harmless and stay on the record.
+
+## Private dashboard
+
+```bash
+pnpm intel dashboard
+```
+
+Then open http://127.0.0.1:4310 on the same machine, and press Ctrl+C to stop. It needs no build, no hosting and no extra package.
+
+It shows runs, forecast quality, simulated betting, the budget and sources. Forecast quality and betting stay in separate sections.
+
+- It holds a read-only database session, which the server confirms, whichever database `.env` names. It cannot write, and it does not run the pause probe, which `verify:ledger` does in hosted runs.
+- It listens on 127.0.0.1 only and refuses other host names and other sites. Keep it that way, and do not tunnel or deploy it: it shows licensed odds.
+- Nothing is sent anywhere, apart from reading Neon and asking `gh` for run history.
+- It loads once on start and again on Refresh, at most once a minute. Looking at the page costs nothing. Each load is charged to Neon's transfer limit and is not in `transfer_log`.
+

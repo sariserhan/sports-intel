@@ -12,6 +12,10 @@
 
 ## Known gaps
 
+- The dashboard's load cost, about 1.1 MB, is not in `transfer_log`, because its session is read-only.
+- The compute guard counts collection time only, and read about a fifth of Neon's figure on 7 Nov 2026.
+- Neon's panel says "Since Nov 6". If its period does not start on the 1st, the budget's calendar month resets early.
+
 - Local research data and hosted state have diverged: the Oct 27 to Nov 1 news backfill, and the holdout records, are local only.
 - LeagueCred identities are frozen at the seed.
 - Forward results depend on volunteer-edited pages. Turkey goes stale when its page is not updated.

@@ -10,6 +10,8 @@ import { applyOperationalPause } from "../../src/paper/status.js";
 import { computeLedger, probePause } from "../../src/audit/ledger.js";
 import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
+import { loadDashboard } from "../../src/dashboard/data.js";
+import { renderDashboard } from "../../src/dashboard/page.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
 import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
@@ -139,6 +141,21 @@ describe("recording forecasts after the schedule's date", () => {
     const [row] = await sql<{ probabilities: Record<string, number> }[]>`select probabilities from prediction_records`;
     expect(row!.probabilities.home).toBe(0.4);
     await rm(directory, { recursive: true });
+  });
+});
+
+describe("the dashboard", () => {
+  it("loads through a read-only session, and says when the sealed records do not match", async () => {
+    await world();
+    await decidePaperBets(sql);
+    const reader = connect(databaseUrl(database.name), { readOnly: true });
+    await assertReadOnly(reader);
+    const data = await loadDashboard(reader, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    await reader.end();
+    expect(data.bets).toHaveLength(1);
+    expect(data.bets[0]).toMatchObject({ home: "Arsenal FC", state: "waiting", profit: null });
+    expect(data.ledger.verified).toBe(false);
+    expect(renderDashboard(data)).toContain("CHANGED");
   });
 });
 

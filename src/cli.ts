@@ -5,6 +5,7 @@ import { verifyLedger, writeBaseline } from "./audit/ledger.js";
 import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
+import { serveDashboard } from "./dashboard/server.js";
 import { assertReadOnly, connect } from "./db/client.js";
 import { meterDatabase, meteredBytes } from "./db/meter.js";
 import { resolveAccess } from "./db/target.js";
@@ -75,6 +76,7 @@ const USAGE = `Commands:
   backup:count <kind>          count verified backups of a kind
   transfer:log <kind> <bytes>  record outbound data against the free-tier limit
   transfer:report              this month's database transfer by operation
+  dashboard [port]             private read-only page on this machine, port 4310 by default
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
   paper:decide                 make each match's one paper decision
@@ -102,8 +104,10 @@ async function main() {
   if (access.readOnly) console.error(`Read-only: ${access.reason}. Writing needs --production and INTEL_PRODUCTION_CONFIRM.`);
   const metered = process.env.INTEL_METER_WIRE === "1";
   if (metered) meterDatabase(access.url);
-  const sql = connect(access.url, { readOnly: access.readOnly });
-  if (access.readOnly) await assertReadOnly(sql);
+  // The dashboard only ever reads, whichever database it is pointed at.
+  const readOnly = access.readOnly || command === "dashboard";
+  const sql = connect(access.url, { readOnly });
+  if (readOnly) await assertReadOnly(sql);
   try {
     switch (command) {
       case "migrate":
@@ -191,6 +195,9 @@ async function main() {
         break;
       case "budget":
         console.info(await monthlyBudget(sql));
+        break;
+      case "dashboard":
+        await serveDashboard(sql, "research/baselines/m5-ledger.json", args[0] ? Number(args[0]) : undefined);
         break;
       case "transfer:report":
         console.info(await transferBreakdown(sql));
@@ -299,7 +306,7 @@ async function main() {
       const wire = meteredBytes();
       console.error(`Wire: ${command} received ${wire.received} bytes, sent ${wire.sent}.`);
       // A meter must never turn a finished command into a failed one.
-      if (!access.readOnly) await recordWire(sql, command ?? "none", wire).catch((error: unknown) => console.error("Wire not recorded:", error));
+      if (!readOnly) await recordWire(sql, command ?? "none", wire).catch((error: unknown) => console.error("Wire not recorded:", error));
     }
     await sql.end({ timeout: 5 });
   }

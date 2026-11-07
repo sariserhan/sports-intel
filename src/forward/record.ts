@@ -44,8 +44,14 @@ export async function recordForward(sql: Sql, directory: string) {
     versions.set(model, row!.id);
   }
 
+  // The first forecast stands, and a match moved past the schedule's date would be refused anyway.
+  const stored = await sql<{ key: string; model: string; market: string }[]>`select fixture_natural_key as key, model_id as model, market from prediction_records
+    where evaluation_kind = 'forward_shadow' and model_version = ${FORWARD_MODEL_VERSION} and model_version_ref = any(${[...versions.values()]}::uuid[])`;
+  const already = new Set(stored.map((row) => `${row.key}|${row.model}|${row.market}`));
+
   let added = 0;
   for (const line of lines) {
+    if (already.has(`${line.key}|${line.model}|${line.market}`)) continue;
     const inserted = await sql`insert into prediction_records ${sql({
       fixture_source_id: COUNTRY, fixture_natural_key: line.key, model_id: line.model, model_version: FORWARD_MODEL_VERSION, code_ref: frozen.code_ref,
       evaluation_kind: "forward_shadow", market: line.market, probabilities: sql.json(line.probabilities), feature_cutoff_at: knownBy(line.data_cutoff, context.asOf),

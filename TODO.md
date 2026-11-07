@@ -2,7 +2,7 @@
 
 ## Next
 
-- [ ] Confirm the 05:17 UTC schedule fires by itself. It has never fired: the 7 Nov slot produced no run, with no reason given. The hosted steps below ran from a manual run, which does not count.
+- [ ] Confirm a scheduled run succeeds. The first one fired on 7 Nov at 11:47 UTC, 6.5 hours late, and failed at forecast recording.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.
 - [ ] Add the command that records the freeze, with tests, then run `market_info.py fit` at 400 settled matches. `score` waits for 800 more.

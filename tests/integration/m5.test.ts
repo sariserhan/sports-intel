@@ -113,6 +113,33 @@ describe("recording forecasts", () => {
   });
 });
 
+describe("recording forecasts after the schedule's date", () => {
+  it("skips a stored forecast whose match the bookmaker moved to tomorrow", async () => {
+    const seeded = await seedArtifact(sql, "openfootball-country");
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    await sql`insert into fixture_snapshots ${sql({
+      source_id: "openfootball-country", rights_source_id: "openfootball-country", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+      natural_key: KEY, content_hash: "h", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "scheduled", raw: sql.json({}),
+      kickoff_local_date: day(0), known_at: new Date("2026-10-01T00:00:00Z"),
+    } as never)}`;
+    const [version] = await sql<{ id: string }[]>`insert into model_versions (model_id, model_version, code_ref, config, config_hash) values ('elo', 'm3-1', 'abc', '{}', 'h') returning id`;
+    await sql`insert into prediction_records ${sql({
+      fixture_source_id: "openfootball-country", fixture_natural_key: KEY, model_id: "elo", model_version: "m3-1", code_ref: "abc", evaluation_kind: "forward_shadow", market: "1x2",
+      probabilities: sql.json({ home: 0.4, draw: 0.3, away: 0.3 }), feature_cutoff_at: new Date(Date.now() - 3 * 86_400_000), input_snapshot_ids: sql.array([], 2950), model_version_ref: version!.id,
+      target_date: day(0), predicted_at: new Date(Date.now() - 2 * 86_400_000),
+    } as never)}`;
+    const directory = await mkdtemp(join(tmpdir(), "forward-"));
+    await writeFile(join(directory, "forward-context.json"), JSON.stringify({ asOf: new Date().toISOString(), configHash: "h", freshness: [], skips: [] }));
+    await writeFile(join(directory, "forward-predictions.jsonl"), `${JSON.stringify({
+      key: KEY, code: "en.1", model: "elo", market: "1x2", date: day(1), training_cutoff: `${day(-1)}T00:00:00Z`, data_cutoff: `${day(-1)}T00:00:00Z`, probabilities: { home: 0.5, draw: 0.3, away: 0.2 }, features: {},
+    })}\n`);
+    expect(await recordForward(sql, directory)).toMatchObject({ added: 0, unchanged: 1 });
+    const [row] = await sql<{ probabilities: Record<string, number> }[]>`select probabilities from prediction_records`;
+    expect(row!.probabilities.home).toBe(0.4);
+    await rm(directory, { recursive: true });
+  });
+});
+
 describe("registration", () => {
   it("keeps the first registration, and its time", async () => {
     const first = await registerStudy(sql, "abc");

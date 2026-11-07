@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Sql } from "postgres";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -7,6 +10,7 @@ import { applyOperationalPause } from "../../src/paper/status.js";
 import { computeLedger, probePause } from "../../src/audit/ledger.js";
 import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
+import { recordForward } from "../../src/forward/record.js";
 import { paperReport, renderPaper } from "../../src/paper/report.js";
 import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
 import { ReadOnlyNotEnforcedError, assertReadOnly, connect } from "../../src/db/client.js";
@@ -69,6 +73,45 @@ async function wikiResult(home: number, away: number, second: number[] | null = 
     natural_key: "wiki", content_hash: "w", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal F.C.", away_raw: "Chelsea F.C.", status: "finished", ft_home: home, ft_away: away, raw: sql.json({}), known_at: new Date(),
   } as never)}`;
 }
+
+describe("recording forecasts", () => {
+  // Friday's result plus two nominal days lands on Sunday, the day being forecast on Saturday.
+  async function saturdayForecast() {
+    const seeded = await seedArtifact(sql, "openfootball-country");
+    const sunday = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    await sql`insert into fixture_snapshots ${sql({
+      source_id: "openfootball-country", rights_source_id: "openfootball-country", artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+      natural_key: KEY, content_hash: "h", competition_code: "en.1", season_label: "2026-27", home_raw: "Arsenal FC", away_raw: "Chelsea FC", status: "scheduled", raw: sql.json({}),
+      kickoff_local_date: sunday, known_at: new Date("2026-10-01T00:00:00Z"),
+    } as never)}`;
+    const directory = await mkdtemp(join(tmpdir(), "forward-"));
+    const asOf = new Date().toISOString();
+    await writeFile(join(directory, "forward-context.json"), JSON.stringify({ asOf, configHash: "h", freshness: [], skips: [] }));
+    const nominal = `${sunday}T00:00:00Z`;
+    await writeFile(join(directory, "forward-predictions.jsonl"), `${JSON.stringify({
+      key: KEY, code: "en.1", model: "elo", market: "1x2", date: sunday, training_cutoff: nominal, data_cutoff: nominal, probabilities: { home: 0.5, draw: 0.3, away: 0.2 }, features: {},
+    })}\n`);
+    return { directory, asOf };
+  }
+
+  it("never claims a cutoff later than the export it came from", async () => {
+    const { directory, asOf } = await saturdayForecast();
+    expect(await recordForward(sql, directory)).toMatchObject({ added: 1 });
+    const [row] = await sql<{ feature_cutoff_at: Date; training_cutoff_at: Date; predicted_at: Date }[]>`select feature_cutoff_at, training_cutoff_at, predicted_at from prediction_records`;
+    expect(row!.feature_cutoff_at.toISOString()).toBe(asOf);
+    expect(row!.training_cutoff_at.toISOString()).toBe(asOf);
+    expect(row!.feature_cutoff_at.getTime()).toBeLessThanOrEqual(row!.predicted_at.getTime());
+    await rm(directory, { recursive: true });
+  });
+
+  it("leaves the first forecast standing when a rerun repeats it", async () => {
+    const { directory } = await saturdayForecast();
+    await recordForward(sql, directory);
+    expect(await recordForward(sql, directory)).toMatchObject({ added: 0, unchanged: 1 });
+    expect((await sql`select id from prediction_records`).length).toBe(1);
+    await rm(directory, { recursive: true });
+  });
+});
 
 describe("registration", () => {
   it("keeps the first registration, and its time", async () => {

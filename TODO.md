@@ -2,8 +2,7 @@
 
 ## Next
 
-- [ ] Confirm the 05:17 UTC schedule fires by itself, that it applies the pause on Neon, and that `verify:ledger` passes with the pause probe.
-- [ ] Confirm the first runs of migration 0014 and 0015, `market:register`, and the scores source.
+- [ ] Confirm the 05:17 UTC schedule fires by itself. It has never fired: the 7 Nov slot produced no run, with no reason given. The hosted steps below ran from a manual run, which does not count.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.
 - [ ] Add the command that records the freeze, with tests, then run `market_info.py fit` at 400 settled matches. `score` waits for 800 more.

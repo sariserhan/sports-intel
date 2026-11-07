@@ -6,6 +6,7 @@ import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { assertReadOnly, connect } from "./db/client.js";
+import { meterDatabase, meteredBytes } from "./db/meter.js";
 import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
 import { runIngest, verifyReplay } from "./ingest/pipeline.js";
@@ -37,7 +38,7 @@ import { settleForward } from "./forward/settle.js";
 import { decidePaperBets, registerStudy, settlePaperBets } from "./paper/run.js";
 import { paperReport, renderPaper } from "./paper/report.js";
 import { applyOperationalPause } from "./paper/status.js";
-import { logTransfer, monthlyBudget } from "./reports/budget.js";
+import { logTransfer, monthlyBudget, recordWire, transferBreakdown } from "./reports/budget.js";
 import { crossCheckRecent } from "./reports/crosscheck.js";
 import { verifyBackup } from "./reports/backup.js";
 import { writeExport } from "./sources/leaguecred/export.js";
@@ -73,6 +74,7 @@ const USAGE = `Commands:
   backup:verify [kind]         compare this database with a restored copy
   backup:count <kind>          count verified backups of a kind
   transfer:log <kind> <bytes>  record outbound data against the free-tier limit
+  transfer:report              this month's database transfer by operation
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
   paper:decide                 make each match's one paper decision
@@ -98,6 +100,8 @@ async function main() {
 
   const access = resolveAccess(requireEnv("INTEL_DATABASE_URL"), process.env, { production });
   if (access.readOnly) console.error(`Read-only: ${access.reason}. Writing needs --production and INTEL_PRODUCTION_CONFIRM.`);
+  const metered = process.env.INTEL_METER_WIRE === "1";
+  if (metered) meterDatabase(access.url);
   const sql = connect(access.url, { readOnly: access.readOnly });
   if (access.readOnly) await assertReadOnly(sql);
   try {
@@ -187,6 +191,9 @@ async function main() {
         break;
       case "budget":
         console.info(await monthlyBudget(sql));
+        break;
+      case "transfer:report":
+        console.info(await transferBreakdown(sql));
         break;
       case "paper:register":
         console.info(await registerStudy(sql, args[0] ?? process.env.GITHUB_SHA ?? "local"));
@@ -288,6 +295,12 @@ async function main() {
         console.info(USAGE);
     }
   } finally {
+    if (metered) {
+      const wire = meteredBytes();
+      console.error(`Wire: ${command} received ${wire.received} bytes, sent ${wire.sent}.`);
+      // A meter must never turn a finished command into a failed one.
+      if (!access.readOnly) await recordWire(sql, command ?? "none", wire).catch((error: unknown) => console.error("Wire not recorded:", error));
+    }
     await sql.end({ timeout: 5 });
   }
 }

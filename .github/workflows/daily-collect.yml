@@ -48,6 +48,7 @@ jobs:
       LEAGUECRED_CONTRACT_URL: ${{ secrets.LEAGUECRED_CONTRACT_URL }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
       INTEL_STORAGE_LIMIT_MB: "800"
+      INTEL_METER_WIRE: ${{ secrets.INTEL_DATABASE_URL != '' && '1' || '0' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -148,6 +149,7 @@ jobs:
         run: |
           pnpm --silent intel report reports-coverage.md || true
           pnpm --silent intel status >> "$GITHUB_STEP_SUMMARY" || true
+          pnpm --silent intel transfer:report >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v4
         if: always()

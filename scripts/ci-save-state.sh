@@ -17,7 +17,12 @@ if [ "${STATE_MODE:-artifact}" = "hosted" ]; then
     echo "saved=false" >> "$GITHUB_OUTPUT"
     exit 0
   fi
+  # The dump runs inside the service container, so that container's receive counter is what Neon sent.
+  received() { docker exec "$DB_CONTAINER" cat /sys/class/net/eth0/statistics/rx_bytes 2> /dev/null || echo 0; }
+  before=$(received)
   docker exec -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'pg_dump "$PGURL" --no-owner --no-privileges' | gzip -9 > intel-state.sql.gz
+  dump_bytes=$(( $(received) - before ))
+  [ "$dump_bytes" -gt 0 ] || dump_bytes=""
   kind=hosted
 else
   docker exec "$DB_CONTAINER" pg_dump -U intel --no-owner sports_intel | gzip -9 > intel-state.sql.gz
@@ -29,7 +34,7 @@ docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "create database res
 docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'intel_consumer') then create role intel_consumer nologin; end if; end \$\$"
 gunzip -c intel-state.sql.gz | docker exec -i "$DB_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U intel -d restore_check > /dev/null
 RESTORED_DATABASE_URL="${RESTORE_CHECK_URL:-postgresql://intel:intel@localhost:55450/restore_check}" pnpm --silent intel backup:verify "$kind"
-pnpm --silent intel transfer:log dump "$(gunzip -c intel-state.sql.gz | wc -c)"
+pnpm --silent intel transfer:log dump "${dump_bytes:-$(gunzip -c intel-state.sql.gz | wc -c)}"
 echo "saved=true" >> "$GITHUB_OUTPUT"
 
 if [ "$has_release" = "false" ]; then

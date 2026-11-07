@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Read the per-operation transfer from the first metered run, and the first measured dump on Monday 9 Nov, then decide what to change.
 - [ ] Confirm a scheduled run succeeds. The first one fired on 7 Nov at 11:47 UTC, 6.5 hours late, and failed at forecast recording.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.

@@ -11,6 +11,8 @@ import { computeLedger, probePause } from "../../src/audit/ledger.js";
 import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
 import { recordForward } from "../../src/forward/record.js";
+import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
+import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
 import { paperReport, renderPaper } from "../../src/paper/report.js";
 import { disputedPairs, recordResolutions } from "../../src/reports/crosscheck.js";
 import { ReadOnlyNotEnforcedError, assertReadOnly, connect } from "../../src/db/client.js";
@@ -137,6 +139,36 @@ describe("recording forecasts after the schedule's date", () => {
     const [row] = await sql<{ probabilities: Record<string, number> }[]>`select probabilities from prediction_records`;
     expect(row!.probabilities.home).toBe(0.4);
     await rm(directory, { recursive: true });
+  });
+});
+
+describe("wire transfer", () => {
+  it("counts bytes on the database socket", async () => {
+    const url = databaseUrl(database.name);
+    meterDatabase(url);
+    const reader = connect(url);
+    await reader`select repeat('x', 100000)`;
+    expect(meteredBytes().received).toBeGreaterThan(100_000);
+    expect(meteredBytes().sent).toBeGreaterThan(0);
+    await reader.end();
+  });
+
+  it("charges the budget for what the database sends, not what it receives", async () => {
+    const before = (await monthlyBudget(sql)).transferMb;
+    await recordWire(sql, "collect", { received: 4_194_304, sent: 900 * 1_048_576 });
+    const budget = await monthlyBudget(sql);
+    expect(budget.transferMb - before).toBe(4);
+    expect(await transferBreakdown(sql)).toContain("| wire-out:collect | 1 | 4.00 | 4.00 |");
+  });
+
+  it("keeps the transfer stop at 4 GB", () => {
+    const budget = { storageMb: 1, computeCuHours: 0, oddsCredits: 0 };
+    expect(budgetBreaches({ ...budget, transferMb: 4000 })).toEqual([]);
+    expect(budgetBreaches({ ...budget, transferMb: 4001 })[0]).toMatch(/transfer 4001 MB over 4000/);
+  });
+
+  it("shows a breakdown even with nothing logged", () => {
+    expect(renderTransfer([])).toContain("| Operation |");
   });
 });
 

@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Model v2 round 1 was not adopted (`docs/MODEL_V2.md`). Decide whether to freeze "league table + recalibration", the best on validation, and test it once on the holdout against `m3-1`.
 - [ ] Turn on LeagueCred's results: push LeagueCred (migration 0035 installs the contract), set `sports_intel_reader`'s password by hand, set the `LEAGUECRED_CONTRACT_URL` secret, run `ingest:leaguecred`, then read `join.unmatchedNames` and bridge names in `src/forward/names.ts` until Turkey passes the freshness gate.
 - [ ] Turn on LeagueCred's /admin/sports-intel: wait for migration 0016 on Neon, run `viewer:activate`, set `SPORTS_INTEL_DASHBOARD_URL` on Vercel, push LeagueCred.
 - [ ] Add Greece, Scotland, the Netherlands and Portugal as a separately registered model version: openfootball history, LeagueCred for the current season, no odds needed. The frozen `m3-1` and both studies stay as they are.

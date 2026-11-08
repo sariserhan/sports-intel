@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { HoldoutSealedError, exportDevelopment, unsealHoldout } from "../../src/export/modeling.js";
 import { runIngest, verifyReplay } from "../../src/ingest/pipeline.js";
-import { FootballTxtAdapter } from "../../src/sources/footballtxt/adapter.js";
+import { COUNTRY_FILES, FootballTxtAdapter } from "../../src/sources/footballtxt/adapter.js";
 import { createIntelDatabase, seedArtifact } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
@@ -132,8 +132,9 @@ describe("the Football.TXT feed", () => {
 
     const updated = text.replace("v Leeds United FC", "v Leeds United FC  1-1 (0-0)");
     const changed = await runIngest(sql, new FootballTxtAdapter(["2026-27"]), deps(updated));
-    expect(changed.counts.fixtureSnapshotsAdded).toBe(7);
-    expect(first).toBe(14);
+    // Every country file is served the same two matches, one of which then gets a score.
+    expect(changed.counts.fixtureSnapshotsAdded).toBe(COUNTRY_FILES.length);
+    expect(first).toBe(2 * COUNTRY_FILES.length);
   });
 
   it("replays from stored bytes", async () => {

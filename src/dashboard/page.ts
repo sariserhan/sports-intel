@@ -8,7 +8,7 @@ import { PICKS, SIDES, bettingSlips, club, isOutsider, product, reasons, type Ma
 export { bettingSlips } from "./slips.js";
 
 const NAMES: Record<string, string> = { market: "Market", lightgbm: "LightGBM", elo: "Elo", dixon_coles: "Dixon-Coles" };
-const LEAGUES: Record<string, string> = { "en.1": "Premier League", "es.1": "LaLiga", "de.1": "Bundesliga", "it.1": "Serie A", "fr.1": "Ligue 1", "tr.1": "Süper Lig" };
+const LEAGUES: Record<string, string> = { "en.1": "Premier League", "es.1": "LaLiga", "de.1": "Bundesliga", "it.1": "Serie A", "fr.1": "Ligue 1", "tr.1": "Süper Lig", "nl.1": "Eredivisie", "pt.1": "Primeira Liga", "gr.1": "Super League Greece", "sco.1": "Scottish Premiership" };
 const SCHEDULED_SLOT = { hour: 5, minute: 17 };
 
 export const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);

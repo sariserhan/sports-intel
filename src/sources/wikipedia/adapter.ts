@@ -15,6 +15,11 @@ export const WIKI_PAGES: readonly WikiPage[] = [
   { code: "tr.1", seasonLabel: "2026-27", title: "2026–27 Süper Lig" },
   // openfootball stopped mid-way through this season, so the rating history needs it.
   { code: "tr.1", seasonLabel: "2025-26", title: "2025–26 Süper Lig" },
+  { code: "nl.1", seasonLabel: "2026-27", title: "2026–27 Eredivisie" },
+  { code: "pt.1", seasonLabel: "2026-27", title: "2026–27 Primeira Liga" },
+  { code: "gr.1", seasonLabel: "2026-27", title: "2026–27 Super League Greece" },
+  // As with Turkey, openfootball stopped part-way through, so ratings need the rest of it.
+  { code: "gr.1", seasonLabel: "2025-26", title: "2025–26 Super League Greece" },
 ];
 
 const responseSchema = z.object({

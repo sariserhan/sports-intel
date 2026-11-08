@@ -15,6 +15,10 @@ export const COUNTRY_FILES: ReadonlyArray<{ repo: string; dir?: string; file: st
   { repo: "italy", file: "1-seriea.txt", code: "it.1" },
   { repo: "europe", dir: "france", file: "fr1.txt", code: "fr.1" },
   { repo: "europe", dir: "turkey", file: "tr1.txt", code: "tr.1" },
+  { repo: "europe", dir: "netherlands", file: "nl1.txt", code: "nl.1" },
+  { repo: "europe", dir: "portugal", file: "pt1.txt", code: "pt.1" },
+  { repo: "europe", dir: "greece", file: "gr1.txt", code: "gr.1" },
+  { repo: "europe", dir: "scotland", file: "sco1.txt", code: "sco.1" },
 ];
 
 export class FootballTxtAdapter implements SourceAdapter {

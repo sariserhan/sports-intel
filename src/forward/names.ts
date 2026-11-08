@@ -38,6 +38,40 @@ export const FORWARD_NAME_BRIDGE: Readonly<Record<string, Readonly<Record<string
     "Çorum F.K.": "Çorum",
     "Fatih Karagümrük S.K.": "Fatih Karagümrük",
   },
+  "nl.1": {
+    "SC Cambuur": "SC Cambuur-Leeuwarden",
+    "PSV Eindhoven": "PSV",
+    "AZ Alkmaar": "AZ",
+    "Excelsior Rotterdam": "SBV Excelsior",
+    "NEC Nijmegen": "NEC",
+    "Willem II (football club)": "Willem II Tilburg",
+    "Feyenoord": "Feyenoord Rotterdam",
+  },
+  "pt.1": {
+    "Vitória S.C.": "Vitória Guimarães",
+    "S.C. Braga": "Sporting Clube de Braga",
+    "S.L. Benfica": "Sport Lisboa e Benfica",
+    "Sporting CP": "Sporting Clube de Portugal",
+  },
+  // Schedule and Wikipedia spellings, both bridged towards history's German-style names.
+  "gr.1": {
+    "AEK": "AEK Athen",
+    "AEK Athens F.C.": "AEK Athen",
+    "Aris Thessaloniki": "Aris Saloniki",
+    "Aris Thessaloniki F.C.": "Aris Saloniki",
+    "Kifisia": "AE Kifisias",
+    "A.E. Kifisia F.C.": "AE Kifisias",
+    "OFI": "OFI Heraklion",
+    "OFI Crete F.C.": "OFI Heraklion",
+    "PAOK": "PAOK Saloniki",
+    "PAOK FC": "PAOK Saloniki",
+    "Volos": "Volos NFC",
+    "Volos F.C.": "Volos NFC",
+    "Olympiacos F.C.": "Olympiakos Piraeus",
+    "Athlitiki Enosi Larissa F.C.": "AE Lárissa",
+    "Iraklis F.C. (Thessaloniki)": "Iraklis 1908",
+  },
+  "sco.1": { "Saint Johnstone FC": "St. Johnstone FC" },
 };
 
 export function bridgeName(code: string, raw: string) {

@@ -7,7 +7,7 @@ import { disputedPairs } from "../reports/crosscheck.js";
 import { matchKey } from "./names.js";
 
 /** The competitions forward forecasts cover. Each needs a schedule and a fresh result feed. */
-export const FORWARD_COMPETITIONS = ["en.1", "es.1", "it.1", "de.1", "fr.1", "tr.1"] as const;
+export const FORWARD_COMPETITIONS = ["en.1", "es.1", "it.1", "de.1", "fr.1", "tr.1", "nl.1", "pt.1", "gr.1", "sco.1"] as const;
 
 /** A league with no played result this recently is stale, however recently a page changed. */
 export const MAX_RESULT_AGE_DAYS = 10;

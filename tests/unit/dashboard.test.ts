@@ -162,6 +162,13 @@ describe("betting slips", () => {
     expect(crest('https://a.espncdn.com/x.png"onerror=alert(1)')).not.toContain('"onerror');
   });
 
+  it("says when the last scheduled run failed and that a later run recovered", () => {
+    const run = (event: string, conclusion: string, startedAt: string) => ({ id: 1, event, status: "completed", conclusion, createdAt: startedAt, startedAt, updatedAt: startedAt, headSha: "abcdef0", url: "https://example.test" });
+    const page = renderDashboard(dashboard({ runs: [run("workflow_dispatch", "success", "2026-11-07T11:56:00Z"), run("schedule", "failure", "2026-11-07T11:47:00Z")] }));
+    expect(page).toContain("Scheduled run 7 Nov: failure, later run fine");
+    expect(page).toContain("A manual run at 2026-11-07 11:56 UTC succeeded.");
+  });
+
   it("finds a squad value under the spelling our schedules use", () => {
     expect(SQUAD_VALUES).toHaveLength(100);
     expect(squadValue("Crystal Palace FC")).toBe(603.2);

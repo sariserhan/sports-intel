@@ -51,7 +51,14 @@ function health(data: Dashboard) {
   const settled = bets.filter((bet) => bet.profit !== null).length;
   const run = !runs ? badge("warning", "Run history unknown", "The gh command is unavailable.")
     : !scheduled ? badge("warning", "No scheduled run yet", "GitHub has not fired the schedule.")
-    : badge(runTone(scheduled), `Daily run ${scheduled.status === "completed" ? scheduled.conclusion : scheduled.status}`, `Started ${utc(scheduled.startedAt)} UTC. ${lateness(scheduled) ?? ""}`);
+    : (() => {
+      // Manual runs do not count as the schedule working, but a later success is worth saying.
+      const recovered = runs.find((run) => run.startedAt > scheduled.startedAt && run.conclusion === "success");
+      const day = new Date(scheduled.startedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+      const state = scheduled.status === "completed" ? scheduled.conclusion : scheduled.status;
+      const tip = `Last scheduled run started ${utc(scheduled.startedAt)} UTC. ${lateness(scheduled) ?? ""}${recovered ? ` A ${recovered.event === "schedule" ? "scheduled" : "manual"} run at ${utc(recovered.startedAt)} UTC succeeded.` : ""} The schedule is due daily at 05:17 UTC.`;
+      return badge(state === "failure" && recovered ? "warning" : runTone(scheduled), `Scheduled run ${day}: ${state}${state === "failure" && recovered ? ", later run fine" : ""}`, tip);
+    })();
   const records = ledger.verified ? badge("good", "Records sealed", `${ledger.forecasts} forecasts, ${ledger.bets} bets and ${ledger.oddsRows.toLocaleString("en-US")} odds rows match the baseline.`) : badge("critical", "Records CHANGED", ledger.message);
   const pause = paused && paper.pause ? badge("good", "Paper bets paused", `No new paper bets since ${utc(paper.pause.recorded_at)} UTC.`) : badge("critical", "Paper bets NOT PAUSED", "The study should be paused.");
   return `<div class="health" aria-label="Current state">${run}${records}${pause}${badge("neutral", `${settled} of ${bets.length} bets settled`)}</div>`;

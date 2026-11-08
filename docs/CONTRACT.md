@@ -4,7 +4,9 @@ Scripts: `contract/leaguecred/v1/apply.sql`, `verify.sql`, `rollback.sql`.
 
 ## Status
 
-Applied and tested on a local sandbox copy of LeagueCred's development database. **Not applied to anything in production.**
+On 2026-11-08 the owner chose to install it on LeagueCred production as LeagueCred's migration 0035, so LeagueCred's own migrations keep the views in step. That migration is committed in LeagueCred and goes live with its next deploy. The role has no login until its password is set by hand.
+
+Its fixtures carry results under each row's upstream rights. ESPN and football-data.org are `owner_accepted`: private research and training only, never commercial use or redistribution. The forward data uses them only to fill matches the schedule knows and other sources lack, dated by their own kickoff.
 
 ## What it exposes
 

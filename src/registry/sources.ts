@@ -17,7 +17,8 @@ export type SourceDefinition = {
   licenseName: string | null;
   licenseUrl: string | null;
   termsUrl: string | null;
-  termsStatus: "verified" | "unverified" | "unreachable" | "not_applicable";
+  /** owner_accepted: terms unverified, and the owner accepted the risk for private research and training only. */
+  termsStatus: "verified" | "unverified" | "unreachable" | "not_applicable" | "owner_accepted";
   termsCheckedOn: string | null;
   evidence: string;
   identityJoinUse: UsePermission;
@@ -39,6 +40,16 @@ export type SourceDefinition = {
 };
 
 const CHECKED = "2026-11-06";
+/** The owner changed the rule for LeagueCred's upstream results on this day. */
+const OWNER_DECIDED = "2026-11-08";
+const OWNER_ACCEPTED = {
+  termsStatus: "owner_accepted",
+  termsCheckedOn: OWNER_DECIDED,
+  researchUse: "permitted",
+  mlUse: "permitted",
+  commercialUse: "prohibited",
+  redistributionUse: "prohibited",
+} as const;
 const NO_QUOTA = { minIntervalMs: 0, maxRequestsPerDay: 0, publishedLimit: "not applicable: not collected" };
 
 function blocked(definition: Pick<SourceDefinition, "sourceId" | "provider" | "evidence" | "notes"> & Partial<SourceDefinition>): SourceDefinition {
@@ -124,13 +135,14 @@ export const SOURCES: readonly SourceDefinition[] = [
     termsUrl: null,
     termsStatus: "not_applicable",
     termsCheckedOn: CHECKED,
-    evidence: "First-party. Owner is the same as this project's. Grants identity joins only: its results inherit upstream rights.",
+    evidence: "First-party. Owner is the same as this project's. Its results inherit upstream rights, checked per row by rights_source_id.",
     identityJoinUse: "permitted",
-    researchUse: "prohibited",
-    mlUse: "prohibited",
+    researchUse: "permitted",
+    mlUse: "permitted",
     commercialUse: "prohibited",
     redistributionUse: "prohibited",
-    resultsRole: "none",
+    // Supplementary, like Wikipedia: joined to the schedule by match, never a second copy of history.
+    resultsRole: "cross_check",
     thirdPartyRights: "none_known",
     endpoints: ["postgres: schema intel_contract_v1 as sports_intel_reader"],
     allowedHosts: [],
@@ -139,17 +151,18 @@ export const SOURCES: readonly SourceDefinition[] = [
     quota: { minIntervalMs: 0, maxRequestsPerDay: 24, publishedLimit: "self-imposed; role connection limit 2, statement timeout 15s" },
     costUsdPerRequest: 0,
     requiresApiKey: true,
-    notes: "Identities only. Fixture rows are recorded under the upstream provider's rights via rights_source_id.",
+    notes: "Identities, and recent results under each row's upstream rights. Fixture rows are recorded under the upstream provider's rights via rights_source_id.",
   },
   blocked({
     sourceId: "espn-web",
     provider: "ESPN site.api.espn.com",
     termsUrl: "https://disney.go.com/corporate/legal/terms.html",
     identityJoinUse: "permitted",
+    ...OWNER_ACCEPTED,
     evidence:
-      "Undocumented endpoints (LeagueCred's own upstream-shape.ts says so). No API licence found. Terms were not retrievable on 2026-11-06, so nothing is claimed either way.",
+      "Undocumented endpoints (LeagueCred's own upstream-shape.ts says so). No API licence found. Terms were not retrievable on 2026-11-06, so nothing is claimed either way. On 2026-11-08 the owner accepted the risk of using its match results for private research and model training; commercial use and redistribution stay prohibited.",
     notes:
-      "Origin of every non-seed LeagueCred fixture. Never collected directly. Rows arriving through the contract may be used to join identities only.",
+      "Origin of every non-seed LeagueCred fixture. Never collected directly. Rows arriving through the contract may join identities and, under the owner's decision, serve as results.",
     endpoints: ["https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"],
   }),
   blocked({
@@ -175,12 +188,13 @@ export const SOURCES: readonly SourceDefinition[] = [
   blocked({
     sourceId: "football-data-org",
     provider: "football-data.org",
-    termsStatus: "unreachable",
+    ...OWNER_ACCEPTED,
+    identityJoinUse: "permitted",
     termsUrl: "https://www.football-data.org",
     requiresApiKey: true,
     evidence:
-      "Terms pages tried on 2026-11-06 returned 404. Secondary sources describe the free tier as non-commercial, which is unconfirmed and conflicts on limits.",
-    notes: "Requires a key. Not collected.",
+      "Terms pages tried on 2026-11-06 returned 404. Secondary sources describe the free tier as non-commercial, which is unconfirmed and conflicts on limits. On 2026-11-08 the owner accepted the risk of using its results, as they arrive through LeagueCred, for private research and model training; commercial use and redistribution stay prohibited.",
+    notes: "Requires a key. Never collected directly; its rows arrive only through LeagueCred's contract.",
     endpoints: ["https://api.football-data.org/v4/competitions/{code}/matches"],
   }),
   blocked({

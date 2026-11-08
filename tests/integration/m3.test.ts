@@ -43,7 +43,7 @@ describe("the sealed holdout", () => {
   });
 
   it("keeps restricted rows out of the development export", async () => {
-    await match("2025-06-01", { rights_source_id: "espn-web" });
+    await match("2025-06-01", { rights_source_id: "football-data-uk" });
     const directory = await mkdtemp(join(tmpdir(), "intel-model-"));
     expect((await exportDevelopment(sql, directory)).rows).toBe(0);
   });

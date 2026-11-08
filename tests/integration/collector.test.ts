@@ -223,7 +223,7 @@ describe("the export boundary", () => {
   it("lets only cleared rows through when a source is cleared", async () => {
     await syncRegistry(sql, [{ ...getSource("wikidata"), sourceId: "cleared", commercialUse: "permitted", redistributionUse: "permitted", thirdPartyRights: "cleared" }]);
     await seed("cleared", "good");
-    await seed("espn-web", "restricted");
+    await seed("football-data-uk", "restricted");
     await seed("openfootball-football-json", "unreviewed");
     const result = await exportDataset(sql, { dataset: "results", purpose: "commercial", asOf: new Date(), mode: "historical_replay" });
     expect(result.rows.map((row) => row.rights_source_id)).toEqual(["cleared"]);
@@ -244,7 +244,7 @@ describe("the export boundary", () => {
   });
 
   it("still refuses a restricted row if the database filter is broken", async () => {
-    await seed("espn-web", "leak");
+    await seed("football-data-uk", "leak");
     await sql.unsafe(`create or replace function training_results(as_of timestamptz, purpose text, mode text) returns setof fixture_snapshots
       language sql stable as $$ select * from fixture_snapshots $$`);
     await expect(exportDataset(sql, { dataset: "results", purpose: "research", asOf: new Date(), mode: "historical_replay" })).rejects.toThrow(/reached a research export/);

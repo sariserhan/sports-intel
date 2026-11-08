@@ -89,7 +89,13 @@ describe("source guards in the database", () => {
   });
 
   it("cannot record ML permission on unverified terms", async () => {
-    await expect(syncRegistry(sql, [{ ...getSource("espn-web"), mlUse: "permitted" }])).rejects.toThrow(/ml_requires_verified_terms/);
+    await expect(syncRegistry(sql, [{ ...getSource("football-data-uk"), mlUse: "permitted" }])).rejects.toThrow(/ml_requires_verified_terms/);
+  });
+
+  it("never lets an owner's acceptance permit commercial use or redistribution", async () => {
+    const espn = getSource("espn-web");
+    await expect(syncRegistry(sql, [{ ...espn, commercialUse: "permitted", thirdPartyRights: "cleared" }])).rejects.toThrow(/commercial_requires_clearance/);
+    await expect(syncRegistry(sql, [{ ...espn, redistributionUse: "permitted", thirdPartyRights: "cleared" }])).rejects.toThrow(/check constraint/);
   });
 
   it("versions a definition change and keeps the old one", async () => {
@@ -106,12 +112,12 @@ describe("rights-aware reads", () => {
   it("only returns rows the rights owner permits for the purpose", async () => {
     const at = new Date("2026-02-01T00:00:00Z");
     const open = await insertSnapshot({ natural_key: "open" });
-    const espn = await insertSnapshot({ natural_key: "espn", rights_source_id: "espn-web" });
+    const blocked = await insertSnapshot({ natural_key: "blocked", rights_source_id: "football-data-uk" });
     const flagged = await insertSnapshot({ natural_key: "flagged", quality_flags: sql.array(["date_outside_season"], 25) });
 
     const ml = (await sql<{ id: string }[]>`select id from usable_results(${at}, 'ml_training')`).map((row) => row.id);
     expect(ml).toContain(open);
-    expect(ml).not.toContain(espn);
+    expect(ml).not.toContain(blocked);
     expect(ml).not.toContain(flagged);
     expect(await sql`select id from usable_results(${at}, 'commercial')`).toHaveLength(0);
   });

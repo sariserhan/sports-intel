@@ -16,10 +16,19 @@ describe("rights gate", () => {
     }
   });
 
-  it("limits ESPN-origin data to identity joins", () => {
-    expect(() => assertUse("espn-web", "identity_join")).not.toThrow();
-    for (const purpose of ["research", "ml_training", "commercial"] as const) {
-      expect(() => assertUse("espn-web", purpose)).toThrow(SourceBlockedError);
+  it("allows LeagueCred's upstream results for private research only, on the owner's decision", () => {
+    for (const source of ["espn-web", "football-data-org"]) {
+      for (const purpose of ["identity_join", "research", "ml_training"] as const) expect(() => assertUse(source, purpose)).not.toThrow();
+      for (const purpose of ["commercial", "redistribution"] as const) expect(() => assertUse(source, purpose)).toThrow(SourceBlockedError);
+      const definition = SOURCES.find((entry) => entry.sourceId === source)!;
+      expect(definition.termsStatus).toBe("owner_accepted");
+      expect(definition.collection).toBe("blocked");
+    }
+  });
+
+  it("never lets an owner's acceptance stand in for verified terms", () => {
+    for (const source of SOURCES.filter((entry) => entry.termsStatus === "owner_accepted")) {
+      expect([source.commercialUse, source.redistributionUse]).toEqual(["prohibited", "prohibited"]);
     }
   });
 

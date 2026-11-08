@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { checkLicenses } from "../../src/compliance/licenses.js";
 import { settleForward } from "../../src/forward/settle.js";
+import { buildForwardData } from "../../src/forward/dataset.js";
 import { verifyBackup } from "../../src/reports/backup.js";
 import { getSource } from "../../src/registry/sources.js";
 import { syncRegistry } from "../../src/registry/sync.js";
@@ -105,6 +106,38 @@ describe("forward predictions", () => {
     await wikiResult(1, 0);
     await settleForward(sql, new Date("2026-11-04T00:00:00Z"));
     await expect(sql`update prediction_settlements set correct = false`).rejects.toThrow(/append-only/);
+  });
+});
+
+async function leaguecredResult(rights: string, home: number, away: number, knownAt = new Date("2026-11-02T00:00:00Z")) {
+  const seeded = await seedArtifact(sql, "leaguecred-contract");
+  await sql`insert into fixture_snapshots ${sql({
+    source_id: "leaguecred-contract", rights_source_id: rights, artifact_id: seeded.artifactId, observation_id: seeded.observationId, parser_version: "t",
+    natural_key: `lc-${rights}`, content_hash: `lc-${rights}`, competition_code: "premier-league", season_label: "2026", home_raw: "Arsenal", away_raw: "Chelsea",
+    status: "finished", ft_home: home, ft_away: away, kickoff_utc: new Date("2026-11-01T15:00:00Z"), raw: sql.json({}), known_at: knownAt,
+  } as never)}`;
+}
+
+describe("LeagueCred's results in forward data", () => {
+  it("fill a played match, dated by its own kickoff, under the owner's decision", async () => {
+    await fixture("k", "2026-11-01");
+    await leaguecredResult("espn-web", 2, 1);
+    const data = await buildForwardData(sql, new Date("2026-11-04T00:00:00Z"));
+    expect(data.join).toMatchObject({ leaguecredRows: 1, leaguecredAdded: 1 });
+    expect(data.history.find((row) => row.origin === "leaguecred")).toMatchObject({ code: "en.1", season: "2026-27", date: "2026-11-01", ft_home: 2, ft_away: 1 });
+    expect(data.upcoming).toHaveLength(0);
+  });
+
+  it("leave out a row whose upstream is still blocked", async () => {
+    await fixture("k", "2026-11-01");
+    await leaguecredResult("football-data-uk", 2, 1);
+    expect((await buildForwardData(sql, new Date("2026-11-04T00:00:00Z"))).join).toMatchObject({ leaguecredRows: 0, leaguecredAdded: 0 });
+  });
+
+  it("never use a result recorded after the moment being forecast", async () => {
+    await fixture("k", "2026-11-01");
+    await leaguecredResult("espn-web", 2, 1, new Date("2026-11-05T00:00:00Z"));
+    expect((await buildForwardData(sql, new Date("2026-11-04T00:00:00Z"))).join.leaguecredAdded).toBe(0);
   });
 });
 

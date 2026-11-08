@@ -45,6 +45,32 @@ async function loadSchedule(sql: Sql, seasons: readonly string[]) {
   return byPair;
 }
 
+/** LeagueCred's slug for each forecast league, and back. */
+const LEAGUE_CODE = new Map(FORWARD_COMPETITIONS.map((code) => [COMPETITION_TO_LEAGUE[code]!, code]));
+
+/** LeagueCred names a European season by its first year; the schedule writes 2026-27. */
+export function seasonLabel(providerSeason: string) {
+  const year = Number(providerSeason);
+  return Number.isInteger(year) && /^\d{4}$/.test(providerSeason) ? `${year}-${String(year + 1).slice(2)}` : providerSeason;
+}
+
+type ContractResult = { code: string; season: string; home: string; away: string; ft_home: number; ft_away: number; date: string; known_at: Date };
+
+/**
+ * Finished matches from LeagueCred's contract, each under its upstream's rights. Unlike a
+ * Wikipedia row these carry the observed kickoff, so the date comes from the match itself.
+ */
+async function loadLeagueCredResults(sql: Sql): Promise<ContractResult[]> {
+  const rows = await sql<{ slug: string; season: string; home: string; away: string; ft_home: number; ft_away: number; date: string; known_at: Date }[]>`
+    select competition_code as slug, season_label as season, home_raw as home, away_raw as away, ft_home, ft_away,
+      (kickoff_utc at time zone 'UTC')::date::text as date, known_at
+    from fixtures_as_of('infinity')
+    where source_id = 'leaguecred-contract' and status = 'finished' and kickoff_utc is not null
+      and ft_home is not null and ft_away is not null and source_allows(rights_source_id, 'ml_training')
+      and competition_code = any(${sql.array([...LEAGUE_CODE.keys()], 25)})`;
+  return rows.map((row) => ({ ...row, code: LEAGUE_CODE.get(row.slug)!, season: seasonLabel(row.season) }));
+}
+
 async function loadWikiResults(sql: Sql) {
   return sql<WikiResult[]>`
     select competition_code as code, season_label as season, home_raw as home, away_raw as away, ft_home, ft_away, known_at
@@ -99,7 +125,7 @@ export type ForwardData = {
   upcoming: Array<Record<string, unknown>>;
   skips: Array<{ source: string; key: string; code: string; date: string | null; reason: string; detail: Record<string, unknown> }>;
   freshness: LeagueFreshness[];
-  join: { wikiRows: number; dated: number; undated: number; unmatchedNames: string[]; duplicates: number; disagreements: number; disputed: string[] };
+  join: { wikiRows: number; dated: number; undated: number; unmatchedNames: string[]; duplicates: number; disagreements: number; disputed: string[]; leaguecredRows: number; leaguecredAdded: number };
 };
 
 /**
@@ -142,7 +168,8 @@ export async function buildForwardData(sql: Sql, today: Date, horizonDays = 4): 
 
   // Two sources disagree on these. Neither can be preferred, so the match is left out.
   const disputed = await disputedPairs(sql);
-  const join = { wikiRows: wiki.length, dated: 0, undated: 0, unmatchedNames: [] as string[], duplicates: 0, disagreements: 0, disputed: [] as string[] };
+  const leaguecred = await loadLeagueCredResults(sql);
+  const join = { wikiRows: wiki.length, dated: 0, undated: 0, unmatchedNames: [] as string[], duplicates: 0, disagreements: 0, disputed: [] as string[], leaguecredRows: leaguecred.length, leaguecredAdded: 0 };
   for (const row of wiki) {
     const key = pairKey(row.code, row.season, row.home, row.away);
     const fixture = schedule.get(key);
@@ -167,6 +194,34 @@ export async function buildForwardData(sql: Sql, today: Date, horizonDays = 4): 
       natural_key: `wiki|${key}`, code: row.code, season: row.season, round: null, stage: null, date: fixture.date, time: fixture.time,
       home: row.home, away: row.away, ft_home: row.ft_home, ft_away: row.ft_away, ht_home: null, ht_away: null,
       home_key: keyFor(row.code, row.home), away_key: keyFor(row.code, row.away), origin: "wikipedia", is_future: 0,
+    });
+  }
+
+  // LeagueCred last, so it only fills what history and Wikipedia do not already hold.
+  for (const row of leaguecred) {
+    const key = pairKey(row.code, row.season, row.home, row.away);
+    if (disputed.has(`${row.code}|${matchKey(row.code, row.home)}|${matchKey(row.code, row.away)}`)) {
+      join.disputed.push(`${row.code}: ${row.home} v ${row.away}`);
+      continue;
+    }
+    const already = seen.get(key) ?? resultFor.get(key);
+    if (already) {
+      join.duplicates += 1;
+      if (already.ft_home !== row.ft_home || already.ft_away !== row.ft_away) join.disagreements += 1;
+      continue;
+    }
+    // Only a match the schedule knows can count towards its league's freshness.
+    if (!schedule.has(key)) {
+      join.unmatchedNames.push(`${row.code}: ${row.home} v ${row.away}`);
+      continue;
+    }
+    if (row.date > asOf || row.known_at > today) continue;
+    join.leaguecredAdded += 1;
+    resultFor.set(key, { code: row.code, season: row.season, home: row.home, away: row.away, ft_home: row.ft_home, ft_away: row.ft_away, known_at: row.known_at });
+    history.push({
+      natural_key: `leaguecred|${key}`, code: row.code, season: row.season, round: null, stage: null, date: row.date, time: null,
+      home: row.home, away: row.away, ft_home: row.ft_home, ft_away: row.ft_away, ht_home: null, ht_away: null,
+      home_key: keyFor(row.code, row.home), away_key: keyFor(row.code, row.away), origin: "leaguecred", is_future: 0,
     });
   }
 

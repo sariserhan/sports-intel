@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
-import { bettingSlips, escapeHtml, formDots, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
+import { bettingSlips, crest, escapeHtml, formDots, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 import { club, euros, reasons } from "../../src/dashboard/slips.js";
 import { SQUAD_VALUES, squadValue } from "../../src/dashboard/squad-values.js";
 import { computeStandings, ordinal, standingOf } from "../../src/dashboard/standings.js";
+import { safeLogo } from "../../src/dashboard/logos.js";
 
 const PORT = 4310;
 const local = { host: `127.0.0.1:${PORT}` };
@@ -151,6 +152,15 @@ describe("betting slips", () => {
     expect(formDots("Arsenal FC", [])).toContain("no recent form");
   });
 
+  it("shows a logo only from LeagueCred's own image hosts, over https", () => {
+    expect(safeLogo("https://r2.thesportsdb.com/images/media/team/badge/x.png")).toBe("https://r2.thesportsdb.com/images/media/team/badge/x.png");
+    expect(safeLogo("http://r2.thesportsdb.com/x.png")).toBeNull();
+    expect(safeLogo("https://evil.example/x.png")).toBeNull();
+    expect(safeLogo("javascript:alert(1)")).toBeNull();
+    expect(crest(null)).not.toContain("<img");
+    expect(crest('https://a.espncdn.com/x.png"onerror=alert(1)')).not.toContain('"onerror');
+  });
+
   it("finds a squad value under the spelling our schedules use", () => {
     expect(SQUAD_VALUES).toHaveLength(100);
     expect(squadValue("Crystal Palace FC")).toBe(603.2);
@@ -238,6 +248,8 @@ describe("the server", () => {
     expect((await call(handler, { url: "/refresh", method: "POST", headers: { ...local, origin: "https://evil.example" } })).status).toBe(403);
     expect(loads).toBe(0);
     expect((await call(handler, {})).headers["content-security-policy"]).toContain("default-src 'none'");
+    expect((await call(handler, {})).headers["content-security-policy"]).toContain("img-src https://r2.thesportsdb.com");
+    expect((await call(handler, {})).headers["content-security-policy"]).not.toMatch(/img-src[^;]*\*/);
   });
 
   it("lets the browser name its own origin, or the Refresh button is refused", async () => {

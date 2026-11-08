@@ -12,11 +12,11 @@ begin;
 create schema intel_contract_v1;
 
 create view intel_contract_v1.meta as
-  select '1.0.0'::text as contract_version;
+  select '1.1.0'::text as contract_version;
 
 create view intel_contract_v1.leagues with (security_barrier) as
   select l.id, l.slug, l.name, l.short_name, l.sport, l.region, c.name as country,
-         l.enabled, l.provider as upstream_provider, l.provider_external_id as upstream_id, l.updated_at
+         l.enabled, l.provider as upstream_provider, l.provider_external_id as upstream_id, l.updated_at, l.logo_url
   from public.leagues l join public.countries c on c.id = l.country_id;
 
 create view intel_contract_v1.seasons with (security_barrier) as
@@ -25,7 +25,7 @@ create view intel_contract_v1.seasons with (security_barrier) as
 
 create view intel_contract_v1.teams with (security_barrier) as
   select t.id, t.slug, t.name, t.short_name, c.name as country,
-         t.provider as upstream_provider, t.provider_external_id as upstream_id, t.updated_at
+         t.provider as upstream_provider, t.provider_external_id as upstream_id, t.updated_at, t.logo_url
   from public.teams t left join public.countries c on c.id = t.country_id;
 
 create view intel_contract_v1.team_aliases with (security_barrier) as

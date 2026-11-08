@@ -26,7 +26,7 @@ afterAll(async () => {
 
 describe("the reader role", () => {
   it("reads the contract", async () => {
-    expect(await reader`select contract_version from intel_contract_v1.meta`).toEqual([{ contract_version: "1.0.0" }]);
+    expect(await reader`select contract_version from intel_contract_v1.meta`).toEqual([{ contract_version: "1.1.0" }]);
   });
 
   it.each(["user", "picks", "fixtures", "teams"])("cannot read public.%s", async (table) => {

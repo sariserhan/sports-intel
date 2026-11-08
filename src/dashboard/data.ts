@@ -11,6 +11,7 @@ import { PROTOCOL_V1 } from "../paper/protocol.js";
 import { FORWARD_COMPETITIONS } from "../forward/dataset.js";
 import { computeStandings, standingOf } from "./standings.js";
 import { matchKey } from "../forward/names.js";
+import { clubKey, loadLogos } from "./logos.js";
 
 const REPOSITORY = "sariserhan/sports-intel";
 
@@ -150,12 +151,14 @@ export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader =
   const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
     await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
   const standings = await loadStandings(sql);
+  const logos = await loadLogos(sql, FORWARD_COMPETITIONS);
   const predictions = (await loadPredictions(sql, benchmark.rows)).map((match) => ({
     ...match, table: { home: standingOf(standings, match.code, match.home), away: standingOf(standings, match.code, match.away) },
+    logos: { home: logos.clubs[clubKey(match.code, match.home)] ?? null, away: logos.clubs[clubKey(match.code, match.away)] ?? null },
   }));
   const leagues = await loadLeagues(sql);
   return {
-    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
+    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, leagueLogos: logos.leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
     transfer: transfer.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) })),
   };
 }

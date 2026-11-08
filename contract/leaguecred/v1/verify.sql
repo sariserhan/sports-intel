@@ -1,5 +1,5 @@
 -- Run as sports_intel_reader. Every row must say ok = true.
-select 'contract version' as check_name, contract_version = '1.0.0' as ok from intel_contract_v1.meta
+select 'contract version' as check_name, contract_version like '1.%' as ok from intel_contract_v1.meta
 union all select 'session is read-only', current_setting('transaction_read_only') = 'on'
 union all select 'no privilege on any public table', not exists (
   select 1 from pg_tables where schemaname = 'public'

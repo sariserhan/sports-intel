@@ -89,7 +89,7 @@ function slipCard(slip: Slip) {
     <div class="hero-sub">${market === null ? "No market price held" : `Market ${shown(market)} · fair payout ${(1 / market).toFixed(1)}×`}</div>
     <ul class="legs">${slip.legs.map((leg) => {
       const outsider = isOutsider(leg);
-      return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${e(club(leg.match.home))} v ${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
+      return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${crest(leg.match.logos?.home, 16)}${e(club(leg.match.home))} v ${crest(leg.match.logos?.away, 16)}${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
         <div class="leg-chance">${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}</div></div>
         <details><summary>Why</summary><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`;
     }).join("")}</ul>
@@ -103,7 +103,8 @@ function slips({ predictions: matches, loadedAt }: Dashboard) {
 }
 
 /** Each forecast league in one line: why it has predictions, or why not yet. */
-function leagueStrip({ leagues, predictions: matches, forward, loadedAt }: Dashboard) {
+function leagueStrip(data: Dashboard) {
+  const { leagues, predictions: matches, forward, loadedAt } = data;
   const fresh = new Map(forward.freshness.map((row) => [row.code, row]));
   const today = new Date(loadedAt).toISOString().slice(0, 10);
   const cards = leagues.map((entry) => {
@@ -117,10 +118,14 @@ function leagueStrip({ leagues, predictions: matches, forward, loadedAt }: Dashb
       : upcoming ? ["good", `${upcoming} to play`, "Forecast and waiting for kickoff."]
       : ["neutral", "Waiting for its next round", "Forecasts are made 1 to 4 days before kickoff."];
     const next = entry.next ? (entry.next === today ? "today" : new Date(`${entry.next}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })) : "unknown";
-    return `<div class="league"><div class="league-name">${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
+    return `<div class="league"><div class="league-name">${crest(data.leagueLogos?.[entry.code], 20)}${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
   });
   return `<div class="leagues">${cards.join("")}</div>`;
 }
+
+/** A small crest, or an empty slot of the same size so names stay aligned. */
+export const crest = (url: string | null | undefined, size = 18) =>
+  url ? `<img class="crest" src="${e(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="crest" aria-hidden="true"></span>`;
 
 const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"], D: ["d", "–", "drew"], L: ["l", "✕", "lost"] };
 
@@ -150,13 +155,13 @@ function predictions(data: Dashboard) {
   const leagues = [...new Set(matches.map((match) => match.code))].sort();
   const days = Map.groupBy(matches, (match) => match.day);
   return `${leagueStrip(data)}<div class="toolbar">
-      <div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${e(code === "all" ? "All" : league(code))}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
     ${legend}
     <div id="predictions">
     ${[...days].map(([day, group]) => `<div class="day"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
-      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
+      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
         <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
@@ -335,6 +340,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .extra{display:none}.wide .extra{display:table-cell}
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
 .leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}
+.crest{display:inline-block;width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px;flex:none}.leg-match .crest{width:16px;height:16px;margin-right:4px;vertical-align:-3px}.filter .crest{width:16px;height:16px;margin-right:5px;vertical-align:-3px}.league-name{display:flex;align-items:center}.league-name .crest{width:20px;height:20px}
 .forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--neutral-bg);color:var(--text2);white-space:nowrap}

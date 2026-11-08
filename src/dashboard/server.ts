@@ -2,13 +2,14 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { Sql } from "postgres";
 
 import { loadDashboard, type Dashboard } from "./data.js";
+import { LOGO_HOSTS } from "./logos.js";
 import { renderDashboard } from "./page.js";
 
 export const DASHBOARD_PORT = 4310;
 const LOOPBACK = "127.0.0.1";
 const MIN_REFRESH_MS = 60_000;
 const SECURITY = {
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src ${LOGO_HOSTS.map((host) => `https://${host}`).join(" ")}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store",
 };
 

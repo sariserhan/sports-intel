@@ -37,6 +37,10 @@ psql "$BRANCH_READER_URL" -f contract/leaguecred/v1/verify.sql   # every row mus
 
 Set `LEAGUECRED_CONTRACT_URL` to the reader URL, then run `pnpm intel ingest:leaguecred`.
 
+## 1.1
+
+Adds `logo_url` to `leagues` and `teams`, at the end of each view, for the private dashboard. LeagueCred's migration 0036 installs it. The reader asks for logos only from a 1.1 or later contract, and the dashboard shows only https images from LeagueCred's own image hosts.
+
 ## Versioning
 
 A compatible addition is a new column and a minor version. Anything that removes or changes meaning is `intel_contract_v2`, installed beside v1. The reader refuses an unknown major version.

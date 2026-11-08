@@ -27,13 +27,14 @@ export const snapshotSchema = z.object({
   contractVersion: z.string(),
   leagues: z.array(z.object({
     id: z.string(), slug: z.string(), name: z.string(), short_name: z.string(), sport: z.string(), region: z.string(), country: z.string(),
-    enabled: z.boolean(), upstream_provider: z.string(), upstream_id: z.string(),
+    enabled: z.boolean(), upstream_provider: z.string(), upstream_id: z.string(), logo_url: z.string().nullable().optional(),
   }).strict()),
   seasons: z.array(z.object({
     id: z.string(), league_id: z.string(), provider_season: z.string(), name: z.string(), start_date: z.string(), end_date: z.string(), is_current: z.boolean(),
   }).strict()),
   teams: z.array(z.object({
     id: z.string(), slug: z.string(), name: z.string(), short_name: z.string(), country: z.string().nullable(), upstream_provider: z.string(), upstream_id: z.string(),
+    logo_url: z.string().nullable().optional(),
   }).strict()),
   teamAliases: z.array(z.object({ provider: z.string(), provider_external_id: z.string(), team_id: z.string(), source_name: z.string() }).strict()),
   memberships: z.array(z.object({ league_id: z.string(), season_id: z.string(), team_id: z.string() }).strict()),
@@ -76,13 +77,15 @@ export async function readContract(connectionUrl: string): Promise<ContractSnaps
       if (!meta?.contract_version.startsWith(`${CONTRACT_MAJOR}.`)) {
         throw new ContractSafetyError(`Contract ${meta?.contract_version ?? "missing"} is not compatible with major version ${CONTRACT_MAJOR}.`);
       }
+      // Logos arrived in 1.1; a 1.0 install is still read, without them.
+      const logo = Number(meta.contract_version.split(".")[1]) >= 1 ? tx`, logo_url` : tx``;
       // Named columns and a stable order, so unchanged data gives unchanged bytes.
       // updated_at stays out on purpose: it moves on every sync with no new fact.
       return snapshotSchema.parse({
         contractVersion: meta.contract_version,
-        leagues: await tx`select id::text, slug, name, short_name, sport, region, country, enabled, upstream_provider, upstream_id from intel_contract_v1.leagues order by id`,
+        leagues: await tx`select id::text, slug, name, short_name, sport, region, country, enabled, upstream_provider, upstream_id${logo} from intel_contract_v1.leagues order by id`,
         seasons: await tx`select id::text, league_id::text, provider_season, name, start_date::text, end_date::text, is_current from intel_contract_v1.seasons order by id`,
-        teams: await tx`select id::text, slug, name, short_name, country, upstream_provider, upstream_id from intel_contract_v1.teams order by id`,
+        teams: await tx`select id::text, slug, name, short_name, country, upstream_provider, upstream_id${logo} from intel_contract_v1.teams order by id`,
         teamAliases: await tx`select provider, provider_external_id, team_id::text, source_name from intel_contract_v1.team_aliases order by provider, provider_external_id`,
         memberships: await tx`select league_id::text, season_id::text, team_id::text from intel_contract_v1.memberships order by league_id, season_id, team_id`,
         fixtures: await tx`select id::text, upstream_provider, upstream_id, league_id::text, season_id::text, home_team_id::text, away_team_id::text,

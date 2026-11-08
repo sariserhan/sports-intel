@@ -15,7 +15,7 @@ const bet = (overrides: Partial<Dashboard["bets"][number]> = {}): Dashboard["bet
 
 function dashboard(overrides: Partial<Dashboard> = {}) {
   return {
-    loadedAt: new Date("2026-11-07T15:00:00Z"), runs: [], bets: [], predictions: [], transfer: [], counts: { usable: 0, fixtures: 0 },
+    loadedAt: new Date("2026-11-07T15:00:00Z"), runs: [], bets: [], predictions: [], leagues: [], transfer: [], counts: { usable: 0, fixtures: 0 },
     ledger: { verified: true, forecasts: 180, decisions: 44, bets: 16, oddsRows: 25233, artifacts: 20 },
     forward: { totals: { fixtures: 45, predictions: 180 }, freshness: [] },
     forecasts: { settled: 0, scores: [], byType: [], underdogs: [], calibration: [] },
@@ -136,6 +136,17 @@ describe("betting slips", () => {
     expect(club("Parma Calcio 1913")).toBe("Parma");
     expect(club("1. FC Köln")).toBe("1. FC Köln");
     expect(club("FC Barcelona")).toBe("Barcelona");
+  });
+
+  it("lists every league and says why one has no predictions yet", () => {
+    const page = renderDashboard(dashboard({
+      leagues: [{ code: "en.1", next: "2026-11-21", scheduled: 100 }, { code: "nl.1", next: null, scheduled: 0 }, { code: "tr.1", next: "2026-11-21", scheduled: 90 }],
+      forward: { totals: { fixtures: 0, predictions: 0 }, freshness: [{ code: "en.1", status: "fresh" }, { code: "tr.1", status: "stale", reason: "newest result is 2026-10-25" }] },
+    } as never));
+    expect(page).toContain("Eredivisie");
+    expect(page).toContain("Not collected yet");
+    expect(page).toContain("Results behind");
+    expect(page).toContain("Waiting for its next round");
   });
 
   it("says so when no match is still to be played", () => {

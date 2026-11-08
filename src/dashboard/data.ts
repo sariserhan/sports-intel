@@ -8,6 +8,7 @@ import { loadResults, resultFor } from "../forward/settle.js";
 import { forwardReport } from "../forward/report.js";
 import { paperReport } from "../paper/report.js";
 import { PROTOCOL_V1 } from "../paper/protocol.js";
+import { FORWARD_COMPETITIONS } from "../forward/dataset.js";
 
 const REPOSITORY = "sariserhan/sports-intel";
 
@@ -100,6 +101,18 @@ async function loadPredictions(sql: Sql, rows: readonly MatchRow[]) {
   return arrangePredictions(forecasts, rows, decisions);
 }
 
+/** Every forecast league, whether or not it has a prediction yet, and what it is waiting for. */
+async function loadLeagues(sql: Sql) {
+  const next = await sql<{ code: string; next: string | null; scheduled: number }[]>`
+    select competition_code as code, min(kickoff_local_date)::text as next, count(*)::int as scheduled
+    from fixtures_as_of('infinity')
+    where source_id = 'openfootball-country' and season_label = '2026-27' and status <> 'finished' and kickoff_local_date >= current_date
+      and competition_code = any(${sql.array([...FORWARD_COMPETITIONS], 25)})
+    group by 1`;
+  const byCode = new Map(next.map((row) => [row.code, row]));
+  return FORWARD_COMPETITIONS.map((code) => ({ code, next: byCode.get(code)?.next ?? null, scheduled: byCode.get(code)?.scheduled ?? 0 }));
+}
+
 async function ledgerState(sql: Sql, baselinePath: string) {
   try {
     const ledger = await verifyLedger(sql, baselinePath, { probe: false });
@@ -115,8 +128,9 @@ export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader =
   const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
     await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
   const predictions = await loadPredictions(sql, benchmark.rows);
+  const leagues = await loadLeagues(sql);
   return {
-    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
+    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
     transfer: transfer.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) })),
   };
 }

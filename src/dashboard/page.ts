@@ -101,13 +101,34 @@ function slips({ predictions: matches, loadedAt }: Dashboard) {
   return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Untested until results settle. ${info("Where they disagree the bookmakers usually know something the model cannot, such as line-ups or injuries, so those matches are left out. Private to this page: never stored, not a paper bet, part of no study. The model sees results only: ratings, goals, last-5 form and rest. It has no injuries, line-ups or team news. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
 }
 
-function predictions({ predictions: matches }: Dashboard) {
-  if (matches.length === 0) return empty("No forecast is recorded.");
+/** Each forecast league in one line: why it has predictions, or why not yet. */
+function leagueStrip({ leagues, predictions: matches, forward, loadedAt }: Dashboard) {
+  const fresh = new Map(forward.freshness.map((row) => [row.code, row]));
+  const today = new Date(loadedAt).toISOString().slice(0, 10);
+  const cards = leagues.map((entry) => {
+    const forecast = matches.filter((match) => match.code === entry.code);
+    const upcoming = forecast.filter((match) => match.kickoff && new Date(match.kickoff) > new Date(loadedAt)).length;
+    const check = fresh.get(entry.code);
+    const [tone, label, tip]: [Tone, string, string] =
+      entry.scheduled === 0 ? ["warning", "Not collected yet", "The next daily run collects its schedule and results."]
+      : !check ? ["neutral", "Collected, not checked yet", "The next daily run checks its results are current."]
+      : check.status !== "fresh" ? ["warning", "Results behind", `${check.reason ?? "Results are not current"}. Forecasts wait until they are.`]
+      : upcoming ? ["good", `${upcoming} to play`, "Forecast and waiting for kickoff."]
+      : ["neutral", "Waiting for its next round", "Forecasts are made 1 to 4 days before kickoff."];
+    const next = entry.next ? (entry.next === today ? "today" : new Date(`${entry.next}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })) : "unknown";
+    return `<div class="league"><div class="league-name">${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
+  });
+  return `<div class="leagues">${cards.join("")}</div>`;
+}
+
+function predictions(data: Dashboard) {
+  const { predictions: matches } = data;
+  if (matches.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
   const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(match.decision.selection)} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
   const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome)}</span>` : `<span class="muted">–</span>`;
   const leagues = [...new Set(matches.map((match) => match.code))].sort();
   const days = Map.groupBy(matches, (match) => match.day);
-  return `<div class="toolbar">
+  return `${leagueStrip(data)}<div class="toolbar">
       <div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${e(code === "all" ? "All" : league(code))}</button>`).join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
@@ -292,6 +313,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .matches .time{font-variant-numeric:tabular-nums;color:var(--text2);width:48px}.match{min-width:200px}.team{font-weight:600}
 .extra{display:none}.wide .extra{display:table-cell}
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
+.leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--neutral-bg);color:var(--text2);white-space:nowrap}
 .foot{color:var(--text3);font-size:12px;margin:14px 0 0}

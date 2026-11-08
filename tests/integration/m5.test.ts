@@ -149,7 +149,8 @@ describe("recording forecasts after the schedule's date", () => {
 describe("the dashboard", () => {
   it("loads through a read-only session, and says when the sealed records do not match", async () => {
     await world();
-    await decidePaperBets(sql);
+    // A fixed later moment, as elsewhere: odds stamped by the database a microsecond after the test clock read would look unseen.
+    await decidePaperBets(sql, NOW);
     const reader = connect(databaseUrl(database.name), { readOnly: true });
     await assertReadOnly(reader);
     const data = await loadDashboard(reader, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
@@ -158,6 +159,7 @@ describe("the dashboard", () => {
     expect(data.bets[0]).toMatchObject({ home: "Arsenal FC", state: "waiting", profit: null });
     expect(data.ledger.verified).toBe(false);
     expect(data.predictions.length).toBeGreaterThan(0);
+    expect(data.leagues.map((entry) => entry.code)).toContain("nl.1");
     expect(data.predictions.find((match) => match.home === "Arsenal FC")).toMatchObject({ lightgbm: expect.any(Object), decision: { bet: true } });
     expect(renderDashboard(data)).toContain("CHANGED");
   });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
 import { bettingSlips, escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
+import { club, reasons } from "../../src/dashboard/slips.js";
 
 const PORT = 4310;
 const local = { host: `127.0.0.1:${PORT}` };
@@ -35,15 +36,15 @@ function call(handler: ReturnType<typeof dashboardHandler>, request: { url?: str
 
 describe("predictions", () => {
   const forecast = (model: string, market: string, probabilities: Record<string, number>, overrides = {}) => ({
-    key: "en.1|a|b", code: "en.1", home: "Arsenal FC", away: "Chelsea FC", kickoff: new Date("2026-11-08T16:30:00Z"), day: "2026-11-08", model, market, probabilities, dc: null, outcome: null, ft_home: 2, ft_away: 1, ...overrides,
+    key: "en.1|a|b", code: "en.1", home: "Arsenal FC", away: "Chelsea FC", kickoff: new Date("2026-11-08T16:30:00Z"), day: "2026-11-08", model, market, probabilities, features: null, outcome: null, ft_home: 2, ft_away: 1, ...overrides,
   });
 
   it("puts every model's forecast for a match on one row, beside the market and the study's decision", () => {
     const [match] = arrangePredictions([
-      forecast("lightgbm", "1x2", { home: 0.5, draw: 0.3, away: 0.2 }, { dc: { home: 0.4, draw: 0.3, away: 0.3 } }), forecast("elo", "1x2", { home: 0.6, draw: 0.2, away: 0.2 }),
+      forecast("lightgbm", "1x2", { home: 0.5, draw: 0.3, away: 0.2 }, { features: { dc_home: 0.4, dc_draw: 0.3, dc_away: 0.3, dr: 120, rate_home: 1.8, rate_away: 1.1 } }), forecast("elo", "1x2", { home: 0.6, draw: 0.2, away: 0.2 }),
       forecast("lightgbm", "over25", { yes: 0.55, no: 0.45 }), forecast("lightgbm", "btts", { yes: 0.6, no: 0.4 }),
     ], [{ key: "en.1|a|b", kickoff: new Date("2026-11-07T20:00:00Z"), market: { probabilities: { home: 0.45, draw: 0.3, away: 0.25 }, books: 20, observedAt: new Date() } } as never], [{ key: "en.1|a|b", decision: "bet", selection: "home", odds: "2.10" }]);
-    expect(match).toMatchObject({ day: "2026-11-07", lightgbm: { home: 0.5 }, elo: { home: 0.6 }, dixonColes: { home: 0.4 }, market: { books: 20 }, over25: 0.55, btts: 0.6, decision: { bet: true, odds: 2.1 } });
+    expect(match).toMatchObject({ day: "2026-11-07", lightgbm: { home: 0.5 }, elo: { home: 0.6 }, dixonColes: { home: 0.4 }, facts: { ratingGap: 120, goalsHome: 1.8, form: null }, market: { books: 20 }, over25: 0.55, btts: 0.6, decision: { bet: true, odds: 2.1 } });
   });
 
   it("shows a score only once the forecast is settled", () => {
@@ -86,6 +87,24 @@ describe("betting slips", () => {
     expect(ambitious!.legs.every((leg) => leg.market! < 0.4 && leg.model > leg.market!)).toBe(true);
     expect(ambitious!.legs[0]).toMatchObject({ side: "away", match: { key: "d" } });
     expect(new Set(value!.legs.map((leg) => leg.match.key)).size).toBe(value!.legs.length);
+  });
+
+  it("calls an outsider an outsider, and shows what is against it", () => {
+    const palace = match("p", { home: 0.25, draw: 0.24, away: 0.51 }, { home: 0.17, draw: 0.22, away: 0.61 }, {
+      home: "Crystal Palace FC", away: "Liverpool FC", facts: { ratingGap: -180, goalsHome: 1.1, goalsAway: 1.7, overChance: 0.5, form: { points: [1.2, 2.2], scored: [1, 2], conceded: [1.4, 0.8] }, rest: [7, 3] },
+    });
+    const why = reasons({ match: palace, side: "home", model: 0.25, market: 0.17 });
+    expect(why[0]).toBe("Outsider, not the likely result: LightGBM gives it 25% and expects Liverpool (51%). It is here only because the market gives it 17%");
+    expect(why).toContain("Against it: Elo rates Crystal Palace 180 points below Liverpool");
+    expect(why).toContain("Crystal Palace has had 4 more days' rest");
+    expect(why.at(-1)).toBe("LightGBM is 8 points above the market's 17%");
+  });
+
+  it("drops legal suffixes from club names", () => {
+    expect(club("Crystal Palace FC")).toBe("Crystal Palace");
+    expect(club("Parma Calcio 1913")).toBe("Parma");
+    expect(club("1. FC Köln")).toBe("1. FC Köln");
+    expect(club("FC Barcelona")).toBe("Barcelona");
   });
 
   it("says so when no match is still to be played", () => {

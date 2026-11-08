@@ -1,4 +1,5 @@
 import type { Dashboard } from "./data.js";
+import { SQUAD_VALUES_FLOOR, squadValue } from "./squad-values.js";
 
 export const SIDES = ["home", "draw", "away"] as const;
 
@@ -71,6 +72,18 @@ export const product = (values: readonly number[]) => values.reduce((total, valu
 export const club = (name: string) => name.replace(/(\s+(FC|AFC|CF|BC|OSC|AC|SC|Calcio|\d{4}))+$/, "").replace(/^(FC|AFC|AC|AJ|SC|CA|RB|VfB|SV|TSG|US)\s+(?=\S{4,})/, "");
 
 const share = (value: number) => `${Math.round(value * 100)}%`;
+
+/** €1.09B, €603M, or below the hundredth squad when it is not in the list. */
+export const euros = (millions: number | null) => (millions === null ? `under €${Math.round(SQUAD_VALUES_FLOOR)}M` : millions >= 1000 ? `€${(millions / 1000).toFixed(2)}B` : `€${Math.round(millions)}M`);
+
+/** The backed side's squad value beside its opponent's, flagged when it is much the smaller. */
+function squadReason(team: string, other: string) {
+  const [mine, theirs] = [squadValue(team), squadValue(other)];
+  if (mine === null && theirs === null) return null;
+  const text = `Squad value: ${club(team)} ${euros(mine)}, ${club(other)} ${euros(theirs)} (Transfermarkt, 8 Nov, entered by hand)`;
+  const smaller = (mine ?? SQUAD_VALUES_FLOOR) < 0.6 * (theirs ?? SQUAD_VALUES_FLOOR) && theirs !== null;
+  return smaller ? `Against it: ${text}` : text;
+}
 const one = (value: number) => value.toFixed(1);
 
 /** Plain reasons from the frozen inputs. They show what the model saw, not how LightGBM weighed it. */
@@ -108,6 +121,8 @@ export function reasons(leg: Leg): string[] {
       const [mine, theirs] = backs === "home" ? [facts.goalsHome, facts.goalsAway] : [facts.goalsAway, facts.goalsHome];
       out.push(`Goals model expects ${team} ${one(mine)} goals, ${other} ${one(theirs)}`);
     }
+    const squad = backs === "home" ? squadReason(match.home, match.away) : squadReason(match.away, match.home);
+    if (squad) out.push(squad);
     if (facts?.form) out.push(`Last 5: ${team} ${one(facts.form.points[at])} points a game, ${other} ${one(facts.form.points[them])}`);
     if (facts?.rest) {
       const extra = facts.rest[at] - facts.rest[them];

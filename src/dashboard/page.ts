@@ -3,7 +3,8 @@ import { LIMITS } from "../reports/budget.js";
 import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
 import { MIN_SAMPLE } from "../forward/report.js";
 import type { Dashboard, Run } from "./data.js";
-import { PICKS, SIDES, bettingSlips, club, isOutsider, product, reasons, type Match, type Slip } from "./slips.js";
+import { PICKS, SIDES, bettingSlips, club, euros, isOutsider, product, reasons, type Match, type Slip } from "./slips.js";
+import { squadValue } from "./squad-values.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -113,7 +114,7 @@ function predictions({ predictions: matches }: Dashboard) {
     ${legend}
     <div id="predictions">
     ${[...days].map(([day, group]) => `<div class="day"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
-      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${e(club(match.away))}</span><div class="muted small">${e(league(match.code))}</div></td>
+      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${e(club(match.away))}</span><div class="muted small">${e(league(match.code))}${squadValue(match.home) !== null || squadValue(match.away) !== null ? ` · <span tabindex="0" data-tip="Squad values from Transfermarkt on 8 November, entered by hand. Shown for context only: the model does not use them.">${e(euros(squadValue(match.home)))} v ${e(euros(squadValue(match.away)))}</span>` : ""}</div></td>
         <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
 import { bettingSlips, escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
-import { club, reasons } from "../../src/dashboard/slips.js";
+import { club, euros, reasons } from "../../src/dashboard/slips.js";
+import { SQUAD_VALUES, squadValue } from "../../src/dashboard/squad-values.js";
 
 const PORT = 4310;
 const local = { host: `127.0.0.1:${PORT}` };
@@ -116,8 +117,18 @@ describe("betting slips", () => {
     const why = reasons({ match: palace, side: "home", model: 0.25, market: 0.17 });
     expect(why[0]).toBe("Outsider, not the likely result: LightGBM gives it 25% and expects Liverpool (51%). It is here only because the market gives it 17%");
     expect(why).toContain("Against it: Elo rates Crystal Palace 180 points below Liverpool");
+    expect(why).toContain("Against it: Squad value: Crystal Palace €603M, Liverpool €1.09B (Transfermarkt, 8 Nov, entered by hand)");
     expect(why).toContain("Crystal Palace has had 4 more days' rest");
     expect(why.at(-1)).toBe("LightGBM is 8 points above the market's 17%");
+  });
+
+  it("finds a squad value under the spelling our schedules use", () => {
+    expect(SQUAD_VALUES).toHaveLength(100);
+    expect(squadValue("Crystal Palace FC")).toBe(603.2);
+    expect(squadValue("FC Internazionale Milano")).toBe(738.3);
+    expect(squadValue("Sport Lisboa e Benfica")).toBe(422);
+    expect(squadValue("SC Paderborn 07")).toBeNull();
+    expect([euros(1090), euros(603.2), euros(null)]).toEqual(["€1.09B", "€603M", "under €138M"]);
   });
 
   it("drops legal suffixes from club names", () => {

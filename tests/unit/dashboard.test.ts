@@ -85,7 +85,14 @@ describe("betting slips", () => {
     expect(safest!.legs[0]!.market).toBeCloseTo(0.93);
     expect(risky!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["a", "home"], ["b", "home"], ["c", "home"]]);
     expect(ambitious!.legs.map((leg) => leg.match.key)).toEqual(["a", "b", "c"]);
-    expect(value!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["d", "away"], ["b", "home"], ["c", "home"]]);
+    expect(value!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["b", "home"], ["c", "home"]]);
+  });
+
+  it("leaves off every slip a match where the model and the market name different favourites", () => {
+    // d: LightGBM expects the away side, the bookmakers the home side.
+    expect(bettingSlips(matches, now).flatMap((slip) => slip.legs).some((leg) => leg.match.key === "d")).toBe(false);
+    const unpriced = match("u", { home: 0.3, draw: 0.3, away: 0.4 }, null);
+    expect(bettingSlips([unpriced], now)[2]!.legs.map((leg) => leg.match.key)).toEqual(["u"]);
   });
 
   it("never backs a result the model thinks less likely, whatever its price", () => {

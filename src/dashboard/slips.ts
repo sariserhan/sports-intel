@@ -10,9 +10,18 @@ export type Slip = { title: string; risk: "low" | "medium" | "high"; rule: strin
 export const PICKS: Record<SlipPick, string> = { home: "Home win", draw: "Draw", away: "Away win", over: "Over 2.5 goals", "home-draw": "Home or draw", "draw-away": "Away or draw", "home-away": "No draw" };
 const DOUBLES = [["home-draw", "home", "draw"], ["draw-away", "draw", "away"], ["home-away", "home", "away"]] as const;
 
+const favouriteOf = (chances: Readonly<Record<string, number>>) => SIDES.reduce((best, side) => (chances[side]! > chances[best]! ? side : best));
+
+/**
+ * The model and the bookmakers name the same favourite, or there is no price to disagree
+ * with. The market knows line-ups and injuries the model cannot see, so a match where they
+ * disagree is left off every slip rather than bet against the better-informed side.
+ */
+export const agreesWithMarket = (match: Match) => !match.market || !match.lightgbm || favouriteOf(match.lightgbm) === favouriteOf(match.market.probabilities);
+
 /** Every outcome LightGBM priced for a match that has not kicked off, beside the market's chance. */
 function outcomes(matches: readonly Match[], now: Date) {
-  return matches.filter((match) => match.kickoff && match.kickoff > now && match.lightgbm).flatMap((match) =>
+  return matches.filter((match) => match.kickoff && match.kickoff > now && match.lightgbm && agreesWithMarket(match)).flatMap((match) =>
     SIDES.map((side): Leg => ({ match, side, model: match.lightgbm![side]!, market: match.market?.probabilities[side] ?? null })));
 }
 
@@ -38,13 +47,13 @@ const backsFavourite = (leg: Leg, favourite: Leg) => leg.side === favourite.side
 export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
   const all = outcomes(matches, now);
   const favourites = likeliest(all);
-  const favouriteOf = new Map(favourites.map((leg) => [leg.match.key, leg]));
-  const safe = likeliest(doubles(all).filter((leg) => backsFavourite(leg, favouriteOf.get(leg.match.key)!))).sort((a, b) => b.model - a.model);
+  const favouriteLeg = new Map(favourites.map((leg) => [leg.match.key, leg]));
+  const safe = likeliest(doubles(all).filter((leg) => backsFavourite(leg, favouriteLeg.get(leg.match.key)!))).sort((a, b) => b.model - a.model);
   const surest = [...favourites].sort((a, b) => b.model - a.model);
   const edge = (leg: Leg) => leg.model - (leg.market ?? Infinity);
   // The safest one or two per league, so the slip spans the week's whole programme.
   const mix = [...Map.groupBy(safe, (leg) => leg.match.code).values()].flatMap((group) => group.filter((leg, index) => index === 0 || (index === 1 && leg.model >= 0.8)));
-  const goals = matches.filter((match) => match.kickoff && match.kickoff > now && match.over25 !== null)
+  const goals = matches.filter((match) => match.kickoff && match.kickoff > now && match.over25 !== null && agreesWithMarket(match))
     .map((match): Leg => ({ match, side: "over", model: match.over25!, market: null })).sort((a, b) => b.model - a.model);
   return [
     { title: "Safest", risk: "low", rule: "The three double chances LightGBM is surest of, each containing the result it expects.", legs: take(safe, 3) },

@@ -97,7 +97,7 @@ function slipCard(slip: Slip) {
 function slips({ predictions: matches, loadedAt }: Dashboard) {
   const built = bettingSlips(matches, new Date(loadedAt));
   const body = built.every((slip) => slip.legs.length < 2) ? empty("No forecast match is still to be played. New fixtures should arrive around 13 November.") : `<div class="slips">${built.map(slipCard).join("")}</div>`;
-  return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play. Untested until results settle. ${info("Private to this page: never stored, not a paper bet, part of no study. The model sees results only: ratings, goals, last-5 form and rest. It has no injuries, line-ups or team news. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
+  return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Untested until results settle. ${info("Where they disagree the bookmakers usually know something the model cannot, such as line-ups or injuries, so those matches are left out. Private to this page: never stored, not a paper bet, part of no study. The model sees results only: ratings, goals, last-5 form and rest. It has no injuries, line-ups or team news. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
 }
 
 function predictions({ predictions: matches }: Dashboard) {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
-import { bettingSlips, escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
+import { bettingSlips, escapeHtml, formDots, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 import { club, euros, reasons } from "../../src/dashboard/slips.js";
 import { SQUAD_VALUES, squadValue } from "../../src/dashboard/squad-values.js";
+import { computeStandings, ordinal, standingOf } from "../../src/dashboard/standings.js";
 
 const PORT = 4310;
 const local = { host: `127.0.0.1:${PORT}` };
@@ -120,6 +121,34 @@ describe("betting slips", () => {
     expect(why).toContain("Against it: Squad value: Crystal Palace €603M, Liverpool €1.09B (Transfermarkt, 8 Nov, entered by hand)");
     expect(why).toContain("Crystal Palace has had 4 more days' rest");
     expect(why.at(-1)).toBe("LightGBM is 8 points above the market's 17%");
+  });
+
+  it("builds the table once per match, whichever sources hold it", () => {
+    const tables = computeStandings([
+      { code: "en.1", home: "Arsenal F.C.", away: "Chelsea F.C.", ft_home: 2, ft_away: 0, date: "2026-09-01" },
+      { code: "en.1", home: "Arsenal FC", away: "Chelsea FC", ft_home: 2, ft_away: 0, date: "2026-09-01" },
+      { code: "en.1", home: "Chelsea FC", away: "Everton FC", ft_home: 1, ft_away: 1, date: "2026-09-08" },
+      { code: "en.1", home: "Everton FC", away: "Arsenal FC", ft_home: 0, ft_away: 3, date: "2026-08-25" },
+      { code: "en.1", home: "Chelsea FC", away: "Arsenal FC", ft_home: 1, ft_away: 0, date: null },
+    ]);
+    // The undated defeat counts in the table but has no place in the run of form.
+    expect(standingOf(tables, "en.1", "Arsenal FC")).toEqual({ rank: 1, played: 3, points: 6, goalDifference: 4, form: ["W", "W"] });
+    expect(standingOf(tables, "en.1", "Chelsea FC")).toMatchObject({ form: ["L", "D"] });
+    expect(standingOf(tables, "en.1", "Everton FC")).toMatchObject({ rank: 3, played: 2, points: 1 });
+    expect(standingOf(tables, "en.1", "Liverpool FC")).toBeNull();
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+  });
+
+  it("flags a pick on a club far below its opponent in the table", () => {
+    const leg = { match: match("t", { home: 0.45, draw: 0.3, away: 0.25 }, null, { home: "Crystal Palace FC", away: "Liverpool FC", table: { home: { rank: 17, played: 10, points: 9, goalDifference: -8, form: [] }, away: { rank: 2, played: 10, points: 22, goalDifference: 12, form: [] } } }), side: "home" as const, model: 0.45, market: null };
+    expect(reasons(leg)).toContain("Against it: League position: Crystal Palace 17th on 9 points, Liverpool 2nd on 22");
+  });
+
+  it("draws form as ticks, dashes and crosses, oldest first, and says it in words", () => {
+    const dots = formDots("Arsenal FC", ["W", "D", "L"]);
+    expect(dots).toContain('<i class="w" aria-hidden="true">✓</i><i class="d" aria-hidden="true">–</i><i class="l" aria-hidden="true">✕</i>');
+    expect(dots).toContain('aria-label="Arsenal, last 3, oldest first: won, drew, lost"');
+    expect(formDots("Arsenal FC", [])).toContain("no recent form");
   });
 
   it("finds a squad value under the spelling our schedules use", () => {

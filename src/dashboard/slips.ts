@@ -1,5 +1,6 @@
 import type { Dashboard } from "./data.js";
 import { SQUAD_VALUES_FLOOR, squadValue } from "./squad-values.js";
+import { ordinal } from "./standings.js";
 
 export const SIDES = ["home", "draw", "away"] as const;
 
@@ -120,6 +121,11 @@ export function reasons(leg: Leg): string[] {
     if (facts?.goalsHome != null && facts.goalsAway != null) {
       const [mine, theirs] = backs === "home" ? [facts.goalsHome, facts.goalsAway] : [facts.goalsAway, facts.goalsHome];
       out.push(`Goals model expects ${team} ${one(mine)} goals, ${other} ${one(theirs)}`);
+    }
+    const [mine, theirs] = backs === "home" ? [match.table?.home, match.table?.away] : [match.table?.away, match.table?.home];
+    if (mine && theirs) {
+      const text = `League position: ${team} ${ordinal(mine.rank)} on ${mine.points} points, ${other} ${ordinal(theirs.rank)} on ${theirs.points}`;
+      out.push(mine.rank - theirs.rank >= 8 ? `Against it: ${text}` : text);
     }
     const squad = backs === "home" ? squadReason(match.home, match.away) : squadReason(match.away, match.home);
     if (squad) out.push(squad);

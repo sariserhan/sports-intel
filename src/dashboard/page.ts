@@ -5,6 +5,7 @@ import { MIN_SAMPLE } from "../forward/report.js";
 import type { Dashboard, Run } from "./data.js";
 import { PICKS, SIDES, bettingSlips, club, euros, isOutsider, product, reasons, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
+import { ordinal } from "./standings.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -88,7 +89,7 @@ function slipCard(slip: Slip) {
     <div class="hero-sub">${market === null ? "No market price held" : `Market ${shown(market)} · fair payout ${(1 / market).toFixed(1)}×`}</div>
     <ul class="legs">${slip.legs.map((leg) => {
       const outsider = isOutsider(leg);
-      return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${e(club(leg.match.home))} v ${e(club(leg.match.away))}</div><div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
+      return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${e(club(leg.match.home))} v ${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
         <div class="leg-chance">${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}</div></div>
         <details><summary>Why</summary><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`;
     }).join("")}</ul>
@@ -121,6 +122,26 @@ function leagueStrip({ leagues, predictions: matches, forward, loadedAt }: Dashb
   return `<div class="leagues">${cards.join("")}</div>`;
 }
 
+const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"], D: ["d", "–", "drew"], L: ["l", "✕", "lost"] };
+
+/** Last five league results, oldest first: green tick, grey dash, red cross. */
+export function formDots(team: string, form: readonly string[] | undefined) {
+  if (!form?.length) return `<span class="muted small">no recent form</span>`;
+  const words = form.map((result) => FORM[result]![2]).join(", ");
+  return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}">${form.map((result) => `<i class="${FORM[result]![0]}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
+}
+
+const forms = (match: Match) => `<div class="forms">${formDots(match.home, match.table?.home?.form)}<span class="muted small">v</span>${formDots(match.away, match.table?.away?.form)}</div>`;
+
+/** League position and squad value for both sides, as context: the model uses neither directly. */
+function context(match: Match) {
+  const table = match.table ?? { home: null, away: null };
+  const side = (team: string, place: (typeof table)["home"]) => [place ? ordinal(place.rank) : null, squadValue(team) !== null ? euros(squadValue(team)) : null].filter(Boolean).join(", ") || "–";
+  const tip = [table.home && table.away ? `Table: ${club(match.home)} ${ordinal(table.home.rank)} on ${table.home.points} points from ${table.home.played}, ${club(match.away)} ${ordinal(table.away.rank)} on ${table.away.points} from ${table.away.played}.` : "",
+    "Squad values from Transfermarkt on 8 November, entered by hand. Context only."].filter(Boolean).join(" ");
+  return `<span tabindex="0" data-tip="${e(tip)}">${e(side(match.home, table.home))} v ${e(side(match.away, table.away))}</span>`;
+}
+
 function predictions(data: Dashboard) {
   const { predictions: matches } = data;
   if (matches.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
@@ -135,7 +156,7 @@ function predictions(data: Dashboard) {
     ${legend}
     <div id="predictions">
     ${[...days].map(([day, group]) => `<div class="day"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
-      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${e(club(match.away))}</span><div class="muted small">${e(league(match.code))}${squadValue(match.home) !== null || squadValue(match.away) !== null ? ` · <span tabindex="0" data-tip="Squad values from Transfermarkt on 8 November, entered by hand. Shown for context only: the model does not use them.">${e(euros(squadValue(match.home)))} v ${e(euros(squadValue(match.away)))}</span>` : ""}</div></td>
+      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
         <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
@@ -275,8 +296,8 @@ function system({ runs, paper, transfer, forward }: Dashboard) {
 }
 
 const STYLE = `
-:root{color-scheme:light;--page:#f4f3f0;--surface:#fcfcfb;--raised:#ffffff;--text:#0b0b0b;--text2:#52514e;--text3:#6f6e69;--line:#e6e5e0;--line2:#c9c7c0;--series:#2a78d6;--home:#2a78d6;--draw:#b9b7b0;--away:#eb6834;--accent:#1f66bd;--good:#006300;--warning:#7a5200;--critical:#b02a2a;--good-bg:#e5f3e5;--warning-bg:#fbf0d6;--critical-bg:#fae4e4;--neutral-bg:#ecebe7}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111110;--surface:#1a1a19;--raised:#222220;--text:#f0efec;--text2:#c3c2b7;--text3:#9a998f;--line:#2c2c2a;--line2:#4a4945;--series:#3987e5;--home:#3987e5;--draw:#6e6d68;--away:#d95926;--accent:#6aa6ee;--good:#7fd67f;--warning:#fab219;--critical:#f09a9a;--good-bg:#1c2f1c;--warning-bg:#33290f;--critical-bg:#3a1f1f;--neutral-bg:#2a2a28}}
+:root{color-scheme:light;--win:#1f8a3c;--loss:#c93c3c;--drawn:#8a8984;--page:#f4f3f0;--surface:#fcfcfb;--raised:#ffffff;--text:#0b0b0b;--text2:#52514e;--text3:#6f6e69;--line:#e6e5e0;--line2:#c9c7c0;--series:#2a78d6;--home:#2a78d6;--draw:#b9b7b0;--away:#eb6834;--accent:#1f66bd;--good:#006300;--warning:#7a5200;--critical:#b02a2a;--good-bg:#e5f3e5;--warning-bg:#fbf0d6;--critical-bg:#fae4e4;--neutral-bg:#ecebe7}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--win:#2a9a4a;--loss:#d04848;--drawn:#77766f;--page:#111110;--surface:#1a1a19;--raised:#222220;--text:#f0efec;--text2:#c3c2b7;--text3:#9a998f;--line:#2c2c2a;--line2:#4a4945;--series:#3987e5;--home:#3987e5;--draw:#6e6d68;--away:#d95926;--accent:#6aa6ee;--good:#7fd67f;--warning:#fab219;--critical:#f09a9a;--good-bg:#1c2f1c;--warning-bg:#33290f;--critical-bg:#3a1f1f;--neutral-bg:#2a2a28}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--page);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1120px;margin:0 auto;padding:20px 16px 64px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
@@ -314,6 +335,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .extra{display:none}.wide .extra{display:table-cell}
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
 .leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}
+.forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--neutral-bg);color:var(--text2);white-space:nowrap}
 .foot{color:var(--text3);font-size:12px;margin:14px 0 0}

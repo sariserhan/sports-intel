@@ -9,6 +9,8 @@ import { forwardReport } from "../forward/report.js";
 import { paperReport } from "../paper/report.js";
 import { PROTOCOL_V1 } from "../paper/protocol.js";
 import { FORWARD_COMPETITIONS } from "../forward/dataset.js";
+import { computeStandings, standingOf } from "./standings.js";
+import { matchKey } from "../forward/names.js";
 
 const REPOSITORY = "sariserhan/sports-intel";
 
@@ -113,6 +115,26 @@ async function loadLeagues(sql: Sql) {
   return FORWARD_COMPETITIONS.map((code) => ({ code, next: byCode.get(code)?.next ?? null, scheduled: byCode.get(code)?.scheduled ?? 0 }));
 }
 
+/** Finished matches this season from every results source, for the league table. */
+async function loadStandings(sql: Sql) {
+  const rows = await sql<{ code: string; home: string; away: string; ft_home: number; ft_away: number }[]>`
+    select competition_code as code, home_raw as home, away_raw as away, ft_home, ft_away
+    from fixtures_as_of('infinity')
+    where source_id in ('wikipedia-results', 'openfootball-football-json', 'openfootball-country') and season_label = '2026-27' and status = 'finished'
+      and ft_home is not null and ft_away is not null and home_raw not like '[[%' and away_raw not like '[[%'
+      and competition_code = any(${sql.array([...FORWARD_COMPETITIONS], 25)})
+    order by case source_id when 'wikipedia-results' then 0 else 1 end`;
+  // Wikipedia's matrix carries no dates, so each result takes its date from the schedule.
+  const schedule = await sql<{ code: string; home: string; away: string; date: string }[]>`
+    select distinct on (competition_code, home_raw, away_raw) competition_code as code, home_raw as home, away_raw as away, kickoff_local_date::text as date
+    from fixtures_as_of('infinity')
+    where source_id in ('openfootball-country', 'openfootball-football-json') and season_label = '2026-27' and kickoff_local_date is not null
+      and competition_code = any(${sql.array([...FORWARD_COMPETITIONS], 25)})
+    order by competition_code, home_raw, away_raw, case source_id when 'openfootball-country' then 0 else 1 end`;
+  const dates = new Map(schedule.map((row) => [`${row.code}|${matchKey(row.code, row.home)}|${matchKey(row.code, row.away)}`, row.date]));
+  return computeStandings(rows.map((row) => ({ ...row, date: dates.get(`${row.code}|${matchKey(row.code, row.home)}|${matchKey(row.code, row.away)}`) ?? null })));
+}
+
 async function ledgerState(sql: Sql, baselinePath: string) {
   try {
     const ledger = await verifyLedger(sql, baselinePath, { probe: false });
@@ -127,7 +149,10 @@ async function ledgerState(sql: Sql, baselinePath: string) {
 export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
   const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
     await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
-  const predictions = await loadPredictions(sql, benchmark.rows);
+  const standings = await loadStandings(sql);
+  const predictions = (await loadPredictions(sql, benchmark.rows)).map((match) => ({
+    ...match, table: { home: standingOf(standings, match.code, match.home), away: standingOf(standings, match.code, match.away) },
+  }));
   const leagues = await loadLeagues(sql);
   return {
     loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),

@@ -89,6 +89,13 @@ describe("the server", () => {
     expect((await call(handler, {})).headers["content-security-policy"]).toContain("default-src 'none'");
   });
 
+  it("lets the browser name its own origin, or the Refresh button is refused", async () => {
+    // Under no-referrer, browsers send "Origin: null" with a form post.
+    const handler = dashboardHandler(() => Promise.resolve(dashboard()), () => "page", PORT);
+    expect((await call(handler, {})).headers["referrer-policy"]).toBe("same-origin");
+    expect(isLocalRequest({ ...local, origin: "null" }, PORT)).toBe(false);
+  });
+
   it("holds one copy, so looking at the page costs no transfer", async () => {
     let [clock, loads] = [1_000_000, 0];
     const handler = dashboardHandler(() => { loads += 1; return Promise.resolve(dashboard()); }, () => "page", PORT, () => clock);

@@ -9,7 +9,7 @@ const LOOPBACK = "127.0.0.1";
 const MIN_REFRESH_MS = 60_000;
 const SECURITY = {
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-  "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store",
+  "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store",
 };
 
 /** A site can point its own name at 127.0.0.1, so the address alone does not make a request local. */

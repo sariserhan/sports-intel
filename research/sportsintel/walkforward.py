@@ -137,7 +137,8 @@ def gbm_table(frame: pd.DataFrame, rates: pd.DataFrame, ratings: pd.DataFrame) -
     return table
 
 
-def gbm_probabilities(frame: pd.DataFrame, table: pd.DataFrame, config: GbmConfig, first_day: int, last_day: int, seed: int = 7) -> pd.DataFrame:
+def gbm_probabilities(frame: pd.DataFrame, table: pd.DataFrame, config: GbmConfig, first_day: int, last_day: int, seed: int = 7,
+                      features: list[str] = GBM_FEATURES) -> pd.DataFrame:
     import lightgbm as lgb
 
     day = frame.loc[table.index, "day"].to_numpy()
@@ -145,8 +146,8 @@ def gbm_probabilities(frame: pd.DataFrame, table: pd.DataFrame, config: GbmConfi
     out = pd.DataFrame(index=table.index, columns=["p_home", "p_draw", "p_away", "p_over25", "p_btts"], dtype=float)
     common = dict(num_leaves=config.num_leaves, learning_rate=config.learning_rate, min_child_samples=config.min_child_samples, feature_fraction=0.8,
                   bagging_fraction=0.8, bagging_freq=1, verbosity=-1, seed=seed, deterministic=True, force_row_wise=True, num_threads=8)
-    x = table[GBM_FEATURES].to_numpy(dtype=float)
-    categorical = [GBM_FEATURES.index("code_id")]
+    x = table[features].to_numpy(dtype=float)
+    categorical = [features.index("code_id")]
     for start in range(first_day, last_day, config.refit_days):
         test = (day >= start) & (day < min(start + config.refit_days, last_day))
         train = available <= start

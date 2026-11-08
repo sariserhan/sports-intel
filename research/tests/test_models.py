@@ -216,3 +216,40 @@ def test_forward_refit_date_is_fixed_by_the_calendar():
     import forward
     assert forward.last_refit("2015-07-01", 182, data.day_of("2026-11-06")) == forward.last_refit("2015-07-01", 182, data.day_of("2026-11-07"))
     assert forward.last_refit("2015-07-01", 182, data.day_of("2026-11-06")) <= data.day_of("2026-11-06")
+
+
+def test_league_table_sees_only_available_results():
+    from sportsintel import standings
+    table = standings.league_table(FRAME)
+    first_day = FRAME["day"].min()
+    opening = FRAME["day"] < first_day + data.AVAILABILITY_DAYS
+    # Nothing is known before the first results become available, so every opening table is the prior.
+    assert np.allclose(table.loc[opening, "st_ppg_home"], standings.PRIOR_PPG)
+    assert table.loc[opening, "st_rank_home"].isna().all()
+    # Changing a match's own score cannot move the table it was given.
+    changed = FRAME.copy()
+    changed.loc[100, ["ft_home", "ft_away"]] = [9, 0]
+    assert np.allclose(standings.league_table(changed).loc[100].fillna(-1), table.loc[100].fillna(-1))
+
+
+def test_league_table_ranks_the_strongest_near_the_top_and_remembers_last_season():
+    from sportsintel import standings
+    table = standings.league_table(FRAME)
+    late = FRAME.index[FRAME["season"] == "2019"][-50:]
+    assert table.loc[late, ["st_rank_home", "st_rank_away"]].stack().between(0, 1).all()
+    assert table.loc[late, "prev_ppg_home"].notna().all()
+    assert standings.previous_season("2026-27") == "2025-26" and standings.previous_season("2026") == "2025"
+
+
+def test_recalibration_uses_only_the_past_and_leaves_thin_windows_alone():
+    from sportsintel import calibrate
+    probabilities = pd.DataFrame({"p_home": 0.45, "p_draw": 0.27, "p_away": 0.28}, index=FRAME.index)
+    first, last = int(FRAME["day"].min()), int(FRAME["day"].max()) + 1
+    fixed = calibrate.recalibrate(FRAME, probabilities, first, last, refit_days=120, min_rows=200)
+    early = FRAME["available_day"] <= first + 120
+    assert np.allclose(fixed.loc[FRAME.index[FRAME["day"] < first + 120], "p_home"], 0.45)
+    later = fixed.loc[FRAME.index[FRAME["day"] >= first + 500]]
+    assert np.allclose(later[calibrate.COLUMNS].sum(axis=1), 1)
+    # A constant forecast is corrected towards how often each result happened before.
+    assert abs(later["p_home"].mean() - (FRAME["outcome"] == 0).mean()) < 0.05
+    assert early.any()

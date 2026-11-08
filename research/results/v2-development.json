@@ -1,0 +1,250 @@
+{
+ "periods": {
+  "tune": [
+   "2016-07-01",
+   "2022-07-01"
+  ],
+  "validate": [
+   "2022-07-01",
+   "2025-07-01"
+  ]
+ },
+ "candidates": {
+  "m3-1": {
+   "tune": {
+    "matches": 19719,
+    "log_loss": 0.99429,
+    "brier": 0.59307,
+    "slopes": {
+     "home": 1.068,
+     "draw": 0.933,
+     "away": 1.055
+    }
+   },
+   "validate": {
+    "matches": 11209,
+    "log_loss": 0.98938,
+    "brier": 0.58989,
+    "slopes": {
+     "home": 1.092,
+     "draw": 0.858,
+     "away": 1.112
+    }
+   },
+   "mismatches": {
+    "home much stronger": {
+     "matches": 1807,
+     "stated": 0.6959,
+     "happened": 0.7299
+    },
+    "away much stronger": {
+     "matches": 1798,
+     "stated": 0.5637,
+     "happened": 0.5806
+    }
+   }
+  },
+  "standings": {
+   "tune": {
+    "matches": 19719,
+    "log_loss": 0.99417,
+    "brier": 0.59298,
+    "slopes": {
+     "home": 1.074,
+     "draw": 0.935,
+     "away": 1.059
+    }
+   },
+   "validate": {
+    "matches": 11209,
+    "log_loss": 0.98896,
+    "brier": 0.58962,
+    "slopes": {
+     "home": 1.1,
+     "draw": 0.868,
+     "away": 1.124
+    }
+   },
+   "mismatches": {
+    "home much stronger": {
+     "matches": 1807,
+     "stated": 0.696,
+     "happened": 0.7299
+    },
+    "away much stronger": {
+     "matches": 1798,
+     "stated": 0.5605,
+     "happened": 0.5806
+    }
+   }
+  },
+  "m3-1 recalibrated": {
+   "tune": {
+    "matches": 19719,
+    "log_loss": 0.99439,
+    "brier": 0.59314,
+    "slopes": {
+     "home": 0.989,
+     "draw": 1.0,
+     "away": 0.936
+    }
+   },
+   "validate": {
+    "matches": 11209,
+    "log_loss": 0.98869,
+    "brier": 0.58973,
+    "slopes": {
+     "home": 1.021,
+     "draw": 0.939,
+     "away": 1.027
+    }
+   },
+   "mismatches": {
+    "home much stronger": {
+     "matches": 1807,
+     "stated": 0.7009,
+     "happened": 0.7299
+    },
+    "away much stronger": {
+     "matches": 1798,
+     "stated": 0.5805,
+     "happened": 0.5806
+    }
+   }
+  },
+  "standings recalibrated": {
+   "tune": {
+    "matches": 19719,
+    "log_loss": 0.99428,
+    "brier": 0.59305,
+    "slopes": {
+     "home": 0.993,
+     "draw": 1.004,
+     "away": 0.936
+    }
+   },
+   "validate": {
+    "matches": 11209,
+    "log_loss": 0.98813,
+    "brier": 0.58936,
+    "slopes": {
+     "home": 1.024,
+     "draw": 0.938,
+     "away": 1.032
+    }
+   },
+   "mismatches": {
+    "home much stronger": {
+     "matches": 1807,
+     "stated": 0.703,
+     "happened": 0.7299
+    },
+    "away much stronger": {
+     "matches": 1798,
+     "stated": 0.5788,
+     "happened": 0.5806
+    }
+   }
+  }
+ },
+ "chosen_on_tuning": "standings",
+ "validation_vs_m3_1": {
+  "mean": -0.00042,
+  "low": -0.00088,
+  "high": 0.0001
+ },
+ "adopted": false,
+ "by_league_validation": {
+  "ar.1": {
+   "m3-1": 1.05791,
+   "standings": 1.05699,
+   "m3-1 recalibrated": 1.06331,
+   "standings recalibrated": 1.06197
+  },
+  "at.1": {
+   "m3-1": 1.00399,
+   "standings": 1.00545,
+   "m3-1 recalibrated": 1.00103,
+   "standings recalibrated": 1.00258
+  },
+  "be.1": {
+   "m3-1": 1.02525,
+   "standings": 1.02334,
+   "m3-1 recalibrated": 1.02303,
+   "standings recalibrated": 1.02173
+  },
+  "de.1": {
+   "m3-1": 0.99813,
+   "standings": 0.99659,
+   "m3-1 recalibrated": 0.99675,
+   "standings recalibrated": 0.99523
+  },
+  "en.1": {
+   "m3-1": 0.97337,
+   "standings": 0.97383,
+   "m3-1 recalibrated": 0.97369,
+   "standings recalibrated": 0.97404
+  },
+  "en.2": {
+   "m3-1": 1.04501,
+   "standings": 1.0441,
+   "m3-1 recalibrated": 1.04483,
+   "standings recalibrated": 1.04372
+  },
+  "es.1": {
+   "m3-1": 0.97646,
+   "standings": 0.97575,
+   "m3-1 recalibrated": 0.97587,
+   "standings recalibrated": 0.97495
+  },
+  "fr.1": {
+   "m3-1": 0.99747,
+   "standings": 0.99788,
+   "m3-1 recalibrated": 0.99737,
+   "standings recalibrated": 0.99743
+  },
+  "gr.1": {
+   "m3-1": 1.00252,
+   "standings": 1.00284,
+   "m3-1 recalibrated": 0.99906,
+   "standings recalibrated": 0.99978
+  },
+  "it.1": {
+   "m3-1": 0.98597,
+   "standings": 0.98628,
+   "m3-1 recalibrated": 0.98408,
+   "standings recalibrated": 0.98407
+  },
+  "mx.1": {
+   "m3-1": 0.98958,
+   "standings": 0.98966,
+   "m3-1 recalibrated": 0.99168,
+   "standings recalibrated": 0.991
+  },
+  "nl.1": {
+   "m3-1": 0.94657,
+   "standings": 0.94547,
+   "m3-1 recalibrated": 0.9437,
+   "standings recalibrated": 0.94251
+  },
+  "pt.1": {
+   "m3-1": 0.9171,
+   "standings": 0.91568,
+   "m3-1 recalibrated": 0.91586,
+   "standings recalibrated": 0.91462
+  },
+  "sco.1": {
+   "m3-1": 0.98044,
+   "standings": 0.98012,
+   "m3-1 recalibrated": 0.98409,
+   "standings recalibrated": 0.98356
+  },
+  "tr.1": {
+   "m3-1": 0.95621,
+   "standings": 0.95704,
+   "m3-1 recalibrated": 0.95753,
+   "standings recalibrated": 0.95801
+  }
+ },
+ "seconds": 24
+}

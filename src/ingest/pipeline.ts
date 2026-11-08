@@ -138,7 +138,7 @@ async function processArtifact(
     const context = { tx, sourceId, artifactId: artifact.id, observationId: observation.id, knownAt, parserVersion: adapter.parserVersion, publishedAt: planned.publishedAt };
     counts.fixtureRowsSeen += parsed.fixtures.length;
     counts.fixtureSnapshotsAdded += await insertFixtures(context, parsed.fixtures);
-    counts.canonicalSnapshotsAdded += await insertCanonical(context, parsed.canonical);
+    counts.canonicalSnapshotsAdded += await insertCanonical(context, parsed.canonical, parsed.canonicalComplete ?? false);
     counts.newsAdded += await insertNews(context, parsed.news);
     counts.identitiesAdded += await insertIdentities(context, parsed.clubs ?? [], parsed.players ?? []);
     counts.oddsAdded += await insertOdds(context, parsed.odds ?? []);
@@ -262,16 +262,25 @@ async function insertFixtures(context: InsertContext, rows: FixtureObservation[]
   return fresh.length;
 }
 
-async function insertCanonical(context: InsertContext, rows: CanonicalObservation[]) {
+async function insertCanonical(context: InsertContext, rows: CanonicalObservation[], complete: boolean) {
   const { tx, sourceId, knownAt } = context;
   if (rows.length === 0) return 0;
 
-  const latest = await tx<{ entity_type: string; entity_id: string; content_hash: string }[]>`
-    select distinct on (entity_type, entity_id) entity_type, entity_id, content_hash from canonical_snapshots
+  const latest = await tx<{ entity_type: CanonicalObservation["entityType"]; entity_id: string; content_hash: string; source_id: string; rights_source_id: string; payload: Record<string, unknown> }[]>`
+    select distinct on (entity_type, entity_id) entity_type, entity_id, content_hash, source_id, rights_source_id, payload from canonical_snapshots
     where known_at <= ${knownAt} order by entity_type, entity_id, known_at desc`;
   const previous = new Map(latest.map((row) => [`${row.entity_type}:${row.entity_id}`, row.content_hash]));
 
-  const fresh = rows
+  // A complete catalogue retires what it no longer lists, such as identities read from
+  // another LeagueCred database, with a new snapshot; the old ones stay on record.
+  const listed = new Set(rows.map((row) => `${row.entityType}:${row.entityId}`));
+  const retired: CanonicalObservation[] = complete
+    ? latest
+      .filter((row) => row.source_id === sourceId && row.payload.retired !== true && !listed.has(`${row.entity_type}:${row.entity_id}`))
+      .map((row) => ({ rightsSourceId: row.rights_source_id, contractVersion: rows[0]!.contractVersion, entityType: row.entity_type, entityId: row.entity_id, payload: { ...row.payload, retired: true } }))
+    : [];
+
+  const fresh = [...rows, ...retired]
     .map((row) => ({ row, hash: contentHash(row.payload) }))
     .filter(({ row, hash }) => previous.get(`${row.entityType}:${row.entityId}`) !== hash)
     .map(({ row, hash }) => ({

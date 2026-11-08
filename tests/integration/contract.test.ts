@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runIngest } from "../../src/ingest/pipeline.js";
 import { reconcile } from "../../src/reports/reconcile.js";
 import { resolveTeams } from "../../src/resolve/teams.js";
-import { ContractSafetyError, LeagueCredContractAdapter, parseContractSnapshot, readContract } from "../../src/sources/leaguecred/contract.js";
+import { ContractSafetyError, LeagueCredContractAdapter, LeagueCredExportAdapter, parseContractSnapshot, readContract } from "../../src/sources/leaguecred/contract.js";
 import { OpenfootballAdapter } from "../../src/sources/openfootball/adapter.js";
 import { createIntelDatabase, createLeagueCredDatabase } from "./harness.js";
 
@@ -146,5 +146,25 @@ describe("contract ingestion", () => {
     expect(await reconcile(intel.sql)).toMatchObject({ linked: 1, bothFinished: 1, scoresAgree: 1, scoresDisagree: 0, listForm: { compared: 1, agree: 1 } });
     await expect(resolveTeams(intel.sql)).resolves.toBeDefined();
     expect(await intel.sql`select 1 from provider_aliases`).toHaveLength(3);
+  });
+});
+
+describe("a team the contract stops listing", () => {
+  const liveTeams = async () => (await intel.sql<{ id: string }[]>`select entity_id as id from current_canonical where entity_type = 'team' order by 1`).map((row) => row.id);
+
+  it("is retired, kept on record, and comes back if listed again", async () => {
+    const full = await readContract(leaguecred.readerUrl);
+    const before = await liveTeams();
+    const [gone, ...kept] = full.teams;
+    await runIngest(intel.sql, new LeagueCredExportAdapter({ ...full, teams: kept }));
+    expect(await liveTeams()).toEqual(before.filter((id) => id !== gone!.id));
+    const [record] = await intel.sql<{ retired: string }[]>`
+      select payload->>'retired' as retired from canonical_snapshots where entity_id = ${gone!.id} order by known_at desc limit 1`;
+    expect(record?.retired).toBe("true");
+    expect((await intel.sql`select 1 from canonical_snapshots where entity_id = ${gone!.id}`).length).toBe(2);
+
+    // Same identities, different bytes, so this read is new rather than already observed.
+    await runIngest(intel.sql, new LeagueCredExportAdapter({ ...full, fixtures: [...full.fixtures].reverse() }));
+    expect(await liveTeams()).toEqual(before);
   });
 });

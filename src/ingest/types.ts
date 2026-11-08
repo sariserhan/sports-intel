@@ -82,6 +82,8 @@ export type ParseResult = {
   received: number;
   fixtures: FixtureObservation[];
   canonical: CanonicalObservation[];
+  /** The canonical rows are the source's whole catalogue, so an identity missing from them has gone. */
+  canonicalComplete?: boolean;
   news: NewsObservation[];
   clubs?: ClubIdentity[];
   players?: PlayerIdentity[];

@@ -156,7 +156,8 @@ export function parseContractSnapshot(body: Uint8Array): ParseResult {
     });
   });
 
-  return { received: canonical.length + snapshot.fixtures.length, fixtures, canonical, news: [], quarantined };
+  // Every read is the whole contract, so an identity it no longer lists has left LeagueCred.
+  return { received: canonical.length + snapshot.fixtures.length, fixtures, canonical, canonicalComplete: true, news: [], quarantined };
 }
 
 function planSnapshot(snapshot: ContractSnapshot): PlannedArtifact[] {

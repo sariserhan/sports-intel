@@ -37,16 +37,12 @@ export const clubKey = (code: string, name: string) => `${code}|${matchKey(code,
 export async function loadLogos(sql: Sql, codes: readonly string[]): Promise<Logos> {
   const slugs = new Map(codes.map((code) => [COMPETITION_TO_LEAGUE[code]!, code]));
   const rows = await sql<{ scope: string; name: string; logo: string | null }[]>`
-    with teams as (
-      select distinct on (entity_id) entity_id, payload from canonical_snapshots where entity_type = 'team' order by entity_id, observed_at desc
-    )
     select a.scope, a.raw_value as name, t.payload->>'logo_url' as logo
-    from current_aliases a join teams t on t.entity_id = a.canonical_ref
+    from current_aliases a join current_canonical t on t.entity_type = 'team' and t.entity_id = a.canonical_ref
     where a.entity_type = 'team' and a.source_id = 'openfootball-football-json' and a.state = 'resolved'
       and a.scope = any(${sql.array([...slugs.keys()], 25)}) and t.payload->>'logo_url' is not null`;
   const leagues = await sql<{ slug: string; logo: string | null }[]>`
-    select distinct on (entity_id) payload->>'slug' as slug, payload->>'logo_url' as logo
-    from canonical_snapshots where entity_type = 'league' order by entity_id, observed_at desc`;
+    select payload->>'slug' as slug, payload->>'logo_url' as logo from current_canonical where entity_type = 'league'`;
   const clubs: Record<string, string> = Object.fromEntries(CATALOG_LOGOS.flatMap(([code, name, url]) => (safeLogo(url) ? [[clubKey(code, name), safeLogo(url)!]] : [])));
   for (const row of rows) {
     const logo = safeLogo(row.logo);

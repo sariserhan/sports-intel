@@ -267,6 +267,27 @@ describe("the server", () => {
     expect(isLocalRequest({ ...local, origin: "null" }, PORT)).toBe(false);
   });
 
+  it("starts a run only when asked from this machine, and never twice in ten minutes", async () => {
+    let [clock, runs] = [1_000_000, 0];
+    const trigger = () => { runs += 1; return Promise.resolve("started" as const); };
+    const handler = dashboardHandler(() => Promise.resolve(dashboard()), () => "page", PORT, () => clock, trigger);
+    expect((await call(handler, { url: "/run", method: "POST", headers: { ...local, origin: "https://evil.example" } })).status).toBe(403);
+    expect(runs).toBe(0);
+    expect((await call(handler, { url: "/run", method: "POST" })).headers.location).toBe("/?run=started");
+    expect((await call(handler, { url: "/run", method: "POST" })).headers.location).toBe("/?run=too-soon");
+    clock += 11 * 60_000;
+    expect((await call(handler, { url: "/run", method: "POST" })).headers.location).toBe("/?run=started");
+    expect(runs).toBe(2);
+    expect((await call(handler, { url: "/?run=started" })).status).toBe(200);
+    expect((await call(handler, { url: "/run" })).status).toBe(404);
+  });
+
+  it("asks before running, and posts to LeagueCred's own route from the saved copy", () => {
+    expect(renderDashboard(dashboard())).toContain('action="/run"');
+    expect(renderDashboard(dashboard())).toContain("data-confirm=");
+    expect(renderDashboard(dashboard(), { snapshot: true, runAction: "/admin/sports-intel/run" })).toContain('action="/admin/sports-intel/run"');
+  });
+
   it("holds one copy, so looking at the page costs no transfer", async () => {
     let [clock, loads] = [1_000_000, 0];
     const handler = dashboardHandler(() => { loads += 1; return Promise.resolve(dashboard()); }, () => "page", PORT, () => clock);

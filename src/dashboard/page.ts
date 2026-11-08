@@ -316,6 +316,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 h1{font-size:22px;margin:0;letter-spacing:-.01em}h2{font-size:17px;margin:0 0 12px;display:flex;align-items:center;gap:8px}h3{font-size:14px;margin:20px 0 8px;color:var(--text2);font-weight:600;display:flex;align-items:center;gap:8px}
 .sub{color:var(--text3);font-size:13px}.refresh{display:flex;align-items:center;gap:10px;margin:0}.refresh .muted{font-size:13px}
 button{font:inherit;cursor:pointer;color:var(--text)}.primary{padding:7px 14px;border-radius:8px;border:1px solid var(--line2);background:var(--raised)}.primary:hover{border-color:var(--text3)}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.run{margin:0}.notice{margin:12px 0 0;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
 .health{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
 .badge{display:inline-flex;gap:5px;align-items:center;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}.good{color:var(--good);background:var(--good-bg)}.warning{color:var(--warning);background:var(--warning-bg)}.critical{color:var(--critical);background:var(--critical-bg)}.neutral{color:var(--text2);background:var(--neutral-bg)}
 nav{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line);overflow-x:auto}
@@ -367,6 +368,10 @@ a{color:inherit}figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}
 `;
 
 const SCRIPT = `
+document.querySelectorAll("[data-confirm]").forEach((button)=>button.closest("form").addEventListener("submit",(event)=>{if(!confirm(button.dataset.confirm))event.preventDefault()}));
+const notices={started:"Daily run started. It takes about 10 minutes; press Refresh afterwards.",busy:"A run is already going or queued, so none was started.","too-soon":"A run was started in the last 10 minutes, so none was started.",failed:"The run could not be started. The terminal or log has the reason.",unconfigured:"Running from here is not set up."};
+const state=new URLSearchParams(location.search).get("run");
+if(state&&notices[state]){const notice=document.getElementById("run-notice");notice.textContent=notices[state];notice.hidden=false;notice.className="notice "+(state==="started"?"good":"warning");history.replaceState(null,"",location.pathname)}
 const tip=document.getElementById("tip");
 const show=(target,x,y)=>{tip.textContent=target.dataset.tip;tip.style.display="block";tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+"px";tip.style.top=Math.max(8,y-tip.offsetHeight-10)+"px"};
 const hide=()=>{tip.style.display="none"};
@@ -390,7 +395,11 @@ if(more)more.addEventListener("change",()=>document.getElementById("predictions"
 const TABS = [["slips", "Slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
-export function renderDashboard(data: Dashboard, { snapshot = false } = {}) {
+/**
+ * runAction is where the Run now button posts: this machine's /run, or LeagueCred's own route
+ * for the saved copy. The button asks first, because a run spends odds credits.
+ */
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run" } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     slips: slips(data),
     predictions: predictions(data),
@@ -399,7 +408,9 @@ export function renderDashboard(data: Dashboard, { snapshot = false } = {}) {
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
-      ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</header>
+      <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
+      ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
+    <p id="run-notice" class="notice" hidden></p>
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}

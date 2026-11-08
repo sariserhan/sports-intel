@@ -13,7 +13,8 @@ import { computeStandings, standingOf } from "./standings.js";
 import { matchKey } from "../forward/names.js";
 import { clubKey, loadLogos } from "./logos.js";
 
-const REPOSITORY = "sariserhan/sports-intel";
+export const REPOSITORY = "sariserhan/sports-intel";
+export const DAILY_WORKFLOW = "daily-collect.yml";
 
 export type Run = { id: number; event: string; status: string; conclusion: string; createdAt: string; startedAt: string; updatedAt: string; headSha: string; url: string };
 

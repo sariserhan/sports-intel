@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { promisify } from "node:util";
 import type { Sql } from "postgres";
 
-import { loadDashboard, type Dashboard } from "./data.js";
+import { DAILY_WORKFLOW, REPOSITORY, loadDashboard, type Dashboard } from "./data.js";
 import { LOGO_HOSTS } from "./logos.js";
 import { renderDashboard } from "./page.js";
 
@@ -13,6 +15,25 @@ const SECURITY = {
   "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store",
 };
 
+/** A second press inside this window is refused, so a double click cannot start two runs. */
+const MIN_RUN_INTERVAL_MS = 10 * 60_000;
+
+export type RunState = "started" | "busy" | "failed" | "too-soon";
+
+/** Starts the daily workflow through the owner's own gh login, unless a run is already going or queued. */
+export async function triggerDailyRun(): Promise<RunState> {
+  const run = promisify(execFile);
+  try {
+    const { stdout } = await run("gh", ["run", "list", "--repo", REPOSITORY, "--workflow", DAILY_WORKFLOW, "--limit", "5", "--json", "status"], { timeout: 20_000 });
+    if ((JSON.parse(stdout) as Array<{ status: string }>).some((entry) => entry.status !== "completed")) return "busy";
+    await run("gh", ["workflow", "run", DAILY_WORKFLOW, "--repo", REPOSITORY, "--ref", "main"], { timeout: 20_000 });
+    return "started";
+  } catch (error) {
+    console.error(error);
+    return "failed";
+  }
+}
+
 /** A site can point its own name at 127.0.0.1, so the address alone does not make a request local. */
 export function isLocalRequest(headers: IncomingMessage["headers"], port: number) {
   const allowed = [`127.0.0.1:${port}`, `localhost:${port}`];
@@ -20,9 +41,10 @@ export function isLocalRequest(headers: IncomingMessage["headers"], port: number
   return headers.origin === undefined || allowed.some((host) => headers.origin === `http://${host}`);
 }
 
-export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: Dashboard) => string, port: number, now = () => Date.now()) {
+export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: Dashboard) => string, port: number, now = () => Date.now(), trigger: () => Promise<RunState> = triggerDailyRun) {
   let data: Dashboard | null = null;
   let loadedAt = 0;
+  let lastRun = -Infinity;
   let pending: Promise<Dashboard> | null = null;
   // Holds one copy, because every reload is charged to Neon's transfer limit.
   const refresh = () => (pending ??= load().then((fresh) => {
@@ -35,11 +57,17 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
     const reply = (status: number, body: string, headers: Record<string, string> = {}) => response.writeHead(status, { ...SECURITY, "content-type": "text/html; charset=utf-8", ...headers }).end(body);
     if (!isLocalRequest(request.headers, port)) return reply(403, "Refused: this page only answers on this machine.");
     try {
-      if (request.url === "/refresh" && request.method === "POST") {
+      const path = new URL(request.url ?? "/", "http://local").pathname;
+      if (path === "/refresh" && request.method === "POST") {
         if (now() - loadedAt >= MIN_REFRESH_MS) await refresh();
         return reply(303, "", { location: "/" });
       }
-      if (request.url !== "/" || request.method !== "GET") return reply(404, "Not found.");
+      if (path === "/run" && request.method === "POST") {
+        const state = now() - lastRun < MIN_RUN_INTERVAL_MS ? "too-soon" : await trigger();
+        if (state === "started") lastRun = now();
+        return reply(303, "", { location: `/?run=${state}` });
+      }
+      if (path !== "/" || request.method !== "GET") return reply(404, "Not found.");
       return reply(200, render(data ?? await refresh()));
     } catch (error) {
       console.error(error);

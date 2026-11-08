@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
-import { escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
+import { bettingSlips, escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 
 const PORT = 4310;
@@ -56,6 +56,41 @@ describe("predictions", () => {
   it("bolds the likeliest outcome", () => {
     expect(triple({ home: 0.2, draw: 0.3, away: 0.5 }, "Elo")).toContain("20 · 30 · <b>50</b>");
     expect(triple(null, "Elo")).toContain("none");
+  });
+});
+
+describe("betting slips", () => {
+  const now = new Date("2026-11-08T10:00:00Z");
+  const match = (key: string, lightgbm: Record<string, number>, market: Record<string, number> | null, overrides = {}) => ({
+    key, code: "en.1", home: `Home ${key}`, away: `Away ${key}`, kickoff: new Date("2026-11-08T15:00:00Z"), day: "2026-11-08", lightgbm, elo: null, dixonColes: null,
+    market: market && { probabilities: market, books: 20, observedAt: now }, over25: 0.5, btts: 0.5, decision: null, outcome: null, score: null, ...overrides,
+  }) as unknown as Dashboard["predictions"][number];
+  const matches = [
+    match("a", { home: 0.8, draw: 0.12, away: 0.08 }, { home: 0.82, draw: 0.11, away: 0.07 }),
+    match("b", { home: 0.7, draw: 0.2, away: 0.1 }, { home: 0.6, draw: 0.25, away: 0.15 }),
+    match("c", { home: 0.5, draw: 0.28, away: 0.22 }, { home: 0.4, draw: 0.3, away: 0.3 }),
+    match("d", { home: 0.3, draw: 0.3, away: 0.4 }, { home: 0.5, draw: 0.25, away: 0.25 }),
+    match("played", { home: 0.95, draw: 0.03, away: 0.02 }, null, { kickoff: new Date("2026-11-08T09:00:00Z") }),
+  ];
+  const [safest, risky, ambitious, value] = bettingSlips(matches, now);
+
+  it("only uses matches that have not kicked off", () => {
+    expect(bettingSlips(matches, now).flatMap((slip) => slip.legs).some((leg) => leg.match.key === "played")).toBe(false);
+  });
+
+  it("follows each slip's rule", () => {
+    expect(safest!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["a", "home-draw"], ["b", "home-draw"], ["c", "home-draw"]]);
+    expect(safest!.legs[0]!.model).toBeCloseTo(0.92);
+    expect(safest!.legs[0]!.market).toBeCloseTo(0.93);
+    expect(risky!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["a", "home"], ["b", "home"], ["c", "home"]]);
+    expect(ambitious!.legs.every((leg) => leg.market! < 0.4 && leg.model > leg.market!)).toBe(true);
+    expect(ambitious!.legs[0]).toMatchObject({ side: "away", match: { key: "d" } });
+    expect(new Set(value!.legs.map((leg) => leg.match.key)).size).toBe(value!.legs.length);
+  });
+
+  it("says so when no match is still to be played", () => {
+    const page = renderDashboard(dashboard({ predictions: matches, loadedAt: new Date("2026-12-01T00:00:00Z") }));
+    expect(page).toContain("No forecast match is still to be played");
   });
 });
 

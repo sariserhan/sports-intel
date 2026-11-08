@@ -71,6 +71,71 @@ export function triple(chances: Record<(typeof SIDES)[number], number> | null, w
   return `<span class="triple" tabindex="0" data-tip="${e(`${who}: home ${pct(chances.home)}, draw ${pct(chances.draw)}, away ${pct(chances.away)}`)}">${text}</span>`;
 }
 
+type Match = Dashboard["predictions"][number];
+type SlipPick = (typeof SIDES)[number] | "over" | "home-draw" | "draw-away" | "home-away";
+type Leg = { match: Match; side: SlipPick; model: number; market: number | null };
+type Slip = { title: string; rule: string; legs: Leg[] };
+const PICKS: Record<SlipPick, string> = { home: "Home win", draw: "Draw", away: "Away win", over: "Over 2.5 goals", "home-draw": "Home win or draw", "draw-away": "Away win or draw", "home-away": "Either team wins" };
+const DOUBLES = [["home-draw", "home", "draw"], ["draw-away", "draw", "away"], ["home-away", "home", "away"]] as const;
+
+/** Every outcome LightGBM priced for a match that has not kicked off, beside the market's chance. */
+function outcomes(matches: readonly Match[], now: Date) {
+  return matches.filter((match) => match.kickoff && match.kickoff > now && match.lightgbm).flatMap((match) =>
+    SIDES.map((side): Leg => ({ match, side, model: match.lightgbm![side]!, market: match.market?.probabilities[side] ?? null })));
+}
+
+/** Two outcomes of one match together, as bookmakers' double chance. */
+function doubles(legs: readonly Leg[]) {
+  return [...Map.groupBy(legs, (leg) => leg.match.key).values()].flatMap((group) => DOUBLES.map(([side, a, b]): Leg => {
+    const [first, second] = [group.find((leg) => leg.side === a)!, group.find((leg) => leg.side === b)!];
+    return { match: first.match, side, model: first.model + second.model, market: first.market === null ? null : first.market + second.market! };
+  }));
+}
+
+const likeliest = (legs: readonly Leg[]) => [...Map.groupBy(legs, (leg) => leg.match.key).values()].map((group) => group.reduce((best, leg) => (leg.model > best.model ? leg : best)));
+const take = (legs: Leg[], count: number) => legs.slice(0, count);
+
+/** Fixed rules over the frozen forecasts. Nothing here is stored, and none of it is tested. */
+export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
+  const all = outcomes(matches, now);
+  const top = likeliest(all);
+  const edge = (leg: Leg) => leg.model - (leg.market ?? Infinity);
+  const priced = all.filter((leg) => leg.market !== null);
+  // One leg per match, keeping the first, which the caller has sorted best first.
+  const unique = (legs: Leg[]) => legs.filter((leg, index) => legs.findIndex((other) => other.match.key === leg.match.key) === index);
+  const goals = matches.filter((match) => match.kickoff && match.kickoff > now && match.over25 !== null)
+    .map((match): Leg => ({ match, side: "over", model: match.over25!, market: null })).sort((a, b) => b.model - a.model);
+  return [
+    { title: "1. Safest", rule: "The three double chances LightGBM is surest of: one team wins or it is a draw.", legs: take(likeliest(doubles(all)).sort((a, b) => b.model - a.model), 3) },
+    { title: "2. A bit risky", rule: "The three straight results LightGBM is surest of.", legs: take(top.sort((a, b) => b.model - a.model), 3) },
+    { title: "3. Ambitious", rule: "Three outcomes the market gives under 40% where LightGBM is most above the market.", legs: take(unique(priced.filter((leg) => leg.market! < 0.4 && edge(leg) > 0).sort((a, b) => edge(b) - edge(a))), 3) },
+    { title: "4. Model against market", rule: "Three outcomes where LightGBM is furthest above the market, at any price.", legs: take(unique(priced.filter((leg) => edge(leg) > 0).sort((a, b) => edge(b) - edge(a))), 3) },
+    { title: "5. Goals", rule: "Three matches LightGBM most expects to have over 2.5 goals. No market price is held for this.", legs: take(goals, 3) },
+  ];
+}
+
+const product = (values: readonly number[]) => values.reduce((total, value) => total * value, 1);
+
+function slipCard(slip: Slip) {
+  if (slip.legs.length < 2) return `<div class="slip"><h3>${e(slip.title)}</h3><p class="note">${e(slip.rule)}</p>${empty("Not enough upcoming matches fit this rule.")}</div>`;
+  const chance = product(slip.legs.map((leg) => leg.model));
+  const priced = slip.legs.every((leg) => leg.market !== null);
+  const market = priced ? product(slip.legs.map((leg) => leg.market!)) : null;
+  return `<div class="slip"><h3>${e(slip.title)}</h3><p class="note">${e(slip.rule)}</p><ol>
+    ${slip.legs.map((leg) => `<li><span class="leg">${e(PICKS[leg.side])}</span> <span class="few">${e(utc(leg.match.kickoff!).slice(5))}</span><br>${e(leg.match.home)} v ${e(leg.match.away)}<br><span class="few">LightGBM ${pct(leg.model, 0)}${leg.market === null ? "" : `, market ${pct(leg.market, 0)}`}</span></li>`).join("")}
+  </ol><p class="odds">All ${slip.legs.length} win: <b>${pct(chance, chance < 0.1 ? 1 : 0)}</b> by LightGBM${market === null ? "" : `, ${pct(market, market < 0.1 ? 1 : 0)} by the market`}.</p>
+  ${market === null ? "" : `<p class="note">A fair price would pay about ${(1 / market).toFixed(1)}× the stake. Bookmakers pay less, since they keep a margin.</p>`}</div>`;
+}
+
+function slips({ predictions: matches, loadedAt }: Dashboard) {
+  const built = bettingSlips(matches, new Date(loadedAt));
+  const body = built.every((slip) => slip.legs.length < 2) ? empty("No forecast match is still to be played. New fixtures should arrive around 13 November.") : `<div class="slips">${built.map(slipCard).join("")}</div>`;
+  return `<section><h2>Betting slips</h2>
+    <p class="lead">Picked by fixed rules from LightGBM's frozen forecasts, for matches not yet started when the page loaded. Untested: no forecast has settled, so nothing shows the model beats the market.</p>
+    <p class="note">Private to this page. Not stored, not part of any study, and not a paper bet. Chances multiply because the matches are separate, so a slip is always less likely than any one leg.</p>
+    ${body}</section>`;
+}
+
 function predictions({ predictions: matches }: Dashboard) {
   if (matches.length === 0) return `<section><h2>Predictions</h2>${empty("No forecast is recorded.")}</section>`;
   const decision = (match: (typeof matches)[number]) => !match.decision ? `<span class="few">no decision</span>` : match.decision.bet ? badge("neutral", `Bet ${match.decision.selection} @ ${match.decision.odds!.toFixed(2)}`) : `<span class="few">no edge</span>`;
@@ -227,6 +292,7 @@ figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}.grid{stroke:var
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.panels figure{margin:0}figcaption{font-size:13px;font-weight:600}
 .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 24px}.meter-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}.track{position:relative;height:8px;background:var(--neutral-bg);border-radius:4px}.fill{height:100%;background:var(--series);border-radius:4px}.stop{position:absolute;top:-3px;width:2px;height:14px;background:var(--text)}
 .bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 76px;gap:10px;align-items:center;font-size:13px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-track{display:block}.bar-fill{display:block;height:10px;background:var(--series);border-radius:0 4px 4px 0}.bar-value{text-align:right;font-variant-numeric:tabular-nums}
+.slips{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.slip{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--page)}.slip h3{margin:0 0 4px}.slip ol{margin:10px 0 0;padding-left:20px;font-size:14px}.slip li{margin-bottom:8px}.leg{font-weight:600}.odds{margin:10px 0 0;font-size:14px}
 .triple{font-variant-numeric:tabular-nums;color:var(--text2)}.triple b{font-weight:700;color:var(--text)}
 #tip{position:fixed;z-index:5;max-width:280px;padding:6px 9px;border-radius:6px;background:var(--text);color:var(--surface);font-size:13px;pointer-events:none;display:none}
 `;
@@ -244,6 +310,7 @@ export function renderDashboard(data: Dashboard) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><p class="sub">Private research view on this machine. Simulated only, and not a recommendation.</p></div>
       <form method="post" action="/refresh"><button type="submit">Refresh</button><div class="note">Loaded ${e(utc(data.loadedAt))} UTC</div></form></header>
+    ${slips(data)}
     ${statusTiles(data)}
     ${predictions(data)}
     <section><h2>Daily runs</h2>${runsTable(data.runs)}</section>

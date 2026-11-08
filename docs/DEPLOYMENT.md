@@ -186,12 +186,14 @@ Every read-only run asks the server to confirm the setting and stops if it was n
 pnpm intel dashboard
 ```
 
-Then open http://127.0.0.1:4310 on the same machine, and press Ctrl+C to stop. It needs no build, no hosting and no extra package.
+Then open http://127.0.0.1:4310 on the same machine, and press Ctrl+C to stop. It needs no build, no hosting and no extra package. From another computer, forward the same port over SSH (`ssh -L 4310:127.0.0.1:4310 <host>`) and open http://localhost:4310 there. The local port must also be 4310, or the host check refuses it.
 
-It shows runs, forecast quality, simulated betting, the budget and sources. Forecast quality and betting stay in separate sections.
+It shows betting slips, every frozen prediction, runs, forecast quality, simulated betting, the budget and sources. Forecast quality and betting stay in separate sections.
+
+- The slips are built on the page by fixed rules from LightGBM's frozen forecasts, for matches not yet kicked off. They are never stored, are not paper bets and belong to no study, so they cannot change either registered experiment. They are untested until forecasts settle.
 
 - It holds a read-only database session, which the server confirms, whichever database `.env` names. It cannot write, and it does not run the pause probe, which `verify:ledger` does in hosted runs.
-- It listens on 127.0.0.1 only and refuses other host names and other sites. Keep it that way, and do not tunnel or deploy it: it shows licensed odds.
+- It listens on 127.0.0.1 only and refuses other host names and other sites. Keep it that way, and do not deploy it or expose it beyond your own SSH session: it shows licensed odds.
 - Nothing is sent anywhere, apart from reading Neon and asking `gh` for run history.
 - It loads once on start and again on Refresh, at most once a minute. Looking at the page costs nothing. Each load is charged to Neon's transfer limit and is not in `transfer_log`.
 

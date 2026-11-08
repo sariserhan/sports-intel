@@ -27,21 +27,31 @@ function doubles(legs: readonly Leg[]) {
 const likeliest = (legs: readonly Leg[]) => [...Map.groupBy(legs, (leg) => leg.match.key).values()].map((group) => group.reduce((best, leg) => (leg.model > best.model ? leg : best)));
 const take = (legs: Leg[], count: number) => legs.slice(0, count);
 
-/** Fixed rules over the frozen forecasts. Nothing here is stored, and none of it is tested. */
+/** A double chance is only offered when it contains the result LightGBM expects. */
+const backsFavourite = (leg: Leg, favourite: Leg) => leg.side === favourite.side || leg.side.split("-").includes(favourite.side);
+
+/**
+ * Fixed rules over the frozen forecasts. Nothing here is stored, and none of it is tested.
+ * Every leg is the result LightGBM expects, or a double chance containing it: a slip never
+ * backs an outcome the model itself thinks less likely, however long its price.
+ */
 export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
   const all = outcomes(matches, now);
-  const top = likeliest(all);
+  const favourites = likeliest(all);
+  const favouriteOf = new Map(favourites.map((leg) => [leg.match.key, leg]));
+  const safe = likeliest(doubles(all).filter((leg) => backsFavourite(leg, favouriteOf.get(leg.match.key)!))).sort((a, b) => b.model - a.model);
+  const surest = [...favourites].sort((a, b) => b.model - a.model);
   const edge = (leg: Leg) => leg.model - (leg.market ?? Infinity);
-  const priced = all.filter((leg) => leg.market !== null);
-  // One leg per match, keeping the first, which the caller has sorted best first.
-  const unique = (legs: Leg[]) => legs.filter((leg, index) => legs.findIndex((other) => other.match.key === leg.match.key) === index);
+  // The safest one or two per league, so the slip spans the week's whole programme.
+  const mix = [...Map.groupBy(safe, (leg) => leg.match.code).values()].flatMap((group) => group.filter((leg, index) => index === 0 || (index === 1 && leg.model >= 0.8)));
   const goals = matches.filter((match) => match.kickoff && match.kickoff > now && match.over25 !== null)
     .map((match): Leg => ({ match, side: "over", model: match.over25!, market: null })).sort((a, b) => b.model - a.model);
   return [
-    { title: "Safest", risk: "low", rule: "The three double chances LightGBM is surest of: one side wins or it is a draw.", legs: take(likeliest(doubles(all)).sort((a, b) => b.model - a.model), 3) },
-    { title: "A bit risky", risk: "medium", rule: "The three straight results LightGBM is surest of.", legs: take(top.sort((a, b) => b.model - a.model), 3) },
-    { title: "Ambitious", risk: "high", rule: "Outcomes the market gives under 40%, where LightGBM is furthest above it.", legs: take(unique(priced.filter((leg) => leg.market! < 0.4 && edge(leg) > 0).sort((a, b) => edge(b) - edge(a))), 3) },
-    { title: "Model v market", risk: "high", rule: "Outcomes where LightGBM is furthest above the market, at any price.", legs: take(unique(priced.filter((leg) => edge(leg) > 0).sort((a, b) => edge(b) - edge(a))), 3) },
+    { title: "Safest", risk: "low", rule: "The three double chances LightGBM is surest of, each containing the result it expects.", legs: take(safe, 3) },
+    { title: "Every league", risk: "low", rule: "The safest double chance in each league this week, and a second where it is at least 80%.", legs: mix.sort((a, b) => a.match.code.localeCompare(b.match.code) || b.model - a.model) },
+    { title: "A bit risky", risk: "medium", rule: "The three straight results LightGBM is surest of.", legs: take(surest, 3) },
+    { title: "Ambitious", risk: "high", rule: "Five straight results, each the one LightGBM expects at 45% or more. Ambitious for its length, not its long shots.", legs: take(surest.filter((leg) => leg.model >= 0.45), 5) },
+    { title: "Model v market", risk: "medium", rule: "Results LightGBM expects where it is furthest above the market.", legs: take(surest.filter((leg) => leg.market !== null && edge(leg) > 0).sort((a, b) => edge(b) - edge(a)), 3) },
     { title: "Goals", risk: "medium", rule: "Matches LightGBM most expects to have over 2.5 goals. No market price is held for this.", legs: take(goals, 3) },
   ];
 }
@@ -55,6 +65,12 @@ const share = (value: number) => `${Math.round(value * 100)}%`;
 const one = (value: number) => value.toFixed(1);
 
 /** Plain reasons from the frozen inputs. They show what the model saw, not how LightGBM weighed it. */
+export function isOutsider(leg: Leg) {
+  const chances = leg.match.lightgbm;
+  if (!chances || !SIDES.some((side) => side === leg.side)) return false;
+  return SIDES.some((side) => side !== leg.side && chances[side]! > chances[leg.side]!);
+}
+
 export function reasons(leg: Leg): string[] {
   const { match } = leg;
   const facts = match.facts;
@@ -67,8 +83,8 @@ export function reasons(leg: Leg): string[] {
     return out;
   }
   const single = SIDES.find((side) => side === leg.side);
-  if (single && leg.model < 0.4 && leg.market !== null && leg.model > leg.market) {
-    const favourite = SIDES.filter((side) => side !== single).reduce((best, side) => (match.lightgbm![side]! > match.lightgbm![best]! ? side : best));
+  const favourite = match.lightgbm ? SIDES.reduce((best, side) => (match.lightgbm![side]! > match.lightgbm![best]! ? side : best)) : null;
+  if (single && favourite && favourite !== single && leg.market !== null) {
     out.push(`Outsider, not the likely result: LightGBM gives it ${share(leg.model)} and expects ${favourite === "draw" ? "a draw" : favourite === "home" ? home : away} (${share(match.lightgbm![favourite]!)}). It is here only because the market gives it ${share(leg.market)}`);
   }
   const backs = leg.side === "home" || leg.side === "home-draw" ? "home" : leg.side === "away" || leg.side === "draw-away" ? "away" : null;

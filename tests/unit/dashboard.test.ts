@@ -73,7 +73,7 @@ describe("betting slips", () => {
     match("d", { home: 0.3, draw: 0.3, away: 0.4 }, { home: 0.5, draw: 0.25, away: 0.25 }),
     match("played", { home: 0.95, draw: 0.03, away: 0.02 }, null, { kickoff: new Date("2026-11-08T09:00:00Z") }),
   ];
-  const [safest, risky, ambitious, value] = bettingSlips(matches, now);
+  const [safest, everyLeague, risky, ambitious, value] = bettingSlips(matches, now);
 
   it("only uses matches that have not kicked off", () => {
     expect(bettingSlips(matches, now).flatMap((slip) => slip.legs).some((leg) => leg.match.key === "played")).toBe(false);
@@ -84,9 +84,22 @@ describe("betting slips", () => {
     expect(safest!.legs[0]!.model).toBeCloseTo(0.92);
     expect(safest!.legs[0]!.market).toBeCloseTo(0.93);
     expect(risky!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["a", "home"], ["b", "home"], ["c", "home"]]);
-    expect(ambitious!.legs.every((leg) => leg.market! < 0.4 && leg.model > leg.market!)).toBe(true);
-    expect(ambitious!.legs[0]).toMatchObject({ side: "away", match: { key: "d" } });
-    expect(new Set(value!.legs.map((leg) => leg.match.key)).size).toBe(value!.legs.length);
+    expect(ambitious!.legs.map((leg) => leg.match.key)).toEqual(["a", "b", "c"]);
+    expect(value!.legs.map((leg) => [leg.match.key, leg.side])).toEqual([["d", "away"], ["b", "home"], ["c", "home"]]);
+  });
+
+  it("never backs a result the model thinks less likely, whatever its price", () => {
+    const palace = match("p", { home: 0.25, draw: 0.24, away: 0.51 }, { home: 0.17, draw: 0.22, away: 0.61 });
+    const legs = bettingSlips([...matches, palace], now).flatMap((slip) => slip.legs).filter((leg) => leg.match.key === "p");
+    expect(legs.length).toBeGreaterThan(0);
+    expect(legs.every((leg) => leg.side.includes("away") || leg.side === "over")).toBe(true);
+  });
+
+  it("puts one or two of each league's safest picks on the weekly slip", () => {
+    const italy = [match("i1", { home: 0.6, draw: 0.25, away: 0.15 }, null, { code: "it.1" }), match("i2", { home: 0.2, draw: 0.3, away: 0.5 }, null, { code: "it.1" })];
+    const slip = bettingSlips([...matches, ...italy], now)[1]!;
+    expect(slip.legs.map((leg) => [leg.match.code, leg.match.key])).toEqual([["en.1", "a"], ["en.1", "b"], ["it.1", "i1"], ["it.1", "i2"]]);
+    expect(everyLeague!.legs.map((leg) => leg.match.key)).toEqual(["a", "b"]);
   });
 
   it("calls an outsider an outsider, and shows what is against it", () => {

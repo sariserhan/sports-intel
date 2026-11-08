@@ -3,7 +3,7 @@ import { LIMITS } from "../reports/budget.js";
 import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
 import { MIN_SAMPLE } from "../forward/report.js";
 import type { Dashboard, Run } from "./data.js";
-import { PICKS, SIDES, bettingSlips, club, product, reasons, type Match, type Slip } from "./slips.js";
+import { PICKS, SIDES, bettingSlips, club, isOutsider, product, reasons, type Match, type Slip } from "./slips.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -86,7 +86,7 @@ function slipCard(slip: Slip) {
     <div class="hero"><span class="hero-value">${shown(chance)}</span><span class="hero-label">chance all ${slip.legs.length} win</span></div>
     <div class="hero-sub">${market === null ? "No market price held" : `Market ${shown(market)} · fair payout ${(1 / market).toFixed(1)}×`}</div>
     <ul class="legs">${slip.legs.map((leg) => {
-      const outsider = leg.side !== "over" && leg.model < 0.4;
+      const outsider = isOutsider(leg);
       return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${e(club(leg.match.home))} v ${e(club(leg.match.away))}</div><div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
         <div class="leg-chance">${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}</div></div>
         <details><summary>Why</summary><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`;

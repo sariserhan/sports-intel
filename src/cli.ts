@@ -5,6 +5,7 @@ import { verifyLedger, writeBaseline } from "./audit/ledger.js";
 import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
+import { publishDashboard } from "./dashboard/publish.js";
 import { serveDashboard } from "./dashboard/server.js";
 import { assertReadOnly, connect } from "./db/client.js";
 import { meterDatabase, meteredBytes } from "./db/meter.js";
@@ -77,6 +78,7 @@ const USAGE = `Commands:
   transfer:log <kind> <bytes>  record outbound data against the free-tier limit
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
+  dashboard:publish            save the rendered page for LeagueCred's admin view
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
   paper:decide                 make each match's one paper decision
@@ -198,6 +200,9 @@ async function main() {
         break;
       case "dashboard":
         await serveDashboard(sql, "research/baselines/m5-ledger.json", args[0] ? Number(args[0]) : undefined);
+        break;
+      case "dashboard:publish":
+        console.info(await publishDashboard(sql, "research/baselines/m5-ledger.json"));
         break;
       case "transfer:report":
         console.info(await transferBreakdown(sql));

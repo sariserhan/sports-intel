@@ -197,3 +197,12 @@ It shows betting slips, every frozen prediction, runs, forecast quality, simulat
 - Nothing is sent anywhere, apart from reading Neon and asking `gh` for run history.
 - It loads once on start and again on Refresh, at most once a minute. Looking at the page costs nothing. Each load is charged to Neon's transfer limit and is not in `transfer_log`.
 
+
+### On LeagueCred's admin page
+
+Each daily run ends with `dashboard:publish`, which adds the rendered page to `dashboard_snapshots`. LeagueCred's `/admin/sports-intel` shows the newest one to admins and answers 404 to everyone else.
+
+- LeagueCred logs in as `leaguecred_viewer`, which can read `dashboard_snapshots` and nothing else. A test checks every table and every security definer function against that login.
+- The role is created by migration 0016 without a password. Its password is set once by hand and lives only in LeagueCred's `SPORTS_INTEL_DASHBOARD_URL` on Vercel.
+- The page is a snapshot: it has no Refresh button, and its slips use matches not started when it was built. Running the workflow by hand rebuilds it.
+- Publishing reads about 1.1 MB, logged as `wire-out:dashboard:publish`. Each admin view reads one row, about 100 KB, which is not logged.

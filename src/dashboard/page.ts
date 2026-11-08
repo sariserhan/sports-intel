@@ -331,7 +331,8 @@ if(more)more.addEventListener("change",()=>document.getElementById("predictions"
 
 const TABS = [["slips", "Slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
-export function renderDashboard(data: Dashboard) {
+/** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
+export function renderDashboard(data: Dashboard, { snapshot = false } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     slips: slips(data),
     predictions: predictions(data),
@@ -340,7 +341,7 @@ export function renderDashboard(data: Dashboard) {
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
-      <form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form></header>
+      ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</header>
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}

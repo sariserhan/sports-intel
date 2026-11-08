@@ -12,6 +12,7 @@ import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
 import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
+import { publishDashboard } from "../../src/dashboard/publish.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
 import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
@@ -158,6 +159,33 @@ describe("the dashboard", () => {
     expect(data.predictions.length).toBeGreaterThan(0);
     expect(data.predictions.find((match) => match.home === "Arsenal FC")).toMatchObject({ lightgbm: expect.any(Object), decision: { bet: true } });
     expect(renderDashboard(data)).toContain("CHANGED");
+  });
+});
+
+describe("the published dashboard", () => {
+  it("adds a copy each time, without a Refresh button nobody can press", async () => {
+    await world();
+    const first = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    const rows = await sql<{ html: string; built_at: Date }[]>`select html, built_at from dashboard_snapshots order by built_at desc`;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.built_at.getTime()).toBeGreaterThanOrEqual(first.builtAt.getTime());
+    expect(rows[0]!.html).toContain("Arsenal");
+    expect(rows[0]!.html).not.toContain('action="/refresh"');
+  });
+
+  it("gives LeagueCred's login that table and nothing else", async () => {
+    const tables = await sql<{ name: string; allowed: boolean }[]>`
+      select c.relname as name, has_table_privilege('leaguecred_viewer', c.oid, 'select, insert, update, delete') as allowed
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')`;
+    expect(tables.length).toBeGreaterThan(20);
+    expect(tables.filter((table) => table.allowed).map((table) => table.name)).toEqual(["dashboard_snapshots"]);
+    expect((await sql`select has_table_privilege('leaguecred_viewer', 'dashboard_snapshots', 'insert, update, delete') as allowed`)[0]!.allowed).toBe(false);
+    // A security definer function runs with its owner's rights, so one left open would read past the grants.
+    const open = await sql<{ name: string }[]>`
+      select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.prosecdef and has_function_privilege('leaguecred_viewer', p.oid, 'execute')`;
+    expect(open).toEqual([]);
   });
 });
 

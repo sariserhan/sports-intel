@@ -2,6 +2,7 @@ import type { Sql } from "postgres";
 
 import { matchKey } from "../forward/names.js";
 import { COMPETITION_TO_LEAGUE } from "../sources/openfootball/catalog.js";
+import { CATALOG_LOGOS } from "./catalog-logos.js";
 
 /** The image hosts LeagueCred itself serves logos from. Anything else is dropped, never shown. */
 export const LOGO_HOSTS = ["r2.thesportsdb.com", "www.thesportsdb.com", "media.api-sports.io", "crests.football-data.org", "upload.wikimedia.org", "a.espncdn.com"] as const;
@@ -10,7 +11,10 @@ export function safeLogo(url: string | null | undefined) {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" && (LOGO_HOSTS as readonly string[]).includes(parsed.hostname) ? parsed.toString() : null;
+    if (parsed.protocol !== "https:" || !(LOGO_HOSTS as readonly string[]).includes(parsed.hostname)) return null;
+    // TheSportsDB moved its images to r2; the old host now answers 404 for the same path.
+    if (parsed.hostname === "www.thesportsdb.com" && parsed.pathname.startsWith("/images/")) parsed.hostname = "r2.thesportsdb.com";
+    return parsed.toString();
   } catch {
     return null;
   }
@@ -43,7 +47,7 @@ export async function loadLogos(sql: Sql, codes: readonly string[]): Promise<Log
   const leagues = await sql<{ slug: string; logo: string | null }[]>`
     select distinct on (entity_id) payload->>'slug' as slug, payload->>'logo_url' as logo
     from canonical_snapshots where entity_type = 'league' order by entity_id, observed_at desc`;
-  const clubs: Record<string, string> = {};
+  const clubs: Record<string, string> = Object.fromEntries(CATALOG_LOGOS.flatMap(([code, name, url]) => (safeLogo(url) ? [[clubKey(code, name), safeLogo(url)!]] : [])));
   for (const row of rows) {
     const logo = safeLogo(row.logo);
     if (logo) clubs[clubKey(slugs.get(row.scope)!, row.name)] = logo;

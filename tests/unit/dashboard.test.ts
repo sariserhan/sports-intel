@@ -155,6 +155,7 @@ describe("betting slips", () => {
   it("shows a logo only from LeagueCred's own image hosts, over https", () => {
     expect(safeLogo("https://r2.thesportsdb.com/images/media/team/badge/x.png")).toBe("https://r2.thesportsdb.com/images/media/team/badge/x.png");
     expect(safeLogo("http://r2.thesportsdb.com/x.png")).toBeNull();
+    expect(safeLogo("https://www.thesportsdb.com/images/media/team/badge/v.png")).toBe("https://r2.thesportsdb.com/images/media/team/badge/v.png");
     expect(safeLogo("https://evil.example/x.png")).toBeNull();
     expect(safeLogo("javascript:alert(1)")).toBeNull();
     expect(crest(null)).not.toContain("<img");

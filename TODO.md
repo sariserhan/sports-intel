@@ -4,7 +4,7 @@
 
 - [ ] Model v2 round 1 was not adopted (`docs/MODEL_V2.md`). Decide whether to freeze "league table + recalibration", the best on validation, and test it once on the holdout against `m3-1`.
 - [ ] Turn on LeagueCred's results: push LeagueCred (migration 0035 installs the contract), set `sports_intel_reader`'s password by hand, set the `LEAGUECRED_CONTRACT_URL` secret, run `ingest:leaguecred`, then read `join.unmatchedNames` and bridge names in `src/forward/names.ts` until Turkey passes the freshness gate.
-- [ ] Turn on LeagueCred's /admin/sports-intel: wait for migration 0016 on Neon, run `viewer:activate`, set `SPORTS_INTEL_DASHBOARD_URL` on Vercel, push LeagueCred.
+- [ ] After 27c2651 is pushed and the next run reads a changed contract: confirm the 562 sandbox team ids are retired, `resolve-teams` resolves most names again, and club logos show (Leipzig, Hull, Paderborn, Sevilla were missing). An unchanged contract is skipped as already observed, so retirement waits for LeagueCred's data to change.
 - [ ] Add Greece, Scotland, the Netherlands and Portugal as a separately registered model version: openfootball history, LeagueCred for the current season, no odds needed. The frozen `m3-1` and both studies stay as they are.
 - [ ] Cups and national teams (Champions League, Europa League, Conference League, Nations League): they need ratings that cross leagues and an international-results source. League forecasts pause during international breaks.
 - [ ] Read the per-operation transfer from the first metered run, and the first measured dump on Monday 9 Nov, then decide what to change.
@@ -22,7 +22,6 @@
 - Neon's panel says "Since Nov 6". If its period does not start on the 1st, the budget's calendar month resets early.
 
 - Local research data and hosted state have diverged: the Oct 27 to Nov 1 news backfill, and the holdout records, are local only.
-- LeagueCred identities are frozen at the seed until the contract is live.
 - LeagueCred's results come from ESPN's undocumented feed and football-data.org, whose terms are unverified. On 2026-11-08 the owner accepted that risk for private research and training only (`owner_accepted`); commercial use and redistribution stay blocked.
 - Forward results depend on volunteer-edited pages. Turkey goes stale when its page is not updated.
 - One snapshot of prices a day cannot give closing lines.

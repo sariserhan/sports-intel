@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Sql } from "postgres";
@@ -13,6 +13,7 @@ import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src
 import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
 import { publishDashboard } from "../../src/dashboard/publish.js";
+import { activateViewer } from "../../src/dashboard/viewer.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
 import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
@@ -172,6 +173,20 @@ describe("the published dashboard", () => {
     expect(rows[0]!.built_at.getTime()).toBeGreaterThanOrEqual(first.builtAt.getTime());
     expect(rows[0]!.html).toContain("Arsenal");
     expect(rows[0]!.html).not.toContain('action="/refresh"');
+  });
+
+  it("activates that login without printing its password, and proves what it can read", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "viewer-"));
+    try {
+      const file = join(directory, "viewer-url");
+      const result = await activateViewer(sql, databaseUrl(database.name), file);
+      expect(result).toMatchObject({ snapshots: 0, otherTablesBlocked: true });
+      expect(JSON.stringify(result)).not.toContain(new URL((await readFile(file, "utf8")).trim()).password);
+      expect(new URL((await readFile(file, "utf8")).trim()).username).toBe("leaguecred_viewer");
+      expect((await stat(file)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("gives LeagueCred's login that table and nothing else", async () => {

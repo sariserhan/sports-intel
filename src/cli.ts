@@ -6,6 +6,7 @@ import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { publishDashboard } from "./dashboard/publish.js";
+import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
 import { assertReadOnly, connect } from "./db/client.js";
 import { meterDatabase, meteredBytes } from "./db/meter.js";
@@ -79,6 +80,7 @@ const USAGE = `Commands:
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
+  viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
   paper:decide                 make each match's one paper decision
@@ -203,6 +205,10 @@ async function main() {
         break;
       case "dashboard:publish":
         console.info(await publishDashboard(sql, "research/baselines/m5-ledger.json"));
+        break;
+      case "viewer:activate":
+        if (!args[0]) throw new Error("Name a file for the connection string.");
+        console.info(await activateViewer(sql, access.url, args[0]));
         break;
       case "transfer:report":
         console.info(await transferBreakdown(sql));

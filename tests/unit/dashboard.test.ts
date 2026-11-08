@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Dashboard } from "../../src/dashboard/data.js";
-import { escapeHtml, lateness, profitChart, renderDashboard, transferBars } from "../../src/dashboard/page.js";
+import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
+import { escapeHtml, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 
 const PORT = 4310;
@@ -13,7 +13,7 @@ const bet = (overrides: Partial<Dashboard["bets"][number]> = {}): Dashboard["bet
 
 function dashboard(overrides: Partial<Dashboard> = {}) {
   return {
-    loadedAt: new Date("2026-11-07T15:00:00Z"), runs: [], bets: [], transfer: [], counts: { usable: 0, fixtures: 0 },
+    loadedAt: new Date("2026-11-07T15:00:00Z"), runs: [], bets: [], predictions: [], transfer: [], counts: { usable: 0, fixtures: 0 },
     ledger: { verified: true, forecasts: 180, decisions: 44, bets: 16, oddsRows: 25233, artifacts: 20 },
     forward: { totals: { fixtures: 45, predictions: 180 }, freshness: [] },
     forecasts: { settled: 0, scores: [], byType: [], underdogs: [], calibration: [] },
@@ -32,6 +32,32 @@ function call(handler: ReturnType<typeof dashboardHandler>, request: { url?: str
     void handler({ url: "/", method: "GET", headers: local, ...request } as never, response as never);
   });
 }
+
+describe("predictions", () => {
+  const forecast = (model: string, market: string, probabilities: Record<string, number>, overrides = {}) => ({
+    key: "en.1|a|b", code: "en.1", home: "Arsenal FC", away: "Chelsea FC", kickoff: new Date("2026-11-08T16:30:00Z"), day: "2026-11-08", model, market, probabilities, dc: null, outcome: null, ft_home: 2, ft_away: 1, ...overrides,
+  });
+
+  it("puts every model's forecast for a match on one row, beside the market and the study's decision", () => {
+    const [match] = arrangePredictions([
+      forecast("lightgbm", "1x2", { home: 0.5, draw: 0.3, away: 0.2 }, { dc: { home: 0.4, draw: 0.3, away: 0.3 } }), forecast("elo", "1x2", { home: 0.6, draw: 0.2, away: 0.2 }),
+      forecast("lightgbm", "over25", { yes: 0.55, no: 0.45 }), forecast("lightgbm", "btts", { yes: 0.6, no: 0.4 }),
+    ], [{ key: "en.1|a|b", kickoff: new Date("2026-11-07T20:00:00Z"), market: { probabilities: { home: 0.45, draw: 0.3, away: 0.25 }, books: 20, observedAt: new Date() } } as never], [{ key: "en.1|a|b", decision: "bet", selection: "home", odds: "2.10" }]);
+    expect(match).toMatchObject({ day: "2026-11-07", lightgbm: { home: 0.5 }, elo: { home: 0.6 }, dixonColes: { home: 0.4 }, market: { books: 20 }, over25: 0.55, btts: 0.6, decision: { bet: true, odds: 2.1 } });
+  });
+
+  it("shows a score only once the forecast is settled", () => {
+    const open = arrangePredictions([forecast("lightgbm", "1x2", { home: 0.5, draw: 0.3, away: 0.2 })], [], []);
+    expect(open[0]).toMatchObject({ outcome: null, score: null, market: null, decision: null });
+    const settled = arrangePredictions([forecast("lightgbm", "1x2", { home: 0.5, draw: 0.3, away: 0.2 }, { outcome: "home" })], [], []);
+    expect(settled[0]).toMatchObject({ outcome: "home", score: "2-1" });
+  });
+
+  it("bolds the likeliest outcome", () => {
+    expect(triple({ home: 0.2, draw: 0.3, away: 0.5 }, "Elo")).toContain("20 · 30 · <b>50</b>");
+    expect(triple(null, "Elo")).toContain("none");
+  });
+});
 
 describe("the page", () => {
   it("escapes everything that came from a source", () => {

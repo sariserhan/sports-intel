@@ -155,6 +155,8 @@ describe("the dashboard", () => {
     expect(data.bets).toHaveLength(1);
     expect(data.bets[0]).toMatchObject({ home: "Arsenal FC", state: "waiting", profit: null });
     expect(data.ledger.verified).toBe(false);
+    expect(data.predictions.length).toBeGreaterThan(0);
+    expect(data.predictions.find((match) => match.home === "Arsenal FC")).toMatchObject({ lightgbm: expect.any(Object), decision: { bet: true } });
     expect(renderDashboard(data)).toContain("CHANGED");
   });
 });

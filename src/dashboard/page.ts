@@ -60,6 +60,34 @@ function runsTable(runs: Dashboard["runs"]) {
   </tbody></table></div>`;
 }
 
+const SIDES = ["home", "draw", "away"] as const;
+const OUTCOMES: Record<string, string> = { home: "Home win", draw: "Draw", away: "Away win" };
+
+/** Home, draw and away as whole percentages, with the likeliest in bold. */
+export function triple(chances: Record<(typeof SIDES)[number], number> | null, who: string) {
+  if (!chances) return `<span class="few">none</span>`;
+  const top = SIDES.reduce((best, side) => (chances[side] > chances[best] ? side : best));
+  const text = SIDES.map((side) => (side === top ? `<b>${Math.round(chances[side] * 100)}</b>` : `${Math.round(chances[side] * 100)}`)).join(" · ");
+  return `<span class="triple" tabindex="0" data-tip="${e(`${who}: home ${pct(chances.home)}, draw ${pct(chances.draw)}, away ${pct(chances.away)}`)}">${text}</span>`;
+}
+
+function predictions({ predictions: matches }: Dashboard) {
+  if (matches.length === 0) return `<section><h2>Predictions</h2>${empty("No forecast is recorded.")}</section>`;
+  const decision = (match: (typeof matches)[number]) => !match.decision ? `<span class="few">no decision</span>` : match.decision.bet ? badge("neutral", `Bet ${match.decision.selection} @ ${match.decision.odds!.toFixed(2)}`) : `<span class="few">no edge</span>`;
+  const result = (match: (typeof matches)[number]) => match.outcome ? `${e(OUTCOMES[match.outcome] ?? match.outcome)}${match.score ? ` ${e(match.score)}` : ""}` : `<span class="few">not settled</span>`;
+  const days = Map.groupBy(matches, (match) => match.day);
+  return `<section><h2>Predictions</h2>
+    <p class="lead">All ${matches.length} matches forecast so far, frozen before kickoff and never changed. Each cell is home · draw · away in percent, with the likeliest in bold. Hover for exact figures.</p>
+    <p class="note">Market is the bookmakers' average with their margin removed, from the latest price before kickoff. Over 2.5 and Both score are LightGBM's chance of "yes". Bet is what the paused study decided.</p>
+    ${[...days].map(([day, group]) => `<h3>${e(day)}</h3><div class="scroll"><table class="predictions"><thead><tr><th>Kickoff (UTC)</th><th>League</th><th>Match</th><th>LightGBM</th><th>Elo</th><th>Dixon-Coles</th><th>Market</th><th class="n">Over 2.5</th><th class="n">Both score</th><th>Bet</th><th>Result</th></tr></thead><tbody>
+      ${group.map((match) => `<tr><td class="nowrap">${match.kickoff ? e(utc(match.kickoff).slice(11)) : ""}</td><td>${e(match.code)}</td><td>${e(match.home)} v ${e(match.away)}</td>
+        <td class="nowrap">${triple(match.lightgbm, "LightGBM")}</td><td class="nowrap">${triple(match.elo, "Elo")}</td><td class="nowrap">${triple(match.dixonColes, "Dixon-Coles")}</td>
+        <td class="nowrap">${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="few">no price</span>`}</td>
+        <td class="n">${match.over25 === null ? "" : pct(match.over25, 0)}</td><td class="n">${match.btts === null ? "" : pct(match.btts, 0)}</td><td class="nowrap">${decision(match)}</td><td class="nowrap">${result(match)}</td></tr>`).join("")}
+    </tbody></table></div>`).join("")}
+  </section>`;
+}
+
 /** Cumulative simulated profit, in the order the matches were played. */
 export function profitChart(bets: Dashboard["bets"]) {
   const settled = bets.filter((bet) => bet.profit !== null);
@@ -199,6 +227,7 @@ figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}.grid{stroke:var
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.panels figure{margin:0}figcaption{font-size:13px;font-weight:600}
 .meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 24px}.meter-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:4px}.track{position:relative;height:8px;background:var(--neutral-bg);border-radius:4px}.fill{height:100%;background:var(--series);border-radius:4px}.stop{position:absolute;top:-3px;width:2px;height:14px;background:var(--text)}
 .bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:minmax(120px,190px) 1fr 76px;gap:10px;align-items:center;font-size:13px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-track{display:block}.bar-fill{display:block;height:10px;background:var(--series);border-radius:0 4px 4px 0}.bar-value{text-align:right;font-variant-numeric:tabular-nums}
+.triple{font-variant-numeric:tabular-nums;color:var(--text2)}.triple b{font-weight:700;color:var(--text)}
 #tip{position:fixed;z-index:5;max-width:280px;padding:6px 9px;border-radius:6px;background:var(--text);color:var(--surface);font-size:13px;pointer-events:none;display:none}
 `;
 
@@ -216,6 +245,7 @@ export function renderDashboard(data: Dashboard) {
     <header><div><h1>Sports Intel</h1><p class="sub">Private research view on this machine. Simulated only, and not a recommendation.</p></div>
       <form method="post" action="/refresh"><button type="submit">Refresh</button><div class="note">Loaded ${e(utc(data.loadedAt))} UTC</div></form></header>
     ${statusTiles(data)}
+    ${predictions(data)}
     <section><h2>Daily runs</h2>${runsTable(data.runs)}</section>
     ${forecasting(data)}
     ${betting(data)}

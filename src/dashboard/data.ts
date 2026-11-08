@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { Sql } from "postgres";
 
 import { LedgerChangedError, verifyLedger } from "../audit/ledger.js";
-import { FORECASTERS, calibration, loadBenchmark, matchType, pairedDifference, score, underdogCalibration, type MatchRow } from "../benchmark/market.js";
+import { FORECASTERS, calibration, dixonColes, loadBenchmark, matchType, pairedDifference, score, underdogCalibration, type MatchRow, type Probabilities } from "../benchmark/market.js";
 import { loadResults, resultFor } from "../forward/settle.js";
 import { forwardReport } from "../forward/report.js";
 import { paperReport } from "../paper/report.js";
@@ -51,6 +51,44 @@ export function summariseForecasts(rows: readonly MatchRow[]) {
   return { settled: settled.length, scores, byType, underdogs: underdogCalibration(rows), calibration: FORECASTERS.map((who) => ({ who, buckets: calibration(rows, who) })) };
 }
 
+type Forecast = { key: string; code: string; home: string; away: string; kickoff: Date | null; day: string; model: string; market: string; probabilities: Record<string, number>; dc: Probabilities | null; outcome: string | null; ft_home: number | null; ft_away: number | null };
+
+/** Every frozen forecast, one row per match, beside the market and the study's decision. */
+export function arrangePredictions(forecasts: readonly Forecast[], rows: readonly MatchRow[], decisions: ReadonlyArray<{ key: string; decision: string; selection: string | null; odds: string | null }>) {
+  const benchmarked = new Map(rows.map((row) => [row.key, row]));
+  const decided = new Map(decisions.map((row) => [row.key, row]));
+  return [...Map.groupBy(forecasts, (row) => row.key)].map(([key, group]) => {
+    const first = group[0]!;
+    const find = (model: string, kind: string) => group.find((row) => row.model === model && row.market === kind)?.probabilities ?? null;
+    const lightgbm = group.find((row) => row.model === "lightgbm" && row.market === "1x2");
+    const decision = decided.get(key);
+    const settled = lightgbm?.outcome ?? null;
+    // The bookmakers' start time, where one is linked; the schedule's own date otherwise.
+    const kickoff = benchmarked.get(key)?.kickoff ?? first.kickoff;
+    return {
+      key, code: first.code, home: first.home, away: first.away, kickoff, day: kickoff ? kickoff.toISOString().slice(0, 10) : first.day,
+      lightgbm: find("lightgbm", "1x2"), elo: find("elo", "1x2"), dixonColes: lightgbm?.dc ?? null, market: benchmarked.get(key)?.market ?? null,
+      over25: find("lightgbm", "over25")?.yes ?? null, btts: find("lightgbm", "btts")?.yes ?? null,
+      decision: decision ? { bet: decision.decision === "bet", selection: decision.selection, odds: decision.odds === null ? null : Number(decision.odds) } : null,
+      outcome: settled, score: settled && lightgbm!.ft_home !== null ? `${lightgbm!.ft_home}-${lightgbm!.ft_away}` : null,
+    };
+  }).sort((a, b) => a.day.localeCompare(b.day) || (a.kickoff?.getTime() ?? 0) - (b.kickoff?.getTime() ?? 0) || a.code.localeCompare(b.code));
+}
+
+async function loadPredictions(sql: Sql, rows: readonly MatchRow[]) {
+  const forecasts = await sql<Array<Omit<Forecast, "dc"> & { dc: Record<string, number | null> }>>`
+    select p.fixture_natural_key as key, f.competition_code as code, f.home_raw as home, f.away_raw as away, f.kickoff_utc as kickoff, coalesce(f.kickoff_local_date::text, p.target_date::text) as day,
+      p.model_id as model, p.market, p.probabilities, x.outcome, f.ft_home, f.ft_away,
+      jsonb_build_object('dc_home', p.features->'dc_home', 'dc_draw', p.features->'dc_draw', 'dc_away', p.features->'dc_away') as dc
+    from prediction_records p
+    join lateral (select * from fixture_snapshots s where s.source_id = p.fixture_source_id and s.natural_key = p.fixture_natural_key order by known_at desc limit 1) f on true
+    left join prediction_settlements x on x.prediction_id = p.id
+    where p.evaluation_kind = 'forward_shadow'`;
+  const decisions = await sql<{ key: string; decision: string; selection: string | null; odds: string | null }[]>`
+    select fixture_natural_key as key, decision, selection, decimal_odds as odds from paper_decisions where study_id = ${PROTOCOL_V1.study}`;
+  return arrangePredictions(forecasts.map((row) => ({ ...row, dc: dixonColes(row.dc) })), rows, decisions);
+}
+
 async function ledgerState(sql: Sql, baselinePath: string) {
   try {
     const ledger = await verifyLedger(sql, baselinePath, { probe: false });
@@ -65,8 +103,9 @@ async function ledgerState(sql: Sql, baselinePath: string) {
 export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
   const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
     await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
+  const predictions = await loadPredictions(sql, benchmark.rows);
   return {
-    loadedAt: new Date(), paper, forward, bets, ledger, runs, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
+    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
     transfer: transfer.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) })),
   };
 }

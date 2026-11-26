@@ -96,3 +96,17 @@ The rule is to add an LLM only for a measurable gain within cost limits. The pot
 - Wikidata links are candidates, not squads. A departed player can still be matched.
 - 13 domestic European leagues only.
 - Collection began on 2026-11-06, with a backfill to 2026-11-02.
+
+## Pre-match check on the dashboard
+
+Before a pick may go on a slip, `src/dashboard/check.ts` checks it. Nothing here changes a model's probabilities, and none of it is tested yet.
+
+Shown for both sides: league position, games played, W-D-L, points, goal difference, the home side's home record and the away side's away record, a streak of three or more (won, drawn, lost, unbeaten, without a win), hot (11 or more points from the last 5) or cold (4 or fewer), and the team news first seen in the 7 days before kickoff.
+
+A pick is held back, and listed under "Held back" with the reason, when the side it backs:
+
+- has an injury or suspension claim that is reported or confirmed and names the player, or that the club itself confirmed, and no later return-from-injury headline for that player;
+- is cold, or has lost three in a row;
+- or meets a hot opponent.
+
+Unnamed injury news ("Arsenal injury update") and rumours are shown, never blocking. Streaks and heat are only claimed when every result a club has played this season is dated, since an undated match could sit anywhere in a run. A club the news feed cannot be matched to is shown as not checked, not as having no news. Headlines are claims, not an injury list: we cannot tell whether a player is a key one.

@@ -12,6 +12,7 @@ import { FORWARD_COMPETITIONS } from "../forward/dataset.js";
 import { computeStandings, standingOf } from "./standings.js";
 import { matchKey } from "../forward/names.js";
 import { clubKey, loadLogos } from "./logos.js";
+import { loadNews } from "./news.js";
 
 export const REPOSITORY = "sariserhan/sports-intel";
 export const DAILY_WORKFLOW = "daily-collect.yml";
@@ -153,9 +154,13 @@ export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader =
     await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
   const standings = await loadStandings(sql);
   const logos = await loadLogos(sql, FORWARD_COMPETITIONS);
-  const predictions = (await loadPredictions(sql, benchmark.rows)).map((match) => ({
+  const forecast = await loadPredictions(sql, benchmark.rows);
+  const news = await loadNews(sql, forecast, new Date());
+  const predictions = forecast.map((match) => ({
     ...match, table: { home: standingOf(standings, match.code, match.home), away: standingOf(standings, match.code, match.away) },
     logos: { home: logos.clubs[clubKey(match.code, match.home)] ?? null, away: logos.clubs[clubKey(match.code, match.away)] ?? null },
+    // Only for matches still to play: a finished match's team news is history.
+    news: news.get(match.key) ?? null,
   }));
   const leagues = await loadLeagues(sql);
   return {

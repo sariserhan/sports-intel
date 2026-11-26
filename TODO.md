@@ -10,6 +10,9 @@
 - [ ] Read the per-operation transfer from the first metered run, and the first measured dump on Monday 9 Nov, then decide what to change.
 - [ ] Neon suspended the database on 16 Nov 2026 for exceeding the Free plan's monthly quota (most likely the 5 GB transfer: nightly backup dumps failed their restore check from 9 Nov and went unlogged). It should return when the billing month resets, about 6 Dec. Then: check the Neon console's transfer and compute figures, confirm the first run's backup restores (if `pg_session_jwt` objects outside the extension still break it, add them to the exclusions), confirm migration 0018 retired the sandbox teams and logos show, and settle what arrived during the gap.
 - [ ] Decide whether Neon Auth or the Data API should be on for `sports-intel`; turning it off removes `pg_session_jwt`.
+- [ ] After the database returns: open the dashboard and read the pre-match check on real matches. Check how many clubs show "not matched to the news feed", how many picks are held back, and whether held-back reasons read right. The heat and streak thresholds (11 / 4 points, three in a row) are fixed guesses, not fitted.
+- [ ] Phase 2, free only: a source of injury lists and line-ups whose terms allow it. ESPN's soccer injury feeds are empty (checked 26 Nov 2026); headlines are the only free source so far.
+- [ ] Once team news has a season of history, register a test of whether the check's rules (or news features) improve picks, before relying on them.
 - [ ] Confirm a scheduled run succeeds end to end. None has since 7 Nov.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.

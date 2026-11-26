@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
 import { bettingSlips, crest, escapeHtml, formDots, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
-import { club, euros, reasons } from "../../src/dashboard/slips.js";
+import { club, euros, heldBack, reasons } from "../../src/dashboard/slips.js";
 import { SQUAD_VALUES, squadValue } from "../../src/dashboard/squad-values.js";
-import { computeStandings, ordinal, standingOf } from "../../src/dashboard/standings.js";
+import { computeStandings, ordinal, standingOf, streakOf } from "../../src/dashboard/standings.js";
+import { blockers, preMatchCheck } from "../../src/dashboard/check.js";
+import { newsBefore, type NewsItem } from "../../src/dashboard/news.js";
+import { checkList } from "../../src/dashboard/page.js";
 import { safeLogo } from "../../src/dashboard/logos.js";
 
 const PORT = 4310;
@@ -133,7 +136,9 @@ describe("betting slips", () => {
       { code: "en.1", home: "Chelsea FC", away: "Arsenal FC", ft_home: 1, ft_away: 0, date: null },
     ]);
     // The undated defeat counts in the table but has no place in the run of form.
-    expect(standingOf(tables, "en.1", "Arsenal FC")).toEqual({ rank: 1, played: 3, points: 6, goalDifference: 4, form: ["W", "W"] });
+    expect(standingOf(tables, "en.1", "Arsenal FC")).toMatchObject({ rank: 1, played: 3, won: 2, drawn: 0, lost: 1, points: 6, goalDifference: 4, form: ["W", "W"], home: { played: 1, won: 1 }, away: { played: 2, won: 1, lost: 1 } });
+    // An undated result could sit anywhere in the run, so no streak or heat is claimed.
+    expect(standingOf(tables, "en.1", "Arsenal FC")).toMatchObject({ streak: null, heat: null });
     expect(standingOf(tables, "en.1", "Chelsea FC")).toMatchObject({ form: ["L", "D"] });
     expect(standingOf(tables, "en.1", "Everton FC")).toMatchObject({ rank: 3, played: 2, points: 1 });
     expect(standingOf(tables, "en.1", "Liverpool FC")).toBeNull();
@@ -305,5 +310,94 @@ describe("the server", () => {
     const handler = dashboardHandler(() => Promise.resolve(dashboard()), () => "page", PORT);
     expect((await call(handler, { url: "/refresh" })).status).toBe(404);
     expect((await call(handler, { url: "/data", method: "POST" })).status).toBe(404);
+  });
+});
+
+describe("the pre-match check", () => {
+  const now = new Date("2026-11-26T10:00:00Z");
+  const kickoff = new Date("2026-11-28T15:00:00Z");
+  const standing = (overrides = {}) => ({ rank: 5, played: 12, won: 6, drawn: 3, lost: 3, points: 21, scored: 20, conceded: 14, goalDifference: 6,
+    home: { played: 6, won: 4, drawn: 1, lost: 1, points: 13 }, away: { played: 6, won: 2, drawn: 2, lost: 2, points: 8 }, form: ["W", "D", "L", "W", "D"], streak: null, heat: null, ...overrides });
+  const item = (overrides: Partial<NewsItem> = {}): NewsItem => ({ team: "t-home", category: "injury", certainty: "reported", headline: "Star striker ruled out", url: "https://example.com/a", publisher: "example.com", player: "Sam Striker", seenAt: new Date("2026-11-25T08:00:00Z"), ...overrides });
+  const match = (key: string, overrides: Record<string, unknown> = {}) => ({
+    key, code: "en.1", home: `Home ${key}`, away: `Away ${key}`, kickoff, day: "2026-11-28", lightgbm: { home: 0.7, draw: 0.2, away: 0.1 }, elo: null, dixonColes: null,
+    market: { probabilities: { home: 0.68, draw: 0.2, away: 0.12 }, books: 20, observedAt: now }, over25: 0.5, btts: 0.5, decision: null, outcome: null, score: null,
+    table: { home: standing({ rank: 2 }), away: standing({ rank: 14 }) }, news: { home: [], away: [], linked: { home: true, away: true } }, ...overrides,
+  }) as unknown as Dashboard["predictions"][number];
+  const homeWin = (m: Dashboard["predictions"][number]) => ({ match: m, side: "home" as const, model: 0.7, market: 0.68 });
+  const onSlips = (matches: Dashboard["predictions"][number][]) => new Set(bettingSlips(matches, now).filter((slip) => slip.title !== "Goals").flatMap((slip) => slip.legs.map((leg) => leg.match.key)));
+
+  it("states each side's table, games played, W-D-L and its home or away record", () => {
+    const lines = preMatchCheck(homeWin(match("a"))).map((line) => line.text);
+    expect(lines).toContain("Home a: 2nd, 12 played, W6 D3 L3, 21 points, goal difference +6. At home W4 D1 L1");
+    expect(lines).toContain("Away a: 14th, 12 played, W6 D3 L3, 21 points, goal difference +6. Away W2 D2 L2");
+    expect(lines).toContain("Home a: no team news in the 7 days before kickoff");
+  });
+
+  it("holds back a pick whose side has a named absence, and says why", () => {
+    const hurt = match("h", { news: { home: [item()], away: [], linked: { home: true, away: true } } });
+    expect(blockers(homeWin(hurt)).map((line) => line.text)).toEqual(["Against it: Injury, reported: Sam Striker (Home h). “Star striker ruled out”"]);
+    expect(onSlips([hurt, match("ok")])).toEqual(new Set(["ok"]));
+    expect(heldBack([hurt, match("ok")], now).map((entry) => entry.leg.match.key)).toEqual(["h"]);
+  });
+
+  it("counts the opponent's absence for the pick, and lets a later return clear an injury", () => {
+    const theirs = match("o", { news: { home: [], away: [item({ team: "t-away" })], linked: { home: true, away: true } } });
+    expect(blockers(homeWin(theirs))).toEqual([]);
+    expect(preMatchCheck(homeWin(theirs)).find((line) => line.text.includes("Sam Striker"))?.tone).toBe("for");
+    const back = match("r", { news: { home: [item({ category: "recovery", headline: "Striker back in training", seenAt: new Date("2026-11-26T08:00:00Z") }), item()], away: [], linked: { home: true, away: true } } });
+    expect(blockers(homeWin(back))).toEqual([]);
+  });
+
+  it("warns about unnamed injury news and rumours without holding the pick back", () => {
+    const vague = match("v", { news: { home: [item({ player: null, headline: "Injury update ahead of the weekend" }), item({ category: "transfer_rumor", certainty: "rumored", headline: "Club linked with striker" })], away: [], linked: { home: true, away: true } } });
+    const lines = preMatchCheck(homeWin(vague));
+    expect(blockers(homeWin(vague))).toEqual([]);
+    expect(lines.find((line) => line.text.startsWith("Against it, unnamed"))?.tone).toBe("against");
+    expect(lines.find((line) => line.text.startsWith("Rumour: "))?.tone).toBe("info");
+  });
+
+  it("holds back a cold side, a side on a losing run, and one facing a hot opponent", () => {
+    const cold = match("c", { table: { home: standing({ heat: "cold", form: ["L", "D", "L", "W", "L"] }), away: standing() } });
+    const losing = match("l", { table: { home: standing({ streak: { kind: "lost", length: 3 } }), away: standing() } });
+    const hot = match("x", { table: { home: standing(), away: standing({ heat: "hot", form: ["W", "W", "W", "W", "D"] }) } });
+    expect(blockers(homeWin(cold)).map((line) => line.text)).toEqual(["Against it: Home c is cold: 4 points from the last 5 (4 or fewer)"]);
+    expect(blockers(homeWin(losing)).map((line) => line.text)).toEqual(["Against it: Home l lost 3 in a row"]);
+    expect(blockers(homeWin(hot)).map((line) => line.text)).toEqual(["Against it: Away x is hot: 13 points from the last 5 (11 or more)"]);
+    expect(onSlips([cold, losing, hot])).toEqual(new Set());
+  });
+
+  it("says what it could not check instead of passing it as clear", () => {
+    const unknown = match("u", { table: { home: null, away: standing() }, news: { home: [], away: [], linked: { home: false, away: true } } });
+    const missing = preMatchCheck(homeWin(unknown)).filter((line) => line.tone === "missing").map((line) => line.text);
+    expect(missing).toEqual(["Home u: no league table yet this season", "Home u: not matched to the news feed, so its team news was not checked"]);
+  });
+
+  it("finds runs of three or more, newest last", () => {
+    expect(streakOf(["L", "W", "W", "W"])).toEqual({ kind: "won", length: 3 });
+    expect(streakOf(["L", "W", "D", "W", "D"])).toEqual({ kind: "unbeaten", length: 4 });
+    expect(streakOf(["W", "L", "D", "L"])).toEqual({ kind: "winless", length: 3 });
+    expect(streakOf(["W", "L"])).toBeNull();
+    const opponents = ["Chelsea FC", "Everton FC", "Fulham FC", "Brentford FC", "Burnley FC"];
+    const tables = computeStandings(opponents.map((away, index) => ({ code: "en.1", home: "Arsenal FC", away, ft_home: 2, ft_away: index === 0 ? 2 : 0, date: `2026-10-0${index + 1}` })));
+    expect(standingOf(tables, "en.1", "Arsenal FC")).toMatchObject({ streak: { kind: "won", length: 4 }, heat: "hot", form: ["D", "W", "W", "W", "W"] });
+  });
+
+  it("reads one story once, from the week before kickoff and never after it", () => {
+    const items = [
+      item({ seenAt: new Date("2026-11-27T08:00:00Z"), publisher: "a.com" }),
+      item({ seenAt: new Date("2026-11-26T08:00:00Z"), publisher: "b.com", headline: "Star striker ruled out!" }),
+      item({ seenAt: new Date("2026-11-10T08:00:00Z"), headline: "Old news" }),
+      item({ seenAt: new Date("2026-11-28T16:00:00Z"), headline: "After kickoff" }),
+      item({ team: "someone-else", headline: "Other club" }),
+    ];
+    expect(newsBefore(items, "t-home", kickoff).map((entry) => entry.publisher)).toEqual(["a.com"]);
+  });
+
+  it("escapes headlines and links only to web pages", () => {
+    const html = checkList([{ tone: "info", blocks: false, text: "<b>bold</b>", link: { url: "javascript:alert(1)", publisher: "x", seenAt: now } }, { tone: "info", blocks: false, text: "ok", link: { url: "https://example.com/n", publisher: "y", seenAt: now } }]);
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain('href="https://example.com/n"');
   });
 });

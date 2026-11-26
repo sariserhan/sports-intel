@@ -10,6 +10,7 @@ import { currentSeasons } from "../../src/collector/steps.js";
 import { exportDataset } from "../../src/export/dataset.js";
 import type { HttpDeps } from "../../src/ingest/http.js";
 import { extractNews } from "../../src/news/run.js";
+import { loadNews } from "../../src/dashboard/news.js";
 import { runIngest, verifyReplay } from "../../src/ingest/pipeline.js";
 import { StorageLimitError, assertStorageHeadroom, recordUsage } from "../../src/reports/usage.js";
 import { getSource } from "../../src/registry/sources.js";
@@ -290,6 +291,25 @@ describe("the news event record", () => {
     const between = new Date("2026-11-01T12:00:00Z");
     expect(await sql`select 1 from usable_news_events(${between}, 'research', 'historical_replay')`).toHaveLength(1);
     expect(await sql`select 1 from usable_news_events(${between}, 'research', 'prospective')`).toHaveLength(0);
+  });
+
+  it("reaches the dashboard's pre-match check through the team mapping, within the week before kickoff", async () => {
+    await sql`insert into extractor_versions (version) values ('t')`;
+    const arsenal = "8f2b3c1e-0000-4000-8000-000000000001";
+    await sql`insert into provider_aliases (entity_type, source_id, scope, raw_value, state, canonical_ref, method)
+      values ('team', 'openfootball-football-json', 'premier-league', 'Arsenal FC', 'resolved', ${arsenal}, 'test')`;
+    const story = async (headline: string, seen: string, player: string | null = null) => {
+      const seeded = await seedArtifact(sql, "gdelt");
+      const [news] = await sql<{ id: string }[]>`insert into news_evidence (source_id, rights_source_id, artifact_id, url, headline, content_hash, known_at)
+        values ('gdelt', 'gdelt', ${seeded.artifactId}, ${`https://a.example/${seeded.runId}`}, ${headline}, ${seeded.runId}, ${seen}) returning id`;
+      await event({ news_evidence_id: news!.id, team_ref: arsenal, first_observed_at: new Date(seen), known_at: new Date(seen), url: `https://a.example/${seeded.runId}`, content_hash: seeded.runId, evidence: sql.json({ rule: "r", matched: "m", official_publisher: false, player }) });
+    };
+    await story("Saka ruled out of derby", "2026-11-26T09:00:00Z");
+    await story("Old knock", "2026-11-01T09:00:00Z");
+    const kickoff = new Date("2026-11-28T15:00:00Z");
+    const news = await loadNews(sql, [{ key: "k", code: "en.1", home: "Arsenal FC", away: "Chelsea FC", kickoff }], new Date("2026-11-27T00:00:00Z"));
+    expect(news.get("k")).toMatchObject({ linked: { home: true, away: false }, away: [] });
+    expect(news.get("k")!.home.map((item) => item.headline)).toEqual(["Saka ruled out of derby"]);
   });
 
   it("shows only the live extractor's events", async () => {

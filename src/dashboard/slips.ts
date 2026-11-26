@@ -1,3 +1,4 @@
+import { blockers, type Check } from "./check.js";
 import type { Dashboard } from "./data.js";
 import { SQUAD_VALUES_FLOOR, squadValue } from "./squad-values.js";
 import { ordinal } from "./standings.js";
@@ -41,17 +42,21 @@ const take = (legs: Leg[], count: number) => legs.slice(0, count);
 /** A double chance is only offered when it contains the result LightGBM expects. */
 const backsFavourite = (leg: Leg, favourite: Leg) => leg.side === favourite.side || leg.side.split("-").includes(favourite.side);
 
+/** A pick the pre-match check passes: nothing known holds it back. */
+const passes = (leg: Leg) => blockers(leg).length === 0;
+
 /**
  * Fixed rules over the frozen forecasts. Nothing here is stored, and none of it is tested.
  * Every leg is the result LightGBM expects, or a double chance containing it: a slip never
- * backs an outcome the model itself thinks less likely, however long its price.
+ * backs an outcome the model itself thinks less likely, however long its price. And every
+ * leg has passed the pre-match check (check.ts); what fails it is listed by `heldBack`.
  */
 export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
   const all = outcomes(matches, now);
   const favourites = likeliest(all);
   const favouriteLeg = new Map(favourites.map((leg) => [leg.match.key, leg]));
-  const safe = likeliest(doubles(all).filter((leg) => backsFavourite(leg, favouriteLeg.get(leg.match.key)!))).sort((a, b) => b.model - a.model);
-  const surest = [...favourites].sort((a, b) => b.model - a.model);
+  const safe = likeliest(doubles(all).filter((leg) => backsFavourite(leg, favouriteLeg.get(leg.match.key)!))).filter(passes).sort((a, b) => b.model - a.model);
+  const surest = favourites.filter(passes).sort((a, b) => b.model - a.model);
   const edge = (leg: Leg) => leg.model - (leg.market ?? Infinity);
   // The safest one or two per league, so the slip spans the week's whole programme.
   const mix = [...Map.groupBy(safe, (leg) => leg.match.code).values()].flatMap((group) => group.filter((leg, index) => index === 0 || (index === 1 && leg.model >= 0.8)));
@@ -65,6 +70,14 @@ export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
     { title: "Model v market", risk: "medium", rule: "Results LightGBM expects where it is furthest above the market.", legs: take(surest.filter((leg) => leg.market !== null && edge(leg) > 0).sort((a, b) => edge(b) - edge(a)), 3) },
     { title: "Goals", risk: "medium", rule: "Matches LightGBM most expects to have over 2.5 goals. No market price is held for this.", legs: take(goals, 3) },
   ];
+}
+
+/** The pick each upcoming match would have offered, where the pre-match check held it back. */
+export function heldBack(matches: readonly Match[], now: Date): Array<{ leg: Leg; because: Check[] }> {
+  return likeliest(outcomes(matches, now)).flatMap((leg) => {
+    const because = blockers(leg);
+    return because.length ? [{ leg, because }] : [];
+  }).sort((a, b) => b.leg.model - a.leg.model);
 }
 
 export const product = (values: readonly number[]) => values.reduce((total, value) => total * value, 1);

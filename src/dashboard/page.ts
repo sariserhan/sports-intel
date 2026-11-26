@@ -2,10 +2,11 @@ import { BETS_FOR_TWO_PERCENT } from "../paper/report.js";
 import { LIMITS } from "../reports/budget.js";
 import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
 import { MIN_SAMPLE } from "../forward/report.js";
+import { preMatchCheck, type Check } from "./check.js";
 import type { Dashboard, Run } from "./data.js";
-import { PICKS, SIDES, bettingSlips, club, euros, isOutsider, product, reasons, type Match, type Slip } from "./slips.js";
+import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product, reasons, type Leg, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
-import { ordinal } from "./standings.js";
+import { ordinal, type Standing } from "./standings.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -85,6 +86,31 @@ function pickLabel(leg: Slip["legs"][number]) {
   return ({ home: `${home} win`, away: `${away} win`, draw: "Draw", over: "Over 2.5 goals", "home-draw": `${home} or draw`, "draw-away": `${away} or draw`, "home-away": "No draw" } as Record<string, string>)[leg.side] ?? PICKS[leg.side];
 }
 
+const MARK: Record<Check["tone"], string> = { for: "✓", against: "✕", info: "•", missing: "?" };
+/** Links only to web pages: a headline's address comes from a third party. */
+const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : null);
+const shortDay = (value: Date | string) => new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export function checkList(lines: readonly Check[]) {
+  return `<ul class="check">${lines.map((line) => {
+    const href = line.link ? webAddress(line.link.url) : null;
+    const source = line.link ? `${line.link.publisher ?? "source"}, ${shortDay(line.link.seenAt)}` : "";
+    return `<li class="c-${line.tone}"><span class="mark" aria-hidden="true">${MARK[line.tone]}</span><span>${e(line.text)}${line.link ? ` <span class="muted">${href ? `<a href="${e(href)}" target="_blank" rel="noopener noreferrer">${e(source)}</a>` : e(source)}</span>` : ""}</span></li>`;
+  }).join("")}</ul>`;
+}
+
+const legHead = (leg: Leg, chance: string) => `<div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${isOutsider(leg) ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${crest(leg.match.logos?.home, 16)}${e(club(leg.match.home))} v ${crest(leg.match.logos?.away, 16)}${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
+        <div class="leg-chance">${chance}</div></div>`;
+
+/** Picks the model would have made that the pre-match check stopped, with the reason. */
+function heldCard(held: ReturnType<typeof heldBack>) {
+  if (held.length === 0) return "";
+  return `<article class="slip held"><div class="slip-head"><h3>Held back</h3>${info("The model's likeliest result for these matches, kept off every slip by the pre-match check: the side it backs has a named or club-confirmed absence, is cold, has lost three in a row, or meets a hot opponent.")}<span class="risk high">Not offered</span></div>
+    <ul class="legs">${held.map(({ leg, because }) => `<li>${legHead(leg, whole(leg.model))}${checkList(because)}
+        <details><summary>Full check</summary>${checkList(preMatchCheck(leg))}</details></li>`).join("")}</ul>
+  </article>`;
+}
+
 function slipCard(slip: Slip) {
   const head = `<div class="slip-head"><h3>${e(slip.title)}</h3>${info(slip.rule)}<span class="risk ${slip.risk}">${e({ low: "Lower risk", medium: "Medium risk", high: "High risk" }[slip.risk])}</span></div>`;
   if (slip.legs.length < 2) return `<article class="slip">${head}<p class="muted">Not enough upcoming matches fit this rule.</p></article>`;
@@ -94,19 +120,16 @@ function slipCard(slip: Slip) {
   return `<article class="slip">${head}
     <div class="hero"><span class="hero-value">${shown(chance)}</span><span class="hero-label">chance all ${slip.legs.length} win</span></div>
     <div class="hero-sub">${market === null ? "No market price held" : `Market ${shown(market)} · fair payout ${(1 / market).toFixed(1)}×`}</div>
-    <ul class="legs">${slip.legs.map((leg) => {
-      const outsider = isOutsider(leg);
-      return `<li><div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${outsider ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${crest(leg.match.logos?.home, 16)}${e(club(leg.match.home))} v ${crest(leg.match.logos?.away, 16)}${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
-        <div class="leg-chance">${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}</div></div>
-        <details><summary>Why</summary><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`;
-    }).join("")}</ul>
+    <ul class="legs">${slip.legs.map((leg) => `<li>${legHead(leg, `${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}`)}
+        <details><summary>Why</summary><h4 class="why-head">Pre-match check</h4>${checkList(preMatchCheck(leg))}<h4 class="why-head">What the model saw</h4><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`).join("")}</ul>
   </article>`;
 }
 
 function slips({ predictions: matches, loadedAt }: Dashboard) {
   const built = bettingSlips(matches, new Date(loadedAt));
-  const body = built.every((slip) => slip.legs.length < 2) ? empty("No forecast match is still to be played. New fixtures should arrive around 13 November.") : `<div class="slips">${built.map(slipCard).join("")}</div>`;
-  return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Untested until results settle. ${info("Where they disagree the bookmakers usually know something the model cannot, such as line-ups or injuries, so those matches are left out. Private to this page: never stored, not a paper bet, part of no study. The model sees results only: ratings, goals, last-5 form and rest. It has no injuries, line-ups or team news. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
+  const held = heldBack(matches, new Date(loadedAt));
+  const body = built.every((slip) => slip.legs.length < 2) && held.length === 0 ? empty("No forecast match is still to be played.") : `<div class="slips">${built.map(slipCard).join("")}${heldCard(held)}</div>`;
+  return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Every pick first passes a pre-match check of the table, home and away records, streaks and team news. Untested until results settle. ${info("Where model and bookmakers disagree the bookmakers usually know something the model cannot, so those matches are left out. The check holds a pick back when the side it backs has a named or club-confirmed absence, is cold, has lost three in a row, or meets a hot opponent. Team news is headlines from the past week, sorted by fixed rules: claims, not an official injury list. The model's own numbers still come from results only. Private to this page: never stored, not a paper bet, part of no study. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
 }
 
 /** Each forecast league in one line: why it has predictions, or why not yet. */
@@ -143,7 +166,10 @@ export function formDots(team: string, form: readonly string[] | undefined) {
   return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}">${form.map((result) => `<i class="${FORM[result]![0]}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
 }
 
-const forms = (match: Match) => `<div class="forms">${formDots(match.home, match.table?.home?.form)}<span class="muted small">v</span>${formDots(match.away, match.table?.away?.form)}</div>`;
+/** Hot or cold beside the form, in words as well as colour. */
+const heat = (team: string, standing: Standing | null | undefined) =>
+  standing?.heat ? ` <span class="heat ${standing.heat}" tabindex="0" data-tip="${e(`${club(team)}: ${standing.heat === "hot" ? "11 or more" : "4 or fewer"} points from the last 5`)}">${standing.heat}</span>` : "";
+const forms = (match: Match) => `<div class="forms">${formDots(match.home, match.table?.home?.form)}${heat(match.home, match.table?.home)}<span class="muted small">v</span>${formDots(match.away, match.table?.away?.form)}${heat(match.away, match.table?.away)}</div>`;
 
 /** League position and squad value for both sides, as context: the model uses neither directly. */
 function context(match: Match) {
@@ -332,6 +358,11 @@ nav button{background:none;border:0;border-bottom:2px solid transparent;padding:
 .legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.legs>li{padding:10px 0;border-bottom:1px solid var(--line)}.legs>li:last-child{border-bottom:0}
 .leg-row{display:flex;justify-content:space-between;gap:10px}
 .pick{font-size:13px;font-weight:700;color:var(--accent)}.leg-match{font-weight:600;margin:1px 0}
+.why-head{margin:8px 0 2px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}
+.check{list-style:none;margin:6px 0 0;padding:0;font-size:13px;color:var(--text2)}.check li{display:flex;gap:6px;margin:3px 0;align-items:baseline}.check .mark{flex:none;width:14px;text-align:center;font-weight:700}
+.check .c-against{color:var(--critical)}.check .c-for .mark{color:var(--good)}.check .c-missing .mark{color:var(--warning)}.check a{color:var(--accent)}
+.heat{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:1px 6px;border-radius:4px}.heat.hot{color:var(--critical);background:var(--critical-bg)}.heat.cold{color:var(--accent);background:var(--neutral-bg)}
+.slip.held{border-style:dashed}
 .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--warning);background:var(--warning-bg);padding:1px 6px;border-radius:4px}
 .leg-chance{text-align:right;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:flex-end}.leg-chance .small{font-weight:400;white-space:nowrap}
 details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--text2);width:max-content}summary:hover{color:var(--text)}

@@ -56,7 +56,7 @@ Going over Neon's transfer or compute limit suspends the database until the next
 
 Hosted runs set `INTEL_METER_WIRE=1`, which records what each CLI command received from Neon as `wire-out:<command>` and sent as `wire-in:<command>`. Neon's limit is on outbound data, so only `wire-out` counts towards the stop. `transfer:report` shows the breakdown, and each run adds it to its summary. A 2,000,000-byte result measured 2,008,149 bytes through TLS. The two `psql` checks in `ci-prepare-hosted.sh` are not metered. Rows before 7 Nov are estimates, and `forward-export` still logs its old estimate beside the measured figure, so the total errs high.
 
-Transfer and compute are still not Neon's own figures, so check the Neon console. A dump is the largest transfer, so hosted dumps run for the first week and weekly after that. Neon's restore window is only 6 hours, so weekly releases remain the real backup.
+Transfer and compute are still not Neon's own figures, so check the Neon console. A dump is the largest transfer, so hosted dumps run for the first week and weekly after that. A dump is logged before its restore check, because a failing check repeats the dump every night: from 9 to 15 Nov 2026 Neon's `pg_session_jwt` extension broke every restore, the dumps went unlogged, and the 5 GB limit suspended the database from 16 Nov. Extensions only Neon has are now left out of the dump (`NEON_ONLY_EXTENSIONS` in `scripts/ci-save-state.sh`). Neon's restore window is only 6 hours, so weekly releases remain the real backup.
 
 ## 3. Create the sanitized LeagueCred branch
 

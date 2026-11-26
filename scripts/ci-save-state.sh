@@ -6,6 +6,10 @@
 set -euo pipefail
 
 : "${DB_CONTAINER:?}" "${GITHUB_REPOSITORY:?}"
+# Extensions Neon installs for its own services (pg_session_jwt arrived with its Data
+# API on 9 Nov 2026). Plain Postgres has none of them, so a dump that kept them could
+# never be restored anywhere else, which is the whole point of the dump.
+NEON_ONLY_EXTENSIONS=(pg_session_jwt)
 tag="backup-$(date -u +%G-W%V)"
 has_release=true
 gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || has_release=false
@@ -20,7 +24,8 @@ if [ "${STATE_MODE:-artifact}" = "hosted" ]; then
   # The dump runs inside the service container, so that container's receive counter is what Neon sent.
   received() { docker exec "$DB_CONTAINER" cat /sys/class/net/eth0/statistics/rx_bytes 2> /dev/null || echo 0; }
   before=$(received)
-  docker exec -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'pg_dump "$PGURL" --no-owner --no-privileges' | gzip -9 > intel-state.sql.gz
+  docker exec -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'pg_dump "$PGURL" --no-owner --no-privileges "$@"' sh \
+    "${NEON_ONLY_EXTENSIONS[@]/#/--exclude-extension=}" | gzip -9 > intel-state.sql.gz
   dump_bytes=$(( $(received) - before ))
   [ "$dump_bytes" -gt 0 ] || dump_bytes=""
   kind=hosted
@@ -29,12 +34,14 @@ else
   kind=artifact
 fi
 ls -l intel-state.sql.gz
+# Counted before the restore check, not after: from 9 to 15 Nov 2026 every check failed,
+# so each nightly dump went unrecorded and Neon's transfer limit was reached unseen.
+pnpm --silent intel transfer:log dump "${dump_bytes:-$(gunzip -c intel-state.sql.gz | wc -c)}"
 
 docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "create database restore_check"
 docker exec "$DB_CONTAINER" psql -q -U intel -d postgres -c "do \$\$ begin if not exists (select 1 from pg_roles where rolname = 'intel_consumer') then create role intel_consumer nologin; end if; end \$\$"
 gunzip -c intel-state.sql.gz | docker exec -i "$DB_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U intel -d restore_check > /dev/null
 RESTORED_DATABASE_URL="${RESTORE_CHECK_URL:-postgresql://intel:intel@localhost:55450/restore_check}" pnpm --silent intel backup:verify "$kind"
-pnpm --silent intel transfer:log dump "${dump_bytes:-$(gunzip -c intel-state.sql.gz | wc -c)}"
 echo "saved=true" >> "$GITHUB_OUTPUT"
 
 if [ "$has_release" = "false" ]; then

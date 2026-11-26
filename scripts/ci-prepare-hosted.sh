@@ -7,13 +7,21 @@ set -euo pipefail
 : "${DB_CONTAINER:?}" "${INTEL_DATABASE_URL:?}" "${GITHUB_REPOSITORY:?}"
 remote() { docker exec -i -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'psql "$PGURL" '"$*"; }
 
+# A query that fails must stop the run as a failure, not read as an answer: an empty
+# reply once made a database Neon had locked look like one with no rows.
+ask() {
+  remote "-At -v ON_ERROR_STOP=1 -c \"$1\"" || {
+    echo "Could not query the hosted database (see psql's error above; \"exceeded the quota\" means Neon has suspended it until the next billing month). Nothing was collected." >&2
+    exit 1
+  }
+}
 # Two queries: one statement cannot name a table that may not exist.
-if [ "$(remote "-At -c \"select to_regclass('public.fixture_snapshots') is null\"")" = "t" ]; then
+missing=$(ask "select to_regclass('public.fixture_snapshots') is null")
+if [ "$missing" = "t" ]; then
   state=empty
-elif [ "$(remote "-At -c \"select exists (select 1 from public.fixture_snapshots)\"")" = "t" ]; then
-  state=ours
 else
-  state=hollow
+  filled=$(ask "select exists (select 1 from public.fixture_snapshots)")
+  if [ "$filled" = "t" ]; then state=ours; else state=hollow; fi
 fi
 echo "Hosted database is: $state"
 case "$state" in

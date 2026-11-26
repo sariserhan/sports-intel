@@ -8,7 +8,9 @@
 - [ ] Add Greece, Scotland, the Netherlands and Portugal as a separately registered model version: openfootball history, LeagueCred for the current season, no odds needed. The frozen `m3-1` and both studies stay as they are.
 - [ ] Cups and national teams (Champions League, Europa League, Conference League, Nations League): they need ratings that cross leagues and an international-results source. League forecasts pause during international breaks.
 - [ ] Read the per-operation transfer from the first metered run, and the first measured dump on Monday 9 Nov, then decide what to change.
-- [ ] Confirm a scheduled run succeeds. The first one fired on 7 Nov at 11:47 UTC, 6.5 hours late, and failed at forecast recording.
+- [ ] Neon suspended the database on 16 Nov 2026 for exceeding the Free plan's monthly quota (most likely the 5 GB transfer: nightly backup dumps failed their restore check from 9 Nov and went unlogged). It should return when the billing month resets, about 6 Dec. Then: check the Neon console's transfer and compute figures, confirm the first run's backup restores (if `pg_session_jwt` objects outside the extension still break it, add them to the exclusions), confirm migration 0018 retired the sandbox teams and logos show, and settle what arrived during the gap.
+- [ ] Decide whether Neon Auth or the Data API should be on for `sports-intel`; turning it off removes `pg_session_jwt`.
+- [ ] Confirm a scheduled run succeeds end to end. None has since 7 Nov.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.
 - [ ] Add the command that records the freeze, with tests, then run `market_info.py fit` at 400 settled matches. `score` waits for 800 more.

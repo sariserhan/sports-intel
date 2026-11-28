@@ -1,0 +1,135 @@
+{
+ "recorded_at": "2026-11-28T17:30:24+00:00",
+ "rule": "Home win only; home side in its league's top 5, away side in its bottom 5; kickoff after recording, through 1 Dec. Chance = no-margin market home-win probability (ESPN/DraftKings).",
+ "note": "Only 8 fixtures met the rule across 41 leagues; the request was for 30.",
+ "picks": [
+  {
+   "league": "par.1",
+   "espn_event": "401888558",
+   "kickoff": "2026-11-28T23:00Z",
+   "home": "Sportivo Trinidense",
+   "away": "Deportivo Recoleta",
+   "home_rank": 4,
+   "away_rank": 10,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.632,
+   "form": {
+    "home": "WLDWL",
+    "away": "DWLDD"
+   }
+  },
+  {
+   "league": "jpn.1",
+   "espn_event": "401877524",
+   "kickoff": "2026-11-29T07:00Z",
+   "home": "Machida Zelvia",
+   "away": "Tokyo Verdy 1969",
+   "home_rank": 4,
+   "away_rank": 16,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.601,
+   "form": {
+    "home": "DWDDL",
+    "away": "WWWDL"
+   }
+  },
+  {
+   "league": "ger.2",
+   "espn_event": "401885042",
+   "kickoff": "2026-11-29T12:30Z",
+   "home": "1. FC Magdeburg",
+   "away": "Energie Cottbus",
+   "home_rank": 3,
+   "away_rank": 18,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.599,
+   "form": {
+    "home": "WLDWW",
+    "away": "DDLDL"
+   }
+  },
+  {
+   "league": "esp.2",
+   "espn_event": "401883103",
+   "kickoff": "2026-11-29T13:00Z",
+   "home": "Granada",
+   "away": "Ceuta",
+   "home_rank": 4,
+   "away_rank": 22,
+   "teams": 22,
+   "pick": "home win",
+   "chance": 0.608,
+   "form": {
+    "home": "WWWWD",
+    "away": "WLLLL"
+   }
+  },
+  {
+   "league": "aut.1",
+   "espn_event": "401881743",
+   "kickoff": "2026-11-29T13:30Z",
+   "home": "SK Sturm Graz",
+   "away": "WSG Swarovski Tirol",
+   "home_rank": 5,
+   "away_rank": 9,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.596,
+   "form": {
+    "home": "DLLLL",
+    "away": "WDLDL"
+   }
+  },
+  {
+   "league": "eng.4",
+   "espn_event": "401881239",
+   "kickoff": "2026-12-01T19:45Z",
+   "home": "Barnet",
+   "away": "Rotherham United",
+   "home_rank": 2,
+   "away_rank": 22,
+   "teams": 24,
+   "pick": "home win",
+   "chance": null,
+   "form": {
+    "home": "DWWWD",
+    "away": "DLLWD"
+   }
+  },
+  {
+   "league": "eng.4",
+   "espn_event": "401881234",
+   "kickoff": "2026-12-01T19:45Z",
+   "home": "Grimsby Town",
+   "away": "Colchester United",
+   "home_rank": 4,
+   "away_rank": 20,
+   "teams": 24,
+   "pick": "home win",
+   "chance": null,
+   "form": {
+    "home": "WWLWD",
+    "away": "LWWWL"
+   }
+  },
+  {
+   "league": "sco.2",
+   "espn_event": "401878525",
+   "kickoff": "2026-12-01T19:45Z",
+   "home": "Dunfermline Athletic",
+   "away": "Arbroath",
+   "home_rank": 4,
+   "away_rank": 8,
+   "teams": 10,
+   "pick": "home win",
+   "chance": 0.646,
+   "form": {
+    "home": "WWWDW",
+    "away": "LWWWL"
+   }
+  }
+ ]
+}

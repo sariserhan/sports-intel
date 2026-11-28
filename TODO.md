@@ -2,6 +2,9 @@
 
 ## Next
 
+- [ ] Push to start the monthly refit (`.github/workflows/monthly-refit.yml`, the 2nd of each month at 07:00 UTC). After the first run on 2 Dec, read `research/engine/REFITS.md`: held out November, the adjustments should be kept (0.5986 against 0.6028 in the first test). A trial run holding out October dropped them (0.6106 against 0.6065), so treat the engine's extra points as unproven until several months agree.
+- [ ] Re-price next week's picks with `research/engine/nextweek.py` on Thursday 3 Dec, when most of the 30 have odds.
+- [ ] Try ClubElo's free API again (it did not answer on 28 Nov) and test it as a factor.
 - [ ] Model v2 round 1 was not adopted (`docs/MODEL_V2.md`). Decide whether to freeze "league table + recalibration", the best on validation, and test it once on the holdout against `m3-1`.
 - [ ] Turn on LeagueCred's results: push LeagueCred (migration 0035 installs the contract), set `sports_intel_reader`'s password by hand, set the `LEAGUECRED_CONTRACT_URL` secret, run `ingest:leaguecred`, then read `join.unmatchedNames` and bridge names in `src/forward/names.ts` until Turkey passes the freshness gate.
 - [ ] After 27c2651 is pushed and the next run reads a changed contract: confirm the 562 sandbox team ids are retired, `resolve-teams` resolves most names again, and club logos show (Leipzig, Hull, Paderborn, Sevilla were missing). An unchanged contract is skipped as already observed, so retirement waits for LeagueCred's data to change.

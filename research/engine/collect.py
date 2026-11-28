@@ -1,8 +1,17 @@
 """This season's finished matches with closing DraftKings odds, from ESPN's free endpoints."""
-import json,gzip,urllib.request,concurrent.futures as cf,os,time
+import json,gzip,urllib.request,concurrent.futures as cf,os,time,datetime as dt
 LEAGUES=["eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2","fra.1","ned.1","por.1","tur.1","sco.1","bel.1","aut.1","den.1","gre.1","ksa.1","bra.1"]
 CUPS=["uefa.champions","uefa.europa","uefa.europa.conf"]
-MONTHS={lg:(["2026%02d"%m for m in range(1,13)] if lg=="bra.1" else ["202607","202608","202609","202610","202611","202612"]) for lg in LEAGUES+CUPS}
+def season_months(today=None, calendar_year=False):
+    """Months of the current season up to next month: from January for calendar-year leagues, else from July."""
+    today=today or dt.date.today()
+    y,m=(today.year,1) if calendar_year else ((today.year,7) if today.month>=7 else (today.year-1,7))
+    out=[]
+    while (y,m)<=(today.year+(today.month==12),today.month%12+1):
+        out.append("%d%02d"%(y,m)); y,m=(y+1,1) if m==12 else (y,m+1)
+    return out
+CALENDAR_YEAR={"bra.1"}
+MONTHS={lg:season_months(calendar_year=lg in CALENDAR_YEAR) for lg in LEAGUES+CUPS}
 def get(u,tries=3):
     for i in range(tries):
         try:
@@ -33,6 +42,7 @@ def odds(m):
             return {"h":h/t,"d":d/t,"a":a/t,"line":o.get("overUnder"),"pover":po/(po+pu) if po and pu else None}
     return None
 if __name__=="__main__":
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
     with cf.ThreadPoolExecutor(10) as ex:
         rows=[r for chunk in ex.map(month,[(lg,m) for lg in MONTHS for m in MONTHS[lg]]) for r in chunk]
     rows=list({r["id"]:r for r in rows}.values())

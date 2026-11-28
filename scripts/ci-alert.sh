@@ -4,7 +4,7 @@
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_ID:?}"
-title="Daily collection is failing"
+title="${ALERT_TITLE:-Daily collection is failing}"
 run="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
 

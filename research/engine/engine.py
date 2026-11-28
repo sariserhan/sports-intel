@@ -1,82 +1,72 @@
-"""Factor engine: each factor turns a home-minus-away difference into win/draw/loss chances
-(an ordered logit fitted on past matches), then the factors are blended with fixed weights.
-Every feature uses only matches played before kickoff."""
-import json,math,datetime as dt
-from collections import defaultdict
-WEIGHTS={"market":20,"table":15,"venue":15,"form":15,"goals":10,"elo":10,"mismatch":5,"streak":5,"rest":5}
-FACTORS=[f for f in WEIGHTS if f!="market"]
-P=lambda k,l:math.exp(-l)*l**k/math.factorial(k)
-sig=lambda z:1/(1+math.exp(-max(-30,min(30,z))))
-ts=lambda s:dt.datetime.fromisoformat(s.replace("Z","+00:00"))
+"""Features for the pick engine. Each match's features use only earlier matches.
 
-def features(matches, leagues):
-    """Yield (match, x) for each match, x = factor -> home-minus-away difference, from earlier matches only."""
+A team's table, form and streak come from its current season alone. Its rating starts each
+season from a share (`carry`) of last season's final rating, pulled toward the league
+average; promoted teams start near the level of the teams that went down. Every match this
+season then moves the rating, so early on it leans on last season and by spring on this one."""
+import math,datetime as dt
+from collections import defaultdict
+
+FEATURES=["elo","form","top5_v_bottom5","bottom5_v_top5","home_lost3","away_lost3"]
+MIN_GAMES=4          # both sides need this many league games this season
+K=20; HOME_ELO=60    # rating step and home edge, the usual club-Elo values
+
+def fair(o):
+    """Bookmaker prices without the margin, by the power method: the margin falls more on
+    long shots than on favourites, as it does in practice."""
+    r=[1/o["H"],1/o["D"],1/o["A"]]
+    if sum(r)<=1: t=sum(r); return [x/t for x in r]
+    lo,hi=1.0,4.0
+    for _ in range(60):
+        k=(lo+hi)/2
+        lo,hi=(k,hi) if sum(x**k for x in r)>1 else (lo,k)
+    q=[x**((lo+hi)/2) for x in r]; t=sum(q); return [x/t for x in q]
+
+def _points(g,c): return 3 if g>c else 1 if g==c else 0
+def _streak(results):
+    """Signed run: +n for n wins in a row, -n for n losses, 0 after a draw."""
+    s=0
+    for g,c in reversed(results):
+        r=1 if g>c else -1 if g<c else 0
+        if r==0 or (s and (r>0)!=(s>0)): break
+        s+=r
+    return s
+
+def features(matches, leagues, carry=0.5):
+    """Yield (match, features, context) for every league match, played or not, once both sides
+    have MIN_GAMES this season. Results update the state only after the match is yielded."""
     order=sorted(matches,key=lambda m:m["date"])
-    lastplayed={}                       # team id -> kickoff of its last match in any competition
-    hist=defaultdict(list)              # (league, team) -> [(date, venue, gf, ga)]
-    elo=defaultdict(lambda:1500.0)
+    hist=defaultdict(list)                  # (league, season, team) -> [(goals for, against)]
+    elo={}; season_of={}; start={}          # (league, team) -> rating; league -> current season
     for m in order:
         lg=m["league"]
-        if lg in leagues:
-            H,A=(lg,m["hid"]),(lg,m["aid"]); h,a=hist[H],hist[A]
-            if len(h)>=4 and len(a)>=4:
-                x={}
-                ppg=lambda r:sum(3 if g>c else 1 if g==c else 0 for _,_,g,c in r)/len(r)
-                gd=lambda r:sum(g-c for _,_,g,c in r)/len(r)
-                x["table"]=(ppg(h)-ppg(a))+0.5*(gd(h)-gd(a))
-                hh=[r for r in h if r[1]=="home"] or h; aa=[r for r in a if r[1]=="away"] or a
-                x["venue"]=(ppg(hh)-ppg(aa))+0.5*(gd(hh)-gd(aa))
-                wf=lambda r:sum(w*((3 if g>c else 1 if g==c else 0)+0.5*(g-c)) for w,(_,_,g,c) in zip([1,2,3,4,5],r[-5:]))/sum([1,2,3,4,5][:len(r[-5:])])
-                x["form"]=wf(h)-wf(a)
-                # goals model: attack x defence over league average, home/away factors
-                teams=[r for k,r in hist.items() if k[0]==lg and r]
-                avg=sum(g for r in teams for _,_,g,_ in r)/max(1,sum(len(r) for r in teams))
-                lh=(sum(g for *_,g,_ in h)/len(h))*(sum(c for *_,c in a)/len(a))/max(avg,.1)*1.12
-                la=(sum(g for *_,g,_ in a)/len(a))*(sum(c for *_,c in h)/len(h))/max(avg,.1)*0.89
-                ph=sum(P(i,lh)*P(j,la) for i in range(10) for j in range(10) if i>j); pa=sum(P(i,lh)*P(j,la) for i in range(10) for j in range(10) if j>i)
-                x["goals"]=math.log(max(ph,1e-3)/max(pa,1e-3))
-                x["elo"]=(elo[H]-elo[A])/100
-                # table position: rank by points then goal difference; top five v bottom five
-                tbl=sorted([(sum(3 if g>c else 1 if g==c else 0 for _,_,g,c in r),sum(g-c for _,_,g,c in r),k[1]) for k,r in hist.items() if k[0]==lg and r],reverse=True)
-                rank={t:i+1 for i,(_,_,t) in enumerate(tbl)}; n=len(tbl)
-                rh,ra=rank.get(m["hid"],n),rank.get(m["aid"],n)
-                x["mismatch"]=(ra-rh)/max(n-1,1)+(1.0 if rh<=5 and ra>n-5 else -1.0 if ra<=5 and rh>n-5 else 0)
-                def streak(r):
-                    s=0
-                    for _,_,g,c in reversed(r):
-                        res=1 if g>c else -1 if g<c else 0
-                        if res==0 or (s and (res>0)!=(s>0)): break
-                        s+=res
-                    return s
-                x["streak"]=streak(h)-streak(a)
-                rest=lambda t:min(10,(ts(m["date"])-lastplayed[t]).total_seconds()/86400) if t in lastplayed else 7
-                x["rest"]=min(rest(m["hid"]),7)-min(rest(m["aid"]),7)   # beyond a week, rest stops mattering
-                x["_rank"]=(rh,ra,n)
-                yield m,x
+        if lg not in leagues: continue
+        s=m["season"]
+        if season_of.get(lg)!=s:
+            old={t:r for (l,t),r in elo.items() if l==lg}
+            for t in old: del elo[(lg,t)]
+            mean=sum(old.values())/len(old) if old else 1500.0
+            low=sorted(old.values())[:3]; down=sum(low)/len(low) if low else mean
+            start[lg]=(old,mean,down); season_of[lg]=s
+        old,mean,down=start[lg]
+        for t in (m["hid"],m["aid"]):
+            if (lg,t) not in elo: elo[(lg,t)]=mean+carry*((old[t] if t in old else down)-mean)
+        h,a=hist[(lg,s,m["hid"])],hist[(lg,s,m["aid"])]
+        if len(h)>=MIN_GAMES and len(a)>=MIN_GAMES:
+            table=sorted(((sum(_points(g,c) for g,c in r),sum(g-c for g,c in r),k[2]) for k,r in hist.items() if k[0]==lg and k[1]==s and r),reverse=True)
+            rank={t:i+1 for i,(_,_,t) in enumerate(table)}; n=len(table)
+            rh,ra=rank[m["hid"]],rank[m["aid"]]
+            weights=[1,2,3,4,5]
+            form=lambda r:sum(w*(_points(g,c)+0.5*(g-c)) for w,(g,c) in zip(weights,r[-5:]))/sum(weights[:len(r[-5:])])
+            f={"elo":(elo[(lg,m["hid"])]-elo[(lg,m["aid"])])/100,
+               "form":(form(h)-form(a))/3,
+               "top5_v_bottom5":1.0 if rh<=5 and ra>n-5 else 0.0,
+               "bottom5_v_top5":1.0 if ra<=5 and rh>n-5 else 0.0,
+               "home_lost3":1.0 if _streak(h)<=-3 else 0.0,
+               "away_lost3":1.0 if _streak(a)<=-3 else 0.0}
+            yield m,f,{"rank":(rh,ra,n)}
         if m.get("hs") is None: continue
-        lastplayed[m["hid"]]=lastplayed[m["aid"]]=ts(m["date"])
-        if lg in leagues:
-            g,c=m["hs"],m["as"]
-            hist[(lg,m["hid"])].append((m["date"],"home",g,c)); hist[(lg,m["aid"])].append((m["date"],"away",c,g))
-            exp=1/(1+10**(-(elo[(lg,m["hid"])]+60-elo[(lg,m["aid"])])/400)); s=1 if g>c else .5 if g==c else 0
-            k=20*(1+math.log1p(abs(g-c)))
-            elo[(lg,m["hid"])]+=k*(s-exp); elo[(lg,m["aid"])]-=k*(s-exp)
-
-def ologit(xs,b,c1,c2):
-    """P(away), P(draw), P(home) for difference x: away if latent < c1, home if > c2."""
-    pa=sig(c1-b*xs); ph=1-sig(c2-b*xs); return (ph,max(1e-6,1-ph-pa),pa)
-def fit(rows):
-    """Ordered logit by gradient descent; rows = [(x, outcome 0 home / 1 draw / 2 away)]."""
-    b,c1,c2=0.0,-0.3,0.3
-    for it in range(1500):
-        gb=gc1=gc2=0
-        for x,y in rows:
-            e=1e-4
-            for name in ("b","c1","c2"):
-                pass
-            def ll(b_,c1_,c2_): return math.log(ologit(x,b_,c1_,c2_)[y])
-            base=ll(b,c1,c2)
-            gb+=(ll(b+e,c1,c2)-base)/e; gc1+=(ll(b,c1+e,c2)-base)/e; gc2+=(ll(b,c1,c2+e)-base)/e
-        n=len(rows); lr=0.5
-        b+=lr*gb/n; c1+=lr*gc1/n; c2=max(c1+0.05,c2+lr*gc2/n)
-    return b,c1,c2
+        g,c=m["hs"],m["as"]; h.append((g,c)); a.append((c,g))
+        H,A=(lg,m["hid"]),(lg,m["aid"])
+        exp=1/(1+10**(-(elo[H]+HOME_ELO-elo[A])/400)); res=1 if g>c else .5 if g==c else 0
+        step=K*(1+math.log1p(abs(g-c)))*(res-exp); elo[H]+=step; elo[A]-=step

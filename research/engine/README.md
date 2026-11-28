@@ -1,42 +1,39 @@
-# Factor engine, first test (28 Nov 2026)
+# Pick engine
 
-Research scripts, plain Python 3, no packages. Data: ESPN's free scoreboard and summary endpoints
-(results and closing DraftKings odds), 20 leagues, this season to 28 Nov. Run `collect.py` first;
-it writes `matches.json` and `odds.json` (not committed, rebuilt on demand).
+Plain research scripts on ESPN's free scoreboard and summary endpoints: results and DraftKings
+prices, 20 leagues, this season and last. Uses `research/.venv` (numpy, scipy).
 
-Every feature uses only matches played before kickoff. Fitted on 1,293 matches from Aug to Oct,
-tested on 529 November matches it had not seen.
-
-## Result 1: the bookmakers at 20% is worse
-Test log-loss for win/draw/loss (lower is better):
-
-| Mix | Nov log-loss |
+| Script | Does |
 |---|---|
-| Bookmakers only | 0.9444 |
-| Bookmakers 70%, goals model 30% (old) | 0.9513 |
-| Bookmakers 20%, factors 80% (as asked) | 0.9753 |
-| No bookmakers | 0.9887 |
+| `collect.py` | Writes `matches.json` and `odds.json` (raw decimal prices, cached; neither is committed) |
+| `engine.py` | Features from earlier matches only; margin-free prices by the power method |
+| `model.py` | Win/draw/away = price moved by fitted adjustments (multinomial, ridge on the factors) |
+| `walkforward.py` | Fit on earlier months, predict each month, across settings; log-loss, hit rates, profit |
+| `refit.py` | Monthly: keeps a fitted setting only if it beats the bookmakers over six months; writes `weights.json`, `REFITS.md` |
+| `predict.py FROM TO [--top5-v-bottom5]` | Chances for upcoming matches with current prices |
 
-Every step away from the bookmakers made it worse. A search for the best mix on Aug-Oct chose 100% bookmakers.
-Factors tried: season points and goal difference per game, home record v away record, weighted last
-five, attack x defence goals model, an in-season Elo, table gap with a top-five-v-bottom-five flag,
-streaks, rest days (European games included).
+## Seasons
+A team's table, form and streak come from its current season only. Its rating starts each season from a
+share of last season's final rating, pulled toward the league average; promoted sides start near the
+level of the sides that went down. Last season's matches also train the adjustments (how prices relate to
+results), never a team's table.
 
-## Result 2: adjustments on top of the bookmakers help, a little
-Home-win chance = logistic(a + b * logit(bookmakers) + factor terms), fitted on Aug-Oct.
+## Walk-forward result, 28 Nov 2026
+6,556 matches in 11 unseen months (Oct 2025 to Nov 2026), 1,358 of them this season. Log-loss, lower is better.
 
-| | Nov home-win log-loss |
-|---|---|
-| Bookmakers as they are | 0.6028 |
-| Recalibrated (favourites under-priced) | 0.5989 |
-| + top five v bottom five | 0.5981 |
-| + all factors | 0.5976 |
+| Setting | All months | This season |
+|---|---|---|
+| Bookmakers, power method | 0.9774 | 0.9462 |
+| + favourite correction | 0.9774 | 0.9455 |
+| + all factors (rating, form, top 5 v bottom 5, own losing runs), best variant | 0.9788 | 0.9471 |
+| + all factors, trained on this season only | 0.9798 | 0.9520 |
 
-- Home favourites won more often than the margin-free price said this season: 60-70% priced won 72%,
-  70-80% won 85%.
-- Top-five home v bottom-five away: 118 games, home won 74%, bookmakers said 65%. It is the only factor that
-  helped on its own in the unseen month. Fitted weight +0.22 on the logit, about +4 points.
-- Losing streak of three or more, form, venue, Elo, rest and table gap: weights small or unstable, with no
-  gain on the unseen month. The lost-three-in-a-row hold-back rule has no support here (18 games).
+- No setting beat the bookmakers by a margin that matters. The factors made it slightly worse every time.
+- Carrying last season's rating (0% to 100%) changed the score in the fourth decimal: the price already knows.
+- Training on both seasons beat this season alone; weighting recent months more did not help.
+- The earlier "favourites win 4-6 points more than priced" was mostly the proportional margin removal.
+  With the power method the remaining correction is tiny.
+- The chances are well calibrated: home-or-draw at 80%+ won 87% when the engine said 87%; home wins at 70%+ won 79%, said 79%.
+- Profit at DraftKings' price: every home side at 65%+, 788 bets, -0.4%; top 5 v bottom 5 at 60%+, 314 bets, -1.6% (this season +5.6% and +8.6%, on 176 and 67 bets: within chance).
 
-One season, four months: these effects can fade. Refit every month and keep the bookmakers as the base.
+Earlier single-month results (the 20% bookmaker weighting, the +4 point adjustments) are superseded by this.

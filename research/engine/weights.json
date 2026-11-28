@@ -1,0 +1,43 @@
+{
+ "setting": "bookmakers only",
+ "carry": 0.5,
+ "features": [
+  "elo",
+  "form",
+  "top5_v_bottom5",
+  "bottom5_v_top5",
+  "home_lost3",
+  "away_lost3"
+ ],
+ "theta": [
+  1.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0
+ ],
+ "refitted": "2026-11-28",
+ "tested_months": [
+  "2026-02",
+  "2026-03",
+  "2026-04",
+  "2026-05",
+  "2026-09",
+  "2026-10"
+ ],
+ "log_loss": {
+  "bookmakers only": 0.9814494181435771,
+  "favourite correction": 0.9810655200372249,
+  "full factors": 0.9814052401767258
+ }
+}

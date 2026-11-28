@@ -1,0 +1,7 @@
+# Monthly refits
+
+Walk-forward log-loss over the last six finished months, win/draw/away, lower is better. A fitted setting is used only if it beats the bookmakers by 0.001. The last column stakes 1 unit on every home side the chosen setting rates 65% or more, at DraftKings' price.
+
+| Refitted | Months tested | Matches | Bookmakers | Favourite correction | Full factors | Used | Home 65%+ at the price |
+|---|---|---|---|---|---|---|---|
+| 2026-11-28 | 2026-02 to 2026-10 | 3915 | 0.9814 | 0.9811 | 0.9814 | bookmakers only | 490 bets, -3.0% |

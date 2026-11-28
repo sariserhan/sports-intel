@@ -1,7 +1,8 @@
 name: Monthly refit
 
 # Refits the pick engine's adjustments on this season's results from ESPN's free
-# endpoints, tests them on last month, and commits the weights and a log line.
+# endpoints, tests them month by month against the bookmakers, and commits the
+# weights and a log line.
 # Runs on the 2nd so the 1st's late kickoffs are settled. No database is used.
 on:
   schedule:
@@ -28,15 +29,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: Collect this season's results and closing odds
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - run: pip install -q -r research/requirements.txt
+      # A finished match's price never changes, so only new matches are fetched.
+      - uses: actions/cache@v4
+        with:
+          path: research/engine/odds.json
+          key: refit-odds-${{ github.run_id }}
+          restore-keys: refit-odds-
+      - name: Collect two seasons of results and prices
         run: python research/engine/collect.py
-      - name: Refit and test on last month
+      - name: Refit and test on the last six months
         run: python research/engine/refit.py
       - name: Commit the new weights
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/engine/adjust_weights.json research/engine/REFITS.md
+          git add research/engine/weights.json research/engine/REFITS.md
           git diff --cached --quiet && exit 0
           git commit -m "Refit the pick engine on results to $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"

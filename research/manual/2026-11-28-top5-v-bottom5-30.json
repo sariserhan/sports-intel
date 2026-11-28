@@ -1,0 +1,516 @@
+{
+ "recorded_at": "2026-11-28T17:31:55+00:00",
+ "rule": "Home win only; home side top 5, away side bottom 5 in today's table; kickoff 28 Nov - 8 Dec. Chance = no-margin market home-win probability, or where no odds yet, table-based Poisson home-win minus 12 points (the model ran 10-20 points above the market on games with both).",
+ "picks": [
+  {
+   "league": "par.1",
+   "espn_event": "401888558",
+   "kickoff": "2026-11-28T23:00Z",
+   "home": "Sportivo Trinidense",
+   "away": "Deportivo Recoleta",
+   "home_rank": 4,
+   "away_rank": 10,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.632,
+   "basis": "market",
+   "form": {
+    "home": "WLDWL",
+    "away": "DWLDD"
+   }
+  },
+  {
+   "league": "jpn.1",
+   "espn_event": "401877524",
+   "kickoff": "2026-11-29T07:00Z",
+   "home": "Machida Zelvia",
+   "away": "Tokyo Verdy 1969",
+   "home_rank": 4,
+   "away_rank": 16,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.601,
+   "basis": "market",
+   "form": {
+    "home": "DWDDL",
+    "away": "WWWDL"
+   }
+  },
+  {
+   "league": "ger.2",
+   "espn_event": "401885042",
+   "kickoff": "2026-11-29T12:30Z",
+   "home": "1. FC Magdeburg",
+   "away": "Energie Cottbus",
+   "home_rank": 3,
+   "away_rank": 18,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.599,
+   "basis": "market",
+   "form": {
+    "home": "WLDWW",
+    "away": "DDLDL"
+   }
+  },
+  {
+   "league": "esp.2",
+   "espn_event": "401883103",
+   "kickoff": "2026-11-29T13:00Z",
+   "home": "Granada",
+   "away": "Ceuta",
+   "home_rank": 4,
+   "away_rank": 22,
+   "teams": 22,
+   "pick": "home win",
+   "chance": 0.608,
+   "basis": "market",
+   "form": {
+    "home": "WWWWD",
+    "away": "WLLLL"
+   }
+  },
+  {
+   "league": "aut.1",
+   "espn_event": "401881743",
+   "kickoff": "2026-11-29T13:30Z",
+   "home": "SK Sturm Graz",
+   "away": "WSG Swarovski Tirol",
+   "home_rank": 5,
+   "away_rank": 9,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.596,
+   "basis": "market",
+   "form": {
+    "home": "DLLLL",
+    "away": "WDLDL"
+   }
+  },
+  {
+   "league": "sco.2",
+   "espn_event": "401878525",
+   "kickoff": "2026-12-01T19:45Z",
+   "home": "Dunfermline Athletic",
+   "away": "Arbroath",
+   "home_rank": 4,
+   "away_rank": 8,
+   "teams": 10,
+   "pick": "home win",
+   "chance": 0.646,
+   "basis": "market",
+   "form": {
+    "home": "WWWDW",
+    "away": "LWWWL"
+   }
+  },
+  {
+   "league": "eng.1",
+   "espn_event": "401879219",
+   "kickoff": "2026-12-02T19:30Z",
+   "home": "Liverpool",
+   "away": "Sunderland",
+   "home_rank": 4,
+   "away_rank": 18,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.67,
+   "basis": "market",
+   "form": {
+    "home": "LLWWW",
+    "away": "LLWDD"
+   }
+  },
+  {
+   "league": "sco.1",
+   "espn_event": "401878321",
+   "kickoff": "2026-12-02T19:45Z",
+   "home": "St Johnstone",
+   "away": "St Mirren",
+   "home_rank": 5,
+   "away_rank": 10,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.596,
+   "basis": "model-12",
+   "form": {
+    "home": "LDDWL",
+    "away": "WDLLL"
+   }
+  },
+  {
+   "league": "bra.1",
+   "espn_event": "401841341",
+   "kickoff": "2026-12-03T00:30Z",
+   "home": "Flamengo",
+   "away": "Chapecoense",
+   "home_rank": 1,
+   "away_rank": 20,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.775,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWWD",
+    "away": "LLLLW"
+   }
+  },
+  {
+   "league": "ksa.1",
+   "espn_event": "401900869",
+   "kickoff": "2026-12-04T15:15Z",
+   "home": "Al Ahli",
+   "away": "Al Faisaly",
+   "home_rank": 5,
+   "away_rank": 14,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.726,
+   "basis": "model-12",
+   "form": {
+    "home": "WLDWL",
+    "away": "DLWLD"
+   }
+  },
+  {
+   "league": "por.1",
+   "espn_event": "401885376",
+   "kickoff": "2026-12-04T20:15Z",
+   "home": "Sporting CP",
+   "away": "Maritimo",
+   "home_rank": 3,
+   "away_rank": 15,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.798,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWWD",
+    "away": "WLLWL"
+   }
+  },
+  {
+   "league": "eng.2",
+   "espn_event": "401880119",
+   "kickoff": "2026-12-05T12:30Z",
+   "home": "Middlesbrough",
+   "away": "Derby County",
+   "home_rank": 1,
+   "away_rank": 24,
+   "teams": 24,
+   "pick": "home win",
+   "chance": 0.72,
+   "basis": "model-12",
+   "form": {
+    "home": "LDWWL",
+    "away": "LLWLL"
+   }
+  },
+  {
+   "league": "tur.1",
+   "espn_event": "401888365",
+   "kickoff": "2026-12-05T13:00Z",
+   "home": "Amed SFK",
+   "away": "Alanyaspor",
+   "home_rank": 4,
+   "away_rank": 14,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.701,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWLL",
+    "away": "LLLLL"
+   }
+  },
+  {
+   "league": "ita.2",
+   "espn_event": "401899513",
+   "kickoff": "2026-12-05T14:00Z",
+   "home": "Modena",
+   "away": "Arezzo",
+   "home_rank": 2,
+   "away_rank": 17,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.733,
+   "basis": "model-12",
+   "form": {
+    "home": "WDWWD",
+    "away": "LDLDL"
+   }
+  },
+  {
+   "league": "ger.1",
+   "espn_event": "401884716",
+   "kickoff": "2026-12-05T14:30Z",
+   "home": "Bayer Leverkusen",
+   "away": "Borussia M\u00f6nchengladbach",
+   "home_rank": 5,
+   "away_rank": 18,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.725,
+   "basis": "market",
+   "form": {
+    "home": "LLWWW",
+    "away": "DLWLD"
+   }
+  },
+  {
+   "league": "eng.4",
+   "espn_event": "401881337",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Walsall",
+   "away": "Crawley Town",
+   "home_rank": 5,
+   "away_rank": 24,
+   "teams": 24,
+   "pick": "home win",
+   "chance": 0.545,
+   "basis": "market",
+   "form": {
+    "home": "LWLLD",
+    "away": "WLLWD"
+   }
+  },
+  {
+   "league": "rsa.1",
+   "espn_event": "401901997",
+   "kickoff": "2026-12-05T16:00Z",
+   "home": "Mamelodi Sundowns",
+   "away": "Polokwane City FC",
+   "home_rank": 2,
+   "away_rank": 12,
+   "teams": 16,
+   "pick": "home win",
+   "chance": 0.782,
+   "basis": "model-12",
+   "form": {
+    "home": "WWDDW",
+    "away": "DLLDL"
+   }
+  },
+  {
+   "league": "aut.1",
+   "espn_event": "401881735",
+   "kickoff": "2026-12-05T16:00Z",
+   "home": "TSV Hartberg",
+   "away": "Grazer AK",
+   "home_rank": 4,
+   "away_rank": 11,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.733,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWDL",
+    "away": "DLLLL"
+   }
+  },
+  {
+   "league": "fra.1",
+   "espn_event": "401876384",
+   "kickoff": "2026-12-05T16:15Z",
+   "home": "Lille",
+   "away": "AJ Auxerre",
+   "home_rank": 4,
+   "away_rank": 15,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.622,
+   "basis": "market",
+   "form": {
+    "home": "WDWLW",
+    "away": "WDLLD"
+   }
+  },
+  {
+   "league": "jpn.1",
+   "espn_event": "401877521",
+   "kickoff": "2026-12-06T07:00Z",
+   "home": "Kashiwa Reysol",
+   "away": "Avispa Fukuoka",
+   "home_rank": 2,
+   "away_rank": 20,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.68,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWLW",
+    "away": "LLDLL"
+   }
+  },
+  {
+   "league": "tur.1",
+   "espn_event": "401888230",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "Besiktas",
+   "away": "Samsunspor",
+   "home_rank": 3,
+   "away_rank": 16,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.762,
+   "basis": "model-12",
+   "form": {
+    "home": "DLWWW",
+    "away": "LLLWL"
+   }
+  },
+  {
+   "league": "den.1",
+   "espn_event": "401874497",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "FC Nordsj\u00e6lland",
+   "away": "Lyngby Boldklub",
+   "home_rank": 4,
+   "away_rank": 11,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.685,
+   "basis": "model-12",
+   "form": {
+    "home": "LLWWW",
+    "away": "DLWLL"
+   }
+  },
+  {
+   "league": "den.1",
+   "espn_event": "401874733",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "FC Midtjylland",
+   "away": "Silkeborg IF",
+   "home_rank": 1,
+   "away_rank": 9,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.652,
+   "basis": "model-12",
+   "form": {
+    "home": "WLDWW",
+    "away": "LDLWL"
+   }
+  },
+  {
+   "league": "ned.1",
+   "espn_event": "401875528",
+   "kickoff": "2026-12-06T13:30Z",
+   "home": "Ajax Amsterdam",
+   "away": "FC Utrecht",
+   "home_rank": 2,
+   "away_rank": 15,
+   "teams": 18,
+   "pick": "home win",
+   "chance": 0.791,
+   "basis": "model-12",
+   "form": {
+    "home": "WWDWW",
+    "away": "DWLLL"
+   }
+  },
+  {
+   "league": "aut.1",
+   "espn_event": "401881737",
+   "kickoff": "2026-12-06T16:00Z",
+   "home": "SK Sturm Graz",
+   "away": "Austria Vienna",
+   "home_rank": 5,
+   "away_rank": 10,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.574,
+   "basis": "model-12",
+   "form": {
+    "home": "DLLLL",
+    "away": "LLLDW"
+   }
+  },
+  {
+   "league": "gre.1",
+   "espn_event": "401896714",
+   "kickoff": "2026-12-06T17:30Z",
+   "home": "PAOK",
+   "away": "Volos NFC",
+   "home_rank": 4,
+   "away_rank": 14,
+   "teams": 14,
+   "pick": "home win",
+   "chance": 0.746,
+   "basis": "model-12",
+   "form": {
+    "home": "LWDWW",
+    "away": "DLLLL"
+   }
+  },
+  {
+   "league": "ita.1",
+   "espn_event": "401874995",
+   "kickoff": "2026-12-06T19:45Z",
+   "home": "AC Milan",
+   "away": "Parma",
+   "home_rank": 4,
+   "away_rank": 18,
+   "teams": 20,
+   "pick": "home win",
+   "chance": 0.746,
+   "basis": "market",
+   "form": {
+    "home": "WLWWW",
+    "away": "LDWLL"
+   }
+  },
+  {
+   "league": "chi.1",
+   "espn_event": "401850714",
+   "kickoff": "2026-12-06T21:00Z",
+   "home": "Universidad de Chile",
+   "away": "Uni\u00f3n La Calera",
+   "home_rank": 2,
+   "away_rank": 15,
+   "teams": 16,
+   "pick": "home win",
+   "chance": 0.642,
+   "basis": "model-12",
+   "form": {
+    "home": "WLWWW",
+    "away": "LLWWD"
+   }
+  },
+  {
+   "league": "den.1",
+   "espn_event": "401874729",
+   "kickoff": "2026-12-07T18:00Z",
+   "home": "Viborg FF",
+   "away": "S\u00f8nderjyske Fodbold",
+   "home_rank": 3,
+   "away_rank": 12,
+   "teams": 12,
+   "pick": "home win",
+   "chance": 0.644,
+   "basis": "model-12",
+   "form": {
+    "home": "LLWWD",
+    "away": "LLDLD"
+   }
+  },
+  {
+   "league": "eng.2",
+   "espn_event": "401880112",
+   "kickoff": "2026-12-08T20:00Z",
+   "home": "Birmingham City",
+   "away": "Watford",
+   "home_rank": 5,
+   "away_rank": 20,
+   "teams": 24,
+   "pick": "home win",
+   "chance": 0.649,
+   "basis": "model-12",
+   "form": {
+    "home": "WWWLW",
+    "away": "LWDLL"
+   }
+  }
+ ]
+}

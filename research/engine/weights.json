@@ -1,28 +1,9 @@
 {
  "setting": "bookmakers only",
  "carry": 0.5,
- "features": [
-  "elo",
-  "form",
-  "top5_v_bottom5",
-  "bottom5_v_top5",
-  "home_lost3",
-  "away_lost3"
- ],
+ "features": [],
  "theta": [
   1.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
-  0.0,
   0.0,
   0.0
  ],
@@ -38,6 +19,8 @@
  "log_loss": {
   "bookmakers only": 0.9814494181435771,
   "favourite correction": 0.9810655200372249,
-  "full factors": 0.9814052401767258
+  "table factors": 0.9814052401767258,
+  "match statistics": 0.9815106474259995,
+  "everything": 0.9821263096262658
  }
 }

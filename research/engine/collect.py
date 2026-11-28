@@ -1,6 +1,7 @@
 """Finished and upcoming matches with ESPN's DraftKings prices, this season and last, from ESPN's free endpoints.
-Writes matches.json (every match, with its season) and odds.json (raw prices, cached: a finished match's
-price does not change, so only new matches are fetched)."""
+Writes matches.json (every match, with its season), odds.json (raw prices) and stats.json (shots,
+possession, corners, red cards). Both are cached: a finished match's do not change, so only new
+matches are fetched."""
 import json,gzip,urllib.request,concurrent.futures as cf,os,time,datetime as dt
 LEAGUES=["eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2","fra.1","ned.1","por.1","tur.1","sco.1","bel.1","aut.1","den.1","gre.1","ksa.1","bra.1"]
 CUPS=["uefa.champions","uefa.europa","uefa.europa.conf"]
@@ -43,9 +44,22 @@ def decimal(ml):
     """American moneyline to decimal odds."""
     if ml is None: return None
     ml=float(ml); return 1+ml/100 if ml>0 else 1+100/-ml
-def odds(m):
-    """Raw decimal prices for home, draw, away and the goals line, or None."""
+STATS={"totalShots":"shots","shotsOnTarget":"on_target","possessionPct":"possession","wonCorners":"corners","redCards":"red"}
+def summary(m):
+    """(prices, match statistics) from one summary call. Statistics: shots, shots on target,
+    possession, corners and red cards per side, or None when ESPN has none."""
     s=get(f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{m['league']}/summary?event={m['id']}")
+    stats={}
+    for t in ((s or {}).get("boxscore") or {}).get("teams",[]):
+        side="home" if t["team"]["id"]==m["hid"] else "away" if t["team"]["id"]==m["aid"] else None
+        vals={STATS[x["name"]]:x.get("displayValue") for x in t.get("statistics",[]) if x["name"] in STATS}
+        try:
+            if side and "shots" in vals and "on_target" in vals: stats[side]={k:float(v) for k,v in vals.items() if v not in (None,"")}
+        except ValueError: pass
+    return _prices(s),(stats if len(stats)==2 else None)
+def odds(m): return summary(m)[0]
+def _prices(s):
+    """Raw decimal prices for home, draw, away and the goals line, or None."""
     for o in ((s or {}).get("odds") or (s or {}).get("pickcenter") or []):
         h,d,a=(decimal((o.get(k) or {}).get("moneyLine")) for k in ("homeTeamOdds","drawOdds","awayTeamOdds"))
         if h and d and a and min(h,d,a)>1:
@@ -58,10 +72,11 @@ if __name__=="__main__":
     rows=list({r["id"]:r for r in rows}.values())
     cache=json.load(open("odds.json")) if os.path.exists("odds.json") else {}
     cache={k:v for k,v in cache.items() if v is None or "H" in v}          # drop the old normalised format
-    need=[r for r in rows if r["league"] in LEAGUES and r["done"] and r["id"] not in cache]
+    stats=json.load(open("stats.json")) if os.path.exists("stats.json") else {}
+    need=[r for r in rows if r["league"] in LEAGUES and r["done"] and (r["id"] not in cache or r["id"] not in stats)]
     with cf.ThreadPoolExecutor(8) as ex:
-        for r,o in zip(need,ex.map(odds,need)): cache[r["id"]]=o
-    json.dump(cache,open("odds.json","w")); json.dump(rows,open("matches.json","w"))
+        for r,(o,st) in zip(need,ex.map(summary,need)): cache[r["id"]]=o; stats[r["id"]]=st
+    json.dump(cache,open("odds.json","w")); json.dump(stats,open("stats.json","w")); json.dump(rows,open("matches.json","w"))
     done=[r for r in rows if r["league"] in LEAGUES and r["done"]]
     for s in sorted({r["season"] for r in done}):
-        d=[r for r in done if r["season"]==s]; print(f"season {s}: {len(d)} finished league games, {sum(1 for r in d if cache.get(r['id']))} with prices")
+        d=[r for r in done if r["season"]==s]; print(f"season {s}: {len(d)} finished league games, {sum(1 for r in d if cache.get(r['id']))} with prices, {sum(1 for r in d if stats.get(r['id']))} with statistics")

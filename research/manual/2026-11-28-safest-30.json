@@ -1,0 +1,248 @@
+{
+ "recorded_at": "2026-11-28T03:46:22+00:00",
+ "method": "Safest single pick per match across 170 ESPN fixtures, 28-30 Nov: double chance from bookmakers' no-margin moneylines (ESPN/DraftKings), over 1.5 from the bookmakers' totals line with Poisson, less 3 points. One pick per match.",
+ "all_30_win_chance": 0.019,
+ "expected_misses": 3.7,
+ "picks": [
+  {
+   "league": "esp.1",
+   "kickoff": "2026-11-28T20:00Z",
+   "home": "Real Madrid",
+   "away": "Alavés",
+   "pick": "1X",
+   "chance": 0.95
+  },
+  {
+   "league": "fra.1",
+   "kickoff": "2026-11-28T19:45Z",
+   "home": "Paris Saint-Germain",
+   "away": "Lorient",
+   "pick": "1X",
+   "chance": 0.93
+  },
+  {
+   "league": "por.1",
+   "kickoff": "2026-11-30T20:15Z",
+   "home": "Benfica",
+   "away": "FC Famalicao",
+   "pick": "1X",
+   "chance": 0.92
+  },
+  {
+   "league": "ita.1",
+   "kickoff": "2026-11-29T17:00Z",
+   "home": "AS Roma",
+   "away": "Monza",
+   "pick": "1X",
+   "chance": 0.92
+  },
+  {
+   "league": "tur.1",
+   "kickoff": "2026-11-29T16:00Z",
+   "home": "Fenerbahce",
+   "away": "Erzurum BB",
+   "pick": "1X",
+   "chance": 0.92
+  },
+  {
+   "league": "ned.1",
+   "kickoff": "2026-11-28T17:45Z",
+   "home": "PSV Eindhoven",
+   "away": "Go Ahead Eagles",
+   "pick": "Over 1.5",
+   "chance": 0.91
+  },
+  {
+   "league": "ksa.1",
+   "kickoff": "2026-11-28T14:20Z",
+   "home": "Al Ettifaq",
+   "away": "Al Hilal",
+   "pick": "X2",
+   "chance": 0.91
+  },
+  {
+   "league": "esp.1",
+   "kickoff": "2026-11-29T15:15Z",
+   "home": "Deportivo",
+   "away": "Barcelona",
+   "pick": "X2",
+   "chance": 0.91
+  },
+  {
+   "league": "ksa.1",
+   "kickoff": "2026-11-28T12:15Z",
+   "home": "Al Hazem",
+   "away": "Al Nassr",
+   "pick": "X2",
+   "chance": 0.9
+  },
+  {
+   "league": "ita.1",
+   "kickoff": "2026-11-28T19:45Z",
+   "home": "Internazionale",
+   "away": "Genoa",
+   "pick": "1X",
+   "chance": 0.89
+  },
+  {
+   "league": "sco.1",
+   "kickoff": "2026-11-28T15:00Z",
+   "home": "Rangers",
+   "away": "Falkirk",
+   "pick": "1X",
+   "chance": 0.88
+  },
+  {
+   "league": "aut.1",
+   "kickoff": "2026-11-28T18:30Z",
+   "home": "Austria Lustenau",
+   "away": "Rapid Vienna",
+   "pick": "X2",
+   "chance": 0.88
+  },
+  {
+   "league": "ger.1",
+   "kickoff": "2026-11-28T17:30Z",
+   "home": "VfB Stuttgart",
+   "away": "Eintracht Frankfurt",
+   "pick": "Over 1.5",
+   "chance": 0.87
+  },
+  {
+   "league": "gre.1",
+   "kickoff": "2026-11-29T15:00Z",
+   "home": "Atromitos",
+   "away": "Panathinaikos",
+   "pick": "X2",
+   "chance": 0.87
+  },
+  {
+   "league": "arg.1",
+   "kickoff": "2026-11-29T20:00Z",
+   "home": "Rosario Central",
+   "away": "Barracas Central",
+   "pick": "1X",
+   "chance": 0.87
+  },
+  {
+   "league": "arg.1",
+   "kickoff": "2026-11-29T23:30Z",
+   "home": "Boca Juniors",
+   "away": "Gimnasia La Plata",
+   "pick": "1X",
+   "chance": 0.87
+  },
+  {
+   "league": "ksa.1",
+   "kickoff": "2026-11-28T17:30Z",
+   "home": "Al Ahli",
+   "away": "Al Taawoun",
+   "pick": "1X",
+   "chance": 0.87
+  },
+  {
+   "league": "ger.1",
+   "kickoff": "2026-11-29T16:30Z",
+   "home": "TSG Hoffenheim",
+   "away": "FC Augsburg",
+   "pick": "Over 1.5",
+   "chance": 0.86
+  },
+  {
+   "league": "eng.3",
+   "kickoff": "2026-11-28T15:00Z",
+   "home": "Stockport County",
+   "away": "Leyton Orient",
+   "pick": "1X",
+   "chance": 0.86
+  },
+  {
+   "league": "ita.2",
+   "kickoff": "2026-11-29T14:00Z",
+   "home": "Modena",
+   "away": "Padova",
+   "pick": "1X",
+   "chance": 0.86
+  },
+  {
+   "league": "por.1",
+   "kickoff": "2026-11-30T20:15Z",
+   "home": "Casa Pia",
+   "away": "Braga",
+   "pick": "X2",
+   "chance": 0.86
+  },
+  {
+   "league": "tur.1",
+   "kickoff": "2026-11-29T13:00Z",
+   "home": "Eyupspor",
+   "away": "Istanbul Basaksehir",
+   "pick": "X2",
+   "chance": 0.86
+  },
+  {
+   "league": "ger.2",
+   "kickoff": "2026-11-28T12:00Z",
+   "home": "Hertha Berlin",
+   "away": "Karlsruher SC",
+   "pick": "1X",
+   "chance": 0.85
+  },
+  {
+   "league": "esp.1",
+   "kickoff": "2026-11-28T17:30Z",
+   "home": "Elche",
+   "away": "Atlético Madrid",
+   "pick": "X2",
+   "chance": 0.85
+  },
+  {
+   "league": "ger.2",
+   "kickoff": "2026-11-29T12:30Z",
+   "home": "1. FC Magdeburg",
+   "away": "Energie Cottbus",
+   "pick": "Over 1.5",
+   "chance": 0.85
+  },
+  {
+   "league": "bel.1",
+   "kickoff": "2026-11-29T18:15Z",
+   "home": "Union St.-Gilloise",
+   "away": "KAA Gent",
+   "pick": "1X",
+   "chance": 0.84
+  },
+  {
+   "league": "eng.1",
+   "kickoff": "2026-11-28T15:00Z",
+   "home": "Leeds United",
+   "away": "Coventry City",
+   "pick": "1X",
+   "chance": 0.84
+  },
+  {
+   "league": "eng.2",
+   "kickoff": "2026-11-28T12:30Z",
+   "home": "Lincoln City",
+   "away": "Wolverhampton Wanderers",
+   "pick": "X2",
+   "chance": 0.84
+  },
+  {
+   "league": "eng.2",
+   "kickoff": "2026-11-28T15:00Z",
+   "home": "Birmingham City",
+   "away": "Bolton Wanderers",
+   "pick": "1X",
+   "chance": 0.84
+  },
+  {
+   "league": "ned.1",
+   "kickoff": "2026-11-29T13:30Z",
+   "home": "Feyenoord Rotterdam",
+   "away": "Ajax Amsterdam",
+   "pick": "Over 1.5",
+   "chance": 0.84
+  }
+ ]
+}

@@ -16,3 +16,6 @@ reports-coverage.md
 research/.venv/
 __pycache__/
 research/results/*.log
+research/engine/matches.json
+research/engine/odds.json
+research/engine/__pycache__/

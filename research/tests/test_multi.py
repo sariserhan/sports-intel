@@ -37,7 +37,7 @@ def test_key_players_need_half_of_the_last_games():
     used={"0":{"home":["Star","X"],"away":[]},"1":{"home":["Star"],"away":[]},"2":{"home":["Star","Y"],"away":[]},"3":{"home":["Z"],"away":[]}}
     assert key_players(gs,used)[("nba",2027,"A")]=={"Star"}
 
-def leg(c,p,comp="x",k="2026-12-05"): return {"chance":c,"price":p,"competition":comp,"kickoff":k}
+def leg(c,p,comp="x",k="2026-12-05"): return {"chance":c,"price":p,"competition":comp,"kickoff":k,"market":"winner"}
 
 def test_slip_reaches_the_target_with_the_best_chance():
     legs=[leg(0.9,1.08),leg(0.9,1.08),leg(0.5,2.0),leg(0.48,2.0),leg(0.8,1.2)]

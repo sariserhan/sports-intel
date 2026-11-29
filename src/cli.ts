@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 
 import { assertSeparateDatabases, requireEnv } from "./config.js";
@@ -5,7 +6,9 @@ import { verifyLedger, writeBaseline } from "./audit/ledger.js";
 import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
+import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
+import { WEEKLY_PATH, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
 import { assertReadOnly, connect } from "./db/client.js";
@@ -80,6 +83,7 @@ const USAGE = `Commands:
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
+  picks:preview [in] [out]     render the Picks tab alone from research/weekly.py output, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
@@ -98,6 +102,12 @@ const USAGE = `Commands:
   gate <source> <purpose>      check a use; exits 1 if refused`;
 
 async function main() {
+  if (command === "picks:preview") {
+    const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
+    writeFileSync(output, renderPicksPage(loadWeekly(input)));
+    console.info(`Wrote ${output} from ${input}.`);
+    return;
+  }
   if (command === "gate") {
     assertUse(args[0] ?? "", args[1] as Purpose);
     console.info(`${args[0]} is permitted for ${args[1]}.`);

@@ -74,12 +74,30 @@ def summary(m):
         except ValueError: pass
     return _prices(s),(stats if len(stats)==2 else None)
 def odds(m): return summary(m)[0]
+def american(v):
+    """An American price given as a number or text ("+230", "-285", "EVEN") to decimal, or None."""
+    if v is None: return None
+    t=str(v).strip().upper()
+    if t in ("EVEN","EV","PK"): return 2.0
+    try: return decimal(float(t))
+    except ValueError: return None
+def markets(o):
+    """The spread (handicap) and the opening money lines from one ESPN price entry. The spread
+    line is the home side's: +0.5 in football means home or draw. None where ESPN has none."""
+    sp=o.get("pointSpread") or {}; ml=o.get("moneyline") or {}
+    line=(sp.get("home") or {}).get("close",{}).get("line")
+    try: line=float(str(line).replace("+","")) if line not in (None,"") else o.get("spread")
+    except ValueError: line=o.get("spread")
+    opening={k:american(((ml.get(side) or {}).get("open") or {}).get("odds")) for k,side in (("H","home"),("D","draw"),("A","away"))}
+    return {"hcap":line,"hcap_home":decimal((o.get("homeTeamOdds") or {}).get("spreadOdds")),"hcap_away":decimal((o.get("awayTeamOdds") or {}).get("spreadOdds")),
+            "open":{k:v for k,v in opening.items() if v}}
 def _prices(s):
-    """Raw decimal prices for home, draw, away and the goals line, or None."""
+    """Raw decimal prices for home, draw, away, the goals line, the handicap and the opening
+    money lines, or None."""
     for o in ((s or {}).get("odds") or (s or {}).get("pickcenter") or []):
         h,d,a=(decimal((o.get(k) or {}).get("moneyLine")) for k in ("homeTeamOdds","drawOdds","awayTeamOdds"))
         if h and d and a and min(h,d,a)>1:
-            return {"H":h,"D":d,"A":a,"line":o.get("overUnder"),"over":decimal(o.get("overOdds")),"under":decimal(o.get("underOdds"))}
+            return {"H":h,"D":d,"A":a,"line":o.get("overUnder"),"over":decimal(o.get("overOdds")),"under":decimal(o.get("underOdds")),**markets(o)}
     return None
 if __name__=="__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -87,7 +105,8 @@ if __name__=="__main__":
         rows=[r for chunk in ex.map(month,[(lg,m) for lg in MONTHS for m in MONTHS[lg]]) for r in chunk]
     rows=list({r["id"]:r for r in rows}.values())
     cache=json.load(open("odds.json")) if os.path.exists("odds.json") else {}
-    cache={k:v for k,v in cache.items() if v is None or "H" in v}          # drop the old normalised format
+    # Drop the old normalised format, and prices stored before the handicap was kept.
+    cache={k:v for k,v in cache.items() if v is None or ("H" in v and "hcap" in v)}
     stats=json.load(open("stats.json")) if os.path.exists("stats.json") else {}
     need=[r for r in rows if r["league"] in LEAGUES and r["done"] and (r["id"] not in cache or r["id"] not in stats)]
     with cf.ThreadPoolExecutor(8) as ex:

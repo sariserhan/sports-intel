@@ -1,0 +1,74 @@
+import os,sys
+sys.path.insert(0,os.path.join(os.path.dirname(__file__),".."))
+from markets import Calibration,legs,settle,MIN_TESTED
+import slip
+
+SOCCER={"H":1.5,"D":4.2,"A":6.5,"line":2.5,"over":1.8,"under":2.0,"hcap":0.5,"hcap_home":1.1,"hcap_away":6.5}
+NBA={"H":1.4,"A":3.0,"line":221.5,"over":1.9,"under":1.9,"hcap":-7.5,"hcap_home":1.9,"hcap_away":1.9}
+
+def by(ls): return {(l["market"],l["side"]):l for l in ls}
+
+def test_soccer_half_goal_handicap_is_double_chance():
+    ls=by(legs("soccer",SOCCER,"A","B"))
+    assert ls[("double_chance","home")]["label"]=="A or draw" and ("handicap","home") not in ls
+    assert ("double_chance","away") not in ls          # the plain away win is the winner leg already
+
+def test_every_market_of_an_nba_game():
+    ls=by(legs("basketball",NBA,"A","B"))
+    assert set(ls)=={("winner","home"),("winner","away"),("handicap","home"),("handicap","away"),("total","over"),("total","under")}
+    assert ls[("handicap","away")]["label"]=="B +7.5" and ls[("total","over")]["label"]=="Over 221.5 points"
+    assert abs(ls[("winner","home")]["chance"]+ls[("winner","away")]["chance"]-1)<1e-9
+
+def test_settling():
+    h={"market":"handicap","side":"home","line":-7.5}
+    assert settle(h,110,100)==1 and settle(h,105,100)==0
+    assert settle({"market":"handicap","side":"home","line":-3.0},103,100) is None
+    assert settle({"market":"total","side":"over","line":2.5},2,1)==1 and settle({"market":"total","side":"under","line":2.5},2,1)==0
+    dc={"market":"double_chance","side":"home","line":0.5}
+    assert settle(dc,1,1)==1 and settle(dc,0,1)==0
+
+def test_football_settles_on_ninety_minutes():
+    w={"market":"winner","side":"home"}
+    assert settle(w,2,1,"AET")==0 and settle(w,1,1)==0
+    assert settle({"market":"double_chance","side":"away","line":0.5},2,1,"FT-Pens")==1
+    assert settle({"market":"total","side":"over","line":2.5},3,1,"AET") is None
+
+def test_an_nfl_tie_is_a_push():
+    assert settle({"market":"winner","side":"home"},20,20,None,"football") is None
+
+def test_calibration_moves_a_chance_toward_what_happened():
+    cal=Calibration()
+    for i in range(1000): cal.add("soccer","total",0.70,1 if i<600 else 0)   # priced 70%, won 60%
+    assert 0.6<cal.adjust("soccer","total",0.71)<0.70
+    v=cal.verdict("soccer","total")
+    assert v["usable"] and "lowered" in v["why"]
+    assert cal.refuses("soccer","total",0.72) and cal.refuses("soccer","total",0.9) is None
+
+def test_calibration_never_raises_a_chance():
+    cal=Calibration()
+    for i in range(1000): cal.add("soccer","winner",0.70,1 if i<800 else 0)   # won more than priced
+    assert cal.adjust("soccer","winner",0.70)==0.70
+
+def test_a_well_priced_market_is_usable():
+    cal=Calibration()
+    for i in range(MIN_TESTED+100): cal.add("hockey","winner",0.75,1 if i%4 else 0)
+    assert cal.verdict("hockey","winner")["usable"]
+
+def test_too_few_legs_is_not_usable():
+    cal=Calibration(); cal.add("baseball","total",0.6,1)
+    assert not cal.verdict("baseball","total")["usable"]
+
+def leg(i,c,p,comp="x"): return {"id":str(i),"chance":c,"price":p,"competition":comp,"kickoff":"2026-12-05","market":"winner"}
+
+def test_one_leg_per_game():
+    ls=[leg(1,0.9,1.5),leg(1,0.9,1.5),leg(2,0.8,1.5)]
+    s=slip.best_of(ls,2,2.0)
+    assert sorted(l["id"] for l in s)==["1","2"]
+
+def test_long_slip_keeps_most_of_the_chance():
+    ls=[leg(i,0.97,1.04) for i in range(30)]+[leg(100+i,0.6,1.9) for i in range(5)]
+    out=slip.slips(ls,10.0)
+    assert out["ten"] and out["ten"]["combined_price"]>=10
+    if out["long"]:
+        assert out["long"]["legs"]>out["ten"]["legs"] and out["long"]["chance_all_win"]>=0.8*out["ten"]["chance_all_win"]
+        assert out["long"]["legs"]<=slip.MAX_LEGS

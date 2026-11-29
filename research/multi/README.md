@@ -43,9 +43,11 @@ line already prices the starting pitcher.
 
 Money lines include overtime and shootouts. An NFL tie is a push at most bookmakers.
 
-## The slip
+## Slips and markets
 
-`slip.py` takes every pick that passed its hold-backs and chooses the legs whose prices reach
-the target with the highest chance that all of them win. It reports that chance and the expected
-return of a unit stake. Both fall as legs are added: the bookmakers' margin is paid on every leg,
-and on a 1.08 favourite it is a large share of what the leg pays.
+`research/weekly.py` builds the dashboard's Picks tab from both engines. Every priced market of a
+game becomes a leg (`research/markets.py`): the money line, the spread (point spread, puck line,
+run line) and the total. A market may go on a slip only if `research/calibrate.py` found it well
+priced over both seasons, and each leg's chance moves toward how often legs like it won.
+`research/slip.py` then picks, with one leg per game, the slip that pays 10× with the highest chance
+that every leg wins, and the longest slip, up to 25 legs, that keeps 80% of that chance.

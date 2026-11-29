@@ -6,6 +6,7 @@ import { preMatchCheck, type Check } from "./check.js";
 import type { Dashboard, Run } from "./data.js";
 import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product, reasons, type Leg, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
+import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 
 export { bettingSlips } from "./slips.js";
@@ -423,21 +424,22 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["slips", "Slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
  * runAction is where the Run now button posts: this machine's /run, or LeagueCred's own route
  * for the saved copy. The button asks first, because a run spends odds credits.
  */
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run" } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", weekly = null as Weekly | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
+    picks: renderWeekly(weekly),
     slips: slips(data),
     predictions: predictions(data),
     results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -445,5 +447,14 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script></body></html>`;
+}
+
+/** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
+export function renderPicksPage(weekly: Weekly | null) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}</style></head><body><main>
+    <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
+    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button></nav>
+    <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly)}</section>
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script></body></html>`;
 }

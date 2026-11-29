@@ -9,7 +9,7 @@ A month or day that will not load stops the run, as in the football collector: c
 drop its games silently and the refit would fit on a gap."""
 import json,os,sys,datetime as dt,concurrent.futures as cf
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","engine"))
-from collect import get,decimal
+from collect import get,decimal,markets
 
 HERE=os.path.dirname(os.path.abspath(__file__))
 SITE="https://site.api.espn.com/apis/site/v2/sports"
@@ -63,11 +63,12 @@ def summary(g):
     return get(f"{SITE}/{g['sport']}/{g['league']}/summary?event={g['id']}")
 
 def prices(s):
-    """Decimal money lines for home and away, plus the spread and total, or None."""
+    """Decimal money lines for home and away, the spread (home line, with both prices), the total
+    with over and under prices, and the opening money lines, or None."""
     for o in ((s or {}).get("pickcenter") or (s or {}).get("odds") or []):
         h,a=(decimal((o.get(k) or {}).get("moneyLine")) for k in ("homeTeamOdds","awayTeamOdds"))
         if h and a and min(h,a)>1:
-            return {"H":h,"A":a,"spread":o.get("spread"),"total":o.get("overUnder")}
+            return {"H":h,"A":a,"line":o.get("overUnder"),"over":decimal(o.get("overOdds")),"under":decimal(o.get("underOdds")),**markets(o)}
     return None
 
 def _toi(v):
@@ -126,6 +127,7 @@ if __name__=="__main__":
     rows=list({r["id"]:r for r in rows}.values())
     cache=json.load(open("odds.json")) if os.path.exists("odds.json") else {}
     used=json.load(open("players.json")) if os.path.exists("players.json") else {}
+    cache={k:v for k,v in cache.items() if v is None or "hcap" in v}          # prices stored before every market was kept
     need=[r for r in rows if r["done"] and (r["id"] not in cache or r["id"] not in used)]
     print(f"{len(rows)} games, fetching prices for {len(need)}",flush=True)
     with cf.ThreadPoolExecutor(8) as ex:

@@ -51,6 +51,24 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 .venv/bin/python run_development.py ../
 
 The holdout is sealed. `holdout:unseal` needs a frozen config hash, and each config opens it once. This config has already used it.
 
+## Weekly picks
+
+The dashboard's Picks tab: every priced market (winner, double chance, handicap, total) of the
+week's games in football and the American sports, from ESPN's free endpoints, with a 10× slip and
+a long slip per sport and across all of them. No database is needed.
+
+```sh
+research/.venv/bin/python research/engine/collect.py     # football results and prices
+research/.venv/bin/python research/multi/us_games.py     # NBA, NHL, NFL, MLB, college
+research/.venv/bin/python research/calibrate.py          # how each market's legs won against their prices
+research/.venv/bin/python research/weekly.py --out research/out/weekly.json
+pnpm intel picks:preview research/out/weekly.json picks-preview.html
+```
+
+The decision rules are in `research/weekly.py`, the slip choice in `research/slip.py`, the
+markets and their calibration in `research/markets.py`. The daily run builds the picks before it
+saves the dashboard; the monthly refit renews `research/calibration.json`.
+
 ## Add a source
 
 1. Read its terms and add an entry to `src/registry/sources.ts`, citing what you read.

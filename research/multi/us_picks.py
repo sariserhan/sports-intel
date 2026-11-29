@@ -46,7 +46,7 @@ def build(start,end,floor=0.50):
     due=sorted((g for g in games if window(g) and g["state"]=="pre"),key=lambda g:g["date"])
     with cf.ThreadPoolExecutor(8) as ex: sums=list(ex.map(summary,due))
     keys=key_players(games,used)
-    picks,held,unpriced=[],[],[]
+    picks,held,unpriced,priced_games=[],[],[],[]
     for g,s in zip(due,sums):
         o=prices(s); f,c=feats.get(g["id"],(None,None))
         base={"id":g["id"],"sport":g["sport"],"competition":g["league"],"kind":"playoff" if g.get("playoff") else "league","stage":g.get("stage"),
@@ -56,26 +56,32 @@ def build(start,end,floor=0.50):
         q=fair2(o["H"],o["A"])[0]; w=W.get(g["league"],{"setting":"bookmakers only","features":[],"theta":[1.0,0.0]})
         if f is not None and w["setting"]!="bookmakers only": ph=predict(w["theta"],f,q,w["features"]); source="engine"
         else: ph=q; source="bookmakers"
-        side,p=("home",ph) if ph>=0.5 else ("away",1-ph)
-        if p<floor: continue
-        other="away" if side=="home" else "home"
         out=absences(s); team={"home":g["hid"],"away":g["aid"]}
         key={v:keys.get((g["league"],g["season"],team[v]),set()) for v in team}
         missing={v:[f"{n} ({st})" for n,st in out[v] if n in key[v]] for v in team}
         form=c["form"] if c else {"home":None,"away":None}; run=c["run"] if c else {"home":0,"away":0}
-        mine,theirs=form[side],form[other]
-        why=[w_ for w_,hit in (("backed side lost its last 3",run[side]<=-3),
-                               ("backed side cold",mine and len(mine)==5 and mine.count("W")<=1),
-                               ("opponent won its last 5",theirs and len(theirs)==5 and theirs.count("W")==5),
-                               ("key player out: "+", ".join(missing[side]),bool(missing[side]))) if hit]
-        t5=c and c["rank"] and (lambda rh,ra,n:(rh<=5 and ra>n-5) if side=="home" else (ra<=5 and rh>n-5))(*c["rank"])
+        def hold(mine_side):
+            other_side="away" if mine_side=="home" else "home"; mine,theirs=form[mine_side],form[other_side]
+            return [w_ for w_,hit in (("backed side lost its last 3",run[mine_side]<=-3),
+                                      ("backed side cold",mine and len(mine)==5 and mine.count("W")<=1),
+                                      ("opponent won its last 5",theirs and len(theirs)==5 and theirs.count("W")==5),
+                                      ("key player out: "+", ".join(missing[mine_side]),bool(missing[mine_side]))) if hit]
+        t5=lambda v:bool(c and c["rank"] and (lambda rh,ra,n:(rh<=5 and ra>n-5) if v=="home" else (ra<=5 and rh>n-5))(*c["rank"]))
+        # A missing key player on either side makes the score itself less certain, so totals wait too.
+        either=[f"key player out: {', '.join(missing['home']+missing['away'])}"] if missing["home"] or missing["away"] else []
+        priced_games.append({**base,"prices":o,"winner":[ph,1-ph],"chance_from":source,"form":form,
+                             "hold":{"home":hold("home"),"away":hold("away"),"total":either},"top5_v_bottom5":{"home":t5("home"),"away":t5("away")},
+                             "key_out":missing,"rest_days":None if not c else {k:round(v,1) for k,v in c["rest"].items()}})
+        side,p=("home",ph) if ph>=0.5 else ("away",1-ph)
+        if p<floor: continue
+        why=hold(side)
         leg={**base,"pick":(g["home"] if side=="home" else g["away"])+" to win","side":side,"chance":round(p,3),"chance_from":source,
-             "price":round(o["H" if side=="home" else "A"],2),"spread":o.get("spread"),"form":form,"top5_v_bottom5":bool(t5),
+             "price":round(o["H" if side=="home" else "A"],2),"spread":o.get("hcap"),"form":form,"top5_v_bottom5":t5(side),
              "key_out":missing,"rest_days":None if not c else {k:round(v,1) for k,v in c["rest"].items()}}
         (held if why else picks).append({**leg,"held_because":why} if why else leg)
     picks.sort(key=lambda l:-l["chance"])
     return {"window":[start,end],"min":floor,"games":len(due),"priced":len(due)-len(unpriced),
-            "expected_wins":round(sum(l["chance"] for l in picks),1),"picks":picks,"held_back":held,"unpriced":unpriced}
+            "expected_wins":round(sum(l["chance"] for l in picks),1),"picks":picks,"held_back":held,"unpriced":unpriced,"priced_games":priced_games}
 
 if __name__=="__main__":
     floor=float(sys.argv[sys.argv.index("--min")+1]) if "--min" in sys.argv else 0.50

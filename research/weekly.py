@@ -1,0 +1,89 @@
+"""The weekly picks page: every priced market of every game in the window, the checks each leg
+passed or failed, and two slips per sport and one pair across all of them.
+
+usage: weekly.py [FROM TO] [--out PATH] [--target 10]   (default: today and the next 6 days, UTC)
+
+Decision rules, in order, for a leg to go on a slip:
+  1. Its game is priced and has not started.
+  2. Its market has enough settled legs in calibrate.py's history, and legs of its chance in that
+     market did not win significantly less often than priced (markets.Calibration).
+  3. It passes the hold-backs of the side it backs (form, runs, key players; see the pick
+     builders). A total backs neither side; in American sports it waits when a key player of
+     either side is out.
+  4. Its calibrated chance is at least MIN_LEG and its price at least MIN_PRICE: a leg at 1.01
+     cuts the slip's chance by about as much as it adds to the payout, so it is filler.
+  5. One leg per game, at most CAP_MIX legs per competition on the mixed slips.
+The chance shown is the bookmakers' margin-free chance moved toward what history shows for
+legs of that sport, market and size (markets.Calibration.adjust)."""
+import json,os,sys,datetime as dt
+ROOT=os.path.dirname(os.path.abspath(__file__))
+sys.path[:0]=[ROOT,os.path.join(ROOT,"engine"),os.path.join(ROOT,"multi")]
+from markets import legs as market_legs
+from calibrate import load as load_calibration
+import slip
+
+MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
+TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
+      ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
+NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total"}
+
+def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
+
+def games(start,end):
+    """Every priced game from both pick builders, with its unpriced count per sport."""
+    import picks as football
+    import us_picks
+    f=football.build(start,end); u=us_picks.build(start,end)
+    unpriced={}
+    for x in f["unpriced"]+u["unpriced"]: unpriced[x["sport"]]=unpriced.get(x["sport"],0)+1
+    return f["priced_games"]+u["priced_games"],unpriced
+
+def legs_of(g,cal,verdicts):
+    out=[]
+    for l in market_legs(g["sport"],g["prices"],g["home"],g["away"],winner=g["winner"]):
+        backs=l["side"] if l["side"] in ("home","away") else "total"
+        v=verdicts.get((g["sport"],l["market"])) or {"usable":False,"why":"never tested"}
+        refused=cal.refuses(g["sport"],l["market"],l["chance"])
+        if refused: v={"usable":False,"why":refused}
+        c=cal.adjust(g["sport"],l["market"],l["chance"])
+        out.append({"id":g["id"],"sport":g["sport"],"competition":g["competition"],"kickoff":g["kickoff"],"home":g["home"],"away":g["away"],
+                    "market":l["market"],"side":l["side"],"line":l["line"],"pick":l["label"],"price":round(l["price"],2),
+                    "priced_chance":round(l["chance"],4),"chance":round(c,4),"held_because":g["hold"][backs],
+                    "market_usable":v["usable"],"market_note":v.get("why")})
+    return out
+
+def build(start,end,target=10.0):
+    cal=load_calibration()
+    verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
+    priced,unpriced=games(start,end)
+    every=[l for g in priced for l in legs_of(g,cal,verdicts)]
+    ok=lambda l:l["market_usable"] and not l["held_because"] and l["chance"]>=MIN_LEG and l["price"]>=MIN_PRICE
+    candidates=[l for l in every if ok(l)]
+    tabs={}
+    for key,title,sports in TABS:
+        mine=[g for g in priced if sports is None or g["sport"] in sports]
+        if key!="mix" and not mine and not unpriced.get(key): continue
+        cands=[l for l in candidates if sports is None or l["sport"] in sports]
+        rows=[]
+        for g in sorted(mine,key=lambda g:g["kickoff"]):
+            gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
+            if not gl: continue
+            rows.append({k:g.get(k) for k in ("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","can_go_to_extra_time")}
+                        |{"legs":sorted(gl,key=lambda l:-l["chance"])})
+        tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
+                   "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
+    return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
+            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE},
+            "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs}
+
+def main():
+    today=dt.datetime.now(dt.timezone.utc).date()
+    dates=[a for a in sys.argv[1:3] if not a.startswith("--")]
+    start,end=(dates[0],dates[1]) if len(dates)==2 else (today.isoformat(),(today+dt.timedelta(days=6)).isoformat())
+    out=build(start,end,arg("--target",10.0,float))
+    path=arg("--out",None)
+    text=json.dumps(out,indent=1,ensure_ascii=False)
+    if path: open(path,"w").write(text)
+    else: print(text)
+
+if __name__=="__main__": main()

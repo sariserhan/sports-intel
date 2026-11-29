@@ -28,7 +28,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75   # the weekly picks steps below are capped at 25 minutes
     services:
       postgres:
         image: postgres:18-alpine
@@ -143,6 +143,37 @@ jobs:
         run: |
           echo "Failing on purpose, as requested."
           exit 1
+
+      # The weekly picks: ESPN's free endpoints only, no database. A failure here leaves the
+      # Picks tab saying so and must not fail collection. The caches are shared with the
+      # monthly refit, so a finished game's prices are fetched once.
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - name: Restore the price caches
+        if: always()
+        uses: actions/cache@v4
+        with:
+          path: |
+            research/engine/odds.json
+            research/engine/stats.json
+            research/multi/odds.json
+            research/multi/players.json
+          key: refit-odds-${{ github.run_id }}
+          restore-keys: refit-odds-
+      - name: Build the weekly picks
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          pip install -q -r research/requirements.txt
+          python research/engine/collect.py
+          python research/multi/us_games.py
+          mkdir -p research/out
+          python research/weekly.py --out research/out/weekly.json
 
       - name: Publish the report
         if: always()

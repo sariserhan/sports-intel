@@ -6,6 +6,9 @@
 - [ ] Score `research/manual/2026-11-29-sun-mon-winners-30.json` after Monday night (18.6 wins expected; picks 23-30 are below the 55% rule and should be scored apart).
 - [ ] Re-price next weekend on Thu 3 Dec: `research/engine/picks.py 2026-12-04 2026-12-07` (all competitions; 91 of 179 games priced on 29 Nov) and update `research/manual/2026-12-05-weekend-winners.json`; then `picks.py 2026-12-08 2026-12-10` for the UEFA week. Score after each, counting AET and FT-Pens as a lost winner pick.
 - [ ] Score `research/manual/2026-11-29-week-slip.json` after Sun 6 Dec: each leg, and both slips (5 legs at 8.8%, 30 legs at 1.2%). Weekly slip from then on: `research/slip.py FROM TO` on the Friday, when NBA and NHL games for the weekend are priced; NFL and football lines are out earlier.
+- [ ] Score `research/manual/2026-11-29-weekly.json` after Sat 5 Dec: every leg on a slip by market, and the 10× and long slips per page. Then decide whether MIN_LEG (60%), MIN_PRICE (1.05) and LONG_SHARE (80%) in `research/weekly.py` and `research/slip.py` hold up.
+- [ ] Props (corners, player points, NFL turnovers) need prices ESPN does not have. The Odds API has player props at extra credits per game: ask the owner before spending any.
+- [ ] Check the Picks tab on LeagueCred's admin page after the first daily run that reaches the database (Neon back about 6 Dec).
 - [ ] Volleyball: find a free source with prices that allows automated use (ESPN has US college only, no prices).
 - [ ] American sports follow-ups: NHL starting goalie (confirmed on the day), more priced seasons for the NFL and college football before their walk-forward can run, the spread as a market.
 - [ ] Engine follow-ups: price-at-pick-time against closing price (the daily job could record it), draw and goals markets, and a line-up factor (key player missing from the starting XI, from ESPN rosters).

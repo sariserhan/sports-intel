@@ -1,0 +1,1144 @@
+{
+ "made": "2026-11-29T08:00Z",
+ "window": [
+  "2026-11-29",
+  "2026-12-06"
+ ],
+ "target": 10,
+ "min_chance": 0.55,
+ "candidates": 127,
+ "best_slip_reaching_10x": {
+  "legs": 5,
+  "combined_price": 10.11,
+  "chance_all_win": 0.0877,
+  "expected_return": 0.886,
+  "by_competition": {
+   "eng.1": 2,
+   "esp.1": 1,
+   "bel.1": 1,
+   "eng.fa": 1
+  },
+  "picks": [
+   {
+    "id": "401879229",
+    "sport": "soccer",
+    "competition": "eng.1",
+    "kind": "league",
+    "stage": "2026-27-english-premier-league",
+    "kickoff": "2026-11-29T12:00Z",
+    "home": "Everton",
+    "away": "Liverpool",
+    "rank": {
+     "home": 9,
+     "away": 4,
+     "of": 20
+    },
+    "pick": "Liverpool to win",
+    "side": "away",
+    "chance": 0.567,
+    "chance_from": "engine",
+    "price": 1.71,
+    "form": {
+     "home": "LLWWL",
+     "away": "WWLWW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401879231",
+    "sport": "soccer",
+    "competition": "eng.1",
+    "kind": "league",
+    "stage": "2026-27-english-premier-league",
+    "kickoff": "2026-11-29T14:05Z",
+    "home": "Brighton & Hove Albion",
+    "away": "Newcastle United",
+    "rank": {
+     "home": 2,
+     "away": 13,
+     "of": 20
+    },
+    "pick": "Brighton & Hove Albion to win",
+    "side": "home",
+    "chance": 0.641,
+    "chance_from": "engine",
+    "price": 1.53,
+    "form": {
+     "home": "WLWWL",
+     "away": "LWLDD"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401878927",
+    "sport": "soccer",
+    "competition": "bel.1",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T17:30Z",
+    "home": "Standard Liege",
+    "away": "Club Brugge",
+    "rank": {
+     "home": 7,
+     "away": 2,
+     "of": 18
+    },
+    "pick": "Club Brugge to win",
+    "side": "away",
+    "chance": 0.639,
+    "chance_from": "engine",
+    "price": 1.53,
+    "form": {
+     "home": "LLDWW",
+     "away": "WWWDW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401933792",
+    "sport": "soccer",
+    "competition": "eng.fa",
+    "kind": "cup",
+    "stage": "second-round",
+    "kickoff": "2026-12-06T14:30Z",
+    "home": "AFC Fylde",
+    "away": "Luton Town",
+    "rank": null,
+    "pick": "Luton Town to win",
+    "side": "away",
+    "chance": 0.639,
+    "chance_from": "bookmakers",
+    "price": 1.53,
+    "form": {
+     "home": "WWDLL",
+     "away": "WWDWD"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": true,
+    "no_form": []
+   },
+   {
+    "id": "401882785",
+    "sport": "soccer",
+    "competition": "esp.1",
+    "kind": "league",
+    "stage": "2026-27-laliga",
+    "kickoff": "2026-12-06T15:15Z",
+    "home": "Athletic Club",
+    "away": "Real Madrid",
+    "rank": {
+     "home": 7,
+     "away": 3,
+     "of": 20
+    },
+    "pick": "Real Madrid to win",
+    "side": "away",
+    "chance": 0.591,
+    "chance_from": "engine",
+    "price": 1.65,
+    "form": {
+     "home": "WWDLW",
+     "away": "WWWWL"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   }
+  ]
+ },
+ "best_30_leg_slip": {
+  "legs": 30,
+  "combined_price": 53.77,
+  "chance_all_win": 0.0117,
+  "expected_return": 0.629,
+  "by_competition": {
+   "mens-college-basketball": 14,
+   "college-football": 3,
+   "esp.1": 2,
+   "nfl": 2,
+   "ita.1": 2,
+   "ita.coppa_italia": 2,
+   "ger.1": 1,
+   "por.1": 1,
+   "eng.fa": 1,
+   "tur.1": 1,
+   "eng.2": 1
+  },
+  "picks": [
+   {
+    "id": "401882794",
+    "sport": "soccer",
+    "competition": "esp.1",
+    "kind": "league",
+    "stage": "2026-27-laliga",
+    "kickoff": "2026-11-29T15:15Z",
+    "home": "Deportivo",
+    "away": "Barcelona",
+    "rank": {
+     "home": 12,
+     "away": 1,
+     "of": 20
+    },
+    "pick": "Barcelona to win",
+    "side": "away",
+    "chance": 0.813,
+    "chance_from": "engine",
+    "price": 1.21,
+    "form": {
+     "home": "DLWDL",
+     "away": "WLWWW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401888238",
+    "sport": "soccer",
+    "competition": "tur.1",
+    "kind": "league",
+    "stage": "2026-27-turkish-super-lig",
+    "kickoff": "2026-11-29T16:00Z",
+    "home": "Fenerbahce",
+    "away": "Erzurum BB",
+    "rank": {
+     "home": 6,
+     "away": 12,
+     "of": 18
+    },
+    "pick": "Fenerbahce to win",
+    "side": "home",
+    "chance": 0.803,
+    "chance_from": "engine",
+    "price": 1.22,
+    "form": {
+     "home": "WLLWD",
+     "away": "WWLLL"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401874769",
+    "sport": "soccer",
+    "competition": "ita.1",
+    "kind": "league",
+    "stage": "2026-27-italian-serie-a",
+    "kickoff": "2026-11-29T17:00Z",
+    "home": "AS Roma",
+    "away": "Monza",
+    "rank": {
+     "home": 3,
+     "away": 14,
+     "of": 20
+    },
+    "pick": "AS Roma to win",
+    "side": "home",
+    "chance": 0.826,
+    "chance_from": "engine",
+    "price": 1.18,
+    "form": {
+     "home": "DWWWW",
+     "away": "LLLLW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401873087",
+    "sport": "football",
+    "competition": "nfl",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T18:00Z",
+    "home": "Cincinnati Bengals",
+    "away": "New Orleans Saints",
+    "rank": {
+     "home": 7,
+     "away": 25,
+     "of": 32
+    },
+    "pick": "Cincinnati Bengals to win",
+    "side": "home",
+    "chance": 0.834,
+    "chance_from": "bookmakers",
+    "price": 1.18,
+    "spread": -9.5,
+    "form": {
+     "home": "WWWWL",
+     "away": "WLWLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 5.7,
+     "away": 7.0
+    }
+   },
+   {
+    "id": "401920238",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T18:00Z",
+    "home": "App State Mountaineers",
+    "away": "Dartmouth Big Green",
+    "rank": null,
+    "pick": "App State Mountaineers to win",
+    "side": "home",
+    "chance": 0.825,
+    "chance_from": "bookmakers",
+    "price": 1.19,
+    "spread": -9.5,
+    "form": {
+     "home": "WWLLW",
+     "away": "LWLWL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 3.9,
+     "away": 3.8
+    }
+   },
+   {
+    "id": "401920280",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T18:30Z",
+    "home": "UIC Flames",
+    "away": "Canisius Golden Griffins",
+    "rank": null,
+    "pick": "UIC Flames to win",
+    "side": "home",
+    "chance": 0.975,
+    "chance_from": "bookmakers",
+    "price": 1.02,
+    "spread": -22.5,
+    "form": {
+     "home": "WLWLL",
+     "away": "WLWWL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 5.0,
+     "away": 7.0
+    }
+   },
+   {
+    "id": "401924745",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T19:00Z",
+    "home": "Yale Bulldogs",
+    "away": "Quinnipiac Bobcats",
+    "rank": null,
+    "pick": "Yale Bulldogs to win",
+    "side": "home",
+    "chance": 0.829,
+    "chance_from": "bookmakers",
+    "price": 1.19,
+    "spread": -9.5,
+    "form": {
+     "home": "WWLWW",
+     "away": "WLLLW"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.1,
+     "away": 4.9
+    }
+   },
+   {
+    "id": "401928808",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T19:00Z",
+    "home": "Green Bay Phoenix",
+    "away": "North Dakota Fighting Hawks",
+    "rank": null,
+    "pick": "Green Bay Phoenix to win",
+    "side": "home",
+    "chance": 0.815,
+    "chance_from": "bookmakers",
+    "price": 1.21,
+    "spread": -9.5,
+    "form": {
+     "home": "LWLLW",
+     "away": "LWWWL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.8,
+     "away": 4.0
+    }
+   },
+   {
+    "id": "401926869",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T19:30Z",
+    "home": "Oregon State Beavers",
+    "away": "Milwaukee Panthers",
+    "rank": null,
+    "pick": "Oregon State Beavers to win",
+    "side": "home",
+    "chance": 0.967,
+    "chance_from": "bookmakers",
+    "price": 1.03,
+    "spread": -18.5,
+    "form": {
+     "home": "WWWWW",
+     "away": "WWLLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 5.0,
+     "away": 4.8
+    }
+   },
+   {
+    "id": "401919043",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T20:00Z",
+    "home": "Oklahoma State Cowboys",
+    "away": "Tennessee State Tigers",
+    "rank": null,
+    "pick": "Oklahoma State Cowboys to win",
+    "side": "home",
+    "chance": 0.975,
+    "chance_from": "bookmakers",
+    "price": 1.02,
+    "spread": -23.5,
+    "form": {
+     "home": "LWLWW",
+     "away": "LWWLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.0,
+     "away": 7.0
+    }
+   },
+   {
+    "id": "401920722",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T20:00Z",
+    "home": "Wyoming Cowboys",
+    "away": "Eastern Washington Eagles",
+    "rank": null,
+    "pick": "Wyoming Cowboys to win",
+    "side": "home",
+    "chance": 0.906,
+    "chance_from": "bookmakers",
+    "price": 1.09,
+    "spread": -12.5,
+    "form": {
+     "home": "LWWWL",
+     "away": "LWWLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.9,
+     "away": 3.8
+    }
+   },
+   {
+    "id": "401925821",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T20:00Z",
+    "home": "Charlotte 49ers",
+    "away": "Western Carolina Catamounts",
+    "rank": null,
+    "pick": "Charlotte 49ers to win",
+    "side": "home",
+    "chance": 0.877,
+    "chance_from": "bookmakers",
+    "price": 1.12,
+    "spread": -11.5,
+    "form": {
+     "home": "LLWWW",
+     "away": "WLLLW"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.2,
+     "away": 4.0
+    }
+   },
+   {
+    "id": "401917552",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T21:00Z",
+    "home": "Stanford Cardinal",
+    "away": "Portland Pilots",
+    "rank": null,
+    "pick": "Stanford Cardinal to win",
+    "side": "home",
+    "chance": 0.959,
+    "chance_from": "bookmakers",
+    "price": 1.04,
+    "spread": -16.5,
+    "form": {
+     "home": "LWWLL",
+     "away": "WLWLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 3.6,
+     "away": 6.9
+    }
+   },
+   {
+    "id": "401920965",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T21:00Z",
+    "home": "East Tennessee State Buccaneers",
+    "away": "Morehead State Eagles",
+    "rank": null,
+    "pick": "East Tennessee State Buccaneers to win",
+    "side": "home",
+    "chance": 0.902,
+    "chance_from": "bookmakers",
+    "price": 1.1,
+    "spread": -13.5,
+    "form": {
+     "home": "WLWWL",
+     "away": "WWLLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 1.9,
+     "away": 0.9
+    }
+   },
+   {
+    "id": "401925831",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T21:00Z",
+    "home": "Boise State Broncos",
+    "away": "North Dakota State Bison",
+    "rank": null,
+    "pick": "Boise State Broncos to win",
+    "side": "home",
+    "chance": 0.849,
+    "chance_from": "bookmakers",
+    "price": 1.16,
+    "spread": -10.5,
+    "form": {
+     "home": "LLWWW",
+     "away": "LLWLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 1.0,
+     "away": 0.9
+    }
+   },
+   {
+    "id": "401912215",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T21:00Z",
+    "home": "American University Eagles",
+    "away": "Hampton Pirates",
+    "rank": null,
+    "pick": "American University Eagles to win",
+    "side": "home",
+    "chance": 0.806,
+    "chance_from": "bookmakers",
+    "price": 1.22,
+    "spread": -8.5,
+    "form": {
+     "home": "WWWWL",
+     "away": "WLLLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 1.0,
+     "away": 1.1
+    }
+   },
+   {
+    "id": "401916320",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-29T22:30Z",
+    "home": "Ohio State Buckeyes",
+    "away": "Lipscomb Bisons",
+    "rank": null,
+    "pick": "Ohio State Buckeyes to win",
+    "side": "home",
+    "chance": 0.987,
+    "chance_from": "bookmakers",
+    "price": 1.01,
+    "spread": -24.5,
+    "form": {
+     "home": "WLWWL",
+     "away": "WLLWL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 4.9,
+     "away": 4.9
+    }
+   },
+   {
+    "id": "401925898",
+    "sport": "basketball",
+    "competition": "mens-college-basketball",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-11-30T00:30Z",
+    "home": "Washington Huskies",
+    "away": "Norfolk State Spartans",
+    "rank": null,
+    "pick": "Washington Huskies to win",
+    "side": "home",
+    "chance": 0.975,
+    "chance_from": "bookmakers",
+    "price": 1.02,
+    "spread": -23.5,
+    "form": {
+     "home": "WWLWL",
+     "away": "LLLLL"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 3.9,
+     "away": 4.0
+    }
+   },
+   {
+    "id": "401885386",
+    "sport": "soccer",
+    "competition": "por.1",
+    "kind": "league",
+    "stage": "2026-27-portuguese-primeira-liga",
+    "kickoff": "2026-11-30T20:15Z",
+    "home": "Benfica",
+    "away": "FC Famalicao",
+    "rank": {
+     "home": 2,
+     "away": 11,
+     "of": 18
+    },
+    "pick": "Benfica to win",
+    "side": "home",
+    "chance": 0.835,
+    "chance_from": "engine",
+    "price": 1.17,
+    "form": {
+     "home": "LWWWW",
+     "away": "WLWLW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401912257",
+    "sport": "soccer",
+    "competition": "ita.coppa_italia",
+    "kind": "cup",
+    "stage": "round-of-16",
+    "kickoff": "2026-12-01T20:00Z",
+    "home": "Internazionale",
+    "away": "Genoa",
+    "rank": null,
+    "pick": "Internazionale to win",
+    "side": "home",
+    "chance": 0.789,
+    "chance_from": "bookmakers",
+    "price": 1.24,
+    "form": {
+     "home": "WLWDW",
+     "away": "WWLWL"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": true,
+    "no_form": []
+   },
+   {
+    "id": "401912495",
+    "sport": "soccer",
+    "competition": "ita.coppa_italia",
+    "kind": "cup",
+    "stage": "round-of-16",
+    "kickoff": "2026-12-02T20:00Z",
+    "home": "Como",
+    "away": "Cremonese",
+    "rank": null,
+    "pick": "Como to win",
+    "side": "home",
+    "chance": 0.819,
+    "chance_from": "bookmakers",
+    "price": 1.19,
+    "form": {
+     "home": "WWWLW",
+     "away": "WWWLL"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": true,
+    "no_form": []
+   },
+   {
+    "id": "401884718",
+    "sport": "soccer",
+    "competition": "ger.1",
+    "kind": "league",
+    "stage": "2026-27-german-bundesliga",
+    "kickoff": "2026-12-04T19:30Z",
+    "home": "Bayern Munich",
+    "away": "SC Paderborn 07",
+    "rank": {
+     "home": 2,
+     "away": 10,
+     "of": 18
+    },
+    "pick": "Bayern Munich to win",
+    "side": "home",
+    "chance": 0.836,
+    "chance_from": "engine",
+    "price": 1.17,
+    "form": {
+     "home": "WDWDD",
+     "away": "WDDLW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401869535",
+    "sport": "football",
+    "competition": "college-football",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-12-05T00:00Z",
+    "home": "Liberty Flames",
+    "away": "Jacksonville State Gamecocks",
+    "rank": null,
+    "pick": "Liberty Flames to win",
+    "side": "home",
+    "chance": 0.838,
+    "chance_from": "bookmakers",
+    "price": 1.17,
+    "spread": -13.5,
+    "form": {
+     "home": "LWWWW",
+     "away": "LWWW"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 7.0,
+     "away": 7.0
+    }
+   },
+   {
+    "id": "401869542",
+    "sport": "football",
+    "competition": "college-football",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-12-05T01:00Z",
+    "home": "Boise State Broncos",
+    "away": "San Diego State Aztecs",
+    "rank": null,
+    "pick": "Boise State Broncos to win",
+    "side": "home",
+    "chance": 0.87,
+    "chance_from": "bookmakers",
+    "price": 1.13,
+    "spread": -16.5,
+    "form": {
+     "home": null,
+     "away": null
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": null
+   },
+   {
+    "id": "401880119",
+    "sport": "soccer",
+    "competition": "eng.2",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-12-05T12:30Z",
+    "home": "Middlesbrough",
+    "away": "Derby County",
+    "rank": {
+     "home": 3,
+     "away": 24,
+     "of": 24
+    },
+    "pick": "Middlesbrough to win",
+    "side": "home",
+    "chance": 0.801,
+    "chance_from": "engine",
+    "price": 1.22,
+    "form": {
+     "home": "LDWWL",
+     "away": "LWLLD"
+    },
+    "top5_v_bottom5": true,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401933789",
+    "sport": "soccer",
+    "competition": "eng.fa",
+    "kind": "cup",
+    "stage": "second-round",
+    "kickoff": "2026-12-05T17:15Z",
+    "home": "Dover Athletic",
+    "away": "Leicester City",
+    "rank": null,
+    "pick": "Leicester City to win",
+    "side": "away",
+    "chance": 0.826,
+    "chance_from": "bookmakers",
+    "price": 1.19,
+    "form": {
+     "home": null,
+     "away": "WDWDW"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": true,
+    "no_form": [
+     "Dover Athletic"
+    ]
+   },
+   {
+    "id": "401882783",
+    "sport": "soccer",
+    "competition": "esp.1",
+    "kind": "league",
+    "stage": "2026-27-laliga",
+    "kickoff": "2026-12-05T20:00Z",
+    "home": "Barcelona",
+    "away": "Celta Vigo",
+    "rank": {
+     "home": 1,
+     "away": 15,
+     "of": 20
+    },
+    "pick": "Barcelona to win",
+    "side": "home",
+    "chance": 0.897,
+    "chance_from": "engine",
+    "price": 1.1,
+    "form": {
+     "home": "WLWWW",
+     "away": "WDLDL"
+    },
+    "top5_v_bottom5": false,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401869534",
+    "sport": "football",
+    "competition": "college-football",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-12-06T01:00Z",
+    "home": "UCLA Bruins",
+    "away": "Indiana Hoosiers",
+    "rank": null,
+    "pick": "Indiana Hoosiers to win",
+    "side": "away",
+    "chance": 0.825,
+    "chance_from": "bookmakers",
+    "price": 1.19,
+    "spread": 13.5,
+    "form": {
+     "home": "WWWLL",
+     "away": "WWWLW"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 7.0,
+     "away": 7.0
+    }
+   },
+   {
+    "id": "401874995",
+    "sport": "soccer",
+    "competition": "ita.1",
+    "kind": "league",
+    "stage": "2026-27-italian-serie-a",
+    "kickoff": "2026-12-06T19:45Z",
+    "home": "AC Milan",
+    "away": "Parma",
+    "rank": {
+     "home": 4,
+     "away": 18,
+     "of": 20
+    },
+    "pick": "AC Milan to win",
+    "side": "home",
+    "chance": 0.795,
+    "chance_from": "engine",
+    "price": 1.22,
+    "form": {
+     "home": "WLWWW",
+     "away": "DWLLL"
+    },
+    "top5_v_bottom5": true,
+    "can_go_to_extra_time": false,
+    "no_form": []
+   },
+   {
+    "id": "401873105",
+    "sport": "football",
+    "competition": "nfl",
+    "kind": "league",
+    "stage": "regular-season",
+    "kickoff": "2026-12-06T21:25Z",
+    "home": "New England Patriots",
+    "away": "Buffalo Bills",
+    "rank": {
+     "home": 17,
+     "away": 1,
+     "of": 32
+    },
+    "pick": "Buffalo Bills to win",
+    "side": "away",
+    "chance": 0.876,
+    "chance_from": "bookmakers",
+    "price": 1.13,
+    "spread": 12.5,
+    "form": {
+     "home": "WLWLL",
+     "away": "WWWWW"
+    },
+    "top5_v_bottom5": false,
+    "key_out": {
+     "home": [],
+     "away": []
+    },
+    "rest_days": {
+     "home": 7.0,
+     "away": 7.0
+    }
+   }
+  ]
+ },
+ "chance_by_legs": {
+  "5": {
+   "chance_all_win": 0.0877,
+   "expected_return": 0.886
+  },
+  "6": {
+   "chance_all_win": 0.0643,
+   "expected_return": 0.872
+  },
+  "7": {
+   "chance_all_win": 0.0787,
+   "expected_return": 0.88
+  },
+  "8": {
+   "chance_all_win": 0.0761,
+   "expected_return": 0.877
+  },
+  "9": {
+   "chance_all_win": 0.0751,
+   "expected_return": 0.874
+  },
+  "10": {
+   "chance_all_win": 0.0677,
+   "expected_return": 0.867
+  },
+  "11": {
+   "chance_all_win": 0.0857,
+   "expected_return": 0.872
+  },
+  "12": {
+   "chance_all_win": 0.0836,
+   "expected_return": 0.867
+  },
+  "13": {
+   "chance_all_win": 0.086,
+   "expected_return": 0.864
+  },
+  "14": {
+   "chance_all_win": 0.0701,
+   "expected_return": 0.852
+  },
+  "15": {
+   "chance_all_win": 0.0768,
+   "expected_return": 0.848
+  },
+  "16": {
+   "chance_all_win": 0.0696,
+   "expected_return": 0.837
+  },
+  "17": {
+   "chance_all_win": 0.0829,
+   "expected_return": 0.832
+  },
+  "18": {
+   "chance_all_win": 0.0797,
+   "expected_return": 0.821
+  },
+  "19": {
+   "chance_all_win": 0.0642,
+   "expected_return": 0.807
+  },
+  "20": {
+   "chance_all_win": 0.072,
+   "expected_return": 0.795
+  },
+  "21": {
+   "chance_all_win": 0.0762,
+   "expected_return": 0.776
+  },
+  "22": {
+   "chance_all_win": 0.0663,
+   "expected_return": 0.745
+  },
+  "23": {
+   "chance_all_win": 0.0543,
+   "expected_return": 0.726
+  },
+  "24": {
+   "chance_all_win": 0.0442,
+   "expected_return": 0.716
+  },
+  "25": {
+   "chance_all_win": 0.036,
+   "expected_return": 0.704
+  },
+  "26": {
+   "chance_all_win": 0.029,
+   "expected_return": 0.692
+  },
+  "27": {
+   "chance_all_win": 0.0233,
+   "expected_return": 0.678
+  },
+  "28": {
+   "chance_all_win": 0.0186,
+   "expected_return": 0.663
+  },
+  "29": {
+   "chance_all_win": 0.0148,
+   "expected_return": 0.643
+  },
+  "30": {
+   "chance_all_win": 0.0117,
+   "expected_return": 0.629
+  }
+ }
+}

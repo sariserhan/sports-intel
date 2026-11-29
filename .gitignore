@@ -20,3 +20,6 @@ research/engine/matches.json
 research/engine/odds.json
 research/engine/__pycache__/
 research/engine/stats.json
+research/multi/games.json
+research/multi/odds.json
+research/multi/__pycache__/

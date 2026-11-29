@@ -1,0 +1,164 @@
+{
+ "refitted": "2026-11-29",
+ "leagues": {
+  "nba": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-11"
+   ],
+   "tested_games": 753,
+   "log_loss": {
+    "bookmakers only": 0.5303,
+    "favourite correction": 0.541,
+    "everything": 0.5454
+   }
+  },
+  "wnba": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [],
+   "tested_games": 0,
+   "log_loss": {},
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "mens-college-basketball": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-11"
+   ],
+   "tested_games": 3901,
+   "log_loss": {
+    "bookmakers only": 0.5695,
+    "favourite correction": 0.5704,
+    "everything": 0.5727
+   }
+  },
+  "womens-college-basketball": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [
+    "2026-03"
+   ],
+   "tested_games": 178,
+   "log_loss": {
+    "bookmakers only": 0.49626478202638913,
+    "favourite correction": 0.49541432058012225,
+    "everything": 0.5007556584099756
+   },
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "nhl": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [
+    "2026-03",
+    "2026-04",
+    "2026-10",
+    "2026-11"
+   ],
+   "tested_games": 756,
+   "log_loss": {
+    "bookmakers only": 0.6691,
+    "favourite correction": 0.67,
+    "everything": 0.6719
+   }
+  },
+  "nfl": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [],
+   "tested_games": 0,
+   "log_loss": {},
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "college-football": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [],
+   "tested_games": 0,
+   "log_loss": {},
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "cfl": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [],
+   "tested_games": 0,
+   "log_loss": {},
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "ufl": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [],
+   "tested_games": 0,
+   "log_loss": {},
+   "note": "fewer than 3 months to test: bookmakers only"
+  },
+  "mlb": {
+   "setting": "bookmakers only",
+   "features": [],
+   "theta": [
+    1.0,
+    0.0
+   ],
+   "tested_months": [
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09"
+   ],
+   "tested_games": 1967,
+   "log_loss": {
+    "bookmakers only": 0.6755,
+    "favourite correction": 0.6782,
+    "everything": 0.6805
+   }
+  }
+ }
+}

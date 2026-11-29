@@ -1,8 +1,8 @@
 name: Monthly refit
 
-# Refits the pick engine's adjustments on this season's results from ESPN's free
-# endpoints, tests them month by month against the bookmakers, and commits the
-# weights and a log line.
+# Refits both pick engines (football in research/engine, American sports in
+# research/multi) on results from ESPN's free endpoints, tests them month by
+# month against the bookmakers, and commits the weights and a log line each.
 # Runs on the 2nd so the 1st's late kickoffs are settled. No database is used.
 on:
   schedule:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   refit:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180   # the first American-sports run fetches ~30,000 summaries
     env:
       GH_TOKEN: ${{ github.token }}
       ALERT_TITLE: Monthly refit is failing
@@ -32,23 +32,32 @@ jobs:
           cache: pip
           cache-dependency-path: research/requirements.txt
       - run: pip install -q -r research/requirements.txt
-      # A finished match's price never changes, so only new matches are fetched.
+      # A finished match's prices, statistics and players never change, so only new
+      # matches are fetched.
       - uses: actions/cache@v4
         with:
-          path: research/engine/odds.json
+          path: |
+            research/engine/odds.json
+            research/engine/stats.json
+            research/multi/odds.json
+            research/multi/players.json
           key: refit-odds-${{ github.run_id }}
           restore-keys: refit-odds-
       - name: Collect two seasons of results and prices
         run: python research/engine/collect.py
       - name: Refit and test on the last six months
         run: python research/engine/refit.py
+      - name: Collect American sports results and prices
+        run: python research/multi/us_games.py
+      - name: Refit and test American sports per league
+        run: python research/multi/us_engine.py
       - name: Commit the new weights
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/engine/weights.json research/engine/REFITS.md
+          git add research/engine/weights.json research/engine/REFITS.md research/multi/weights.json research/multi/REFITS.md
           git diff --cached --quiet && exit 0
-          git commit -m "Refit the pick engine on results to $(date -u +%Y-%m-%d)"
+          git commit -m "Refit the pick engines on results to $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Raise an alert

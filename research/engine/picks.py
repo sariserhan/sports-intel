@@ -65,12 +65,11 @@ def table_before(matches,league,kickoff):
     order=sorted(rows,key=lambda t:(-rows[t][0],-rows[t][1],-rows[t][2]))
     return {t:(i+1,len(order),rows[t][3]) for i,t in enumerate(order)}
 
-def main():
-    os.chdir(HERE)
-    start,end=sys.argv[1],sys.argv[2]
-    floor=float(sys.argv[sys.argv.index("--min")+1]) if "--min" in sys.argv else 0.50
-    W=json.load(open("weights.json"))
-    matches=json.load(open("matches.json")); stats=json.load(open("stats.json")) if os.path.exists("stats.json") else {}
+def build(start,end,floor=0.50):
+    """Picks, held-back picks and unpriced games for kickoffs from `start` to `end` (UTC dates)."""
+    at=lambda f:os.path.join(HERE,f)
+    W=json.load(open(at("weights.json")))
+    matches=json.load(open(at("matches.json"))); stats=json.load(open(at("stats.json"))) if os.path.exists(at("stats.json")) else {}
     window=lambda m:m.get("hs") is None and start<=m["date"][:10]<=end
     league={m["id"]:(f,c) for m,f,c in features(matches,set(LEAGUES),W["carry"],stats) if window(m)}
     due=[m for m in matches if window(m) and m["state"]=="pre" and (m["league"] in LEAGUES+CUPS+OTHER_LEAGUES+NATIONS)]
@@ -87,7 +86,7 @@ def main():
             t=tables[key]; h,a=t.get(m["hid"]),t.get(m["aid"])
             if h and a and min(h[2],a[2])>=MIN_GAMES: rank=(h[0],a[0],h[1])
         t5b5=lambda mine,theirs:rank is not None and (rank[0]<=5 and rank[1]>rank[2]-5 if mine=="home" else rank[1]<=5 and rank[0]>rank[2]-5)
-        base={"competition":m["league"],"kind":kind,"stage":m.get("stage"),"kickoff":m["date"],"home":m["home"],"away":m["away"],
+        base={"id":m["id"],"sport":"soccer","competition":m["league"],"kind":kind,"stage":m.get("stage"),"kickoff":m["date"],"home":m["home"],"away":m["away"],
               "rank":None if rank is None else {"home":rank[0],"away":rank[1],"of":rank[2]}}
         if not o:
             unpriced.append({**base,"top5_v_bottom5":t5b5("home",0) or t5b5("away",0)}); continue
@@ -106,8 +105,9 @@ def main():
              "no_form":[n for n,f in ((m["home"],fh),(m["away"],fa)) if not f]}
         (held if why else picks).append({**leg,"held_because":why} if why else leg)
     picks.sort(key=lambda l:-l["chance"])
-    json.dump({"window":[start,end],"min":floor,"games":len(due),"priced":sum(1 for o in prices if o),
-               "expected_wins":round(sum(l["chance"] for l in picks),1),"picks":picks,"held_back":held,"unpriced":unpriced},
-              sys.stdout,indent=1,ensure_ascii=False)
+    return {"window":[start,end],"min":floor,"games":len(due),"priced":sum(1 for o in prices if o),
+            "expected_wins":round(sum(l["chance"] for l in picks),1),"picks":picks,"held_back":held,"unpriced":unpriced}
 
-if __name__=="__main__": main()
+if __name__=="__main__":
+    floor=float(sys.argv[sys.argv.index("--min")+1]) if "--min" in sys.argv else 0.50
+    json.dump(build(sys.argv[1],sys.argv[2],floor),sys.stdout,indent=1,ensure_ascii=False)

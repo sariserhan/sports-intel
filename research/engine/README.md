@@ -22,11 +22,12 @@ for picks, this season and last. Uses `research/.venv` (numpy, scipy).
 | UEFA | Champions League, Europa League, Conference League | bookmakers alone | the 36-team league phase |
 | Domestic cups | FA Cup, League Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France, KNVB Cup, Taça de Portugal, Scottish Cup, Scottish League Cup, King's Cup | bookmakers alone | none: ties mix divisions |
 | Other leagues | MLS, League Two, National League | bookmakers alone | regular season only for MLS |
+| National teams | Nations League (league phase Sep–Nov, play-offs and quarter-finals in March, finals in June) | bookmakers alone | none: four-team groups across four tiers |
 
 Only the fitting set is used by `walkforward.py` and `refit.py`, so adding a competition does not
 change the weights. Form for the hold-backs always comes from a club's league games this season,
-so a cup tie uses league form; a club below the National League has none, and `picks.py` says so.
-ESPN has no Turkish Cup. Cup ties and MLS playoff games can go to extra time: a winner pick settles
+so a cup tie uses league form, and a national team's form is its last five Nations League games; a club below the National League has none, and `picks.py` says so.
+ESPN has no Turkish Cup. Cup ties, Nations League knockout games and MLS playoff games can go to extra time: a winner pick settles
 on 90 minutes, so a finish of `AET` or `FT-Pens` (stored as `finish`) means the pick lost.
 
 `collect.py` stops with an error if any month of any competition fails to load, rather than

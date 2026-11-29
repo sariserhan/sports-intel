@@ -4,7 +4,8 @@ usage: picks.py FROM TO [--min 0.50]   (dates as YYYY-MM-DD, UTC)
 
 Chances
   League games (collect.LEAGUES): the refitted engine in weights.json.
-  UEFA, domestic cups and MLS: the bookmakers' prices without the margin, alone. Nothing was
+  UEFA, domestic cups, MLS, League Two, the National League and the Nations League: the
+  bookmakers' prices without the margin, alone. Nothing was
   fitted on these games, so no fitted factor is applied to them.
 
 Rules, the same everywhere
@@ -12,12 +13,13 @@ Rules, the same everywhere
   Held back when the backed side is cold (4 or fewer points from its last 5 league games),
   has lost its last 3 league games, or meets a side that is hot (11 or more points).
   Form always comes from league games this season, so a club's cup form is its league form.
+  A national team's form is its last five Nations League games, whatever the stage.
   A club outside the collected leagues (a lower-division side in a cup) has no form here,
   and that is reported, not treated as neutral.
 
 Top 5 v bottom 5
   Leagues: the league table. UEFA: the 36-team league-phase table. MLS: the regular-season
-  table. Domestic cups have no shared table, so never.
+  table. Domestic cups and the Nations League have no shared table, so never.
 
 Settling
   Cup ties and MLS playoff games settle on 90 minutes. A finish of AET or FT-Pens means the
@@ -29,7 +31,7 @@ from collections import defaultdict
 from data import HERE
 from engine import features,fair,MIN_GAMES
 from model import predict
-from collect import LEAGUES,UEFA,CUPS,OTHER_LEAGUES,season_of,odds as fetch_odds
+from collect import LEAGUES,UEFA,CUPS,OTHER_LEAGUES,NATIONS,season_of,odds as fetch_odds
 
 COLD,HOT=4,11
 def points(form): return sum(3 if r=="W" else 1 if r=="D" else 0 for r in form)
@@ -37,10 +39,11 @@ def result(g,c): return "W" if g>c else "D" if g==c else "L"
 def regular(m): return m["league"] not in OTHER_LEAGUES or (m.get("stage") or "regular-season")=="regular-season"
 
 def league_form(matches):
-    """team id -> [(date, league, season, result)] from finished league games, oldest first."""
+    """team id -> [(date, league, season, result)] from finished league games, oldest first.
+    A national team's are its Nations League games, all stages."""
     out=defaultdict(list)
     for m in sorted(matches,key=lambda m:m["date"]):
-        if m["league"] not in LEAGUES+OTHER_LEAGUES or m.get("hs") is None or not regular(m): continue
+        if m["league"] not in LEAGUES+OTHER_LEAGUES+NATIONS or m.get("hs") is None or not regular(m): continue
         out[m["hid"]].append((m["date"],m["league"],m["season"],result(m["hs"],m["as"])))
         out[m["aid"]].append((m["date"],m["league"],m["season"],result(m["as"],m["hs"])))
     return out
@@ -70,16 +73,16 @@ def main():
     matches=json.load(open("matches.json")); stats=json.load(open("stats.json")) if os.path.exists("stats.json") else {}
     window=lambda m:m.get("hs") is None and start<=m["date"][:10]<=end
     league={m["id"]:(f,c) for m,f,c in features(matches,set(LEAGUES),W["carry"],stats) if window(m)}
-    due=[m for m in matches if window(m) and m["state"]=="pre" and (m["league"] in LEAGUES+CUPS+OTHER_LEAGUES)]
+    due=[m for m in matches if window(m) and m["state"]=="pre" and (m["league"] in LEAGUES+CUPS+OTHER_LEAGUES+NATIONS)]
     due.sort(key=lambda m:m["date"])
     with cf.ThreadPoolExecutor(8) as ex: prices=list(ex.map(fetch_odds,due))
     hist=league_form(matches); tables={}
     picks,held,unpriced=[],[],[]
     for m,o in zip(due,prices):
-        kind="league" if m["league"] in LEAGUES else "uefa" if m["league"] in UEFA else "mls" if m["league"] in OTHER_LEAGUES else "cup"
+        kind="league" if m["league"] in LEAGUES else "uefa" if m["league"] in UEFA else "other_league" if m["league"] in OTHER_LEAGUES else "nations" if m["league"] in NATIONS else "cup"
         rank=None
         if kind=="league" and m["id"] in league: rank=league[m["id"]][1]["rank"]
-        elif kind in ("uefa","mls"):
+        elif kind in ("uefa","other_league"):
             key=(m["league"],m["date"][:10]); tables.setdefault(key,table_before(matches,m["league"],m["date"]))
             t=tables[key]; h,a=t.get(m["hid"]),t.get(m["aid"])
             if h and a and min(h[2],a[2])>=MIN_GAMES: rank=(h[0],a[0],h[1])
@@ -99,7 +102,7 @@ def main():
                              ("opponent hot",theirs and len(theirs)==5 and points(theirs)>=HOT)) if hit]
         leg={**base,"pick":(m["home"] if side=="home" else m["away"])+" to win","side":side,"chance":round(p[i],3),"chance_from":source,
              "price":round(o["H" if side=="home" else "A"],2),"form":{"home":fh,"away":fa},"top5_v_bottom5":t5b5(side,0),
-             "can_go_to_extra_time":kind in ("cup","uefa") and "league" not in (m.get("stage") or "") or (kind=="mls" and not regular(m)),
+             "can_go_to_extra_time":kind in ("cup","uefa","nations") and "league" not in (m.get("stage") or "") or (kind=="other_league" and not regular(m)),
              "no_form":[n for n,f in ((m["home"],fh),(m["away"],fa)) if not f]}
         (held if why else picks).append({**leg,"held_because":why} if why else leg)
     picks.sort(key=lambda l:-l["chance"])

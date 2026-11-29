@@ -32,3 +32,8 @@ def test_table_orders_by_points_then_goal_difference():
 
 def test_points():
     assert points("WDLWW")==10
+
+def test_national_team_form_spans_nations_league_stages():
+    ms=[game("uefa.nations","2026-11-14T19:45Z","N","O",2,0,"league-phase"),
+        game("uefa.nations","2027-03-20T19:45Z","N","P",0,1,"quarterfinals")]
+    assert form_before(league_form(ms),"N","2027-03-23T19:45Z")=="WL"

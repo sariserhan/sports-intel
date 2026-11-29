@@ -13,6 +13,10 @@ CUPS=UEFA+DOMESTIC_CUPS
 # MLS uses regular-season games for its table and prices playoff games like cup ties. League Two
 # and the National League also give form to the lower-division clubs met in the FA Cup.
 OTHER_LEAGUES=["usa.1","eng.4","eng.5"]
+# National teams: priced from the bookmakers alone, form from their own Nations League games
+# (league phase Sep-Nov, play-offs and quarter-finals in March, finals in June). Groups are four
+# teams across four tiers, so there is no table for top 5 v bottom 5.
+NATIONS=["uefa.nations"]
 CALENDAR_YEAR={"bra.1","usa.1"}
 SEASONS_BACK=1   # last season too: it may teach how prices relate to results, never a team's strength
 
@@ -29,7 +33,7 @@ def season_months(today=None, calendar_year=False, back=SEASONS_BACK):
     while (y,m)<=end:
         out.append("%d%02d"%(y,m)); y,m=(y+1,1) if m==12 else (y,m+1)
     return out
-MONTHS={lg:season_months(calendar_year=lg in CALENDAR_YEAR) for lg in LEAGUES+CUPS+OTHER_LEAGUES}
+MONTHS={lg:season_months(calendar_year=lg in CALENDAR_YEAR) for lg in LEAGUES+CUPS+OTHER_LEAGUES+NATIONS}
 
 def get(u,tries=5):
     for i in range(tries):

@@ -3,9 +3,8 @@
 ## Next
 
 - [ ] After the first monthly refit on 2 Dec, read `research/engine/REFITS.md`. The 28 Nov walk-forward found nothing that beats the bookmakers (`research/engine/README.md`), so expect "bookmakers only" until a factor earns its place.
-- [ ] Re-price next week's picks with `research/engine/predict.py 2026-12-01 2026-12-10 --top5-v-bottom5` on Thursday 3 Dec, when most have prices. eng.4 is not in the engine's leagues.
 - [ ] Score `research/manual/2026-11-29-sun-mon-winners-30.json` after Monday night (18.6 wins expected; picks 23-30 are below the 55% rule and should be scored apart).
-- [ ] Re-price `research/manual/2026-12-05-weekend-winners.json` on Thu 3 Dec with `predict.py 2026-12-04 2026-12-07` (only 52 of 150 games had prices on 29 Nov) and re-check form after midweek; score it after Mon 7 Dec.
+- [ ] Re-price next weekend on Thu 3 Dec: `research/engine/picks.py 2026-12-04 2026-12-07` (all competitions; 91 of 179 games priced on 29 Nov) and update `research/manual/2026-12-05-weekend-winners.json`; then `picks.py 2026-12-08 2026-12-10` for the UEFA week. Score after each, counting AET and FT-Pens as a lost winner pick.
 - [ ] Engine follow-ups: price-at-pick-time against closing price (the daily job could record it), draw and goals markets, and a line-up factor (key player missing from the starting XI, from ESPN rosters).
 - [ ] Try ClubElo's free API again (it did not answer on 28 Nov) and test it as a factor.
 - [ ] Model v2 round 1 was not adopted (`docs/MODEL_V2.md`). Decide whether to freeze "league table + recalibration", the best on validation, and test it once on the holdout against `m3-1`.

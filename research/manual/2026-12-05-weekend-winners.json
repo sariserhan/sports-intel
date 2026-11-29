@@ -1,791 +1,2464 @@
 {
- "made": "2026-11-29T01:30:53+00:00",
- "window": "2026-12-04..2026-12-07 UTC",
- "engine": "weights.json setting 'bookmakers only'",
- "rules": "winner picks at 50% or more, one per match; held back: backed side cold, opponent hot, or backed side lost last 3 (form as of the made time). Only 52 of 150 games were priced.",
- "expected_wins": 18.6,
+ "window": [
+  "2026-12-04",
+  "2026-12-07"
+ ],
+ "min": 0.5,
+ "games": 179,
+ "priced": 91,
+ "expected_wins": 26.8,
  "picks": [
   {
-   "league": "esp.1",
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-05T20:00Z",
    "home": "Barcelona",
    "away": "Celta Vigo",
-   "pick": "Barcelona to win",
-   "side": "home",
-   "chance": 0.897,
-   "price": 1.1,
    "rank": {
     "home": 1,
     "away": 15,
     "of": 20
    },
+   "pick": "Barcelona to win",
+   "side": "home",
+   "chance": 0.897,
+   "chance_from": "engine",
+   "price": 1.1,
    "form": {
     "home": "WLWWW",
     "away": "WDLDL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ger.1",
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
    "kickoff": "2026-12-04T19:30Z",
    "home": "Bayern Munich",
    "away": "SC Paderborn 07",
-   "pick": "Bayern Munich to win",
-   "side": "home",
-   "chance": 0.836,
-   "price": 1.17,
    "rank": {
     "home": 2,
     "away": 10,
     "of": 18
    },
+   "pick": "Bayern Munich to win",
+   "side": "home",
+   "chance": 0.836,
+   "chance_from": "engine",
+   "price": 1.17,
    "form": {
     "home": "WDWDD",
     "away": "WDDLW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-05T17:15Z",
+   "home": "Dover Athletic",
+   "away": "Leicester City",
+   "rank": null,
+   "pick": "Leicester City to win",
+   "side": "away",
+   "chance": 0.826,
+   "chance_from": "bookmakers",
+   "price": 1.19,
+   "form": {
+    "home": null,
+    "away": "WDWDW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": [
+    "Dover Athletic"
+   ]
+  },
+  {
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T12:30Z",
+   "home": "Middlesbrough",
+   "away": "Derby County",
+   "rank": {
+    "home": 3,
+    "away": 24,
+    "of": 24
+   },
+   "pick": "Middlesbrough to win",
+   "side": "home",
+   "chance": 0.801,
+   "chance_from": "engine",
+   "price": 1.22,
+   "form": {
+    "home": "LDWWL",
+    "away": "LWLLD"
+   },
+   "top5_v_bottom5": true,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-06T19:45Z",
    "home": "AC Milan",
    "away": "Parma",
-   "pick": "AC Milan to win",
-   "side": "home",
-   "chance": 0.795,
-   "price": 1.22,
    "rank": {
     "home": 4,
     "away": 18,
     "of": 20
    },
+   "pick": "AC Milan to win",
+   "side": "home",
+   "chance": 0.795,
+   "chance_from": "engine",
+   "price": 1.22,
    "form": {
     "home": "WLWWW",
     "away": "DWLLL"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ksa.1",
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-04T19:30Z",
+   "home": "Wimborne Town",
+   "away": "Bradford City",
+   "rank": null,
+   "pick": "Bradford City to win",
+   "side": "away",
+   "chance": 0.781,
+   "chance_from": "bookmakers",
+   "price": 1.26,
+   "form": {
+    "home": null,
+    "away": "DLDWD"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": [
+    "Wimborne Town"
+   ]
+  },
+  {
+   "competition": "ksa.1",
+   "kind": "league",
+   "stage": "2026-27-saudi-pro-league",
    "kickoff": "2026-12-04T15:15Z",
    "home": "Al Ahli",
    "away": "Al Faisaly",
-   "pick": "Al Ahli to win",
-   "side": "home",
-   "chance": 0.774,
-   "price": 1.26,
    "rank": {
     "home": 4,
     "away": 14,
     "of": 18
    },
+   "pick": "Al Ahli to win",
+   "side": "home",
+   "chance": 0.774,
+   "chance_from": "engine",
+   "price": 1.26,
    "form": {
     "home": "WWLWW",
     "away": "DLWLD"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ger.1",
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
    "kickoff": "2026-12-05T14:30Z",
    "home": "Bayer Leverkusen",
    "away": "Borussia Mönchengladbach",
-   "pick": "Bayer Leverkusen to win",
-   "side": "home",
-   "chance": 0.767,
-   "price": 1.26,
    "rank": {
     "home": 5,
     "away": 18,
     "of": 18
    },
+   "pick": "Bayer Leverkusen to win",
+   "side": "home",
+   "chance": 0.767,
+   "chance_from": "engine",
+   "price": 1.26,
    "form": {
     "home": "WLLWW",
     "away": "WDLLD"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-05T19:45Z",
    "home": "Napoli",
    "away": "Lecce",
-   "pick": "Napoli to win",
-   "side": "home",
-   "chance": 0.74,
-   "price": 1.3,
    "rank": {
     "home": 9,
     "away": 15,
     "of": 20
    },
+   "pick": "Napoli to win",
+   "side": "home",
+   "chance": 0.74,
+   "chance_from": "engine",
+   "price": 1.3,
    "form": {
     "home": "DWLDW",
     "away": "LLLDL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-06T17:00Z",
    "home": "Juventus",
    "away": "Udinese",
-   "pick": "Juventus to win",
-   "side": "home",
-   "chance": 0.718,
-   "price": 1.34,
    "rank": {
     "home": 7,
     "away": 20,
     "of": 20
    },
+   "pick": "Juventus to win",
+   "side": "home",
+   "chance": 0.718,
+   "chance_from": "engine",
+   "price": 1.34,
    "form": {
     "home": "WLWDW",
     "away": "LDLLD"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "fra.1",
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-06T17:30Z",
+   "home": "Plymouth Parkway",
+   "away": "Barnet",
+   "rank": null,
+   "pick": "Barnet to win",
+   "side": "away",
+   "chance": 0.693,
+   "chance_from": "bookmakers",
+   "price": 1.41,
+   "form": {
+    "home": null,
+    "away": "WDWDL"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": [
+    "Plymouth Parkway"
+   ]
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
    "kickoff": "2026-12-05T19:45Z",
    "home": "Lens",
    "away": "Le Havre AC",
-   "pick": "Lens to win",
-   "side": "home",
-   "chance": 0.686,
-   "price": 1.42,
    "rank": {
     "home": 8,
     "away": 18,
     "of": 18
    },
+   "pick": "Lens to win",
+   "side": "home",
+   "chance": 0.686,
+   "chance_from": "engine",
+   "price": 1.42,
    "form": {
     "home": "WLLDW",
     "away": "LLLLL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "fra.1",
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
    "kickoff": "2026-12-05T19:45Z",
    "home": "Paris FC",
    "away": "Le Mans",
-   "pick": "Paris FC to win",
-   "side": "home",
-   "chance": 0.684,
-   "price": 1.42,
    "rank": {
     "home": 2,
     "away": 13,
     "of": 18
    },
+   "pick": "Paris FC to win",
+   "side": "home",
+   "chance": 0.684,
+   "chance_from": "engine",
+   "price": 1.42,
    "form": {
     "home": "LWWWL",
     "away": "DLDWW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-05T17:00Z",
    "home": "Frosinone",
    "away": "Internazionale",
-   "pick": "Internazionale to win",
-   "side": "away",
-   "chance": 0.678,
-   "price": 1.42,
    "rank": {
     "home": 6,
     "away": 2,
     "of": 20
    },
+   "pick": "Internazionale to win",
+   "side": "away",
+   "chance": 0.678,
+   "chance_from": "engine",
+   "price": 1.42,
    "form": {
     "home": "WWLLW",
     "away": "WLWDW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-07T20:00Z",
    "home": "Sevilla",
    "away": "Málaga",
-   "pick": "Sevilla to win",
-   "side": "home",
-   "chance": 0.667,
-   "price": 1.45,
    "rank": {
     "home": 9,
     "away": 20,
     "of": 20
    },
+   "pick": "Sevilla to win",
+   "side": "home",
+   "chance": 0.667,
+   "chance_from": "engine",
+   "price": 1.45,
    "form": {
     "home": "LWLDD",
     "away": "DLLLL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-05T14:00Z",
    "home": "Monza",
    "away": "Como",
-   "pick": "Como to win",
-   "side": "away",
-   "chance": 0.665,
-   "price": 1.44,
    "rank": {
     "home": 14,
     "away": 5,
     "of": 20
    },
+   "pick": "Como to win",
+   "side": "away",
+   "chance": 0.665,
+   "chance_from": "engine",
+   "price": 1.44,
    "form": {
     "home": "LLLLW",
     "away": "WWWLW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "fra.1",
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
    "kickoff": "2026-12-04T19:45Z",
    "home": "Toulouse",
    "away": "Paris Saint-Germain",
-   "pick": "Paris Saint-Germain to win",
-   "side": "away",
-   "chance": 0.658,
-   "price": 1.48,
    "rank": {
     "home": 12,
     "away": 1,
     "of": 18
    },
+   "pick": "Paris Saint-Germain to win",
+   "side": "away",
+   "chance": 0.658,
+   "chance_from": "engine",
+   "price": 1.48,
    "form": {
     "home": "WDLWD",
     "away": "WWWWW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "tur.1",
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
    "kickoff": "2026-12-05T13:00Z",
    "home": "Amed SFK",
    "away": "Alanyaspor",
-   "pick": "Amed SFK to win",
-   "side": "home",
-   "chance": 0.643,
-   "price": 1.5,
    "rank": {
     "home": 3,
     "away": 14,
     "of": 18
    },
+   "pick": "Amed SFK to win",
+   "side": "home",
+   "chance": 0.643,
+   "chance_from": "engine",
+   "price": 1.5,
    "form": {
     "home": "WWLLW",
     "away": "LLLLL"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "fra.1",
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-06T14:30Z",
+   "home": "AFC Fylde",
+   "away": "Luton Town",
+   "rank": null,
+   "pick": "Luton Town to win",
+   "side": "away",
+   "chance": 0.639,
+   "chance_from": "bookmakers",
+   "price": 1.53,
+   "form": {
+    "home": "WWDLL",
+    "away": "WWDWD"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": []
+  },
+  {
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Chesterfield",
+   "away": "Cheltenham Town",
+   "rank": null,
+   "pick": "Chesterfield to win",
+   "side": "home",
+   "chance": 0.637,
+   "chance_from": "bookmakers",
+   "price": 1.53,
+   "form": {
+    "home": "WLWWW",
+    "away": "WLLLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": []
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
    "kickoff": "2026-12-05T16:15Z",
    "home": "Lille",
    "away": "AJ Auxerre",
-   "pick": "Lille to win",
-   "side": "home",
-   "chance": 0.626,
-   "price": 1.54,
    "rank": {
     "home": 4,
     "away": 15,
     "of": 18
    },
+   "pick": "Lille to win",
+   "side": "home",
+   "chance": 0.626,
+   "chance_from": "engine",
+   "price": 1.54,
    "form": {
     "home": "DWWLL",
     "away": "WDLLD"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ger.1",
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
    "kickoff": "2026-12-05T14:30Z",
    "home": "RB Leipzig",
    "away": "Mainz",
-   "pick": "RB Leipzig to win",
-   "side": "home",
-   "chance": 0.622,
-   "price": 1.54,
    "rank": {
     "home": 4,
     "away": 11,
     "of": 18
    },
+   "pick": "RB Leipzig to win",
+   "side": "home",
+   "chance": 0.622,
+   "chance_from": "engine",
+   "price": 1.54,
    "form": {
     "home": "LWWWW",
     "away": "LLLLW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-06T20:00Z",
    "home": "Atlético Madrid",
    "away": "Real Betis",
-   "pick": "Atlético Madrid to win",
-   "side": "home",
-   "chance": 0.603,
-   "price": 1.61,
    "rank": {
     "home": 2,
     "away": 4,
     "of": 20
    },
+   "pick": "Atlético Madrid to win",
+   "side": "home",
+   "chance": 0.603,
+   "chance_from": "engine",
+   "price": 1.61,
    "form": {
     "home": "WWLWW",
     "away": "DWWDL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-07T19:45Z",
    "home": "Fiorentina",
    "away": "Cagliari",
-   "pick": "Fiorentina to win",
-   "side": "home",
-   "chance": 0.598,
-   "price": 1.59,
    "rank": {
     "home": 16,
     "away": 11,
     "of": 20
    },
+   "pick": "Fiorentina to win",
+   "side": "home",
+   "chance": 0.598,
+   "chance_from": "engine",
+   "price": 1.59,
    "form": {
     "home": "LDWDL",
     "away": "LLLWL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-06T15:15Z",
    "home": "Athletic Club",
    "away": "Real Madrid",
-   "pick": "Real Madrid to win",
-   "side": "away",
-   "chance": 0.591,
-   "price": 1.65,
    "rank": {
     "home": 7,
     "away": 3,
     "of": 20
    },
+   "pick": "Real Madrid to win",
+   "side": "away",
+   "chance": 0.591,
+   "chance_from": "engine",
+   "price": 1.65,
    "form": {
     "home": "WWDLW",
     "away": "WWWWL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ger.1",
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
    "kickoff": "2026-12-06T14:30Z",
    "home": "Schalke 04",
    "away": "Borussia Dortmund",
-   "pick": "Borussia Dortmund to win",
-   "side": "away",
-   "chance": 0.579,
-   "price": 1.65,
    "rank": {
     "home": 16,
     "away": 1,
     "of": 18
    },
+   "pick": "Borussia Dortmund to win",
+   "side": "away",
+   "chance": 0.579,
+   "chance_from": "engine",
+   "price": 1.65,
    "form": {
     "home": "DLLDL",
     "away": "DWDWW"
    },
    "top5_v_bottom5": true,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Wolverhampton Wanderers",
+   "away": "Southampton",
+   "rank": {
+    "home": 2,
+    "away": 1,
+    "of": 24
+   },
+   "pick": "Wolverhampton Wanderers to win",
+   "side": "home",
+   "chance": 0.571,
+   "chance_from": "engine",
+   "price": 1.69,
+   "form": {
+    "home": "WDWWD",
+    "away": "DLWDW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "eng.4",
+   "kind": "mls",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Walsall",
+   "away": "Crawley Town",
+   "rank": {
+    "home": 5,
+    "away": 24,
+    "of": 24
+   },
+   "pick": "Walsall to win",
+   "side": "home",
+   "chance": 0.565,
+   "chance_from": "bookmakers",
+   "price": 1.69,
+   "form": {
+    "home": "WLWDW",
+    "away": "DWWDD"
+   },
+   "top5_v_bottom5": true,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-05T17:30Z",
    "home": "Villarreal",
    "away": "Real Sociedad",
-   "pick": "Villarreal to win",
-   "side": "home",
-   "chance": 0.564,
-   "price": 1.71,
    "rank": {
     "home": 10,
     "away": 5,
     "of": 20
    },
+   "pick": "Villarreal to win",
+   "side": "home",
+   "chance": 0.564,
+   "chance_from": "engine",
+   "price": 1.71,
    "form": {
     "home": "DWLWL",
     "away": "WWLWL"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ksa.1",
+   "competition": "ksa.1",
+   "kind": "league",
+   "stage": "2026-27-saudi-pro-league",
    "kickoff": "2026-12-04T12:55Z",
    "home": "Al Khaleej",
    "away": "Al Ittihad",
-   "pick": "Al Ittihad to win",
-   "side": "away",
-   "chance": 0.559,
-   "price": 1.71,
    "rank": {
     "home": 10,
     "away": 5,
     "of": 18
    },
+   "pick": "Al Ittihad to win",
+   "side": "away",
+   "chance": 0.559,
+   "chance_from": "engine",
+   "price": 1.71,
    "form": {
     "home": "WWLWL",
     "away": "LWWDW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ksa.1",
+   "competition": "ksa.1",
+   "kind": "league",
+   "stage": "2026-27-saudi-pro-league",
    "kickoff": "2026-12-04T12:40Z",
    "home": "Neom SC",
    "away": "Al Kholood",
-   "pick": "Neom SC to win",
-   "side": "home",
-   "chance": 0.557,
-   "price": 1.71,
    "rank": {
     "home": 6,
     "away": 11,
     "of": 18
    },
+   "pick": "Neom SC to win",
+   "side": "home",
+   "chance": 0.557,
+   "chance_from": "engine",
+   "price": 1.71,
    "form": {
     "home": "LLWWL",
     "away": "LLLLW"
    },
    "top5_v_bottom5": false,
-   "below_55": false
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ger.1",
+   "competition": "eng.5",
+   "kind": "mls",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Aldershot Town",
+   "away": "Forest Green Rovers",
+   "rank": {
+    "home": 13,
+    "away": 17,
+    "of": 24
+   },
+   "pick": "Forest Green Rovers to win",
+   "side": "away",
+   "chance": 0.533,
+   "chance_from": "bookmakers",
+   "price": 1.77,
+   "form": {
+    "home": "WLWLW",
+    "away": "WDLLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
    "kickoff": "2026-12-06T16:30Z",
    "home": "SV Elversberg",
    "away": "VfB Stuttgart",
-   "pick": "VfB Stuttgart to win",
-   "side": "away",
-   "chance": 0.533,
-   "price": 1.77,
    "rank": {
     "home": 12,
     "away": 8,
     "of": 18
    },
+   "pick": "VfB Stuttgart to win",
+   "side": "away",
+   "chance": 0.533,
+   "chance_from": "engine",
+   "price": 1.77,
    "form": {
     "home": "LWLLL",
     "away": "LWWDD"
    },
    "top5_v_bottom5": false,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "eng.5",
+   "kind": "mls",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Solihull Moors",
+   "away": "Eastleigh",
+   "rank": {
+    "home": 21,
+    "away": 15,
+    "of": 24
+   },
+   "pick": "Solihull Moors to win",
+   "side": "home",
+   "chance": 0.532,
+   "chance_from": "bookmakers",
+   "price": 1.77,
+   "form": {
+    "home": "WWWLL",
+    "away": "DLWLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "eng.5",
+   "kind": "mls",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Worthing",
+   "away": "Boston United",
+   "rank": {
+    "home": 7,
+    "away": 22,
+    "of": 24
+   },
+   "pick": "Worthing to win",
+   "side": "home",
+   "chance": 0.531,
+   "chance_from": "bookmakers",
+   "price": 1.77,
+   "form": {
+    "home": "LDWLD",
+    "away": "WLLLL"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": []
+  },
+  {
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-05T20:00Z",
+   "home": "Barrow",
+   "away": "Kidderminster Harriers",
+   "rank": null,
+   "pick": "Barrow to win",
+   "side": "home",
+   "chance": 0.527,
+   "chance_from": "bookmakers",
+   "price": 1.83,
+   "form": {
+    "home": "DWLWW",
+    "away": "LDDLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": []
+  },
+  {
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-05T15:15Z",
    "home": "Rayo Vallecano",
    "away": "Levante",
-   "pick": "Rayo Vallecano to win",
-   "side": "home",
-   "chance": 0.526,
-   "price": 1.83,
    "rank": {
     "home": 13,
     "away": 16,
     "of": 20
    },
+   "pick": "Rayo Vallecano to win",
+   "side": "home",
+   "chance": 0.526,
+   "chance_from": "engine",
+   "price": 1.83,
    "form": {
     "home": "LWLLW",
     "away": "LLDDL"
    },
    "top5_v_bottom5": false,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "fra.1",
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Grimsby Town",
+   "away": "Oldham Athletic",
+   "rank": null,
+   "pick": "Grimsby Town to win",
+   "side": "home",
+   "chance": 0.517,
+   "chance_from": "bookmakers",
+   "price": 1.87,
+   "form": {
+    "home": "WWWDW",
+    "away": "LWLDL"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": []
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
    "kickoff": "2026-12-06T14:00Z",
    "home": "Troyes",
    "away": "Lyon",
-   "pick": "Lyon to win",
-   "side": "away",
-   "chance": 0.512,
-   "price": 1.87,
    "rank": {
     "home": 16,
     "away": 5,
     "of": 18
    },
+   "pick": "Lyon to win",
+   "side": "away",
+   "chance": 0.512,
+   "chance_from": "engine",
+   "price": 1.87,
    "form": {
     "home": "DWLWL",
     "away": "WLWLW"
    },
    "top5_v_bottom5": true,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "tur.1",
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
    "kickoff": "2026-12-05T10:30Z",
    "home": "Konyaspor",
    "away": "Gaziantep FK",
-   "pick": "Konyaspor to win",
-   "side": "home",
-   "chance": 0.51,
-   "price": 1.87,
    "rank": {
     "home": 15,
     "away": 17,
     "of": 18
    },
+   "pick": "Konyaspor to win",
+   "side": "home",
+   "chance": 0.51,
+   "chance_from": "engine",
+   "price": 1.87,
    "form": {
     "home": "WLLLW",
     "away": "LLLLL"
    },
    "top5_v_bottom5": false,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "esp.1",
+   "competition": "esp.1",
+   "kind": "league",
+   "stage": "2026-27-laliga",
    "kickoff": "2026-12-04T20:00Z",
    "home": "Alavés",
    "away": "Espanyol",
-   "pick": "Alavés to win",
-   "side": "home",
-   "chance": 0.505,
-   "price": 1.91,
    "rank": {
     "home": 8,
     "away": 11,
     "of": 20
    },
+   "pick": "Alavés to win",
+   "side": "home",
+   "chance": 0.505,
+   "chance_from": "engine",
+   "price": 1.91,
    "form": {
     "home": "DLDWW",
     "away": "LLWDW"
    },
    "top5_v_bottom5": false,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   },
   {
-   "league": "ita.1",
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
    "kickoff": "2026-12-06T14:00Z",
    "home": "Lazio",
    "away": "Atalanta",
-   "pick": "Lazio to win",
-   "side": "home",
-   "chance": 0.505,
-   "price": 1.87,
    "rank": {
     "home": 1,
     "away": 12,
     "of": 20
    },
+   "pick": "Lazio to win",
+   "side": "home",
+   "chance": 0.505,
+   "chance_from": "engine",
+   "price": 1.87,
    "form": {
     "home": "WWDWW",
     "away": "DDLWD"
    },
    "top5_v_bottom5": false,
-   "below_55": true
+   "can_go_to_extra_time": false,
+   "no_form": []
   }
  ],
  "held_back": [
-  [
-   "AS Roma",
-   "Bologna",
-   "AS Roma",
-   53,
-   [
+  {
+   "competition": "ita.1",
+   "kind": "league",
+   "stage": "2026-27-italian-serie-a",
+   "kickoff": "2026-12-04T19:45Z",
+   "home": "Bologna",
+   "away": "AS Roma",
+   "rank": {
+    "home": 8,
+    "away": 3,
+    "of": 20
+   },
+   "pick": "AS Roma to win",
+   "side": "away",
+   "chance": 0.534,
+   "chance_from": "engine",
+   "price": 1.77,
+   "form": {
+    "home": "WWWDD",
+    "away": "DWWWW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": [],
+   "held_because": [
     "opponent hot"
    ]
-  ],
-  [
-   "AS Monaco",
-   "AS Monaco",
-   "Angers",
-   75,
-   [
-    "backed side cold"
+  },
+  {
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Norwich City",
+   "away": "Wrexham",
+   "rank": {
+    "home": 12,
+    "away": 14,
+    "of": 24
+   },
+   "pick": "Norwich City to win",
+   "side": "home",
+   "chance": 0.551,
+   "chance_from": "engine",
+   "price": 1.74,
+   "form": {
+    "home": "WWWDD",
+    "away": "WDWDW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": [],
+   "held_because": [
+    "opponent hot"
    ]
-  ],
-  [
-   "Stade Rennais",
-   "Stade Rennais",
-   "Brest",
-   51,
-   [
+  },
+  {
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "York City",
+   "away": "Carlisle United",
+   "rank": null,
+   "pick": "York City to win",
+   "side": "home",
+   "chance": 0.514,
+   "chance_from": "bookmakers",
+   "price": 1.87,
+   "form": {
+    "home": "LLWDL",
+    "away": "WWWLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": [],
+   "held_because": [
     "backed side cold",
     "opponent hot"
    ]
-  ],
-  [
-   "Marseille",
-   "Marseille",
-   "Nice",
-   50,
-   [
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
+   "kickoff": "2026-12-05T19:45Z",
+   "home": "AS Monaco",
+   "away": "Angers",
+   "rank": {
+    "home": 9,
+    "away": 17,
+    "of": 18
+   },
+   "pick": "AS Monaco to win",
+   "side": "home",
+   "chance": 0.753,
+   "chance_from": "engine",
+   "price": 1.29,
+   "form": {
+    "home": "LDLDD",
+    "away": "DLLLL"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": [],
+   "held_because": [
+    "backed side cold"
+   ]
+  },
+  {
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-06T12:15Z",
+   "home": "Salisbury FC",
+   "away": "Blackpool",
+   "rank": null,
+   "pick": "Blackpool to win",
+   "side": "away",
+   "chance": 0.612,
+   "chance_from": "bookmakers",
+   "price": 1.59,
+   "form": {
+    "home": null,
+    "away": "DLLDD"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": true,
+   "no_form": [
+    "Salisbury FC"
+   ],
+   "held_because": [
+    "backed side cold"
+   ]
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
+   "kickoff": "2026-12-06T16:15Z",
+   "home": "Stade Rennais",
+   "away": "Brest",
+   "rank": {
+    "home": 10,
+    "away": 3,
+    "of": 18
+   },
+   "pick": "Stade Rennais to win",
+   "side": "home",
+   "chance": 0.514,
+   "chance_from": "engine",
+   "price": 1.87,
+   "form": {
+    "home": "LWLLD",
+    "away": "LWWWW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": [],
+   "held_because": [
+    "backed side cold",
     "opponent hot"
    ]
-  ]
+  },
+  {
+   "competition": "fra.1",
+   "kind": "league",
+   "stage": "2026-27-ligue-1",
+   "kickoff": "2026-12-06T19:45Z",
+   "home": "Marseille",
+   "away": "Nice",
+   "rank": {
+    "home": 7,
+    "away": 6,
+    "of": 18
+   },
+   "pick": "Marseille to win",
+   "side": "home",
+   "chance": 0.501,
+   "chance_from": "engine",
+   "price": 1.91,
+   "form": {
+    "home": "WWWWL",
+    "away": "WWWLW"
+   },
+   "top5_v_bottom5": false,
+   "can_go_to_extra_time": false,
+   "no_form": [],
+   "held_because": [
+    "opponent hot"
+   ]
+  }
  ],
- "unpriced_top5_v_bottom5": [
-  [
-   "2026-12-04T20:15Z",
-   "por.1",
-   "Sporting CP",
-   3,
-   "Maritimo",
-   15,
-   18,
-   "DWLWW",
-   "DLLLL"
-  ],
-  [
-   "2026-12-05T12:00Z",
-   "ger.2",
-   "Kaiserslautern",
-   5,
-   "SpVgg Greuther Fürth",
-   14,
-   18,
-   "WLWDL",
-   "WLWLL"
-  ],
-  [
-   "2026-12-05T12:30Z",
-   "eng.2",
-   "Middlesbrough",
-   3,
-   "Derby County",
-   24,
-   24,
-   "LDWWL",
-   "LWLLD"
-  ],
-  [
-   "2026-12-05T14:00Z",
-   "ita.2",
-   "Modena",
-   2,
-   "Arezzo",
-   18,
-   20,
-   "WDWWD",
-   "LDLDL"
-  ],
-  [
-   "2026-12-05T16:00Z",
-   "aut.1",
-   "TSV Hartberg",
-   4,
-   "Grazer AK",
-   11,
-   12,
-   "LWWWL",
-   "DLLLL"
-  ],
-  [
-   "2026-12-06T13:00Z",
-   "tur.1",
-   "Besiktas",
-   4,
-   "Samsunspor",
-   16,
-   18,
-   "LWDWW",
-   "LLWLW"
-  ],
-  [
-   "2026-12-06T13:00Z",
-   "den.1",
-   "FC Midtjylland",
-   1,
-   "Silkeborg IF",
-   9,
-   12,
-   "WWWDW",
-   "LDLWL"
-  ],
-  [
-   "2026-12-06T13:00Z",
-   "den.1",
-   "FC Nordsjælland",
-   4,
-   "Lyngby Boldklub",
-   11,
-   12,
-   "DDLWW",
-   "DLWLL"
-  ],
-  [
-   "2026-12-06T13:30Z",
-   "ned.1",
-   "Ajax Amsterdam",
-   2,
-   "FC Utrecht",
-   15,
-   18,
-   "WWWDW",
-   "WDLLL"
-  ],
-  [
-   "2026-12-06T16:00Z",
-   "aut.1",
-   "SK Sturm Graz",
-   5,
-   "Austria Vienna",
-   8,
-   12,
-   "WDDLL",
-   "LLDWW"
-  ],
-  [
-   "2026-12-06T17:30Z",
-   "gre.1",
-   "PAOK",
-   4,
-   "Volos NFC",
-   14,
-   14,
-   "WLWDW",
-   "LLLLD"
-  ],
-  [
-   "2026-12-07T18:00Z",
-   "den.1",
-   "Viborg FF",
-   3,
-   "Sønderjyske Fodbold",
-   12,
-   12,
-   "LLWWD",
-   "LLDLD"
-  ]
+ "unpriced": [
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-04T17:00Z",
+   "home": "Galatasaray",
+   "away": "Caykur Rizespor",
+   "rank": {
+    "home": 1,
+    "away": 9,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-04T17:30Z",
+   "home": "Arminia Bielefeld",
+   "away": "Dynamo Dresden",
+   "rank": {
+    "home": 8,
+    "away": 11,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-04T17:30Z",
+   "home": "Energie Cottbus",
+   "away": "VfL Osnabruck",
+   "rank": {
+    "home": 18,
+    "away": 13,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-04T18:30Z",
+   "home": "SC Rheindorf Altach",
+   "away": "RB Salzburg",
+   "rank": {
+    "home": 7,
+    "away": 2,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-04T19:30Z",
+   "home": "Pisa",
+   "away": "Sampdoria",
+   "rank": {
+    "home": 7,
+    "away": 12,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-04T20:15Z",
+   "home": "Sporting CP",
+   "away": "Maritimo",
+   "rank": {
+    "home": 3,
+    "away": 15,
+    "of": 18
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-05T12:00Z",
+   "home": "Kaiserslautern",
+   "away": "SpVgg Greuther Fürth",
+   "rank": {
+    "home": 5,
+    "away": 14,
+    "of": 18
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T12:30Z",
+   "home": "Chelsea",
+   "away": "Liverpool",
+   "rank": {
+    "home": 8,
+    "away": 4,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T12:30Z",
+   "home": "Bristol City",
+   "away": "Swansea City",
+   "rank": {
+    "home": 17,
+    "away": 11,
+    "of": 24
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T14:00Z",
+   "home": "Mantova",
+   "away": "Ascoli",
+   "rank": {
+    "home": 5,
+    "away": 3,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T14:00Z",
+   "home": "Modena",
+   "away": "Arezzo",
+   "rank": {
+    "home": 2,
+    "away": 18,
+    "of": 20
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "ger.1",
+   "kind": "league",
+   "stage": "2026-27-german-bundesliga",
+   "kickoff": "2026-12-05T14:30Z",
+   "home": "1. FC Union Berlin",
+   "away": "Hamburg SV",
+   "rank": {
+    "home": 17,
+    "away": 13,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "AFC Bournemouth",
+   "away": "Hull City",
+   "rank": {
+    "home": 7,
+    "away": 12,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Aston Villa",
+   "away": "Crystal Palace",
+   "rank": {
+    "home": 11,
+    "away": 20,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Leeds United",
+   "away": "Ipswich Town",
+   "rank": {
+    "home": 6,
+    "away": 15,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Manchester United",
+   "away": "Coventry City",
+   "rank": {
+    "home": 19,
+    "away": 16,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Cardiff City",
+   "away": "Lincoln City",
+   "rank": {
+    "home": 18,
+    "away": 21,
+    "of": 24
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.3",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Peterborough United",
+   "away": "Oxford United",
+   "rank": {
+    "home": 22,
+    "away": 3,
+    "of": 24
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Aberdeen",
+   "away": "Dundee United",
+   "rank": {
+    "home": 7,
+    "away": 6,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Celtic",
+   "away": "St Johnstone",
+   "rank": {
+    "home": 2,
+    "away": 5,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Dundee",
+   "away": "Falkirk",
+   "rank": {
+    "home": 8,
+    "away": 3,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Motherwell",
+   "away": "Kilmarnock",
+   "rank": {
+    "home": 9,
+    "away": 12,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.4",
+   "kind": "mls",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:00Z",
+   "home": "Tranmere Rovers",
+   "away": "Salford City",
+   "rank": {
+    "home": 6,
+    "away": 1,
+    "of": 24
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T15:30Z",
+   "home": "Willem II",
+   "away": "Feyenoord Rotterdam",
+   "rank": {
+    "home": 18,
+    "away": 5,
+    "of": 18
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-05T15:30Z",
+   "home": "C.D. Nacional",
+   "away": "Benfica",
+   "rank": {
+    "home": 12,
+    "away": 2,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-05T16:00Z",
+   "home": "Istanbul Basaksehir",
+   "away": "Fenerbahce",
+   "rank": {
+    "home": 8,
+    "away": 6,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T16:00Z",
+   "home": "TSV Hartberg",
+   "away": "Grazer AK",
+   "rank": {
+    "home": 4,
+    "away": 11,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T16:00Z",
+   "home": "AGF",
+   "away": "Randers FC",
+   "rank": {
+    "home": 8,
+    "away": 10,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T16:15Z",
+   "home": "Padova",
+   "away": "Vicenza",
+   "rank": {
+    "home": 13,
+    "away": 19,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T17:30Z",
+   "home": "Nottingham Forest",
+   "away": "Brighton & Hove Albion",
+   "rank": {
+    "home": 14,
+    "away": 2,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T17:30Z",
+   "home": "FC Andorra",
+   "away": "Real Oviedo",
+   "rank": {
+    "home": 21,
+    "away": 12,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-05T17:30Z",
+   "home": "St Mirren",
+   "away": "Heart of Midlothian",
+   "rank": {
+    "home": 11,
+    "away": 4,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T17:45Z",
+   "home": "Sparta Rotterdam",
+   "away": "NEC Nijmegen",
+   "rank": {
+    "home": 14,
+    "away": 13,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-05T18:00Z",
+   "home": "Santa Clara",
+   "away": "FC Porto",
+   "rank": {
+    "home": 4,
+    "away": 1,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T18:30Z",
+   "home": "Rapid Vienna",
+   "away": "LASK Linz",
+   "rank": {
+    "home": 1,
+    "away": 3,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T19:00Z",
+   "home": "AZ Alkmaar",
+   "away": "PSV Eindhoven",
+   "rank": {
+    "home": 4,
+    "away": 1,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-05T20:00Z",
+   "home": "Brentford",
+   "away": "Manchester City",
+   "rank": {
+    "home": 5,
+    "away": 3,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-05T20:00Z",
+   "home": "Fortuna Sittard",
+   "away": "PEC Zwolle",
+   "rank": {
+    "home": 7,
+    "away": 12,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-05T20:30Z",
+   "home": "Braga",
+   "away": "Arouca",
+   "rank": {
+    "home": 8,
+    "away": 5,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-06T10:30Z",
+   "home": "Erzurum BB",
+   "away": "Kocaelispor",
+   "rank": {
+    "home": 12,
+    "away": 7,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T11:15Z",
+   "home": "Heerenveen",
+   "away": "SC Cambuur",
+   "rank": {
+    "home": 6,
+    "away": 8,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T12:00Z",
+   "home": "Burnley",
+   "away": "Preston North End",
+   "rank": {
+    "home": 22,
+    "away": 23,
+    "of": 24
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-06T12:30Z",
+   "home": "St. Pauli",
+   "away": "1. FC Heidenheim 1846",
+   "rank": {
+    "home": 10,
+    "away": 6,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-06T12:30Z",
+   "home": "SV Darmstadt 98",
+   "away": "TSV Eintracht Braunschweig",
+   "rank": {
+    "home": 15,
+    "away": 12,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ger.2",
+   "kind": "league",
+   "stage": "2026-27-german-2-bundesliga",
+   "kickoff": "2026-12-06T12:30Z",
+   "home": "VfL Wolfsburg",
+   "away": "1. FC Magdeburg",
+   "rank": {
+    "home": 4,
+    "away": 3,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "RC Celta Fortuna",
+   "away": "Mallorca",
+   "rank": {
+    "home": 19,
+    "away": 8,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "Besiktas",
+   "away": "Samsunspor",
+   "rank": {
+    "home": 4,
+    "away": 16,
+    "of": 18
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "Genclerbirligi",
+   "away": "Eyupspor",
+   "rank": {
+    "home": 13,
+    "away": 18,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "FC Midtjylland",
+   "away": "Silkeborg IF",
+   "rank": {
+    "home": 1,
+    "away": 9,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "FC Nordsjælland",
+   "away": "Lyngby Boldklub",
+   "rank": {
+    "home": 4,
+    "away": 11,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:00Z",
+   "home": "Kalamata",
+   "away": "Levadiakos",
+   "rank": {
+    "home": 9,
+    "away": 13,
+    "of": 14
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:30Z",
+   "home": "Ajax Amsterdam",
+   "away": "FC Utrecht",
+   "rank": {
+    "home": 2,
+    "away": 15,
+    "of": 18
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:30Z",
+   "home": "Go Ahead Eagles",
+   "away": "FC Twente",
+   "rank": {
+    "home": 9,
+    "away": 3,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:30Z",
+   "home": "SV Josko Ried",
+   "away": "WSG Swarovski Tirol",
+   "rank": {
+    "home": 6,
+    "away": 10,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T13:30Z",
+   "home": "Wolfsberger",
+   "away": "Austria Lustenau",
+   "rank": {
+    "home": 12,
+    "away": 9,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-06T14:00Z",
+   "home": "Everton",
+   "away": "Fulham",
+   "rank": {
+    "home": 9,
+    "away": 17,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-06T14:00Z",
+   "home": "Newcastle United",
+   "away": "Sunderland",
+   "rank": {
+    "home": 13,
+    "away": 18,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T14:00Z",
+   "home": "Cremonese",
+   "away": "Catanzaro",
+   "rank": {
+    "home": 15,
+    "away": 17,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T14:00Z",
+   "home": "US Avellino",
+   "away": "Sudtirol",
+   "rank": {
+    "home": 4,
+    "away": 10,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T14:00Z",
+   "home": "Asteras Tripoli",
+   "away": "Kifisia",
+   "rank": {
+    "home": 11,
+    "away": 7,
+    "of": 14
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T15:00Z",
+   "home": "Brøndby IF",
+   "away": "Odense Boldklub",
+   "rank": {
+    "home": 5,
+    "away": 6,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T15:15Z",
+   "home": "Castellón",
+   "away": "Almería",
+   "rank": {
+    "home": 2,
+    "away": 1,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-06T15:30Z",
+   "home": "Estrela",
+   "away": "Gil Vicente",
+   "rank": {
+    "home": 13,
+    "away": 7,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-06T15:30Z",
+   "home": "Rio Ave",
+   "away": "Casa Pia",
+   "rank": {
+    "home": 17,
+    "away": 16,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T15:30Z",
+   "home": "Panathinaikos",
+   "away": "Aris",
+   "rank": {
+    "home": 1,
+    "away": 5,
+    "of": 14
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ned.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T15:45Z",
+   "home": "ADO Den Haag",
+   "away": "Excelsior",
+   "rank": {
+    "home": 17,
+    "away": 10,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-06T16:00Z",
+   "home": "Trabzonspor",
+   "away": "Çorum FK",
+   "rank": {
+    "home": 2,
+    "away": 11,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "aut.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T16:00Z",
+   "home": "SK Sturm Graz",
+   "away": "Austria Vienna",
+   "rank": {
+    "home": 5,
+    "away": 8,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T16:00Z",
+   "home": "OFI Crete",
+   "away": "Iraklis",
+   "rank": {
+    "home": 6,
+    "away": 8,
+    "of": 14
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T16:15Z",
+   "home": "Hellas Verona",
+   "away": "Palermo",
+   "rank": {
+    "home": 11,
+    "away": 1,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "eng.1",
+   "kind": "league",
+   "stage": "2026-27-english-premier-league",
+   "kickoff": "2026-12-06T16:30Z",
+   "home": "Tottenham Hotspur",
+   "away": "Arsenal",
+   "rank": {
+    "home": 10,
+    "away": 1,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T17:00Z",
+   "home": "AC Horsens",
+   "away": "F.C. København",
+   "rank": {
+    "home": 7,
+    "away": 2,
+    "of": 12
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T17:30Z",
+   "home": "Ceuta",
+   "away": "Albacete",
+   "rank": {
+    "home": 22,
+    "away": 17,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T17:30Z",
+   "home": "Sporting Gijón",
+   "away": "Granada",
+   "rank": {
+    "home": 10,
+    "away": 5,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T17:30Z",
+   "home": "PAOK",
+   "away": "Volos NFC",
+   "rank": {
+    "home": 4,
+    "away": 14,
+    "of": 14
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-06T18:00Z",
+   "home": "Estoril",
+   "away": "Vitória de Guimaraes",
+   "rank": {
+    "home": 18,
+    "away": 14,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ita.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T18:30Z",
+   "home": "Virtus Entella",
+   "away": "Empoli",
+   "rank": {
+    "home": 16,
+    "away": 20,
+    "of": 20
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-06T20:00Z",
+   "home": "Girona",
+   "away": "Real Valladolid",
+   "rank": {
+    "home": 3,
+    "away": 11,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-06T20:30Z",
+   "home": "FC Famalicao",
+   "away": "Académico de Viseu",
+   "rank": {
+    "home": 11,
+    "away": 6,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "ksa.1",
+   "kind": "league",
+   "stage": "2026-27-saudi-pro-league",
+   "kickoff": "2026-12-07T13:40Z",
+   "home": "Abha",
+   "away": "Al Kholood",
+   "rank": {
+    "home": 18,
+    "away": 11,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-07T15:15Z",
+   "home": "Burgos",
+   "away": "Cádiz",
+   "rank": {
+    "home": 6,
+    "away": 18,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "tur.1",
+   "kind": "league",
+   "stage": "2026-27-turkish-super-lig",
+   "kickoff": "2026-12-07T17:00Z",
+   "home": "Kasimpasa",
+   "away": "Goztepe",
+   "rank": {
+    "home": 5,
+    "away": 10,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "gre.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-07T17:00Z",
+   "home": "Panetolikos",
+   "away": "Atromitos",
+   "rank": {
+    "home": 10,
+    "away": 12,
+    "of": 14
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "esp.2",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-07T17:30Z",
+   "home": "Córdoba",
+   "away": "Las Palmas",
+   "rank": {
+    "home": 9,
+    "away": 7,
+    "of": 22
+   },
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "den.1",
+   "kind": "league",
+   "stage": "regular-season",
+   "kickoff": "2026-12-07T18:00Z",
+   "home": "Viborg FF",
+   "away": "Sønderjyske Fodbold",
+   "rank": {
+    "home": 3,
+    "away": 12,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "eng.fa",
+   "kind": "cup",
+   "stage": "second-round",
+   "kickoff": "2026-12-07T19:30Z",
+   "home": "Guiseley",
+   "away": "Notts County",
+   "rank": null,
+   "top5_v_bottom5": false
+  },
+  {
+   "competition": "sco.1",
+   "kind": "league",
+   "stage": "first-phase",
+   "kickoff": "2026-12-07T20:00Z",
+   "home": "Hibernian",
+   "away": "Rangers",
+   "rank": {
+    "home": 10,
+    "away": 1,
+    "of": 12
+   },
+   "top5_v_bottom5": true
+  },
+  {
+   "competition": "por.1",
+   "kind": "league",
+   "stage": "2026-27-portuguese-primeira-liga",
+   "kickoff": "2026-12-07T20:15Z",
+   "home": "Alverca",
+   "away": "Moreirense",
+   "rank": {
+    "home": 9,
+    "away": 10,
+    "of": 18
+   },
+   "top5_v_bottom5": false
+  }
  ]
 }

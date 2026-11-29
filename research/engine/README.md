@@ -1,7 +1,8 @@
 # Pick engine
 
 Plain research scripts on ESPN's free scoreboard and summary endpoints: results and DraftKings
-prices, 20 leagues, this season and last. Uses `research/.venv` (numpy, scipy).
+prices, 20 leagues for fitting plus UEFA, domestic cups, MLS, League Two and the National League
+for picks, this season and last. Uses `research/.venv` (numpy, scipy).
 
 | Script | Does |
 |---|---|
@@ -10,7 +11,26 @@ prices, 20 leagues, this season and last. Uses `research/.venv` (numpy, scipy).
 | `model.py` | Win/draw/away = price moved by fitted adjustments (multinomial, ridge on the factors) |
 | `walkforward.py` | Fit on earlier months, predict each month, across settings; log-loss, hit rates, profit |
 | `refit.py` | Monthly: keeps a fitted setting only if it beats the bookmakers over six months; writes `weights.json`, `REFITS.md` |
-| `predict.py FROM TO [--top5-v-bottom5]` | Chances for upcoming matches with current prices |
+| `predict.py FROM TO [--top5-v-bottom5]` | Chances for upcoming league matches with current prices |
+| `picks.py FROM TO [--min 0.50]` | Winner picks across every competition, with the form hold-backs; see below |
+
+## Competitions
+
+| Group | Competitions | Chance from | Table for top 5 v bottom 5 |
+|---|---|---|---|
+| Fitting set (`LEAGUES`) | the 20 leagues | the refitted engine | the league table |
+| UEFA | Champions League, Europa League, Conference League | bookmakers alone | the 36-team league phase |
+| Domestic cups | FA Cup, League Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France, KNVB Cup, Taça de Portugal, Scottish Cup, Scottish League Cup, King's Cup | bookmakers alone | none: ties mix divisions |
+| Other leagues | MLS, League Two, National League | bookmakers alone | regular season only for MLS |
+
+Only the fitting set is used by `walkforward.py` and `refit.py`, so adding a competition does not
+change the weights. Form for the hold-backs always comes from a club's league games this season,
+so a cup tie uses league form; a club below the National League has none, and `picks.py` says so.
+ESPN has no Turkish Cup. Cup ties and MLS playoff games can go to extra time: a winner pick settles
+on 90 minutes, so a finish of `AET` or `FT-Pens` (stored as `finish`) means the pick lost.
+
+`collect.py` stops with an error if any month of any competition fails to load, rather than
+writing a file with that month's games missing.
 
 ## Seasons
 A team's table, form and streak come from its current season only. Its rating starts each season from a

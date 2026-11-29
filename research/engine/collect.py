@@ -4,8 +4,16 @@ possession, corners, red cards). Both are cached: a finished match's do not chan
 matches are fetched."""
 import json,gzip,urllib.request,concurrent.futures as cf,os,time,datetime as dt
 LEAGUES=["eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2","fra.1","ned.1","por.1","tur.1","sco.1","bel.1","aut.1","den.1","gre.1","ksa.1","bra.1"]
-CUPS=["uefa.champions","uefa.europa","uefa.europa.conf"]
-CALENDAR_YEAR={"bra.1"}
+# Not in the fitting set: priced from the bookmakers alone, with form from each club's league games.
+UEFA=["uefa.champions","uefa.europa","uefa.europa.conf"]
+DOMESTIC_CUPS=["eng.fa","eng.league_cup","esp.copa_del_rey","ita.coppa_italia","ger.dfb_pokal","fra.coupe_de_france",
+               "ned.cup","por.taca.portugal","sco.tennents","sco.cis","ksa.kings.cup"]   # ESPN has no Turkish Cup
+CUPS=UEFA+DOMESTIC_CUPS
+# Leagues outside the fitting set: priced from the bookmakers alone, each with its own table and form.
+# MLS uses regular-season games for its table and prices playoff games like cup ties. League Two
+# and the National League also give form to the lower-division clubs met in the FA Cup.
+OTHER_LEAGUES=["usa.1","eng.4","eng.5"]
+CALENDAR_YEAR={"bra.1","usa.1"}
 SEASONS_BACK=1   # last season too: it may teach how prices relate to results, never a team's strength
 
 def season_of(league, date):
@@ -21,9 +29,9 @@ def season_months(today=None, calendar_year=False, back=SEASONS_BACK):
     while (y,m)<=end:
         out.append("%d%02d"%(y,m)); y,m=(y+1,1) if m==12 else (y,m+1)
     return out
-MONTHS={lg:season_months(calendar_year=lg in CALENDAR_YEAR) for lg in LEAGUES+CUPS}
+MONTHS={lg:season_months(calendar_year=lg in CALENDAR_YEAR) for lg in LEAGUES+CUPS+OTHER_LEAGUES}
 
-def get(u,tries=3):
+def get(u,tries=5):
     for i in range(tries):
         try:
             r=urllib.request.urlopen(urllib.request.Request(u,headers={"Accept-Encoding":"gzip","User-Agent":"Mozilla/5.0"}),timeout=30);b=r.read()
@@ -33,11 +41,15 @@ def get(u,tries=3):
     return None
 def month(args):
     lg,m=args; d=get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{lg}/scoreboard?dates={m}&limit=1000")
+    # A month that would not load must stop the run: carrying on would drop its games silently
+    # and the refit would fit on a gap. An empty month comes back as {"events": []}, not None.
+    if d is None: raise RuntimeError(f"ESPN scoreboard did not load: {lg} {m}")
     out=[]
     for e in (d or {}).get("events",[]):
         c={x["homeAway"]:x for x in e["competitions"][0]["competitors"]}; st=e["status"]["type"]
         out.append({"league":lg,"season":season_of(lg,e["date"]),"id":e["id"],"date":e["date"],"done":st["completed"],"state":st["state"],
           "hid":c["home"]["team"]["id"],"aid":c["away"]["team"]["id"],"home":c["home"]["team"]["displayName"],"away":c["away"]["team"]["displayName"],
+          "stage":(e.get("season") or {}).get("slug"),"finish":st.get("shortDetail"),   # FT, AET or FT-Pens
           "hs":int(c["home"].get("score") or 0) if st["completed"] else None,"as":int(c["away"].get("score") or 0) if st["completed"] else None})
     return out
 def decimal(ml):
@@ -67,7 +79,7 @@ def _prices(s):
     return None
 if __name__=="__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    with cf.ThreadPoolExecutor(10) as ex:
+    with cf.ThreadPoolExecutor(6) as ex:
         rows=[r for chunk in ex.map(month,[(lg,m) for lg in MONTHS for m in MONTHS[lg]]) for r in chunk]
     rows=list({r["id"]:r for r in rows}.values())
     cache=json.load(open("odds.json")) if os.path.exists("odds.json") else {}

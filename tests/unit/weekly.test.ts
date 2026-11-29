@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { type Dashboard } from "../../src/dashboard/data.js";
 import { renderDashboard, renderPicksPage } from "../../src/dashboard/page.js";
-import { competition, loadWeekly, oneIn, renderWeekly, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
+import { competition, loadWeekly, oneIn, renderReview, renderWeekly, type Review, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
 
 const leg = (overrides: Partial<WeeklyLeg> = {}): WeeklyLeg => ({
   id: "1", sport: "soccer", competition: "esp.1", kickoff: "2026-12-05T20:00Z", home: "Barcelona", away: "Celta Vigo",
@@ -101,5 +101,65 @@ describe("weekly picks page", () => {
     expect(oneIn(0.6)).toBe("60% of weeks");
     expect(competition("tur.1")).toBe("Süper Lig");
     expect(competition("unknown.1")).toBe("unknown.1");
+  });
+});
+
+describe("why a pick, and the track record", () => {
+  const withWhy = () => {
+    const w = weekly();
+    const why = ["The bookmakers price Barcelona to win at 1.10.", "Barcelona are 1st and Celta Vigo 15th of 20."];
+    w.tabs.mix!.slips.ten!.picks[0] = { ...w.tabs.mix!.slips.ten!.picks[0]!, why };
+    w.tabs.mix!.rows[0]!.legs[0] = { ...w.tabs.mix!.rows[0]!.legs[0]!, why };
+    return w;
+  };
+
+  it("opens a slip leg's reasons on click and closes them again", () => {
+    const html = renderWeekly(withWhy());
+    expect(html).toContain('<details class="why-leg"><summary>');
+    expect(html).toContain("<p>The bookmakers price Barcelona to win at 1.10.</p><p>Barcelona are 1st");
+  });
+
+  it("gives each table pick a button that controls a hidden row with the reasons", () => {
+    const html = renderWeekly(withWhy());
+    const id = /aria-controls="(why-mix-[^"]+)"/.exec(html)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain(`<tr class="why-row" id="${id}" hidden>`);
+  });
+
+  it("escapes the reasons", () => {
+    const w = withWhy();
+    w.tabs.mix!.rows[0]!.legs[0]!.why = ["<script>alert(1)</script>"];
+    expect(renderWeekly(w)).not.toContain("<script>alert");
+  });
+
+  const tally = (settled: number, won: number, expected: number, profit: number) => ({ settled, won, expected, profit });
+  const review = (): Review => ({
+    built: "2026-12-01T04:45+00:00", days: ["2026-11-29", "2026-11-30"],
+    legs: { all: tally(20, 15, 14.2, 1.3), by_sport: { soccer: tally(12, 9, 8.5, 0.4) }, by_market: { winner: tally(20, 15, 14.2, 1.3) },
+      by_band: { "60%-70%": tally(10, 6, 6.5, -0.8) }, pending: 7 },
+    slips: [{ tab: "mix", kind: "ten", settled: 2, won: 0, expected: 0.17, profit: -2 }],
+    recent_slips: [{ day: "2026-11-29", tab: "mix", kind: "ten", legs: 5, price: 10.1, chance: 0.083, result: "lost",
+      picks: [{ pick: "Almería to win", sport: "soccer", kickoff: "2026-11-29T20:00Z", price: 1.59, chance: 0.61, result: "lost" }] }],
+    recent_legs: [{ pick: "Barcelona to win", sport: "soccer", kickoff: "2026-11-29T15:15Z", price: 1.21, chance: 0.81, result: "won", home: "Deportivo", away: "Barcelona" }],
+  });
+
+  it("adds a Track record button after the sports", () => {
+    const html = renderWeekly(weekly(), review());
+    expect(html.indexOf('data-sport="record"')).toBeGreaterThan(html.indexOf('data-sport="soccer"'));
+  });
+
+  it("compares what won with what the engine expected", () => {
+    const html = renderReview(review());
+    expect(html).toContain("15 / 20");
+    expect(html).toContain("14.2");
+    expect(html).toContain("+1.30");
+    expect(html).toContain("Football, 10× slip".replace("Football", "All sports"));
+    expect(html).toContain("Almería to win");
+  });
+
+  it("says when nothing is archived or settled yet", () => {
+    expect(renderReview(null)).toContain("No picks archived yet");
+    const empty = { ...review(), legs: { ...review().legs, all: tally(0, 0, 0, 0) } };
+    expect(renderReview(empty)).toContain("Nothing has finished yet");
   });
 });

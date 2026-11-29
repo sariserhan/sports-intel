@@ -1,0 +1,108 @@
+"""The picks' track record: each day's picks are archived before kickoff, then settled against
+results and compared with what the engine expected.
+
+usage: review.py archive WEEKLY_JSON        save today's picks to research/picks/DATE.json, once a day
+       review.py report [--out PATH]        settle every archived pick and write the analysis
+
+The archive keeps every leg that passed every check and the slips built from them, with the
+price and chance at that moment. A leg that appears on several days counts once, from the first
+day it was picked, so a later price cannot flatter it. A day's file is never rewritten: the first
+run of the day is the record. Results come from the two collectors (research/engine/matches.json
+and research/multi/games.json), so run them first."""
+import json,os,sys,glob,datetime as dt
+from collections import defaultdict
+ROOT=os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0,ROOT)
+from markets import settle
+
+ARCHIVE=os.path.join(ROOT,"picks")
+LEG_KEYS=("id","sport","competition","kickoff","home","away","market","side","line","pick","price","chance")
+BANDS=[(0.6,0.7),(0.7,0.8),(0.8,0.9),(0.9,1.0001)]
+
+def key(l): return f'{l["id"]}|{l["market"]}|{l["side"]}|{l["line"]}'
+
+def archive(weekly_path,day=None,directory=ARCHIVE):
+    """Write today's compact record unless it exists. Returns the path, or None if kept."""
+    w=json.load(open(weekly_path)); day=day or w["built"][:10]
+    os.makedirs(directory,exist_ok=True); path=os.path.join(directory,f"{day}.json")
+    if os.path.exists(path): return None
+    legs={}
+    for tab in w["tabs"].values():
+        for s in (tab["slips"]["ten"],tab["slips"]["long"]):
+            for l in (s or {}).get("picks",[]): legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
+        for row in tab["rows"]:
+            for l in row["legs"]:
+                if l["market_usable"] and not l["held_because"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0):
+                    legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
+    slips={t:{kind:({"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]} if s else None)
+              for kind,s in (("ten",tab["slips"]["ten"]),("long",tab["slips"]["long"]))} for t,tab in w["tabs"].items()}
+    json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips},
+              open(path,"w"),indent=0,ensure_ascii=False)
+    return path
+
+def results():
+    """event id -> (home score, away score, finish) for finished games in both collectors."""
+    out={}
+    for path in (os.path.join(ROOT,"engine","matches.json"),os.path.join(ROOT,"multi","games.json")):
+        if os.path.exists(path):
+            for g in json.load(open(path)):
+                if g.get("hs") is not None: out[g["id"]]=(g["hs"],g["as"],g.get("finish"))
+    return out
+
+def outcome(l,res):
+    r=res.get(l["id"])
+    if r is None: return "pending"
+    won=settle(l,r[0],r[1],r[2],l["sport"])
+    return "void" if won is None else "won" if won else "lost"
+
+def _tally(rows):
+    settled=[r for r in rows if r["result"] in ("won","lost")]
+    return {"settled":len(settled),"won":sum(r["result"]=="won" for r in settled),"expected":round(sum(r["chance"] for r in settled),2),
+            "profit":round(sum((r["price"]-1) if r["result"]=="won" else -1 for r in settled),2)}
+
+def report(today=None,directory=ARCHIVE,res=None):
+    res=results() if res is None else res; first={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
+    slips=[]
+    for path in days:
+        rec=json.load(open(path)); day=os.path.basename(path)[:10]
+        legs={key(l):l for l in rec["legs"]}
+        for k,l in legs.items(): first.setdefault(k,{**l,"day":day})
+        for tab,kinds in rec["slips"].items():
+            for kind,s in kinds.items():
+                if not s: continue
+                ls=[legs[k] for k in s["legs"] if k in legs]
+                outs=[outcome(l,res) for l in ls]
+                state="lost" if "lost" in outs else "pending" if "pending" in outs else "won"
+                paid=1.0
+                for l,o in zip(ls,outs):
+                    if o!="void": paid*=l["price"]
+                slips.append({"day":day,"tab":tab,"kind":kind,"legs":len(ls),"price":round(paid if state=="won" else s["price"],2),"chance":s["chance"],
+                              "result":state,"picks":[{"pick":l["pick"],"sport":l["sport"],"kickoff":l["kickoff"],"price":l["price"],"chance":l["chance"],"result":o} for l,o in zip(ls,outs)]})
+    rows=[{**l,"result":outcome(l,res)} for l in first.values()]
+    by=lambda f:{k:_tally([r for r in rows if f(r)==k]) for k in sorted({f(r) for r in rows})}
+    band=lambda r:next((f"{lo:.0%}-{min(hi,1):.0%}" for lo,hi in BANDS if lo<=r["chance"]<hi),"under 60%")
+    today=today or dt.date.today()
+    recent=[r for r in rows if r["result"] in ("won","lost","void") and r["kickoff"][:10]>=(today-dt.timedelta(days=7)).isoformat()]
+    slip_rows=[{"tab":t,"kind":k,"settled":len(ss),"won":sum(s["result"]=="won" for s in ss),"expected":round(sum(s["chance"] for s in ss),2),
+                "profit":round(sum((s["price"]-1) if s["result"]=="won" else -1 for s in ss),2)}
+               for (t,k),ss in sorted(_group([s for s in slips if s["result"]!="pending"]).items())]
+    return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"days":[os.path.basename(p)[:10] for p in days],
+            "legs":{"all":_tally(rows),"by_sport":by(lambda r:r["sport"]),"by_market":by(lambda r:r["market"]),"by_band":by(band),
+                    "pending":sum(r["result"]=="pending" for r in rows)},
+            "slips":slip_rows,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
+            "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
+
+def _group(slips):
+    out=defaultdict(list)
+    for s in slips: out[(s["tab"],s["kind"])].append(s)
+    return out
+
+if __name__=="__main__":
+    if sys.argv[1:2]==["archive"]:
+        p=archive(sys.argv[2]); print(f"archived {p}" if p else "today's picks are already archived")
+    elif sys.argv[1:2]==["report"]:
+        out=report(); path=sys.argv[sys.argv.index("--out")+1] if "--out" in sys.argv else None
+        text=json.dumps(out,indent=1,ensure_ascii=False)
+        if path: open(path,"w").write(text)
+        else: print(text)
+    else: print(__doc__)

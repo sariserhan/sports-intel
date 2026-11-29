@@ -8,7 +8,7 @@ import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/mar
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
-import { WEEKLY_PATH, loadWeekly } from "./dashboard/weekly.js";
+import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
 import { assertReadOnly, connect } from "./db/client.js";
@@ -83,7 +83,7 @@ const USAGE = `Commands:
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
-  picks:preview [in] [out]     render the Picks tab alone from research/weekly.py output, no database
+  picks:preview [in] [out] [review]  render the Picks tab alone from research/weekly.py and review.py output, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
@@ -104,7 +104,7 @@ const USAGE = `Commands:
 async function main() {
   if (command === "picks:preview") {
     const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
-    writeFileSync(output, renderPicksPage(loadWeekly(input)));
+    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH)));
     console.info(`Wrote ${output} from ${input}.`);
     return;
   }

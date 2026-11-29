@@ -1,0 +1,36 @@
+import json,os,sys,datetime as dt
+sys.path.insert(0,os.path.join(os.path.dirname(__file__),".."))
+import review
+
+def leg(i,market="winner",side="home",line=None,price=1.5,chance=0.65,sport="soccer",pick="A to win"):
+    return {"id":str(i),"sport":sport,"competition":"x","kickoff":"2026-11-29T15:00Z","home":"A","away":"B","market":market,"side":side,
+            "line":line,"pick":pick,"price":price,"chance":chance,"held_because":[],"market_usable":True}
+
+def weekly(legs,built="2026-11-29T05:00+00:00"):
+    s={"legs":len(legs),"combined_price":1.5**len(legs),"chance_all_win":0.65**len(legs),"expected_return":0.9,"picks":legs}
+    return {"built":built,"window":["2026-11-29","2026-12-05"],"rules":{"min_leg":0.6,"min_price":1.05},
+            "tabs":{"mix":{"slips":{"ten":s,"long":None},"rows":[{"legs":legs}]}}}
+
+def test_archive_once_a_day_and_settle(tmp_path):
+    w=tmp_path/"w.json"; w.write_text(json.dumps(weekly([leg(1),leg(2),leg(3,"total","over",2.5,pick="Over 2.5")])))
+    assert review.archive(str(w),directory=str(tmp_path/"a"))
+    w.write_text(json.dumps(weekly([leg(1,price=3.0)])))
+    assert review.archive(str(w),directory=str(tmp_path/"a")) is None        # the first run of the day is the record
+    res={"1":(2,0,"FT"),"2":(0,0,"FT"),"3":(2,1,"FT")}
+    out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),res)
+    assert out["legs"]["all"]=={"settled":3,"won":2,"expected":1.95,"profit":-0.0}
+    assert out["legs"]["by_market"]["total"]["won"]==1
+    assert out["slips"]==[{"tab":"mix","kind":"ten","settled":1,"won":0,"expected":0.27,"profit":-1}]
+
+def test_a_leg_counts_once_from_its_first_day(tmp_path):
+    for day,price in (("2026-11-28",1.8),("2026-11-29",1.4)):
+        p=tmp_path/f"{day}.json"; p.write_text(json.dumps(weekly([leg(1,price=price)],built=f"{day}T05:00")))
+        review.archive(str(p),directory=str(tmp_path/"a"))
+    out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT")})
+    assert out["legs"]["all"]["settled"]==1 and out["legs"]["all"]["profit"]==0.8
+
+def test_unfinished_games_wait(tmp_path):
+    w=tmp_path/"w.json"; w.write_text(json.dumps(weekly([leg(1)])))
+    review.archive(str(w),directory=str(tmp_path/"a"))
+    out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{})
+    assert out["legs"]["pending"]==1 and out["legs"]["all"]["settled"]==0 and out["slips"]==[]

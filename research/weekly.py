@@ -20,6 +20,7 @@ ROOT=os.path.dirname(os.path.abspath(__file__))
 sys.path[:0]=[ROOT,os.path.join(ROOT,"engine"),os.path.join(ROOT,"multi")]
 from markets import legs as market_legs
 from calibrate import load as load_calibration
+from explain import explain
 import slip
 
 MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
@@ -59,6 +60,13 @@ def build(start,end,target=10.0):
     every=[l for g in priced for l in legs_of(g,cal,verdicts)]
     ok=lambda l:l["market_usable"] and not l["held_because"] and l["chance"]>=MIN_LEG and l["price"]>=MIN_PRICE
     candidates=[l for l in every if ok(l)]
+    by_game={g["id"]:g for g in priced}
+    def why(l):
+        # Explanations go on the legs a reader can open: every slip candidate and each game's
+        # best leg. Dashboard pages are kept, so the rest are left out to keep each page small.
+        if "why" not in l: l["why"]=explain(l,by_game[l["id"]],cal)
+        return l
+    for l in candidates: why(l)
     tabs={}
     for key,title,sports in TABS:
         mine=[g for g in priced if sports is None or g["sport"] in sports]
@@ -69,7 +77,7 @@ def build(start,end,target=10.0):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
             rows.append({k:g.get(k) for k in ("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","can_go_to_extra_time")}
-                        |{"legs":sorted(gl,key=lambda l:-l["chance"])})
+                        |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
                    "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,

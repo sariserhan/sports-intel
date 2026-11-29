@@ -62,10 +62,15 @@ research/.venv/bin/python research/engine/collect.py     # football results and 
 research/.venv/bin/python research/multi/us_games.py     # NBA, NHL, NFL, MLB, college
 research/.venv/bin/python research/calibrate.py          # how each market's legs won against their prices
 research/.venv/bin/python research/weekly.py --out research/out/weekly.json
+research/.venv/bin/python research/review.py archive research/out/weekly.json   # once a day, before kickoff
+research/.venv/bin/python research/review.py report --out research/out/review.json
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 
-The decision rules are in `research/weekly.py`, the slip choice in `research/slip.py`, the
+Each pick carries one or two paragraphs on why (`research/explain.py`), opened by clicking it.
+The Daily picks workflow (04:40 UTC, no database) archives each day's picks and slips in
+`research/picks/` before kickoff and settles the earlier ones; the Track record button shows how
+they did against what the engine expected. The decision rules are in `research/weekly.py`, the slip choice in `research/slip.py`, the
 markets and their calibration in `research/markets.py`. The daily run builds the picks before it
 saves the dashboard; the monthly refit renews `research/calibration.json`.
 

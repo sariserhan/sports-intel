@@ -11,6 +11,7 @@ export type WeeklyLeg = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   market: "winner" | "double_chance" | "handicap" | "total"; side: string; line: number | null; pick: string;
   price: number; priced_chance: number; chance: number; held_because: string[]; market_usable: boolean; market_note: string | null;
+  why?: string[];
 };
 export type WeeklySlip = {
   legs: number; combined_price: number; chance_all_win: number; expected_return: number;
@@ -83,6 +84,14 @@ function legLine(leg: WeeklyLeg) {
     <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small">@ ${leg.price.toFixed(2)}</span></div></div>`;
 }
 
+/** The engine's reasons as paragraphs, or nothing when the builder wrote none. */
+const whyText = (leg: WeeklyLeg) => (leg.why?.length ? leg.why.map((paragraph) => `<p>${e(paragraph)}</p>`).join("") : "");
+
+/** A slip leg that opens to the engine's reasons and closes again on a second click. */
+const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
+  ? `<li><details class="why-leg"><summary>${legLine(leg)}<span class="why-hint" aria-hidden="true">Why</span></summary><div class="why-text">${whyText(leg)}</div></details></li>`
+  : `<li>${legLine(leg)}</li>`);
+
 function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string, target: number) {
   if (!slip) return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}</div><p class="muted">${e(emptyText)}</p></article>`;
   const [level, label] = risk(slip.chance_all_win);
@@ -91,7 +100,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> (target ${times(target)}) · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
-    <ul class="legs">${slip.picks.map((leg) => `<li>${legLine(leg)}</li>`).join("")}</ul></article>`;
+    <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul></article>`;
 }
 
 /** How the slip's chance falls as legs are added: the reason the long slip stops where it does. */
@@ -109,7 +118,7 @@ function formText(form?: string | null) {
   return `<span class="wl">${[...form].map((r) => `<i class="r${r}">${e(r)}</i>`).join("")}</span>`;
 }
 
-function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0) {
+function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const [best, ...rest] = row.legs;
   if (!best) return "";
   const usable = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= minLeg && leg.price >= minPrice;
@@ -118,13 +127,17 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0) {
     : best.chance < minLeg ? `<span class="badge neutral">• Below ${whole(minLeg)}</span>`
     : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good">✓ On the list</span>`;
   const keyOut = [...(row.key_out?.home ?? []), ...(row.key_out?.away ?? [])];
+  const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
+  const pickCell = best.why?.length
+    ? `<button type="button" class="why-btn pick" aria-expanded="false" aria-controls="${e(whyId)}">${e(best.pick)} <span class="why-arrow" aria-hidden="true">▾</span></button>`
+    : `<span class="pick">${e(best.pick)}</span>`;
   const notes = [keyOut.length ? `Out: ${keyOut.join(", ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr><td class="time">${e(clock(row.kickoff))}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}</td>
-    <td><span class="pick">${e(best.pick)}</span><div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
+    <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
-    <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>`;
+    <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>${best.why?.length ? `<tr class="why-row" id="${e(whyId)}" hidden><td colspan="7"><div class="why-text">${whyText(best)}</div></td></tr>` : ""}`;
 }
 
 function marketsCard(weekly: Weekly, sports: string[] | null) {
@@ -154,19 +167,91 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const rows = key === "mix" ? tab.rows.filter((row) => row.legs.some(onList)) : tab.rows;
   for (const row of rows) days.set(day(row.kickoff), [...(days.get(day(row.kickoff)) ?? []), row]);
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
-    ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice)).join("")}</tbody></table></div></div>`).join("");
+    ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
     <div class="slips">${ten}${long}</div>${tab.slips.ten ? sizeStrip(tab.slips.by_size) : ""}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }
 
 /** The Picks tab: one button per sport that has games this week, All sports first. */
-export function renderWeekly(weekly: Weekly | null) {
+export function renderWeekly(weekly: Weekly | null, review: Review | null = null) {
   if (!weekly) return `<p class="empty">No weekly picks yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const keys = ["mix", "soccer", "basketball", "hockey", "football", "baseball"].filter((key) => weekly.tabs[key]);
-  return `<div class="sport-tabs" role="group" aria-label="Sport">${keys.map((key, index) => `<button type="button" class="sport-tab" data-sport="${key}" aria-pressed="${index === 0}">${e(weekly.tabs[key]!.title)}</button>`).join("")}</div>
+  const buttons = [...keys.map((key) => [key, weekly.tabs[key]!.title] as const), ["record", "Track record"] as const];
+  return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${e(title)}</button>`).join("")}</div>
     <div class="muted small built">Built ${e(weekly.built.slice(0, 16).replace("T", " "))} UTC</div>
-    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly)}</section>`).join("")}`;
+    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly)}</section>`).join("")}
+    <section class="sport-panel" data-sport="record" hidden>${renderReview(review)}</section>`;
+}
+
+/** What research/review.py wrote: archived picks settled against results. */
+export const REVIEW_PATH = "research/out/review.json";
+type Tally = { settled: number; won: number; expected: number; profit: number };
+type ReviewLeg = { pick: string; sport: string; kickoff: string; price: number; chance: number; result: "won" | "lost" | "void" | "pending"; day?: string; home?: string; away?: string; market?: string };
+export type Review = {
+  built: string; days: string[];
+  legs: { all: Tally; by_sport: Record<string, Tally>; by_market: Record<string, Tally>; by_band: Record<string, Tally>; pending: number };
+  slips: Array<Tally & { tab: string; kind: string }>;
+  recent_slips: Array<{ day: string; tab: string; kind: string; legs: number; price: number; chance: number; result: string; picks: ReviewLeg[] }>;
+  recent_legs: ReviewLeg[];
+};
+
+export function loadReview(path = REVIEW_PATH): Review | null {
+  if (!existsSync(path)) return null;
+  try {
+    const data = JSON.parse(readFileSync(path, "utf8")) as Review;
+    return data && typeof data === "object" && data.legs ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+const RESULT_MARK: Record<string, string> = { won: "✓", lost: "✕", void: "↺", pending: "•" };
+const RESULT_TONE: Record<string, string> = { won: "good", lost: "critical", void: "neutral", pending: "neutral" };
+const signedUnits = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
+
+/** One table row: how many settled, how many won against how many the engine expected, and the profit at 1 per pick. */
+function tallyRow(label: string, tally: Tally) {
+  const rate = tally.settled ? tally.won / tally.settled : 0;
+  const expected = tally.settled ? tally.expected / tally.settled : 0;
+  const tone = !tally.settled ? "" : rate >= expected ? "good" : rate >= expected - 0.05 ? "" : "critical";
+  return `<tr><td>${e(label)}</td><td class="n">${e(tally.settled)}</td><td class="n"><b>${e(tally.won)}</b> <span class="muted">(${tally.settled ? whole(rate) : "–"})</span></td>
+    <td class="n">${tally.expected.toFixed(1)} <span class="muted">(${tally.settled ? whole(expected) : "–"})</span></td>
+    <td class="n ${tone}-text">${tally.settled ? `${rate >= expected ? "+" : "−"}${Math.abs(Math.round((rate - expected) * 100))} pts` : "–"}</td><td class="n">${signedUnits(tally.profit)}</td></tr>`;
+}
+
+function tallyTable(title: string, rows: Array<[string, Tally]>, tip: string) {
+  if (!rows.length) return "";
+  return `<h3>${e(title)} ${info(tip)}</h3><div class="scroll"><table><thead><tr><th></th><th class="n">Settled</th><th class="n">Won</th><th class="n">Expected</th><th class="n">Against expected</th><th class="n">Profit at 1 each</th></tr></thead><tbody>
+    ${rows.map(([label, tally]) => tallyRow(label, tally)).join("")}</tbody></table></div>`;
+}
+
+const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
+
+export function renderReview(review: Review | null) {
+  if (!review || review.days.length === 0) return `<p class="empty">No picks archived yet. The daily picks run saves each morning's picks before kickoff and settles them once their games finish.</p>`;
+  const all = review.legs.all;
+  const intro = `<p class="intro">Picks archived on ${e(review.days.length)} day${review.days.length === 1 ? "" : "s"} since ${e(shortDate(review.days[0]!))}, each kept from the first day it was picked, at that day's price. ${e(review.legs.pending)} still to play. ${info("Every leg that passed every check is archived each morning before kickoff and never changed. A leg picked on several days counts once. Expected is the sum of the engine's chances: if the chances are right, Won should land close to it. Profit is what 1 on each pick alone would have made at the archived price.")}</p>`;
+  if (!all.settled) return `${intro}<p class="empty">Nothing has finished yet. Results appear the morning after the games.</p>`;
+  const stats = `<div class="stats">
+    <div class="stat"><div class="stat-value">${e(all.won)} / ${e(all.settled)}</div><div class="stat-label">picks won (${whole(all.won / all.settled)})</div></div>
+    <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">the engine expected (${whole(all.expected / all.settled)})</div></div>
+    <div class="stat"><div class="stat-value">${signedUnits(all.profit)}</div><div class="stat-label">profit at 1 per pick</div></div>
+    ${review.slips.length ? `<div class="stat"><div class="stat-value">${review.slips.reduce((n, s) => n + s.won, 0)} / ${review.slips.reduce((n, s) => n + s.settled, 0)}</div><div class="stat-label">slips won (expected ${review.slips.reduce((n, s) => n + s.expected, 0).toFixed(1)})</div></div>` : ""}</div>`;
+  const slipRows = review.slips.map((s) => [`${TAB_NAMES[s.tab] ?? s.tab}, ${s.kind === "ten" ? "10× slip" : "long slip"}`, s] as [string, Tally]);
+  const recent = review.recent_slips.length ? `<h3>Recent slips</h3><ul class="legs record-slips">${[...review.recent_slips].reverse().map((s) => `<li><details class="why-leg"><summary><div class="leg-row"><div><span class="badge ${RESULT_TONE[s.result]}">${RESULT_MARK[s.result]} ${e(s.result === "won" ? "Won" : "Lost")}</span>
+      <b>${e(TAB_NAMES[s.tab] ?? s.tab)}, ${s.kind === "ten" ? "10× slip" : "long slip"}</b><div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
+      <div class="leg-chance">${times(s.price)}</div></div><span class="why-hint" aria-hidden="true">Legs</span></summary>
+      <ul class="check">${s.picks.map((leg) => `<li class="c-${leg.result === "won" ? "for" : leg.result === "lost" ? "against" : "info"}"><span class="mark" aria-hidden="true">${RESULT_MARK[leg.result]}</span><span>${e(leg.pick)} <span class="muted">${whole(leg.chance)} @ ${leg.price.toFixed(2)}</span></span></li>`).join("")}</ul></details></li>`).join("")}</ul>` : "";
+  const legs = review.recent_legs.length ? `<h3>Picks settled in the last week</h3><div class="scroll"><table><thead><tr><th>Kickoff</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th><th>Result</th></tr></thead><tbody>
+    ${review.recent_legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(leg.kickoff.slice(0, 10)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td><td class="muted small">${e(leg.home ?? "")} v ${e(leg.away ?? "")}</td><td class="n">${whole(leg.chance)}</td><td class="n">${leg.price.toFixed(2)}</td>
+      <td><span class="badge ${RESULT_TONE[leg.result]}">${RESULT_MARK[leg.result]} ${e(leg.result)}</span></td></tr>`).join("")}</tbody></table></div>` : "";
+  return `${intro}${stats}
+    ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]), "Every archived pick that passed every check, by sport.")}
+    ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
+    ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
+    ${tallyTable("Slips", slipRows, "Each day's 10× and long slips per page. A slip wins only if every leg wins; a void leg drops out at price 1.")}
+    ${recent}${legs}`;
 }
 
 export const WEEKLY_STYLE = `
@@ -179,11 +264,21 @@ export const WEEKLY_STYLE = `
 .weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}
 .card.markets{margin-top:22px}.card.markets summary{font-weight:600;display:flex;gap:8px;align-items:center;width:auto}
 .empty{color:var(--text3)}
+.why-leg{margin:0}.why-leg summary{list-style:none;display:block;width:auto;cursor:pointer;color:inherit;font-size:inherit;position:relative}.why-leg summary::-webkit-details-marker{display:none}
+.why-leg summary .leg-row{padding-bottom:16px}.why-hint{position:absolute;right:0;bottom:0;font-size:12px;font-weight:600;color:var(--accent)}
+.why-leg[open] .why-hint::after{content:" ▴"}.why-leg:not([open]) .why-hint::after{content:" ▾"}
+.why-text{font-size:13px;line-height:1.55;color:var(--text2);background:var(--neutral-bg);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-width:860px}.why-text p{margin:0 0 8px}.why-text p:last-child{margin:0}
+.why-btn{background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--accent)}.why-btn:hover{text-decoration:underline}
+.why-arrow{display:inline-block;transition:transform .15s}.why-btn[aria-expanded=true] .why-arrow{transform:rotate(180deg)}
+.why-row td{padding-top:0}
+.sport-tab.record{margin-left:auto}.good-text{color:var(--good)}.critical-text{color:var(--critical)}
+.record-slips .badge{margin-right:6px}
 `;
 
 export const WEEKLY_SCRIPT = `
 const sportTabs=[...document.querySelectorAll(".sport-tab")];
 const openSport=(id)=>{sportTabs.forEach((tab)=>tab.setAttribute("aria-pressed",tab.dataset.sport===id));document.querySelectorAll(".sport-panel").forEach((panel)=>{panel.hidden=panel.dataset.sport!==id});try{localStorage.setItem("sport",id)}catch{}};
 sportTabs.forEach((tab)=>tab.addEventListener("click",()=>openSport(tab.dataset.sport)));
+document.addEventListener("click",(event)=>{const button=event.target.closest?.(".why-btn");if(!button)return;const row=document.getElementById(button.getAttribute("aria-controls"));if(!row)return;const open=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",open);row.hidden=!open});
 try{const saved=localStorage.getItem("sport");if(saved&&sportTabs.some((tab)=>tab.dataset.sport===saved))openSport(saved)}catch{}
 `;

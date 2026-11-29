@@ -6,7 +6,7 @@ import { preMatchCheck, type Check } from "./check.js";
 import type { Dashboard, Run } from "./data.js";
 import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product, reasons, type Leg, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
-import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Weekly } from "./weekly.js";
+import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Review, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 
 export { bettingSlips } from "./slips.js";
@@ -431,9 +431,9 @@ const TABS = [["picks", "Picks"], ["slips", "Model slips"], ["predictions", "Pre
  * runAction is where the Run now button posts: this machine's /run, or LeagueCred's own route
  * for the saved copy. The button asks first, because a run spends odds credits.
  */
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", weekly = null as Weekly | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", weekly = null as Weekly | null, review = null as Review | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
-    picks: renderWeekly(weekly),
+    picks: renderWeekly(weekly, review),
     slips: slips(data),
     predictions: predictions(data),
     results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
@@ -451,10 +451,10 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
-export function renderPicksPage(weekly: Weekly | null) {
+export function renderPicksPage(weekly: Weekly | null, review: Review | null = null) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
     <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button></nav>
-    <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly)}</section>
+    <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
   </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script></body></html>`;
 }

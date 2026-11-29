@@ -22,4 +22,5 @@ research/engine/__pycache__/
 research/engine/stats.json
 research/multi/games.json
 research/multi/odds.json
+research/multi/players.json
 research/multi/__pycache__/

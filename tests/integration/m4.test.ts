@@ -199,6 +199,9 @@ describe("backup verification", () => {
       await seedArtifact(copy.sql);
       await seedArtifact(sql);
       expect((await verifyBackup(sql, databaseUrl(copy.name), "test")).differences).toEqual([]);
+      // The run logs its own transfer after the dump; that must not fail the check.
+      await sql`insert into transfer_log (kind, bytes) values ('dump', 1)`;
+      expect((await verifyBackup(sql, databaseUrl(copy.name), "test")).differences).toEqual([]);
     } finally {
       await copy.drop();
     }

@@ -6,11 +6,18 @@ const FINGERPRINTS: ReadonlyArray<[string, string]> = [
   ["artifact_observations", "select md5(string_agg(id::text || observed_at::text, '' order by id)) as print from artifact_observations"],
 ];
 
+/**
+ * Logs the backup run writes to while it runs, so the live copy is always ahead of the dump:
+ * backup_checks gets this check's row, usage_snapshots the usage reading, and transfer_log
+ * the dump's size plus a wire row for every command after the dump (since 7 Nov 2026).
+ */
+const RUN_LOGS = new Set(["backup_checks", "usage_snapshots", "transfer_log"]);
+
 async function describe(sql: Sql) {
   const tables = await sql<{ tablename: string }[]>`select tablename from pg_tables where schemaname = 'public' order by 1`;
   const counts: Record<string, number> = {};
   for (const { tablename } of tables) {
-    if (tablename === "backup_checks" || tablename === "usage_snapshots") continue;
+    if (RUN_LOGS.has(tablename)) continue;
     const [row] = await sql.unsafe<{ count: string }[]>(`select count(*) from "${tablename}"`);
     counts[tablename] = Number(row?.count ?? 0);
   }

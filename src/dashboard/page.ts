@@ -6,6 +6,7 @@ import { preMatchCheck, type Check } from "./check.js";
 import type { Dashboard, Run } from "./data.js";
 import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product, reasons, type Leg, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
+import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder } from "./builder.js";
 import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Review, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 
@@ -424,7 +425,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["build", "Build a slip"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -434,12 +435,13 @@ const TABS = [["picks", "Picks"], ["slips", "Model slips"], ["predictions", "Pre
 export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", weekly = null as Weekly | null, review = null as Review | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
+    build: renderBuilder(weekly, review),
     slips: slips(data),
     predictions: predictions(data),
     results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -447,14 +449,15 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
 export function renderPicksPage(weekly: Weekly | null, review: Review | null = null) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
-    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button></nav>
+    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button></nav>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script></body></html>`;
+    <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review)}</section>
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }

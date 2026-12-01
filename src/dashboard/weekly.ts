@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
+import type { Board } from "./builder.js";
+
 /**
  * The weekly picks built by research/weekly.py: every priced market of the week's games across
  * football and the American sports, with two slips per sport and two across all of them. This
@@ -31,6 +33,8 @@ export type Weekly = {
   built: string; window: [string, string]; target: number;
   rules: { min_leg: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share: number };
   markets: Record<string, MarketVerdict>; tabs: Record<string, WeeklyTab>;
+  /** Every priced game with every leg, for the Build a slip tab (builder.ts). */
+  board?: Board;
 };
 
 /** The saved weekly picks, or null when the builder has not run or wrote something unreadable. */
@@ -57,9 +61,9 @@ const info = (tip: string) => `<span class="info" tabindex="0" role="note" aria-
 /** "1 in 11": how often a slip with this chance comes in, the easiest way to read a small chance. */
 export const oneIn = (chance: number) => (chance <= 0 ? "never" : chance >= 0.5 ? `${whole(chance)} of weeks` : `1 week in ${Math.round(1 / chance)}`);
 
-const SPORT_NAMES: Record<string, string> = { soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
+export const SPORT_NAMES: Record<string, string> = { soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 const MARKET_NAMES: Record<WeeklyLeg["market"], string> = { winner: "Winner", double_chance: "Double chance", handicap: "Handicap", total: "Total" };
-const COMPETITIONS: Record<string, string> = {
+export const COMPETITIONS: Record<string, string> = {
   "eng.1": "Premier League", "eng.2": "Championship", "eng.3": "League One", "eng.4": "League Two", "eng.5": "National League",
   "esp.1": "LaLiga", "esp.2": "LaLiga 2", "ita.1": "Serie A", "ita.2": "Serie B", "ger.1": "Bundesliga", "ger.2": "2. Bundesliga",
   "fra.1": "Ligue 1", "ned.1": "Eredivisie", "por.1": "Primeira Liga", "tur.1": "Süper Lig", "sco.1": "Scottish Premiership",

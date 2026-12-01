@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+
+import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js";
+
+/**
+ * The Build a slip tab: every priced game of the week with every leg, which the reader picks to
+ * make a slip, and an Evaluate button that gives the engine's opinion of it. The page is a saved
+ * snapshot, so the picking and the evaluation run in the browser (builder.client.js) from the
+ * board research/weekly.py writes; this file only lays out the tab and embeds that data.
+ */
+export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string };
+export type BoardGame = {
+  id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
+  hold: { home: string[]; away: string[]; total: string[] }; open?: Record<string, number>; legs: BoardLeg[];
+  [context: string]: unknown;
+};
+export type Board = { games: BoardGame[]; history: Record<string, Array<{ from: number; to: number; n: number; priced: number; won: number }>> };
+
+/** The browser code, read once. It is plain JavaScript so the page runs it exactly as written and the tests run the same text. */
+export const BUILDER_SCRIPT = readFileSync(new URL("./builder.client.js", import.meta.url), "utf8");
+
+const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
+/** JSON inside a script element: "<" is escaped so no team name can close the element. */
+const embed = (value: unknown) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`);
+const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
+
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null) {
+  const board = weekly?.board;
+  if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
+  const codes = new Set(board.games.map((game) => game.competition));
+  const data = {
+    built: weekly.built, rules: weekly.rules, board,
+    ten: weekly.tabs.mix?.slips.ten?.picks.map(legKey) ?? [],
+    names: Object.fromEntries([...codes].map((code) => [code, COMPETITIONS[code] ?? code])),
+    sports: SPORT_NAMES,
+    record: review?.legs.by_band ?? null,
+  };
+  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games, then press Evaluate for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
+    <div class="bs">
+      <div class="bs-main">
+        <div class="bs-sports" id="bs-sports" role="group" aria-label="Sport"></div>
+        <div class="bs-filters">
+          <label class="bs-field"><span>Day</span><select id="bs-day"></select></label>
+          <label class="bs-field"><span>Competition</span><select id="bs-comp"></select></label>
+          <label class="bs-field bs-search"><span>Team</span><input id="bs-q" type="search" placeholder="Search a team or competition" autocomplete="off"></label>
+          <label class="toggle"><input type="checkbox" id="bs-only"> Only legs on the engine's list</label>
+          <span class="muted small" id="bs-shown" role="status"></span>
+        </div>
+        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span></div>
+        <div id="bs-list"></div>
+      </div>
+      <aside class="bs-slip" aria-label="Your slip">
+        <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span></div>
+        <ol class="bs-legs" id="bs-legs"></ol>
+        <p class="muted small bs-note" id="bs-note" role="status"></p>
+        <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
+        <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
+        <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the engine's 10× slip</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
+      </aside>
+    </div>
+    <p class="notice warning" id="bs-stale" hidden>The slip has changed since this evaluation. <button type="button" class="bs-link" id="bs-stale-btn">Evaluate again</button></p>
+    <section class="bs-report" id="bs-report" aria-live="polite"></section>
+    <script type="application/json" id="bs-data">${embed(data)}</script>`;
+}
+
+export const BUILDER_STYLE = `
+.bs{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
+.bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}
+.bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}
+.bs-games{display:grid;gap:10px}
+.bs-game{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.bs-game.started{opacity:.55}
+.bs-game-head{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.bs-game-head .time{font-variant-numeric:tabular-nums;color:var(--text2);font-size:13px;width:40px;flex:none}
+.bs-mkt{display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:start;padding:5px 0;border-top:1px solid var(--line)}.bs-mkt .mkt{padding-top:7px}
+.bs-odds{display:flex;flex-wrap:wrap;gap:6px}
+.bs-odd{display:inline-grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;text-align:left;padding:5px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-size:13px;position:relative;padding-left:18px}
+.bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}
+.bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+.bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
+.bs-slip{position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto}
+.bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
+.bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
+.bs-note{margin:0}.bs-note:empty{display:none}
+.bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
+.bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
+.bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
+.bs-report{margin-top:22px;display:grid;gap:14px;scroll-margin-top:12px}.bs-report:empty{display:none}.bs-report .stats{margin:0}.bs-report .card h3{margin-top:0}.bs-report .grid2{align-items:start}
+.bs-verdict{border-radius:14px;padding:16px;border:1px solid var(--line)}.bs-verdict.good{background:var(--good-bg)}.bs-verdict.warning{background:var(--warning-bg)}.bs-verdict.critical{background:var(--critical-bg)}
+.bs-verdict h2{margin:0;color:var(--text)}.bs-verdict p{color:var(--text);margin:10px 0 0;max-width:900px}.bs-verdict .slip-head{flex-wrap:wrap}
+.bs-dist{display:flex;align-items:flex-end;gap:2px;height:120px;margin:6px 0 4px}.bs-dist .size{min-width:6px}.bs-dist .size-bar.all{background:var(--good)}
+.bs-table td{vertical-align:top}.bs-swap{background:none;border:1px solid var(--line2);border-radius:6px;padding:2px 6px;margin-top:4px;font-size:12px;color:var(--accent);text-align:left}
+.warning-text{color:var(--warning)}
+#bs-stale{display:flex;gap:10px;align-items:center}#bs-stale[hidden]{display:none}
+@media (max-width:640px){.bs-table thead,.bs-table .bs-num{display:none}.bs-table tr:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bs-table tr.why-row:not([hidden]){display:block;padding-top:0}
+.bs-table td{border:0;padding:0}.bs-table td.n{text-align:left}.bs-table td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.bs-table .bs-pick,.bs-table .bs-eng,.bs-table .bs-without{grid-column:1/-1}.bs-table .why-row td:first-child{display:none}}
+@media (max-width:900px){.bs{grid-template-columns:1fr}.bs-slip{position:sticky;top:auto;bottom:0;z-index:3;max-height:55vh;box-shadow:0 -6px 18px rgb(0 0 0 / .12)}.bs-legs{max-height:24vh;overflow:auto}.bs-mkt{grid-template-columns:1fr}.bs-mkt .mkt{padding-top:0}}
+`;

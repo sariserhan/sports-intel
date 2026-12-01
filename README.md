@@ -74,6 +74,13 @@ they did against what the engine expected. The decision rules are in `research/w
 markets and their calibration in `research/markets.py`. The daily run builds the picks before it
 saves the dashboard; the monthly refit renews `research/calibration.json`.
 
+The Build a slip tab lists every priced game of the week with every leg, including the ones the
+engine would not pick. Pick any legs, press Evaluate, and the engine gives its opinion: the slip's
+chance and average return, the chance of each number of legs winning, which legs fail its rules
+and why, swaps that raise the chance, and its own best slip at the same payout. The page is a saved
+snapshot, so this runs in the browser (`src/dashboard/builder.client.js`) from the `board` that
+`research/weekly.py` writes, with the same rules and the same slip search as `research/slip.py`.
+
 ## Add a source
 
 1. Read its terms and add an entry to `src/registry/sources.ts`, citing what you read.

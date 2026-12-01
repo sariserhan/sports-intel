@@ -27,6 +27,7 @@ MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
 TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
       ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
 NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total"}
+GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","rest_days","can_go_to_extra_time")
 
 def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
 
@@ -53,6 +54,24 @@ def legs_of(g,cal,verdicts):
                     "market_usable":v["usable"],"market_note":v.get("why")})
     return out
 
+def board(priced,every,cal):
+    """Every priced game with every leg, for the Build a slip tab, where a reader picks any leg and
+    the page scores the slip. Keys are short because every leg of the week is kept: m market,
+    s side, l line, t label, p price, f the price's chance without margin, c the chance the engine
+    uses, u whether its market may go on a slip, n why not. Hold-backs are per side of the game."""
+    by={}
+    for l in every: by.setdefault(l["id"],[]).append(l)
+    out=[]
+    for g in sorted(priced,key=lambda g:(g["kickoff"],g["competition"])):
+        legs=[{"m":l["market"],"s":l["side"],"l":l["line"],"t":l["pick"],"p":l["price"],"f":l["priced_chance"],"c":l["chance"],"u":l["market_usable"]}
+              |({"n":l["market_note"]} if l["market_note"] and not l["market_usable"] else {}) for l in by.get(g["id"],[])]
+        if not legs: continue
+        opening=(g.get("prices") or {}).get("open") or {}
+        out.append({k:g.get(k) for k in GAME_KEYS if g.get(k) is not None}|{"hold":g["hold"],"open":{k:round(v,2) for k,v in opening.items() if v},"legs":legs})
+    history={f"{s}/{m}":[{"from":r["from"],"to":r["to"],"n":r["n"],"priced":round(r["priced"],4),"won":round(r["won"],4)} for r in cal.table(s,m)]
+             for s,m in sorted({(s,m) for s,m,_ in cal.cells})}
+    return {"games":out,"history":history}
+
 def build(start,end,target=10.0):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
@@ -76,13 +95,14 @@ def build(start,end,target=10.0):
         for g in sorted(mine,key=lambda g:g["kickoff"]):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
-            rows.append({k:g.get(k) for k in ("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","can_go_to_extra_time")}
+            rows.append({k:g.get(k) for k in GAME_KEYS if k!="rest_days"}
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
                    "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE},
-            "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs}
+            "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,
+            "board":board(priced,every,cal)}
 
 def main():
     today=dt.datetime.now(dt.timezone.utc).date()

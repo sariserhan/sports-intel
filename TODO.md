@@ -8,7 +8,7 @@
 - [ ] Score `research/manual/2026-11-29-week-slip.json` after Sun 6 Dec: each leg, and both slips (5 legs at 8.8%, 30 legs at 1.2%). Weekly slip from then on: `research/slip.py FROM TO` on the Friday, when NBA and NHL games for the weekend are priced; NFL and football lines are out earlier.
 - [ ] After the first Daily picks run (30 Nov 04:40 UTC): check it archived `research/picks/2026-11-30.json`, that its first run filled the price caches within the time limit, and read the Track record for 29 Nov. Then decide whether MIN_LEG (60%), MIN_PRICE (1.05) and LONG_SHARE (80%) hold up once a few weeks have settled.
 - [ ] Props (corners, player points, NFL turnovers) need prices ESPN does not have. The Odds API has player props at extra credits per game: ask the owner before spending any.
-- [ ] Check the Picks tab on LeagueCred's admin page after the first daily run that reaches the database (Neon back about 6 Dec).
+- [ ] Check the Picks and Build a slip tabs on LeagueCred's admin page after the first daily run that reaches the database (Neon back about 6 Dec): pick a few legs, evaluate, and confirm the page's script runs under LeagueCred's Content-Security-Policy.
 - [ ] Volleyball: find a free source with prices that allows automated use (ESPN has US college only, no prices).
 - [ ] American sports follow-ups: NHL starting goalie (confirmed on the day), more priced seasons for the NFL and college football before their walk-forward can run, the spread as a market.
 - [ ] Engine follow-ups: price-at-pick-time against closing price (the daily job could record it), draw and goals markets, and a line-up factor (key player missing from the starting XI, from ESPN rosters).
@@ -47,6 +47,8 @@
 - Goal models are poorly calibrated on over 2.5 and both teams to score.
 
 ## Completed
+
+- [x] Build a slip tab (1 Dec): every priced leg of the week to pick from, and an Evaluate button that gives the engine's opinion of the slip in the browser.
 
 - [x] M1: audit, separate database, read contract, source registry and gate, append-only models, ingestion pipeline, openfootball end to end, coverage report.
 - [x] M2A: row reconciliation, alias audit, Bundesliga cross-check, point-in-time rules, query and export boundaries.

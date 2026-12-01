@@ -48,6 +48,7 @@
 
 ## Completed
 
+- [x] Live Evaluate (1 Dec): LeagueCred's /admin/sports-intel/live reads each slip game's status, prices and absences from ESPN; the page re-scores the legs and lists the changes. Football has no key-player list, so its absences are not checked.
 - [x] Build a slip tab (1 Dec): every priced leg of the week to pick from, and an Evaluate button that gives the engine's opinion of the slip in the browser.
 
 - [x] M1: audit, separate database, read contract, source registry and gate, append-only models, ingestion pipeline, openfootball end to end, coverage report.

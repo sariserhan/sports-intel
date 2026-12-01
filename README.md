@@ -81,6 +81,13 @@ and why, swaps that raise the chance, and its own best slip at the same payout. 
 snapshot, so this runs in the browser (`src/dashboard/builder.client.js`) from the `board` that
 `research/weekly.py` writes, with the same rules and the same slip search as `research/slip.py`.
 
+On LeagueCred's admin page, Evaluate first checks every game on the slip live: LeagueCred's
+`POST /admin/sports-intel/live` reads ESPN's summary for each game (status, current prices, players
+out or doubtful), and the page re-scores each leg at today's price with the same margin removal and
+calibration, re-applies the key-player hold-back for the American sports, and lists what changed
+since the morning. Form and the table stay as of the morning's results. The local preview has no
+site behind it and uses the morning's numbers.
+
 ## Add a source
 
 1. Read its terms and add an entry to `src/registry/sources.ts`, citing what you read.

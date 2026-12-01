@@ -430,12 +430,14 @@ const TABS = [["picks", "Picks"], ["build", "Build a slip"], ["slips", "Model sl
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
  * runAction is where the Run now button posts: this machine's /run, or LeagueCred's own route
- * for the saved copy. The button asks first, because a run spends odds credits.
+ * for the saved copy. The button asks first, because a run spends odds credits. liveAction is
+ * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
+ * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", weekly = null as Weekly | null, review = null as Review | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
-    build: renderBuilder(weekly, review),
+    build: renderBuilder(weekly, review, liveAction),
     slips: slips(data),
     predictions: predictions(data),
     results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
@@ -453,11 +455,11 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
-export function renderPicksPage(weekly: Weekly | null, review: Review | null = null) {
+export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
     <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button></nav>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
-    <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review)}</section>
+    <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction)}</section>
   </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }

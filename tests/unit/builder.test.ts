@@ -18,6 +18,11 @@ type Engine = {
   bestOf: (cands: Pick[], n: number, target: number, cap?: number) => Pick[] | null;
   reasons: (g: BoardGame, l: BoardLeg, history: Board["history"]) => string[];
   evaluate: (picks: Pick[], ctx: Record<string, unknown>) => Report;
+  fair: (prices: number[]) => number[];
+  legsFrom: (sport: string, o: Record<string, unknown>, home: string, away: string) => Array<{ m: string; s: string; l: number | null; t: string; p: number; f: number }>;
+  scoreLeg: (sport: string, l: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => BoardLeg;
+  liveGame: (g: BoardGame, live: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => { g: BoardGame & { state?: string }; changes: Array<{ kind: string; text: string }> };
+  liveLeg: (x: Pick, live: Record<string, unknown> | undefined, markets: Record<string, unknown>, history: Board["history"]) => Pick & { before: BoardLeg; changes: Array<{ kind: string; text: string }> };
 };
 
 // The tests run the same text the page runs.
@@ -132,6 +137,74 @@ describe("the slip engine in the page", () => {
   });
 });
 
+describe("the live check in the page", () => {
+  // Reference values from research/markets.py (fair_pair, fair_three, legs).
+  it("removes the margin exactly as markets.py does", () => {
+    const [a, b] = engine.fair([1.5, 2.6]);
+    expect(a).toBeCloseTo(0.644649937534058, 9);
+    expect(b).toBeCloseTo(0.3553500624659421, 9);
+    expect(engine.fair([1.5, 4.2, 6.5])[0]).toBeCloseTo(0.6485512698151532, 9);
+  });
+
+  it("turns raw prices into the same legs as markets.legs", () => {
+    const football = engine.legsFrom("soccer", { H: 1.5, D: 4.2, A: 6.5, line: 2.5, over: 1.8, under: 2, hcap: -0.5, hcap_home: 1.5, hcap_away: 2.6 }, "A", "B");
+    expect(football.map((l) => [l.m, l.s, l.l, l.t])).toEqual([
+      ["winner", "home", null, "A to win"], ["winner", "away", null, "B to win"], ["double_chance", "away", 0.5, "B or draw"],
+      ["total", "over", 2.5, "Over 2.5 goals"], ["total", "under", 2.5, "Under 2.5 goals"]]);
+    expect(football[1]!.f).toBeCloseTo(0.13547328991946023, 9);
+    const basketball = engine.legsFrom("basketball", { H: 1.3, A: 3.6, line: 221.5, over: 1.91, under: 1.91, hcap: -8, hcap_home: 1.91, hcap_away: 1.91 }, "A", "B");
+    expect(basketball.map((l) => l.t)).toEqual(["A to win", "B to win", "A -8", "B +8", "Over 221.5 points", "Under 221.5 points"]);
+    expect(basketball[0]!.f).toBeCloseTo(0.751735, 6);
+  });
+
+  it("scores a live leg like Calibration.adjust and refuses", () => {
+    const markets = { "soccer/winner": { usable: true, n: 800, gap: -0.02 } };
+    expect(engine.scoreLeg("soccer", { m: "winner", s: "home", l: null, t: "x", p: 1.35, f: 0.72 }, markets, history).c).toBeCloseTo(0.72 - (800 / 1000) * 0.02, 4);
+    expect(engine.scoreLeg("soccer", { m: "winner", s: "away", l: null, t: "x", p: 4, f: 0.25 }, markets, history).c).toBe(0.25);
+    const refused = engine.scoreLeg("soccer", { m: "winner", s: "home", l: null, t: "x", p: 1.35, f: 0.72 }, markets, { "soccer/winner": [{ from: 0.7, to: 0.75, n: 1000, priced: 0.72, won: 0.6 }] });
+    expect(refused.u).toBe(false);
+    expect(refused.n).toContain("won 60.0%");
+    expect(engine.scoreLeg("soccer", { m: "total", s: "over", l: 2.5, t: "x", p: 1.8, f: 0.53 }, markets, history).n).toBe("never tested");
+  });
+
+  const nhl = () => game({ sport: "hockey", competition: "nhl", home: "Oilers", away: "Flames", key_players: { home: ["Connor McDavid"], away: [] }, key_out: { home: [], away: [] } },
+    [{ t: "Oilers to win", p: 1.6, f: 0.6, c: 0.6 }, { m: "total", s: "over", l: 6.5, t: "Over 6.5 goals", p: 1.9, f: 0.5, c: 0.5 }]);
+  const markets = { "hockey/winner": { usable: true, n: 900, gap: 0 }, "hockey/total": { usable: true, n: 900, gap: 0 } };
+
+  it("holds a side and the total when a key player is newly out, and says so", () => {
+    const g = nhl();
+    const { g: next, changes } = engine.liveGame(g, { state: "pre", kickoff: g.kickoff, prices: null, out: { home: [["Connor McDavid", "Out"], ["A Depth Player", "Out"]], away: [] } }, markets, history);
+    expect(next.hold.home).toEqual(["key player out: Connor McDavid (Out)"]);
+    expect(next.hold.total).toEqual(["key player out: Connor McDavid (Out)"]);
+    expect(next.hold.away).toEqual([]);
+    expect(changes.map((c) => c.text)).toEqual(["Oilers: Connor McDavid now listed out or doubtful."]);
+  });
+
+  it("lifts the hold when a key player is no longer listed out", () => {
+    const g = nhl();
+    g.key_out = { home: ["Connor McDavid (Out)"], away: [] };
+    g.hold = { home: ["key player out: Connor McDavid (Out)", "backed side cold"], away: [], total: ["key player out: Connor McDavid (Out)"] };
+    const { g: next, changes } = engine.liveGame(g, { state: "pre", kickoff: g.kickoff, prices: null, out: { home: [], away: [] } }, markets, history);
+    expect(next.hold).toEqual({ home: ["backed side cold"], away: [], total: [] });
+    expect(changes[0]!.kind).toBe("back");
+  });
+
+  it("follows a price, a moved line and a game that has begun", () => {
+    const g = nhl();
+    const moved = engine.liveLeg(pick(g, 1), { state: "pre", kickoff: g.kickoff, prices: { H: 1.45, A: 2.8, line: 6, over: 1.8, under: 2 }, out: null }, markets, history);
+    expect(moved.l.l).toBe(6);
+    expect(moved.changes.map((c) => c.kind)).toContain("line");
+    const price = engine.liveLeg(pick(g, 0), { state: "pre", kickoff: g.kickoff, prices: { H: 1.45, A: 2.8 }, out: null }, markets, history);
+    expect(price.l.p).toBe(1.45);
+    expect(price.changes.find((c) => c.kind === "price")!.text).toContain("1.60 this morning, 1.45 now");
+    const begun = engine.liveLeg(pick(g, 0), { state: "in", detail: "2nd period", kickoff: g.kickoff, prices: null, out: null }, markets, history);
+    expect(engine.evaluate([begun], ctx([])).legs[0]!.started).toBe(true);
+    const unread = engine.liveLeg(pick(g, 0), undefined, markets, history);
+    expect(unread.l).toBe(g.legs[0]);
+    expect(unread.changes[0]!.kind).toBe("unread");
+  });
+});
+
 describe("the Build a slip tab", () => {
   const weekly = (board?: Board) => ({
     built: "2026-12-01T04:45+00:00", window: ["2026-12-01", "2026-12-07"], target: 10, rules, markets: {},
@@ -150,6 +223,13 @@ describe("the Build a slip tab", () => {
     const data = JSON.parse(json) as { board: Board; names: Record<string, string> };
     expect(data.board.games[0]!.home).toBe("</script><script>alert(1)</script>");
     expect(data.names["esp.1"]).toBe("LaLiga");
+  });
+
+  it("tells the page where to check live, only when there is a site to ask", () => {
+    const data = (html: string) => JSON.parse(/id="bs-data">(.*)<\/script>/s.exec(html)![1]!) as { live: string | null; markets: object };
+    const board = { games: [game()], history };
+    expect(data(renderBuilder(weekly(board))).live).toBeNull();
+    expect(data(renderBuilder(weekly(board), null, "/admin/sports-intel/live")).live).toBe("/admin/sports-intel/live");
   });
 
   it("sits next to Picks and carries its script, which never closes its own element", () => {

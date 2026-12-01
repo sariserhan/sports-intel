@@ -24,7 +24,11 @@ const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => 
 const embed = (value: unknown) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null) {
+/**
+ * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
+ * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
+ */
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null) {
   const board = weekly?.board;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -34,6 +38,9 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     names: Object.fromEntries([...codes].map((code) => [code, COMPETITIONS[code] ?? code])),
     sports: SPORT_NAMES,
     record: review?.legs.by_band ?? null,
+    live: liveAction,
+    // What Calibration.adjust and verdict need to score a leg at today's price.
+    markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
   return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games, then press Evaluate for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
     <div class="bs">

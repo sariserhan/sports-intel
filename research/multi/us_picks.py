@@ -71,7 +71,8 @@ def build(start,end,floor=0.50):
         either=[f"key player out: {', '.join(missing['home']+missing['away'])}"] if missing["home"] or missing["away"] else []
         priced_games.append({**base,"prices":o,"winner":[ph,1-ph],"chance_from":source,"form":form,
                              "hold":{"home":hold("home"),"away":hold("away"),"total":either},"top5_v_bottom5":{"home":t5("home"),"away":t5("away")},
-                             "key_out":missing,"rest_days":None if not c else {k:round(v,1) for k,v in c["rest"].items()}})
+                             "key_out":missing,"key_players":{v:sorted(key[v]) for v in team},
+                             "rest_days":None if not c else {k:round(v,1) for k,v in c["rest"].items()}})
         side,p=("home",ph) if ph>=0.5 else ("away",1-ph)
         if p<floor: continue
         why=hold(side)

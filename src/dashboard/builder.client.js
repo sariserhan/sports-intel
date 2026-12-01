@@ -151,6 +151,117 @@ const SLIP_ENGINE = (() => {
     return best ? best.x : null;
   }
 
+  /** markets.fair_pair and fair_three: margin-free chances by the power method. */
+  function fair(prices) {
+    const r = prices.map((x) => 1 / x);
+    const sum = (k) => r.reduce((a, x) => a + x ** k, 0);
+    if (sum(1) <= 1) return r.map((x) => x / sum(1));
+    let lo = 1, hi = 4;
+    for (let i = 0; i < 60; i++) { const k = (lo + hi) / 2; if (sum(k) > 1) lo = k; else hi = k; }
+    const k = (lo + hi) / 2; const t = sum(k);
+    return r.map((x) => x ** k / t);
+  }
+
+  const UNIT = { soccer: "goals", basketball: "points", hockey: "goals", football: "points", baseball: "runs" };
+  const signed = (x) => `${x > 0 ? "+" : ""}${x}`;
+  const num = (x) => (x == null || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+
+  /** markets.legs: every leg of one game from its raw prices, as {m, s, l, t, p, f}. */
+  function legsFrom(sport, o, home, away) {
+    if (!o || !o.H || !o.A) return [];
+    const out = [];
+    const [ph, pa] = sport === "soccer" && o.D ? (([h, , a]) => [h, a])(fair([o.H, o.D, o.A])) : fair([o.H, o.A]);
+    out.push({ m: "winner", s: "home", l: null, t: `${home} to win`, p: o.H, f: ph }, { m: "winner", s: "away", l: null, t: `${away} to win`, p: o.A, f: pa });
+    const h = num(o.hcap);
+    if (h !== null && o.hcap_home && o.hcap_away && Math.min(o.hcap_home, o.hcap_away) > 1) {
+      const [qh, qa] = fair([o.hcap_home, o.hcap_away]);
+      if (sport === "soccer" && Math.abs(h) === 0.5) {
+        if (h > 0) out.push({ m: "double_chance", s: "home", l: h, t: `${home} or draw`, p: o.hcap_home, f: qh });
+        else out.push({ m: "double_chance", s: "away", l: -h, t: `${away} or draw`, p: o.hcap_away, f: qa });
+      } else if (h !== 0) {
+        out.push({ m: "handicap", s: "home", l: h, t: `${home} ${signed(h)}`, p: o.hcap_home, f: qh }, { m: "handicap", s: "away", l: -h, t: `${away} ${signed(-h)}`, p: o.hcap_away, f: qa });
+      }
+    }
+    const t = num(o.line);
+    if (t !== null && o.over && o.under && Math.min(o.over, o.under) > 1) {
+      const [qo, qu] = fair([o.over, o.under]);
+      out.push({ m: "total", s: "over", l: t, t: `Over ${t} ${UNIT[sport] || ""}`.trim(), p: o.over, f: qo }, { m: "total", s: "under", l: t, t: `Under ${t} ${UNIT[sport] || ""}`.trim(), p: o.under, f: qu });
+    }
+    return out;
+  }
+
+  /** markets.Calibration.refuses, from the history rows on the page. */
+  function refuses(history, sport, market, chance) {
+    const b = band(history, sport, market, chance);
+    if (!b || b.n < 30) return null;
+    const se = Math.sqrt(Math.max(b.won * (1 - b.won), 1e-6) / b.n);
+    return b.won - b.priced < -2 * se ? `legs priced ${pct(b.from)}-${pct(b.to)} won ${(b.won * 100).toFixed(1)}% against ${(b.priced * 100).toFixed(1)}% priced over ${b.n}` : null;
+  }
+
+  /** A leg from live prices with the engine's chance and verdict: weekly.legs_of with Calibration.adjust. */
+  function scoreLeg(sport, l, markets, history) {
+    const v = markets[`${sport}/${l.m}`] || { usable: false, why: "never tested", n: 0 };
+    const c = l.f < 0.5 || !v.n ? l.f : Math.max(l.f + (v.n / (v.n + 200)) * Math.min(v.gap || 0, 0), 0.01);
+    const refused = refuses(history, sport, l.m, l.f);
+    const u = Boolean(v.usable) && !refused;
+    const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
+    return { ...l, p: round(l.p, 2), f: round(l.f, 4), c: round(c, 4), u, ...(u ? {} : { n: refused || v.why || "never tested" }) };
+  }
+
+  const KEY_OUT = "key player out";
+  /**
+   * One game brought up to date from the live check: its state, its legs at today's prices, and
+   * its key-player hold-backs from today's absences (us_picks.py's rule: the backed side's key
+   * player out holds a side; one on either side holds the total). Form and the table are as of
+   * this morning, which is when the last results came in. Returns the game and what changed.
+   */
+  function liveGame(g, live, markets, history) {
+    const changes = [];
+    const next = { ...g, hold: { home: [...(g.hold?.home || [])], away: [...(g.hold?.away || [])], total: [...(g.hold?.total || [])] } };
+    if (live.state) next.state = live.state;
+    if (live.state && live.state !== "pre") changes.push({ kind: "started", text: `ESPN shows ${live.detail || "the game under way"}.` });
+    if (live.kickoff && Date.parse(live.kickoff) !== Date.parse(g.kickoff)) {
+      next.kickoff = live.kickoff;
+      changes.push({ kind: "moved", text: `Kickoff has moved to ${live.kickoff.slice(0, 16).replace("T", " ")} UTC.` });
+    }
+    if (live.prices) next.legs = legsFrom(g.sport, live.prices, g.home, g.away).map((l) => scoreLeg(g.sport, l, markets, history));
+    if (live.prices?.open && Object.keys(live.prices.open).length) next.open = live.prices.open;
+    if (g.key_players && live.out) {
+      const before = g.key_out || { home: [], away: [] };
+      const missing = {};
+      for (const v of ["home", "away"]) missing[v] = live.out[v].filter(([n]) => (g.key_players[v] || []).includes(n)).map(([n, st]) => `${n} (${st})`);
+      for (const v of ["home", "away", "total"]) next.hold[v] = next.hold[v].filter((h) => !h.startsWith(KEY_OUT));
+      for (const v of ["home", "away"]) if (missing[v].length) next.hold[v].push(`${KEY_OUT}: ${missing[v].join(", ")}`);
+      if (missing.home.length || missing.away.length) next.hold.total.push(`${KEY_OUT}: ${[...missing.home, ...missing.away].join(", ")}`);
+      next.key_out = missing;
+      for (const v of ["home", "away"]) {
+        const team = v === "home" ? g.home : g.away;
+        const was = (before[v] || []).map((x) => x.replace(/ \(.*\)$/, ""));
+        const now = missing[v].map((x) => x.replace(/ \(.*\)$/, ""));
+        const added = now.filter((n) => !was.includes(n)); const back = was.filter((n) => !now.includes(n));
+        if (added.length) changes.push({ kind: "out", text: `${team}: ${added.join(", ")} now listed out or doubtful.` });
+        if (back.length) changes.push({ kind: "back", text: `${team}: ${back.join(", ")} no longer listed out.` });
+      }
+    }
+    return { g: next, changes };
+  }
+
+  /** A slip leg after the live check: the same market, side and line today, or the same side at a moved line. */
+  function liveLeg(x, live, markets, history) {
+    if (!live || !live.state) return { ...x, before: x.l, changes: [{ kind: "unread", text: "ESPN did not answer for this game, so this morning's numbers are used." }] };
+    const { g, changes } = liveGame(x.g, live, markets, history);
+    let l = live.prices ? g.legs.find((y) => y.m === x.l.m && y.s === x.l.s && y.l === x.l.l) : null;
+    if (live.prices && !l) {
+      l = g.legs.find((y) => y.m === x.l.m && y.s === x.l.s);
+      if (l) changes.push({ kind: "line", text: `The line has moved from ${x.l.l} to ${l.l}, so this is ${l.t} at the new line.` });
+      else changes.push({ kind: "gone", text: "This market is no longer priced; this morning's price is used." });
+    }
+    if (!live.prices && live.state === "pre") changes.push({ kind: "gone", text: "ESPN shows no price for this game right now; this morning's price is used." });
+    if (!l) { l = x.l; g.legs = x.g.legs; }
+    if (Math.abs(l.p - x.l.p) >= 0.01) changes.push({ kind: "price", text: `Price ${x.l.p.toFixed(2)} this morning, ${l.p.toFixed(2)} now, so the chance is ${pct(l.c)} against ${pct(x.l.c)}.` });
+    return { g, l, key: x.key, before: x.l, changes };
+  }
+
   /**
    * The engine's opinion of a hand-built slip. picks: [{g, l, key}] from the page's board.
    * ctx: { rules, history, now (ms), cands (legs that passed every check), cap, maxLegs, record (by_band tallies or null) }.
@@ -164,7 +275,7 @@ const SLIP_ENGINE = (() => {
     const fair = prod(picks.map((x) => x.l.f));
     const dist = distribution(picks.map((x) => x.l.c));
     const legs = picks.map((x) => ({
-      ...x, problems: problems(x.g, x.l, rules), started: Date.parse(x.g.kickoff) <= now,
+      ...x, problems: problems(x.g, x.l, rules), started: x.g.state ? x.g.state !== "pre" : Date.parse(x.g.kickoff) <= now,
       band: band(history, x.g.sport, x.l.m, x.l.f), without: { chance: chance / x.l.c, price: price / x.l.p }, reasons: reasons(x.g, x.l, history),
     }));
     const pool = ctx.cands.filter((x) => Date.parse(x.g.kickoff) > now);
@@ -216,7 +327,7 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate };
+  return { key, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -334,6 +445,18 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     : leg.problems.some((p) => p.hard) ? `<span class="badge ${leg.problems.some((p) => p.kind === "held") ? "warning" : "critical"}">${leg.problems.some((p) => p.kind === "held") ? "! Held back" : "✕ Fails a rule"}</span>`
     : leg.problems.length ? `<span class="badge neutral">• Below a floor</span>` : `<span class="badge good">✓ On the list</span>`);
 
+  /** What the live check found, leg by leg, or why there was none. */
+  function liveCard(r) {
+    const L = r.live || {};
+    if (L.local) return `<p class="notice neutral">Prices, form and absences are from this morning's build (${esc(D.built.slice(11, 16))} UTC). On LeagueCred's admin page, Evaluate first checks every game on the slip with ESPN.</p>`;
+    if (L.error) return `<p class="notice warning">The live check failed (${esc(L.error)}), so this uses this morning's prices and absences.</p>`;
+    const changed = r.legs.filter((x) => x.changes?.length);
+    const rows = changed.map((x) => `<li><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</span><ul class="check">${x.changes.map((c) => `<li class="c-${c.kind === "price" && x.l.c >= x.before.c ? "for" : c.kind === "back" ? "for" : "against"}"><span class="mark" aria-hidden="true">${c.kind === "price" ? (x.l.c >= x.before.c ? "▲" : "▼") : c.kind === "back" ? "✓" : "!"}</span><span>${esc(c.text)}</span></li>`).join("")}</ul></li>`).join("");
+    return `<div class="card"><h3>Live check <span class="muted small">ESPN at ${esc((L.checkedAt || "").slice(11, 16))} UTC</span></h3>
+      ${changed.length ? `<p class="small">${changed.length} of ${r.n} leg${r.n === 1 ? "" : "s"} changed since this morning; the verdict uses today's numbers.</p><ul class="legs">${rows}</ul>`
+        : `<p class="small">Every game was re-checked: no price, line, kickoff or key-player change since this morning's build. Form and the table are as of this morning's results.</p>`}</div>`;
+  }
+
   function report(r) {
     const [tone, label] = verdictBadge[r.started ? "avoid" : r.level] || verdictBadge[r.level];
     const passing = r.legs.filter((x) => !x.problems.length).length;
@@ -368,8 +491,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const t = D.record[b];
       return `<tr><td>${esc(b)}</td><td class="n">${r.legs.filter((x) => bandOf(x.l.c) === b).length}</td><td class="n">${t ? t.settled : 0}</td><td class="n">${t && t.settled ? `${t.won} (${pct(t.won / t.settled)})` : "–"}</td><td class="n">${t && t.settled ? `${t.expected.toFixed(1)} (${pct(t.expected / t.settled)})` : "–"}</td></tr>`;
     }).join("")}</tbody></table>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
+    const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-      ${stats}
+      ${live}${stats}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
         <div class="card"><h3>The engine's slip at your payout</h3>${engine}</div></div>
       <div class="card bs-table"><h3>Leg by leg</h3><p class="muted small">Open a pick to read why the engine rates it as it does. History is how often legs of the same sport, market and price won in the last two seasons. Without it: the slip's chance and payout if that leg is dropped.</p>
@@ -381,10 +505,26 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       <p class="foot">Built from prices saved ${esc(D.built.slice(0, 16).replace("T", " "))} UTC; prices move. Legs of different games are treated as independent. A chance is an estimate from the bookmakers' prices and two seasons of results, not a promise; most slips lose. Private research, not advice.</p>`;
   }
 
-  function evaluate() {
-    const picks = slip.map((k) => byKey.get(k));
+  /** Asks the site for the slip's games as they are now. Null on the local preview, which has no site behind it. */
+  async function fetchLive(picks) {
+    if (!D.live) return null;
+    const games = [...new Map(picks.map((x) => [x.g.id, { id: x.g.id, sport: x.g.sport, league: x.g.competition }])).values()].slice(0, 40);
+    const response = await fetch(D.live, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ games }) });
+    if (!response.ok) throw new Error(`live check answered ${response.status}`);
+    return response.json();
+  }
+
+  async function evaluate() {
+    const button = $("bs-eval");
+    let picks = slip.map((k) => byKey.get(k));
+    let live = null; let liveError = null;
+    button.disabled = true; button.textContent = D.live ? "Checking live prices…" : "Evaluating…";
+    try { live = await fetchLive(picks); } catch (error) { liveError = String(error.message || error); }
+    if (live) picks = picks.map((x) => E.liveLeg(x, live.games[x.g.id], D.markets, D.board.history));
     const r = E.evaluate(picks, { rules, history: D.board.history, now: now(), cands, cap: rules.cap_mix, maxLegs: rules.max_legs, name });
+    if (r) r.live = { checkedAt: live?.checkedAt || null, error: liveError, local: !D.live };
     evaluated = r;
+    button.textContent = "Evaluate"; button.disabled = !slip.length;
     $("bs-stale").hidden = true;
     $("bs-report").innerHTML = r ? report(r) : "";
     $("bs-report").scrollIntoView({ behavior: "smooth", block: "start" });

@@ -27,7 +27,7 @@ MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
 TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
       ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
 NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total"}
-GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","rest_days","can_go_to_extra_time")
+GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time")
 
 def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
 
@@ -58,7 +58,8 @@ def board(priced,every,cal):
     """Every priced game with every leg, for the Build a slip tab, where a reader picks any leg and
     the page scores the slip. Keys are short because every leg of the week is kept: m market,
     s side, l line, t label, p price, f the price's chance without margin, c the chance the engine
-    uses, u whether its market may go on a slip, n why not. Hold-backs are per side of the game."""
+    uses, u whether its market may go on a slip, n why not. Hold-backs are per side of the game.
+    key_players (American sports) lets the page's live check tell a new key absence from a squad one."""
     by={}
     for l in every: by.setdefault(l["id"],[]).append(l)
     out=[]
@@ -95,7 +96,7 @@ def build(start,end,target=10.0):
         for g in sorted(mine,key=lambda g:g["kickoff"]):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
-            rows.append({k:g.get(k) for k in GAME_KEYS if k!="rest_days"}
+            rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players")}
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
                    "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}

@@ -2,7 +2,9 @@
 
 ## Next
 
-- [ ] BetMGM prices on Build a slip (2 Dec): migration 0020 reaches Neon with the next Daily collection run (`pnpm intel migrate`); until then Save as placed answers that the table is missing. After it, save one real bet from LeagueCred's admin page, run `pnpm intel bets:export`, and check it shows under Your bets in `research/clv.py`.
+- [ ] Placed bets and My bets (2 Dec): migration 0020 reaches Neon with the next Daily collection run (`pnpm intel migrate`); until then Save as placed answers that the table is missing. After it, save one real bet at each of BetMGM, Kalshi and Polymarket from LeagueCred's admin page and check the next morning's My bets tab.
+- [ ] Kalshi's fee rates in the card (7% taker, 1.75% maker) come from third-party reports: compare them with the fee on a real Kalshi fill, and Polymarket's (5% / 0, from its international docs) with a Polymarket US fill.
+- [ ] Kalshi and Polymarket prices as a source, to compare with DraftKings on every leg and at the close: the owner to read Kalshi's developer agreement and terms (kalshi.com/docs/kalshi-developer-agreement, kalshi.com/terms; both refused automated reads) and Polymarket US's terms. Polymarket's international terms ban scraping and exclude US residents. Collect nothing until they are read.
 - [ ] Closing line value (`docs/CLV.md`, 2 Dec): the first report found no edge (116 archived legs at −3.4%, every group of 45,230 winner sides at the open negative). Run `pnpm intel bets:export` then `research/clv.py` each Monday; any rule, market or factor needs positive CLV over a few hundred legs before it is trusted. Ideas worth testing that way: best price across books, basketball favourites at the open, and the form read's flagged legs.
 - [ ] After the first monthly refit on 2 Dec, read `research/engine/REFITS.md`. The 28 Nov walk-forward found nothing that beats the bookmakers (`research/engine/README.md`), so expect "bookmakers only" until a factor earns its place.
 - [ ] Score `research/manual/2026-11-29-sun-mon-winners-30.json` after Monday night (18.6 wins expected; picks 23-30 are below the 55% rule and should be scored apart).

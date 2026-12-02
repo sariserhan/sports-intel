@@ -8,12 +8,26 @@ what it found. It places no bets.
 
 ## Your bets
 
-On LeagueCred's admin page, after Evaluate, the "Placed it? Your BetMGM prices" card takes each
-leg's price as BetMGM shows it (+120, -450, or 1.40) and shows at once whether it beats DraftKings
-and what it is worth against DraftKings' margin-free chance. Save as placed keeps the bet in
-`placed_bets`. `pnpm intel bets:export` writes them to `research/out/placed.json`, and
-`research/clv.py` then scores each leg against the close, compares it with DraftKings at the time,
-and scores each slip at BetMGM's slip price (or its legs multiplied).
+On LeagueCred's admin page, after Evaluate, the "Placed it? Record where you bet" card has a switch
+for BetMGM, Kalshi and Polymarket.
+
+- BetMGM: each leg's price as BetMGM shows it (+120, -450, or 1.40), an optional slip price and stake.
+- Kalshi and Polymarket: the price paid per $1 contract in cents (72 or 72¢), for each leg traded;
+  each leg is a trade of its own. The fee per contract is rate × p × (1 − p): Polymarket's docs give
+  5% for sports takers and 0 for makers; Kalshi's 7% taker and 1.75% maker are as reported by third
+  parties, because its fee schedule could not be read. Typing the amount spent and the fee from the
+  fill replaces the estimate with the exact figure.
+
+Each leg shows at once what it is worth against DraftKings' margin-free chance, and whether it pays
+more than DraftKings. Save as placed adds the bet to `placed_bets`. Each morning the daily run
+exports them (`pnpm intel bets:export`), scores them (`research/clv.py --bets-json`) and shows them on
+the **My bets** tab: average CLV and the share beating the close, by book, and every bet leg by leg.
+An exchange trade is scored at its price after the fee.
+
+Reading Kalshi's and Polymarket's prices automatically, to compare them with DraftKings on every leg,
+waits on their terms: Kalshi's developer agreement and terms could not be read (HTTP 429), and
+Polymarket's international terms ban scraping and exclude US residents, while Polymarket US's terms
+were not read.
 
 ## How it is measured
 

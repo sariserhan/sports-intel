@@ -9,6 +9,7 @@ import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
 import { exportPlacedBets } from "./dashboard/bets.js";
+import { loadMyBets } from "./dashboard/mybets.js";
 import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
@@ -85,7 +86,7 @@ const USAGE = `Commands:
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
-  picks:preview [in] [out] [review]  render the Picks tab alone from research/weekly.py and review.py output, no database
+  picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
   paper:register [ref]         register the paper study, once; its rules cannot change
@@ -106,7 +107,7 @@ const USAGE = `Commands:
 async function main() {
   if (command === "picks:preview") {
     const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
-    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH)));
+    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets()));
     console.info(`Wrote ${output} from ${input}.`);
     return;
   }

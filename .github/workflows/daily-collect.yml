@@ -199,6 +199,16 @@ jobs:
           python research/weekly.py --out research/out/weekly.json
           python research/review.py report --out research/out/review.json
 
+      # The My bets tab: bets saved from Build a slip, scored against the closing price. A few
+      # ESPN summaries for those games only, and a read of placed_bets (a few KB).
+      - name: Score my bets
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          pnpm --silent intel bets:export research/out/placed.json
+          python research/clv.py --bets-json research/out/mybets.json
+
       - name: Publish the report
         if: always()
         run: |

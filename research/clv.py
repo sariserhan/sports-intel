@@ -1,6 +1,9 @@
 """Closing line value: did the price we took beat the bookmaker's closing price?
 
-usage: clv.py [--no-fetch]
+usage: clv.py [--no-fetch] [--bets-json FILE]
+
+--bets-json writes only your bets, scored, for the dashboard's My bets tab (the daily run does this
+after `pnpm intel bets:export`); it reads closing prices for those games alone.
 
 Your bets first: `pnpm intel bets:export` writes the bets saved from the Build a slip tab (each leg
 at the price typed from BetMGM, beside the DraftKings price the page had) to out/placed.json, and
@@ -44,14 +47,16 @@ SOCCER="https://site.web.api.espn.com/apis/site/v2/sports/soccer"
 SITE="https://site.api.espn.com/apis/site/v2/sports"
 CACHE=os.path.join(HERE,"out","clv_close.json")
 PLACED=os.path.join(HERE,"out","placed.json")
-BOOKS={"betmgm":"BetMGM","draftkings":"DraftKings","other":"Other"}
+BOOKS={"betmgm":"BetMGM","kalshi":"Kalshi","polymarket":"Polymarket","draftkings":"DraftKings","other":"Other"}
 
 def placed():
     """Saved bets (pnpm intel bets:export), each leg shaped like an archived one, at the price typed."""
     if not os.path.exists(PLACED): return []
     out=[]
     for b in json.load(open(PLACED)):
-        out.append({**b,"legs":[{**l,"competition":l["league"],"book":b["book"],"bet":b["id"],"dk_price":(l.get("dk") or {}).get("price")} for l in b["legs"]]})
+        # A leg is scored at what it pays per $1 after any exchange fee (net), not its headline price.
+        out.append({**b,"legs":[{**l,"price":l.get("net") or l["price"],"competition":l["league"],"book":b["book"],"bet":b["id"],
+                                 "dk_price":(l.get("dk") or {}).get("price")} for l in b["legs"]]})
     return out
 
 def your_bets(bets,close):
@@ -189,7 +194,47 @@ def history():
                              "fav":fo[i]==max(fo),"side":side,"moved":fc[i]-fo[i]})
     return rows
 
+def bets_data(bets,close):
+    """Your bets for the My bets tab: each leg's state and CLV, each bet's result, totals per book."""
+    out=[]; legs_all=[]
+    for b in sorted(bets,key=lambda b:b["placed_at"],reverse=True):
+        legs=[]
+        for l in b["legs"]:
+            c=close.get(l["id"]); r=score(l,c)
+            # The result comes from the score even when there is no closing price to judge the price by.
+            won=settle(l,c["hs"],c["as"],c["finish"],l["sport"]) if c else None
+            state="pending" if not c else "void" if won is None else "won" if won else "lost"
+            leg={k:l.get(k) for k in ("pick","home","away","league","sport","kickoff","shown","market","side","line")}
+            leg|={"net":l["price"],"dk_price":l.get("dk_price"),"dk_chance":(l.get("dk") or {}).get("chance"),"state":state,
+                  "clv":r.get("clv"),"close_price":r.get("close_price"),"close_chance":r.get("close_chance"),"line_moved":r.get("why")=="line moved",
+                  "score":[c["hs"],c["as"]] if c else None,"won":won}
+            legs.append(leg); legs_all.append({**leg,"book":b["book"]})
+        exchange=b["book"] in ("kalshi","polymarket")
+        pays=None if exchange else (b.get("slip_price") or math.prod(l["net"] for l in legs))
+        done=all(l["state"] in ("won","lost","void") for l in legs)
+        result=None if not done else "lost" if any(l["state"]=="lost" for l in legs) else "won"
+        slip_clv=None
+        if pays and all(l["clv"] is not None for l in legs): slip_clv=pays*math.prod(l["close_chance"] for l in legs)-1
+        out.append({"id":b["id"],"placed_at":b["placed_at"],"book":b["book"],"name":BOOKS.get(b["book"],b["book"]),"exchange":exchange,
+                    "stake":b.get("stake"),"pays":pays,"shown":b.get("slip_american"),"legs":legs,"result":result,"clv":slip_clv})
+    def totals(ls):
+        sc=[l for l in ls if l["clv"] is not None]; st=[l for l in ls if l["won"] is not None]
+        return {"legs":len(ls),"scored":len(sc),"clv":(sum(l["clv"] for l in sc)/len(sc)) if sc else None,
+                "beat":(sum(l["clv"]>0 for l in sc)/len(sc)) if sc else None,"settled":len(st),"won":sum(l["won"] for l in st),
+                "expected":sum(l["close_chance"] for l in st if l["close_chance"] is not None),
+                "vs_dk":(sum(l["net"]/l["dk_price"]-1 for l in ls if l["dk_price"])/max(1,sum(1 for l in ls if l["dk_price"])))}
+    books={k:totals([l for l in legs_all if l["book"]==k]) for k in sorted({l["book"] for l in legs_all})}
+    return {"built":dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),"bets":out,"books":books,
+            "names":{k:BOOKS.get(k,k) for k in books},"all":totals(legs_all)}
+
 def main():
+    if "--bets-json" in sys.argv:
+        dest=sys.argv[sys.argv.index("--bets-json")+1]
+        bets=placed()
+        close=fetch(list({l["id"]:l for b in bets for l in b["legs"]}.values()),"--no-fetch" not in sys.argv)
+        os.makedirs(os.path.dirname(os.path.abspath(dest)),exist_ok=True)
+        json.dump(bets_data(bets,close),open(dest,"w"))
+        print(f"{len(bets)} bets written to {dest}"); return
     refresh="--no-fetch" not in sys.argv
     legs=archived(); bets=placed()
     games=list({l["id"]:l for l in legs+[x for b in bets for x in b["legs"]]}.values())

@@ -53,25 +53,90 @@ const SLIP_ENGINE = (() => {
   }
 
   /**
-   * The bet to save once it is placed: each leg at the price typed, beside the DraftKings price and
-   * margin-free chance the page had, so research/clv.py can score it against the close. `typed` maps
-   * a leg's key to its text; the slip price is optional, since a slip usually pays its legs' product.
+   * Where a bet can be recorded. A sportsbook shows American odds and takes a slip; an exchange
+   * (Kalshi, Polymarket) sells a contract that pays $1, priced in cents, and charges a fee instead of
+   * a margin, so each leg is its own trade. Fee per contract = rate × p × (1 − p) at price p. Rates:
+   * Polymarket's docs give 5% for sports takers and nothing for makers; Kalshi's 7% taker and 1.75%
+   * maker are as reported, since its fee schedule could not be read here. The fee actually paid,
+   * when typed, replaces the estimate.
    */
-  function placedBet(picks, typed, slipText, stakeText, book = "betmgm") {
+  const BOOKS = {
+    betmgm: { name: "BetMGM", exchange: false },
+    kalshi: { name: "Kalshi", exchange: true, taker: 0.07, maker: 0.0175 },
+    polymarket: { name: "Polymarket", exchange: true, taker: 0.05, maker: 0 },
+  };
+
+  /** An exchange price as typed: 72, 72¢, 72.5c or $0.72. Returns the price as a share of $1 and its text, or null. */
+  function readCents(text) {
+    const t = String(text ?? "").trim().toLowerCase().replace(/\s+/g, "").replace(",", ".");
+    const m = /^\$?(\d{0,2}(?:\.\d{1,3})?)(¢|c)?$/.exec(t);
+    if (!m || !m[1] || m[1] === ".") return null;
+    const v = Number(m[1]);
+    const cents = !m[2] && t.startsWith("$") || (!m[2] && v < 1) ? v * 100 : v;
+    if (!(cents >= 1 && cents <= 99)) return null;
+    const c = Math.round(cents * 10) / 10;
+    return { p: c / 100, shown: `${c}¢` };
+  }
+
+  /** A dollar amount as typed: a number, null when blank, false when it is not an amount. */
+  const money = (text) => {
+    const t = String(text ?? "").trim().replace(/^\$/, "").replace(",", ".");
+    if (!t) return null;
+    const v = Number(t);
+    return Number.isFinite(v) && v >= 0 && v < 1e6 ? v : false;
+  };
+
+  /**
+   * An exchange trade as a decimal price after its fee: what each dollar staked returns if it wins.
+   * With the amount spent and the fee paid, that is exact; otherwise the fee comes from the rate.
+   */
+  function exchangePrice(p, rate, spent = null, fee = null) {
+    if (spent > 0 && fee !== null && fee >= 0) {
+      const contracts = spent / p;
+      return { net: contracts / (spent + fee), fee: fee / contracts, exact: true };
+    }
+    const per = rate * p * (1 - p);
+    return { net: 1 / (p + per), fee: per, exact: false };
+  }
+
+  /**
+   * The bet to save once it is placed, each leg beside the DraftKings price and margin-free chance the
+   * page had, so research/clv.py can score it against the close. `typed` maps a leg's key to
+   * {price, spent, fee} as typed. At a sportsbook every leg needs a price and the slip price is
+   * optional, since a slip usually pays its legs' product. At an exchange each leg with a price is a
+   * trade of its own, and `maker` says the orders were the reader's own resting prices.
+   */
+  function placedBet(book, picks, typed, { slip = "", stake = "", maker = false } = {}) {
+    const B = BOOKS[book];
+    if (!B) return { error: "Choose where you placed it." };
     const legs = [];
     for (const x of picks) {
-      const p = readPrice(typed[x.key]);
-      if (!p) return { error: `Type ${book === "betmgm" ? "BetMGM's" : "the"} price for ${x.l.t}, as it shows it (for example +120 or -450).` };
-      legs.push({ id: x.g.id, sport: x.g.sport, league: x.g.competition, kickoff: x.g.kickoff, home: x.g.home, away: x.g.away,
-        market: x.l.m, side: x.l.s, line: x.l.l, pick: x.l.t, american: p.american, price: Number(p.price.toFixed(4)),
-        dk: { price: x.l.p, chance: Number(x.l.f.toFixed(4)), estimated: !!x.l.e } });
+      const t = typed[x.key] || {};
+      const base = { id: x.g.id, sport: x.g.sport, league: x.g.competition, kickoff: x.g.kickoff, home: x.g.home, away: x.g.away,
+        market: x.l.m, side: x.l.s, line: x.l.l, pick: x.l.t, dk: { price: x.l.p, chance: Number(x.l.f.toFixed(4)), estimated: !!x.l.e } };
+      if (!B.exchange) {
+        const p = readPrice(t.price);
+        if (!p) return { error: `Type BetMGM's price for ${x.l.t}, as it shows it (for example +120 or -450).` };
+        legs.push({ ...base, shown: p.american, price: Number(p.price.toFixed(4)), net: Number(p.price.toFixed(4)) });
+        continue;
+      }
+      if (!String(t.price ?? "").trim()) continue;
+      const c = readCents(t.price);
+      if (!c) return { error: `${x.l.t}: type ${B.name}'s price in cents, for example 72 or 72¢.` };
+      const spent = money(t.spent); const fee = money(t.fee);
+      if (spent === false || fee === false) return { error: `${x.l.t}: amounts should be plain dollar figures, for example 25 or 0.42.` };
+      const rate = maker ? B.maker : B.taker;
+      const e = exchangePrice(c.p, rate, spent, fee);
+      legs.push({ ...base, shown: c.shown, price: Number((1 / c.p).toFixed(4)), net: Number(e.net.toFixed(4)),
+        fee_rate: rate, spent, fee_paid: fee, maker: !!maker });
     }
-    if (!legs.length) return { error: "The slip is empty." };
-    const slip = String(slipText ?? "").trim() ? readPrice(slipText) : null;
-    if (String(slipText ?? "").trim() && !slip) return { error: "The slip price reads as neither +950-style nor 10.5-style odds." };
-    const stake = String(stakeText ?? "").trim() ? Number(String(stakeText).replace(",", ".")) : null;
-    if (stake !== null && !(stake > 0 && stake < 1e6)) return { error: "The stake should be a positive amount." };
-    return { bet: { book, slip_american: slip ? slip.american : null, slip_price: slip ? Number(slip.price.toFixed(4)) : null, stake, legs } };
+    if (!legs.length) return { error: B.exchange ? `Type ${B.name}'s price for at least one leg you traded.` : "The slip is empty." };
+    if (B.exchange) return { bet: { book, slip_american: null, slip_price: null, stake: null, legs } };
+    const own = String(slip ?? "").trim() ? readPrice(slip) : null;
+    if (String(slip ?? "").trim() && !own) return { error: "The slip price reads as neither +950-style nor 10.5-style odds." };
+    const st = money(stake);
+    if (st === false || st === 0) return { error: "The stake should be a positive amount." };
+    return { bet: { book, slip_american: own ? own.american : null, slip_price: own ? Number(own.price.toFixed(4)) : null, stake: st, legs } };
   }
 
   /** What a price is worth against a margin-free chance: price × chance − 1 (positive beats the market). */
@@ -596,7 +661,7 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, placedBet, worth };
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -628,10 +693,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   let evaluated = null;
   try { slip = (JSON.parse(localStorage.getItem("bs-slip") || "[]") || []).filter((k) => byKey.has(k)); } catch { slip = []; }
   const save = () => { try { localStorage.setItem("bs-slip", JSON.stringify(slip)); } catch {} };
-  /** Prices typed for BetMGM, by leg, kept in this browser until the bet is saved. */
-  let typed = {};
-  try { typed = JSON.parse(localStorage.getItem("bs-typed") || "{}") || {}; } catch { typed = {}; }
-  const saveTyped = () => { try { localStorage.setItem("bs-typed", JSON.stringify(typed)); } catch {} };
+  /**
+   * What was typed in the "Placed it?" card, per book and leg ({price, spent, fee}), plus each
+   * sportsbook's slip price and the exchanges' maker box. Kept in this browser until the bet is saved.
+   */
+  const fresh = () => ({ betmgm: {}, kalshi: {}, polymarket: {}, slip: {}, maker: {} });
+  let typed = fresh();
+  try { const t = JSON.parse(localStorage.getItem("bs-typed2") || "null"); if (t && typeof t === "object" && t.slip) typed = { ...fresh(), ...t }; } catch { typed = fresh(); }
+  const saveTyped = () => { try { localStorage.setItem("bs-typed2", JSON.stringify(typed)); } catch {} };
+  let book = "betmgm";
+  try { const b = localStorage.getItem("bs-book"); if (b && E.BOOKS[b]) book = b; } catch {}
   const us = (p) => E.americanOf(p);
 
   const started = (g) => Date.parse(g.kickoff) <= now();
@@ -780,58 +851,96 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   }
 
   const signed = (w) => `${w >= 0 ? "+" : ""}${(w * 100).toFixed(1)}%`;
-  /** One leg's typed BetMGM price against DraftKings' and against the margin-free chance. */
-  function compare(x) {
-    const text = String(typed[x.key] || "").trim();
-    if (!text) return `<span class="muted">–</span>`;
-    const p = E.readPrice(text);
-    if (!p) return `<span class="warning-text">Not a price: type it as +120, -450 or 1.40</span>`;
-    const w = E.worth(p.price, x.l.f);
-    const vs = Math.abs(p.price - x.l.p) < 0.005 ? "same as DraftKings"
-      : p.price > x.l.p ? `BetMGM pays more (${p.price.toFixed(2)} v ${x.l.p.toFixed(2)})` : `DraftKings pays more (${x.l.p.toFixed(2)} v ${p.price.toFixed(2)})`;
-    return `<b class="${w > 0 ? "good-text" : ""}">${signed(w)}</b> worth · ${esc(vs)}`;
+  const cents = (p) => `${(Math.round(p * 1000) / 10).toString()}¢`;
+  const B = () => E.BOOKS[book];
+  const rate = () => (typed.maker[book] ? B().maker : B().taker);
+  const entry = (k) => typed[book][k] || {};
+
+  /** One leg's typed price at the chosen book: its decimal after any fee, and the line comparing it. */
+  function priced(x) {
+    const t = entry(x.key);
+    if (!String(t.price ?? "").trim()) return null;
+    if (!B().exchange) { const p = E.readPrice(t.price); return p ? { net: p.price, text: `${p.price.toFixed(2)}` } : { bad: true }; }
+    const c = E.readCents(t.price);
+    if (!c) return { bad: true };
+    const spent = Number(String(t.spent ?? "").replace(/^\$/, "")) || null;
+    const feeText = String(t.fee ?? "").trim();
+    const e = E.exchangePrice(c.p, rate(), spent, feeText ? Number(feeText.replace(/^\$/, "")) : null);
+    return { net: e.net, fee: e.fee, exact: e.exact, text: `${e.net.toFixed(2)}` };
   }
-  /** The whole slip at BetMGM: its own slip price if typed, else its legs multiplied, against the legs' fair chances. */
-  function slipCompare(r) {
-    const prices = r.legs.map((x) => E.readPrice(typed[x.key]));
-    const legs = prices.every(Boolean) ? prices.reduce((a, p) => a * p.price, 1) : null;
-    const slipText = String(typed["@slip"] || "").trim();
-    const own = slipText ? E.readPrice(slipText) : null;
-    const pays = own ? own.price : legs;
+  function compare(x) {
+    const q = priced(x);
+    if (!q) return `<span class="muted">${B().exchange ? "Not traded" : "–"}</span>`;
+    if (q.bad) return `<span class="warning-text">${B().exchange ? "Type cents, such as 72 or 72¢" : "Type it as +120, -450 or 1.40"}</span>`;
+    const w = E.worth(q.net, x.l.f);
+    const vs = Math.abs(q.net - x.l.p) < 0.005 ? "same as DraftKings" : q.net > x.l.p ? `better than DraftKings (${q.text} v ${x.l.p.toFixed(2)})` : `DraftKings pays more (${x.l.p.toFixed(2)} v ${q.text})`;
+    const fee = B().exchange ? ` · fee ${q.exact ? "" : "≈"}${cents(q.fee)} a contract` : "";
+    return `<b class="${w > 0 ? "good-text" : w < -0.03 ? "warning-text" : ""}">${signed(w)}</b> worth · ${esc(vs)}${esc(fee)}`;
+  }
+  /** The footer line: the whole slip at a sportsbook, or the trades typed so far at an exchange. */
+  function summary(r) {
+    const legs = r.legs.map((x) => [x, priced(x)]).filter(([, q]) => q && !q.bad);
+    if (B().exchange) {
+      if (!legs.length) return `Type ${B().name}'s price for each leg you traded. Leave the others blank: each leg is a trade of its own, so there is no slip price.`;
+      const avg = legs.reduce((a, [x, q]) => a + E.worth(q.net, x.l.f), 0) / legs.length;
+      const dk = legs.reduce((a, [x]) => a + E.worth(x.l.p, x.l.f), 0) / legs.length;
+      return `${legs.length} trade${legs.length === 1 ? "" : "s"} typed. After fees they are worth ${signed(avg)} on average per $1, against ${signed(dk)} for the same legs at DraftKings.`;
+    }
+    const all = legs.length === r.legs.length ? legs.reduce((a, [, q]) => a * q.net, 1) : null;
+    const own = E.readPrice(typed.slip[book]);
+    const pays = own ? own.price : all;
     if (!pays) return "Type every leg's price to see what the slip is worth at BetMGM.";
     const fair = r.legs.reduce((a, x) => a * x.l.f, 1);
-    const at = own ? `BetMGM's slip price ${own.price.toFixed(2)} (${own.american})${legs ? `; its legs multiply to ${legs.toFixed(2)}` : ""}` : `The legs multiply to ${legs.toFixed(2)} (${us(legs)}) at BetMGM`;
-    return `${at}, against ${r.price.toFixed(2)} at DraftKings. Against the legs' margin-free chances that is worth ${signed(fair * pays - 1)} per 1 staked (${signed(fair * r.price - 1)} at DraftKings).`;
+    const at = own ? `BetMGM's slip price ${own.price.toFixed(2)} (${own.american})${all ? `; its legs multiply to ${all.toFixed(2)}` : ""}` : `The legs multiply to ${all.toFixed(2)} (${us(all)}) at BetMGM`;
+    return `${at}, against ${r.price.toFixed(2)} at DraftKings. That is worth ${signed(fair * pays - 1)} per $1 staked (${signed(fair * r.price - 1)} at DraftKings).`;
   }
-  function placedCard(r) {
-    const rows = r.legs.map((x) => `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
-      <td class="n" data-label="DraftKings">${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div></td>
-      <td data-label="BetMGM"><input class="bs-price-in" data-key="${esc(x.key)}" autocomplete="off" spellcheck="false" aria-label="BetMGM price for ${esc(x.l.t)}" placeholder="${esc(us(x.l.p))}" value="${esc(typed[x.key] || "")}"></td>
-      <td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`).join("");
-    return `<div class="card bs-placed"><h3>Placed it? Your BetMGM prices</h3>
-      <p class="muted small">Type each leg's price as BetMGM shows it: +120, -450, or 1.40. Worth is the price against DraftKings' chance without its margin; above zero, BetMGM pays more than the leg's chance deserves. Saved bets are scored against the closing price by the closing-line report (research/clv.py).</p>
-      <div class="scroll"><table><thead><tr><th>Pick</th><th class="n">DraftKings</th><th>BetMGM</th><th>Compared</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="small" id="bs-slip-cmp">${esc(slipCompare(r))}</p>
-      <div class="bs-placed-foot"><label class="bs-field"><span>BetMGM's slip price, if it differs</span><input id="bs-slip-in" autocomplete="off" spellcheck="false" placeholder="${esc(us(r.price))}" value="${esc(typed["@slip"] || "")}"></label>
-        <label class="bs-field"><span>Stake (optional)</span><input id="bs-stake-in" inputmode="decimal" autocomplete="off"></label>
-        <button type="button" class="primary" id="bs-place"${D.bets ? "" : " disabled"}>Save as placed at BetMGM</button></div>
-      <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on LeagueCred's admin page; this preview has no site behind it."}</p></div>`;
+  function placedInner(r) {
+    const ex = B().exchange;
+    const tabs = Object.entries(E.BOOKS).map(([k, b]) => `<button type="button" class="bs-book" data-book="${k}" aria-pressed="${k === book}">${esc(b.name)}</button>`).join("");
+    const how = ex
+      ? `${esc(B().name)} sells a contract that pays $1 if the leg wins. Type the price you paid in cents (72 or 72¢). The fee is estimated from ${esc(B().name)}'s fee formula; add what you spent and the fee from your fill to make it exact.`
+      : "Type each price as BetMGM shows it: +120 or -450 (1.40 works too).";
+    const rows = r.legs.map((x) => {
+      const t = entry(x.key);
+      const dk = ex ? `${cents(x.l.f)}<div class="muted small">fair · ${x.l.p.toFixed(2)}</div>` : `${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div>`;
+      const extra = ex ? `<td data-label="Spent $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="spent" inputmode="decimal" autocomplete="off" aria-label="Amount spent on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.spent || "")}"></td>
+        <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
+      return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
+        <td class="n" data-label="DraftKings">${dk}</td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.f) : us(x.l.p))}" value="${esc(t.price || "")}"></td>
+        ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
+    }).join("");
+    const foot = ex
+      ? `<label class="toggle"><input type="checkbox" id="bs-maker"${typed.maker[book] ? " checked" : ""}> My orders were my own resting prices (maker), not taking the price on offer</label>`
+      : `<label class="bs-field"><span>BetMGM's slip price, if it differs</span><input id="bs-slip-in" autocomplete="off" spellcheck="false" placeholder="${esc(us(r.price))}" value="${esc(typed.slip[book] || "")}"></label>
+        <label class="bs-field"><span>Stake (optional)</span><input id="bs-stake-in" inputmode="decimal" autocomplete="off"></label>`;
+    return `<h3>Placed it? Record where you bet</h3>
+      <div class="bs-books" role="group" aria-label="Where you placed it">${tabs}</div>
+      <p class="small">${how}</p>
+      <div class="scroll"><table><thead><tr><th>Pick</th><th class="n">DraftKings</th><th>${esc(B().name)}</th>${ex ? "<th>Spent $</th><th>Fee $</th>" : ""}<th>Compared</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="small" id="bs-sum">${esc(summary(r))}</p>
+      <div class="bs-placed-foot">${foot}<button type="button" class="primary" id="bs-place"${D.bets ? "" : " disabled"}>Save as placed at ${esc(B().name)}</button></div>
+      <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on LeagueCred's admin page; this preview has no site behind it."}</p>
+      <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My bets tab from the next morning's build, scored against the closing price once their games finish.</p>`;
   }
+  const placedCard = (r) => `<div class="card bs-placed" id="bs-placed">${placedInner(r)}</div>`;
+  const drawPlaced = () => { if (evaluated && $("bs-placed")) $("bs-placed").innerHTML = placedInner(evaluated); };
 
   async function place() {
     if (!evaluated || !D.bets) return;
     const msg = $("bs-place-msg"); const button = $("bs-place");
-    const made = E.placedBet(evaluated.legs, typed, typed["@slip"], $("bs-stake-in").value);
+    const made = E.placedBet(book, evaluated.legs, typed[book], { slip: typed.slip[book], stake: $("bs-stake-in")?.value, maker: !!typed.maker[book] });
     if (made.error) { msg.textContent = made.error; return; }
     button.disabled = true; msg.textContent = "Saving…";
     try {
       const response = await fetch(D.bets, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(made.bet) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `the site answered ${response.status}`);
-      msg.textContent = `Saved at ${new Date(body.placedAt || Date.now()).toISOString().slice(11, 16)} UTC as bet ${body.id}. It is scored once its games finish.`;
+      const n = made.bet.legs.length;
+      msg.textContent = `Saved at ${new Date(body.placedAt || Date.now()).toISOString().slice(11, 16)} UTC: ${n} leg${n === 1 ? "" : "s"} at ${B().name} (bet ${body.id}). It shows on My bets from tomorrow's build.`;
       button.textContent = "Saved";
-      for (const x of evaluated.legs) delete typed[x.key];
-      delete typed["@slip"]; saveTyped();
+      for (const x of made.bet.legs) delete typed[book][`${x.id}|${x.market}|${x.side}|${x.line}`];
+      delete typed.slip[book]; saveTyped();
     } catch (error) {
       msg.textContent = `Not saved: ${error.message || error}`; button.disabled = false;
     }
@@ -943,20 +1052,22 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   $("bs-stale-btn").addEventListener("click", evaluate);
   $("bs-report").addEventListener("input", (ev) => {
     const t = ev.target;
-    if (t.classList?.contains("bs-price-in")) {
-      typed[t.dataset.key] = t.value;
+    if (t.classList?.contains("bs-in")) {
+      typed[book][t.dataset.key] = { ...entry(t.dataset.key), [t.dataset.f]: t.value };
       const x = evaluated?.legs.find((y) => y.key === t.dataset.key);
       const cell = [...document.querySelectorAll("[data-cmp]")].find((c) => c.dataset.cmp === t.dataset.key);
       if (x && cell) cell.innerHTML = compare(x);
-    } else if (t.id === "bs-slip-in") typed["@slip"] = t.value;
-    else return;
+    } else if (t.id === "bs-slip-in") typed.slip[book] = t.value;
+    else if (t.id !== "bs-maker" && t.id !== "bs-stake-in") return;
+    if (t.id === "bs-maker") { typed.maker[book] = t.checked; document.querySelectorAll("[data-cmp]").forEach((c) => { const x = evaluated?.legs.find((y) => y.key === c.dataset.cmp); if (x) c.innerHTML = compare(x); }); }
     saveTyped();
-    if (evaluated) $("bs-slip-cmp").textContent = slipCompare(evaluated);
-    if ($("bs-place").textContent === "Saved") { $("bs-place").textContent = "Save as placed at BetMGM"; $("bs-place").disabled = !D.bets; }
+    if (evaluated) $("bs-sum").textContent = summary(evaluated);
+    if ($("bs-place").textContent === "Saved") { $("bs-place").textContent = `Save as placed at ${B().name}`; $("bs-place").disabled = !D.bets; }
   });
   $("bs-report").addEventListener("click", (ev) => {
     const t = ev.target.closest("button"); if (!t) return;
     if (t.id === "bs-place") { place(); return; }
+    if (t.classList.contains("bs-book")) { book = t.dataset.book; try { localStorage.setItem("bs-book", book); } catch {} drawPlaced(); return; }
     if (t.id === "bs-use-engine" && evaluated?.engine) { setSlip(evaluated.engine.picks.map((x) => x.key)); evaluate(); }
     else if (t.classList.contains("bs-swap")) { setSlip(slip.map((k) => (k === t.dataset.from ? t.dataset.to : k))); evaluate(); }
     else if (t.id === "bs-swap-all" && evaluated) { const m = new Map(evaluated.legs.filter((x) => x.swap).map((x) => [x.key, x.swap.key])); setSlip(slip.map((k) => m.get(k) || k)); evaluate(); }

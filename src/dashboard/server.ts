@@ -7,6 +7,7 @@ import { DAILY_WORKFLOW, REPOSITORY, loadDashboard, type Dashboard } from "./dat
 import { LOGO_HOSTS } from "./logos.js";
 import { renderDashboard } from "./page.js";
 import { loadReview, loadWeekly } from "./weekly.js";
+import { loadMyBets } from "./mybets.js";
 
 export const DASHBOARD_PORT = 4310;
 const LOOPBACK = "127.0.0.1";
@@ -78,7 +79,7 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
 }
 
 export async function serveDashboard(sql: Sql, baselinePath: string, port = DASHBOARD_PORT) {
-  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { weekly: loadWeekly(), review: loadReview() }), port);
+  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets() }), port);
   const server = createServer((request, response) => void handler(request, response));
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, LOOPBACK, resolve));
   console.info(`Dashboard: http://${LOOPBACK}:${port} (this machine only, read-only). Press Ctrl+C to stop.`);

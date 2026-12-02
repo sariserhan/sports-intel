@@ -203,20 +203,22 @@ describe("the published dashboard", () => {
       await activateViewer(sql, databaseUrl(database.name), file);
       const viewer = connect((await readFile(file, "utf8")).trim());
       try {
-        const leg = { id: "401", sport: "basketball", league: "nba", market: "winner", side: "home", line: null, american: "-450", price: 1.2222 };
+        const leg = { id: "401", sport: "basketball", league: "nba", market: "winner", side: "home", line: null, shown: "-450", price: 1.2222, net: 1.2222 };
         await viewer`insert into placed_bets (book, slip_american, slip_price, legs) values ('betmgm', '-450', 1.2222, ${viewer.json([leg])})`;
         await expect(viewer`select * from placed_bets`).rejects.toThrow(/permission denied/);
         await expect(viewer`update placed_bets set book = 'other'`).rejects.toThrow(/permission denied/);
         await expect(viewer`insert into placed_bets (book, slip_american, legs) values ('betmgm', '1.4', ${viewer.json([leg])})`).rejects.toThrow(/check constraint/);
+        // An exchange trade has no slip price.
+        await expect(viewer`insert into placed_bets (book, slip_american, legs) values ('kalshi', '+950', ${viewer.json([leg])})`).rejects.toThrow(/check constraint/);
       } finally {
         await viewer.end();
       }
-      const [row] = await sql<{ book: string; legs: Array<{ american: string }> }[]>`select book, legs from placed_bets`;
-      expect(row).toMatchObject({ book: "betmgm", legs: [{ american: "-450" }] });
+      const [row] = await sql<{ book: string; legs: Array<{ shown: string }> }[]>`select book, legs from placed_bets`;
+      expect(row).toMatchObject({ book: "betmgm", legs: [{ shown: "-450" }] });
       await expect(sql`update placed_bets set stake = 5`).rejects.toThrow();
       const out = join(directory, "placed.json");
       expect(await exportPlacedBets(sql, out)).toBe(`1 placed bet written to ${out}`);
-      expect(JSON.parse(await readFile(out, "utf8"))).toMatchObject([{ book: "betmgm", slip_american: "-450", slip_price: 1.2222, stake: null, legs: [{ id: "401", american: "-450" }] }]);
+      expect(JSON.parse(await readFile(out, "utf8"))).toMatchObject([{ book: "betmgm", slip_american: "-450", slip_price: 1.2222, stake: null, legs: [{ id: "401", shown: "-450" }] }]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

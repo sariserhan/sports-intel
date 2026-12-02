@@ -344,16 +344,18 @@ describe("the form and match-up read on Evaluate", () => {
 type Placed = {
   americanOf: (p: number) => string;
   readPrice: (text: unknown) => { price: number; american: string } | null;
-  placedBet: (picks: Pick[], typed: Record<string, string>, slip?: string, stake?: string) => { error?: string; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
+  readCents: (text: unknown) => { p: number; shown: string } | null;
+  exchangePrice: (p: number, rate: number, spent?: number | null, fee?: number | null) => { net: number; fee: number; exact: boolean };
+  placedBet: (book: string, picks: Pick[], typed: Record<string, Record<string, string>>, opts?: { slip?: string; stake?: string; maker?: boolean }) => { error?: string; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
   worth: (price: number, chance: number) => number;
 };
 const placed = engine as unknown as Placed;
 
-describe("BetMGM prices typed on the page", () => {
+describe("prices typed on the page", () => {
   it("reads American odds as BetMGM shows them, and decimal odds too", () => {
     expect(placed.readPrice("+120")).toEqual({ price: 2.2, american: "+120" });
     expect(placed.readPrice("-450")!.price).toBeCloseTo(1.2222, 4);
-    expect(placed.readPrice(" −450 ")!.american).toBe("-450");
+    expect(placed.readPrice(" \u2212450 ")!.american).toBe("-450");
     expect(placed.readPrice("120")).toEqual({ price: 2.2, american: "+120" });
     expect(placed.readPrice("even")).toEqual({ price: 2, american: "EVEN" });
     expect(placed.readPrice("1.40")).toEqual({ price: 1.4, american: "-250" });
@@ -368,16 +370,48 @@ describe("BetMGM prices typed on the page", () => {
     expect(placed.americanOf(1)).toBe("");
   });
 
-  it("saves each leg at the typed price beside DraftKings' price and chance", () => {
+  it("reads an exchange price in cents, however it is typed", () => {
+    for (const t of ["72", "72¢", "72c", " 72 ¢", "0.72", "$0.72"]) expect(placed.readCents(t)).toEqual({ p: 0.72, shown: "72¢" });
+    expect(placed.readCents("72.5")).toEqual({ p: 0.725, shown: "72.5¢" });
+    for (const bad of ["", "0", "100", "150", "abc", "-5", "0.005"]) expect(placed.readCents(bad)).toBeNull();
+  });
+
+  it("prices an exchange trade after its fee, exactly when the fill is typed", () => {
+    const est = placed.exchangePrice(0.72, 0.07);
+    expect(est.fee).toBeCloseTo(0.07 * 0.72 * 0.28, 12);
+    expect(est.net).toBeCloseTo(1 / (0.72 + 0.07 * 0.72 * 0.28), 12);
+    expect(est.exact).toBe(false);
+    const fill = placed.exchangePrice(0.5, 0.07, 50, 1.75);
+    expect(fill).toEqual({ net: 100 / 51.75, fee: 0.0175, exact: true });
+    expect(placed.exchangePrice(0.5, 0).net).toBe(2);
+  });
+
+  it("saves a BetMGM slip with every leg at the typed price beside DraftKings'", () => {
     const a = game({}, [{ p: 1.25, f: 0.78 }]); const b = game({ sport: "basketball", competition: "nba" }, [{ p: 1.5, f: 0.64 }]);
     const picks = [pick(a), pick(b)];
-    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450" }).error).toMatch(/Type BetMGM's price for Home \d+ to win/);
-    const made = placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "+170", "10");
+    expect(placed.placedBet("betmgm", picks, { [picks[0]!.key]: { price: "-450" } }).error).toMatch(/Type BetMGM's price for Home \d+ to win/);
+    const typed = { [picks[0]!.key]: { price: "-450" }, [picks[1]!.key]: { price: "+105" } };
+    const made = placed.placedBet("betmgm", picks, typed, { slip: "+170", stake: "10" });
     expect(made.bet).toMatchObject({ book: "betmgm", slip_american: "+170", slip_price: 2.7, stake: 10 });
-    expect(made.bet!.legs[1]).toMatchObject({ id: b.id, sport: "basketball", league: "nba", market: "winner", side: "home", line: null, american: "+105", price: 2.05, dk: { price: 1.5, chance: 0.64, estimated: false } });
-    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }).bet).toMatchObject({ slip_american: null, slip_price: null, stake: null });
-    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "x").error).toMatch(/slip price/);
-    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "", "-3").error).toMatch(/stake/);
+    expect(made.bet!.legs[1]).toMatchObject({ id: b.id, sport: "basketball", league: "nba", market: "winner", side: "home", line: null, shown: "+105", price: 2.05, net: 2.05, dk: { price: 1.5, chance: 0.64, estimated: false } });
+    expect(placed.placedBet("betmgm", picks, typed).bet).toMatchObject({ slip_american: null, slip_price: null, stake: null });
+    expect(placed.placedBet("betmgm", picks, typed, { slip: "x" }).error).toMatch(/slip price/);
+    expect(placed.placedBet("betmgm", picks, typed, { stake: "-3" }).error).toMatch(/plain dollar|stake/);
+  });
+
+  it("saves each leg traded on an exchange as its own trade, with its fee", () => {
+    const a = game({}, [{ p: 1.25, f: 0.78 }]); const b = game({}, [{ p: 1.5, f: 0.64 }]);
+    const picks = [pick(a), pick(b)];
+    expect(placed.placedBet("kalshi", picks, {}).error).toMatch(/at least one leg/);
+    expect(placed.placedBet("kalshi", picks, { [picks[0]!.key]: { price: "abc" } }).error).toMatch(/in cents/);
+    const made = placed.placedBet("kalshi", picks, { [picks[1]!.key]: { price: "62¢", spent: "31", fee: "0.83" } });
+    expect(made.bet).toMatchObject({ book: "kalshi", slip_american: null, slip_price: null, stake: null });
+    expect(made.bet!.legs).toHaveLength(1);
+    expect(made.bet!.legs[0]).toMatchObject({ id: b.id, shown: "62¢", price: 1.6129, fee_rate: 0.07, spent: 31, fee_paid: 0.83, maker: false });
+    expect(made.bet!.legs[0]!.net).toBeCloseTo(50 / 31.83, 4);
+    const maker = placed.placedBet("polymarket", picks, { [picks[0]!.key]: { price: "75" } }, { maker: true });
+    expect(maker.bet!.legs[0]).toMatchObject({ shown: "75¢", fee_rate: 0, net: 1.3333, maker: true });
+    expect(placed.placedBet("nowhere", picks, {}).error).toMatch(/Choose/);
   });
 
   it("values a price against the margin-free chance", () => {

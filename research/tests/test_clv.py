@@ -31,3 +31,19 @@ def test_your_bets_are_scored_against_the_close_and_against_draftkings(tmp_path,
     rep="\n".join(clv.your_bets(bets,{"1":CLOSE}))
     assert "better on 1 of 1 legs" in rep and "+6.2% more" in rep
     assert "| 7 | 2026-12-02 | 1 | 1.70 |" in rep and "| won |" in rep
+
+def test_the_my_bets_data_has_each_legs_state_and_totals_per_book(tmp_path,monkeypatch):
+    legs=[{"id":"1","sport":"basketball","league":"nba","kickoff":"2026-12-02T00:00Z","home":"H","away":"A","market":"winner","side":"home",
+           "line":None,"pick":"H to win","shown":"60¢","price":1.6667,"net":1.6,"dk":{"price":1.6,"chance":0.6}},
+          {"id":"2","sport":"basketball","league":"nba","kickoff":"2026-12-09T00:00Z","home":"X","away":"Y","market":"winner","side":"away",
+           "line":None,"pick":"Y to win","shown":"55¢","price":1.8182,"net":1.75,"dk":{"price":1.8,"chance":0.53}}]
+    bet={"id":"9","placed_at":"2026-12-02T18:00:00.000Z","book":"kalshi","slip_american":None,"slip_price":None,"stake":None,"legs":legs}
+    f=tmp_path/"placed.json"; f.write_text(__import__("json").dumps([bet])); monkeypatch.setattr(clv,"PLACED",str(f))
+    d=clv.bets_data(clv.placed(),{"1":CLOSE})
+    b=d["bets"][0]
+    assert b["name"]=="Kalshi" and b["exchange"] and b["pays"] is None and b["result"] is None
+    assert [l["state"] for l in b["legs"]]==["won","pending"]
+    assert abs(b["legs"][0]["clv"]-(1.6*b["legs"][0]["close_chance"]-1))<1e-12
+    k=d["books"]["kalshi"]
+    assert k["legs"]==2 and k["scored"]==1 and k["settled"]==1 and k["won"]==1
+    assert abs(k["vs_dk"]-((1.6/1.6-1)+(1.75/1.8-1))/2)<1e-12

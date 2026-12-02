@@ -25,6 +25,17 @@ const prepared = prepareCatalogue(catalogue);
 const article = (headline: string, publisher = "metro.co.uk", url = "https://metro.co.uk/sport/football/x/") => ({ headline, publisher, url });
 const first = (headline: string, publisher?: string, url?: string) => extractEvents(article(headline, publisher, url), prepared)[0];
 
+describe("which club a claim is about", () => {
+  it("does not pin a player on another club named in the same headline", () => {
+    const events = extractEvents(article("Arsenal's Bukayo Saka on his injury and title rivals Chelsea"), prepared);
+    expect(events.map((e) => [e.teamId, e.playerId])).toEqual([["ars", "p1"]]);
+  });
+
+  it("keeps a player's claim when his listed club is not in the headline, since squads lag loans", () => {
+    expect(first("Sunderland injury update on Bukayo Saka")).toMatchObject({ teamId: "sun", playerId: "p1" });
+  });
+});
+
 describe("certainty", () => {
   it("never calls a third party's claim confirmed, even if it says so", () => {
     expect(first("Arsenal confirm Bukayo Saka injury, reports Metro")?.certainty).not.toBe("confirmed");

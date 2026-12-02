@@ -1,4 +1,4 @@
-export const EXTRACTOR_VERSION = "rules-4";
+export const EXTRACTOR_VERSION = "rules-5";
 
 export type Category = "official_announcement" | "injury" | "recovery" | "suspension" | "expected_lineup" | "confirmed_lineup" | "manager_press" | "transfer_rumor";
 export type Certainty = "confirmed" | "reported" | "rumored" | "disputed";
@@ -179,9 +179,17 @@ export function extractEvents(article: Article, prepared: Prepared): ExtractedEv
     ? [{ teamId: publisherTeam, text: article.publisher }]
     : hits.length ? hits.map((hit) => ({ teamId: hit.team.teamId, text: hit.text })) : [{ teamId: null, text: null }];
 
+  const named = new Set(hits.map((hit) => hit.team.teamId));
   return targets.flatMap((target) => {
     const found = findPlayer(headline, target.teamId, prepared);
     if (!target.teamId && !found) return [];
+    // An injury, recovery or suspension is news for the player's own club. When the headline also
+    // names that club, any other club in it is only mentioned ("Bayern's Kane injury and title
+    // rivals Dortmund" is not Dortmund news). A player whose listed club is not in the headline
+    // keeps the claim: squads lag loans and transfers. A transfer names another club's player on
+    // purpose, so it is left alone.
+    if (AVAILABILITY.has(rule.category) && target.teamId && found && !found.player.teamIds.includes(target.teamId)
+      && found.player.teamIds.some((id) => named.has(id))) return [];
     const teamId = target.teamId ?? found?.player.teamIds[0] ?? null;
     return [{
       category: rule.category, certainty, teamId,

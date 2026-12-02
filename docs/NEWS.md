@@ -79,6 +79,8 @@ Intervals are wide at this size: rules-3 precision is roughly 65% to 94%, and re
 
 **rules-4** is rules-3 with one safety fix: "want to sign" no longer counts as a completed move. Scored once, that bug affected 3 headlines. The fix was made after seeing this set, so it has no blind figure of its own.
 
+**rules-5** (2 Dec 2026) is rules-4 with one attribution fix. A headline naming two clubs makes a claim for each, and the second club's squad search fell back to every known player, so "Bayern Munich's Tom Bischof on … Harry Kane's injury and title rivals Borussia Dortmund" became a Dortmund injury claim for Kane. Now an injury, recovery or suspension claim is dropped for a club when the player belongs to another club that the headline also names. Transfers are left alone, and so is a player whose listed club is not in the headline, because squads lag loans and transfers. On the 20,191 stored headlines it removed 13 claims, all wrong, and changed nothing else; both labelled sets score the same. A new version re-reads every stored headline on its first run, and readers switch to it then.
+
 The first set, `news-golden.json`, is now a regression test. The second, `news-golden-v2.json`, has been seen, so a later version needs a third blind sample.
 
 Most misses are manager stories with no keyword, and headlines that imply a move without a transfer word. Coach identities from Wikidata could help with the first.

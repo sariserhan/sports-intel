@@ -1,13 +1,22 @@
+import { gunzipSync, gzipSync } from "node:zlib";
+
 import type { Sql } from "postgres";
 
 import { loadDashboard, loadRuns } from "./data.js";
 import { renderDashboard } from "./page.js";
 import { loadReview, loadWeekly } from "./weekly.js";
 
-/** Saves the rendered page for LeagueCred's admin view, which shows the newest. It touches nothing else. */
+/** Saves the rendered page for LeagueCred's admin view, which shows the newest. It touches nothing else.
+ * The page is stored gzipped (migration 0019), so publishing, viewing and backing it up move a tenth of it. */
 export async function publishDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
   const html = renderDashboard(await loadDashboard(sql, baselinePath, runsLoader), { snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", weekly: loadWeekly(), review: loadReview() });
+  const gz = gzipSync(html, { level: 9 });
   const [row] = await sql<{ built_at: Date }[]>`
-    insert into dashboard_snapshots (html) values (${html}) returning built_at`;
-  return { builtAt: row!.built_at, bytes: Buffer.byteLength(html) };
+    insert into dashboard_snapshots (html_gz) values (${gz}) returning built_at`;
+  return { builtAt: row!.built_at, bytes: Buffer.byteLength(html), stored: gz.length };
+}
+
+/** A saved page as HTML, from either form a row can hold. */
+export function pageOf(row: { html: string | null; html_gz: Buffer | Uint8Array | null }) {
+  return row.html_gz ? gunzipSync(row.html_gz).toString("utf8") : (row.html ?? "");
 }

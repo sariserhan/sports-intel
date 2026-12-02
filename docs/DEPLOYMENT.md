@@ -130,6 +130,8 @@ A sentence disappearing from a source's licence page fails the `licenses` step, 
 | Prove raw data still reproduces rows | `pnpm intel replay:verify` |
 | Check a use | `pnpm intel gate <source> <purpose>` |
 
+**Who starts the daily runs.** From 7 Nov to 1 Dec 2026, GitHub fired the 04:40 and 05:17 schedules 7 to 18 hours late, so the morning picks were built after the day's first games. Since 2 Dec, LeagueCred's hourly results job (`/api/jobs/results`, step `sportsIntel`) starts Daily picks from 04:00 UTC and Daily collection from 05:00 UTC, each only when that workflow has no run yet that day, using its `SPORTS_INTEL_GITHUB_TOKEN`. The GitHub schedules stay as a fallback; a scheduled run that finds today already succeeded skips itself (the `due` job), so a failed morning run gets one late retry and a good day never runs twice.
+
 **Missed schedules need no action.** GitHub can delay or drop a cron run. The next run resumes from what the database holds: every missed openfootball commit, oldest first, and up to two days of GDELT windows per run. Longer gaps close over several runs.
 
 ## Recovery

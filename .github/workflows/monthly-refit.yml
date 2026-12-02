@@ -25,8 +25,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       ALERT_TITLE: Monthly refit is failing
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
           cache: pip
@@ -34,7 +34,7 @@ jobs:
       - run: pip install -q -r research/requirements.txt
       # A finished match's prices, statistics and players never change, so only new
       # matches are fetched.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             research/engine/odds.json

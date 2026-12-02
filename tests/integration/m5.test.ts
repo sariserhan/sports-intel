@@ -12,7 +12,7 @@ import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
 import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
-import { publishDashboard } from "../../src/dashboard/publish.js";
+import { pageOf, publishDashboard } from "../../src/dashboard/publish.js";
 import { activateViewer } from "../../src/dashboard/viewer.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
@@ -170,11 +170,15 @@ describe("the published dashboard", () => {
     await world();
     const first = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
     await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
-    const rows = await sql<{ html: string; built_at: Date }[]>`select html, built_at from dashboard_snapshots order by built_at desc`;
+    const rows = await sql<{ html: string | null; html_gz: Buffer | null; built_at: Date }[]>`select html, html_gz, built_at from dashboard_snapshots order by built_at desc`;
     expect(rows).toHaveLength(2);
     expect(rows[0]!.built_at.getTime()).toBeGreaterThanOrEqual(first.builtAt.getTime());
-    expect(rows[0]!.html).toContain("Arsenal");
-    expect(rows[0]!.html).not.toContain('action="/refresh"');
+    expect(rows[0]!.html).toBeNull();
+    expect(first.stored).toBeLessThan(first.bytes / 4);
+    expect(pageOf(rows[0]!)).toContain("Arsenal");
+    expect(pageOf(rows[0]!)).not.toContain('action="/refresh"');
+    expect(pageOf({ html: "<p>old</p>", html_gz: null })).toBe("<p>old</p>");
+    await expect(sql`insert into dashboard_snapshots (html, html_gz) values ('x', ${Buffer.from("y")})`).rejects.toThrow(/one_page/);
   });
 
   it("activates that login without printing its password, and proves what it can read", async () => {

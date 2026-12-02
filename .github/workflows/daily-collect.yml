@@ -26,7 +26,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # LeagueCred's hourly job starts this workflow on time each day (from 04:00 UTC for
+  # the picks, 05:00 for the collection). GitHub's own schedule stays as the fallback,
+  # but it has fired 7 to 18 hours late, so a scheduled run that finds today already
+  # done successfully stops here instead of running, and paying Neon's transfer, twice.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW" --status success --created ">=$(date -u +%F)" --json databaseId --jq length)
+          if [ "$done" -gt 0 ]; then echo "Today's run already succeeded; skipping this late schedule."; echo "run=false" >> "$GITHUB_OUTPUT"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
   collect:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75   # the weekly picks steps below are capped at 25 minutes
     services:
@@ -51,11 +74,11 @@ jobs:
       INTEL_METER_WIRE: ${{ secrets.INTEL_DATABASE_URL != '' && '1' || '0' }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v5
         with:
           version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: pnpm
@@ -83,7 +106,7 @@ jobs:
 
       # A failed source must not stop a decision before kickoff. The freshness gate
       # already guards the data, and the failure still raises an alert below.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: "!cancelled() && steps.collect.conclusion != 'skipped' && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         with:
           python-version: "3.14"
@@ -129,7 +152,7 @@ jobs:
           DB_CONTAINER: ${{ job.services.postgres.id }}
         run: scripts/ci-save-state.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: "!cancelled() && steps.save.outputs.saved == 'true'"
         with:
           name: intel-state
@@ -147,7 +170,7 @@ jobs:
       # The weekly picks: ESPN's free endpoints only, no database. A failure here leaves the
       # Picks tab saying so and must not fail collection. The caches are shared with the
       # monthly refit, so a finished game's prices are fetched once.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: always()
         with:
           python-version: "3.14"
@@ -155,7 +178,7 @@ jobs:
           cache-dependency-path: research/requirements.txt
       - name: Restore the price caches
         if: always()
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             research/engine/odds.json
@@ -185,7 +208,7 @@ jobs:
           # LeagueCred's admin page shows this copy. A failure here must not fail collection.
           pnpm --silent intel dashboard:publish || echo "::warning::The dashboard snapshot was not saved."
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: coverage-${{ github.run_id }}

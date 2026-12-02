@@ -68,7 +68,7 @@ pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 
 Each pick carries one or two paragraphs on why (`research/explain.py`), opened by clicking it.
-The Daily picks workflow (04:40 UTC, no database) archives each day's picks and slips in
+The Daily picks workflow (started from 04:00 UTC by LeagueCred's hourly job, see docs/DEPLOYMENT.md; no database) archives each day's picks and slips in
 `research/picks/` before kickoff and settles the earlier ones; the Track record button shows how
 they did against what the engine expected. The decision rules are in `research/weekly.py`, the slip choice in `research/slip.py`, the
 markets and their calibration in `research/markets.py`. The daily run builds the picks before it

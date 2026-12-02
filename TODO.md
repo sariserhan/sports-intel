@@ -26,7 +26,8 @@
 - [ ] After the database returns: open the dashboard and read the pre-match check on real matches. Check how many clubs show "not matched to the news feed", how many picks are held back, and whether held-back reasons read right. The heat and streak thresholds (11 / 4 points, three in a row) are fixed guesses, not fitted.
 - [ ] Phase 2, free only: a source of injury lists and line-ups whose terms allow it. ESPN's soccer injury feeds are empty (checked 26 Nov 2026); headlines are the only free source so far.
 - [ ] Once team news has a season of history, register a test of whether the check's rules (or news features) improve picks, before relying on them.
-- [ ] Confirm a scheduled run succeeds end to end. None has since 7 Nov.
+- [ ] After the 2 Dec push: confirm LeagueCred's results job started Daily picks after 04:00 UTC and Daily collection after 05:00 UTC on 3 Dec (`gh run list`, event `workflow_dispatch`), that GitHub's late schedules skipped themselves, and that the snapshot is stored gzipped (`select html is null, octet_length(html_gz) from dashboard_snapshots order by built_at desc limit 1`). If LeagueCred lacks `SPORTS_INTEL_GITHUB_TOKEN` in production, the step reports `unconfigured` and nothing starts on time.
+- [ ] Neon transfer: with the page gzipped, a month is roughly 3 GB of daily runs plus about 1.4 GB of weekly dumps, under the 5 GB limit but not by much. Read the Neon console mid-December; if it is high, make the dump fortnightly.
 - [ ] Settle the 16 paper bets and all forecasts as results arrive. `paper-1x2-v1` stays paused: see `docs/M5_1_AUDIT.md`.
 - [ ] Score the frozen model against bookmaker consensus by log loss on settled matches, and track how prices move after each of the 16 bets. Any betting waits for this.
 - [ ] Add the command that records the freeze, with tests, then run `market_info.py fit` at 400 settled matches. `score` waits for 800 more.

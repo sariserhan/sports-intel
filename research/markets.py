@@ -2,14 +2,22 @@
 bookmaker's chance into the rate at which such legs actually won.
 
 Markets (all priced by DraftKings through ESPN, no other source):
-  winner         football 1X2 home or away, money line elsewhere (includes overtime)
+  winner         football 1X2 home, draw or away, money line elsewhere (includes overtime)
   double_chance  football handicap of 0.5: home or draw, draw or away
   handicap       any other spread: point spread, puck line, run line, football handicap
   total          over or under the goals, points or runs line
 
 A leg's chance is the bookmakers' price without the margin: the power method over the three
 1X2 prices or over the two prices of a pair. The calibration then moves it toward what history
-shows for legs of that sport, market and size of chance (see `Calibration`)."""
+shows for legs of that sport, market and size of chance (see `Calibration`).
+
+ESPN carries one handicap and one total line per game, so some football bets have no price.
+`estimated` adds them from the game's own prices, marked "est": the double chance the handicap
+does not give (1X2 chances summed), both teams to score, and over or under 2.5 goals when the
+bookmaker's line is another (both from independent Poisson goals fitted to the 1X2 and total
+prices). Their price is the fair price with the game's total margin added, so it is only near
+what a bookmaker offers. They are calibrated under their own key (`cal_market`), so history
+tests the estimate itself, and they never go on the engine's slips."""
 import math
 from collections import defaultdict
 
@@ -32,6 +40,64 @@ def fair_three(o):
         lo,hi=(k,hi) if sum(x**k for x in r)>1 else (lo,k)
     q=[x**((lo+hi)/2) for x in r]; t=sum(q); return [x/t for x in q]
 
+def _poisson_cdf(k,mu):
+    """P(N <= k) for N ~ Poisson(mu)."""
+    term=total=math.exp(-mu)
+    for i in range(1,int(math.floor(k))+1): term*=mu/i; total+=term
+    return total
+
+def _over_share(mu,line):
+    """Of the results that settle a total at this line, the share that go over (a push is void)."""
+    under=_poisson_cdf(math.ceil(line)-1,mu); over=1-_poisson_cdf(math.floor(line),mu)
+    return over/(over+under)
+
+def _home_share(lh,la):
+    """P(home win) / P(home or away win) for independent Poisson goals."""
+    ph=pa=0.0
+    fh=[math.exp(-lh)*lh**i/math.factorial(i) for i in range(16)]; fa=[math.exp(-la)*la**i/math.factorial(i) for i in range(16)]
+    for i in range(16):
+        for j in range(16):
+            if i>j: ph+=fh[i]*fa[j]
+            elif j>i: pa+=fh[i]*fa[j]
+    return ph/(ph+pa)
+
+def goals(ph,pa,line,over):
+    """Expected goals (home, away) matching the margin-free chances: the total sets their sum, the
+    1X2 the split. Draws are left out of the split because independent Poisson under-rates them."""
+    lo,hi=0.05,10.0
+    for _ in range(60):
+        mu=(lo+hi)/2; lo,hi=(mu,hi) if _over_share(mu,line)<over else (lo,mu)
+    mu=(lo+hi)/2; want=ph/(ph+pa); lo,hi=0.001,0.999
+    for _ in range(50):
+        s=(lo+hi)/2; lo,hi=(s,hi) if _home_share(s*mu,(1-s)*mu)<want else (lo,s)
+    s=(lo+hi)/2
+    return s*mu,(1-s)*mu
+
+def cal_market(leg):
+    """The calibration key of a leg: its market, with "_est" when its price is the engine's estimate."""
+    return leg["market"]+("_est" if leg.get("est") else "")
+
+def estimated(o,home,away,have):
+    """The football bets ESPN does not price, from the 1X2 and the total (see the module notes).
+    `have` holds the (market, side, line) legs that already have a real price."""
+    if not (o.get("H") and o.get("D") and o.get("A")): return []
+    t,ov,un=_num(o.get("line")),o.get("over"),o.get("under")
+    if t is None or not ov or not un or min(ov,un)<=1: return []
+    ph,pd,pa=fair_three(o); qo,_=fair_pair(ov,un)
+    margin=1/ov+1/un
+    price=lambda c:round(1/(c*margin),2)
+    leg=lambda m,s,l,label,c:{"market":m,"side":s,"line":l,"label":label,"price":price(c),"chance":c,"est":True}
+    out=[]
+    if ("double_chance","home",0.5) not in have: out.append(leg("double_chance","home",0.5,f"{home} or draw",ph+pd))
+    if ("double_chance","away",0.5) not in have: out.append(leg("double_chance","away",0.5,f"{away} or draw",pa+pd))
+    lh,la=goals(ph,pa,t,qo)
+    yes=(1-math.exp(-lh))*(1-math.exp(-la))
+    out+=[leg("btts","yes",None,"Both teams to score",yes),leg("btts","no",None,"Not both teams to score",1-yes)]
+    if t!=2.5:
+        over=1-_poisson_cdf(2,lh+la)
+        out+=[leg("total","over",2.5,"Over 2.5 goals",over),leg("total","under",2.5,"Under 2.5 goals",1-over)]
+    return out
+
 UNIT={"soccer":"goals","basketball":"points","hockey":"goals","football":"points","baseball":"runs"}
 def _num(x):
     try: return float(x)
@@ -44,14 +110,16 @@ def legs(sport,o,home,away,winner=None):
     price, chance."""
     if not o: return []
     out=[]
+    pd=None
     if sport=="soccer" and o.get("D"):
-        ph,_,pa=fair_three(o)
-        if winner: ph,pa=winner
+        ph,pd,pa=fair_three(o)
+        if winner: ph,pa=winner; pd=max(1-ph-pa,0.01)
     else:
         ph,pa=fair_pair(o["H"],o["A"])
         if winner: ph,pa=winner
     out+=[{"market":"winner","side":"home","line":None,"label":f"{home} to win","price":o["H"],"chance":ph},
           {"market":"winner","side":"away","line":None,"label":f"{away} to win","price":o["A"],"chance":pa}]
+    if pd is not None: out.insert(1,{"market":"winner","side":"draw","line":None,"label":"Draw","price":o["D"],"chance":pd})
     h,ph_,pa_=_num(o.get("hcap")),o.get("hcap_home"),o.get("hcap_away")
     if h is not None and ph_ and pa_ and min(ph_,pa_)>1:
         qh,qa=fair_pair(ph_,pa_)
@@ -67,6 +135,7 @@ def legs(sport,o,home,away,winner=None):
         qo,qu=fair_pair(ov,un); unit=UNIT.get(sport,"")
         out+=[{"market":"total","side":"over","line":t,"label":f"Over {t:g} {unit}","price":ov,"chance":qo},
               {"market":"total","side":"under","line":t,"label":f"Under {t:g} {unit}","price":un,"chance":qu}]
+    if sport=="soccer": out+=estimated(o,home,away,{(l["market"],l["side"],l["line"]) for l in out})
     return out
 
 def settle(leg,hs,as_,finish=None,sport=None):
@@ -76,6 +145,7 @@ def settle(leg,hs,as_,finish=None,sport=None):
     level90=finish in ("AET","FT-Pens")
     m,side=leg["market"],leg["side"]
     if m=="winner":
+        if side=="draw": return 1 if level90 or hs==as_ else 0
         if level90: return 0
         if hs==as_: return None if sport=="football" else 0   # an NFL tie is a push; a football draw loses
         return 1 if (hs>as_)==(side=="home") else 0
@@ -86,6 +156,9 @@ def settle(leg,hs,as_,finish=None,sport=None):
         mine,theirs=(hs,as_) if side=="home" else (as_,hs)
         d=mine+leg["line"]-theirs
         return None if d==0 else 1 if d>0 else 0
+    if m=="btts":
+        if level90: return None   # the 90-minute score is not known
+        return 1 if (hs>0 and as_>0)==(side=="yes") else 0
     if m=="total":
         if level90: return None
         d=hs+as_-leg["line"]

@@ -19,7 +19,9 @@ def test_board_keeps_every_leg_and_the_holds_by_side():
     every=weekly.legs_of(g,cal,{("soccer","winner"):cal.verdict("soccer","winner")})
     b=weekly.board([g],every,cal)
     out=b["games"][0]
-    assert len(out["legs"])==len(every)==4                      # both winners and both totals, the outsider too
+    assert len(out["legs"])==len(every)==9                      # winner, draw, totals, both double chances and both teams to score
+    est=[l for l in out["legs"] if l.get("e")]
+    assert {(l["m"],l["s"]) for l in est}=={("double_chance","home"),("double_chance","away"),("btts","yes"),("btts","no")}
     assert out["hold"]["away"]==["backed side cold"]
     assert out["open"]=={"H":1.3,"A":10.0}                       # a missing opening price is left out
     assert "rank" not in out and "rest_days" not in out          # empty context is not written

@@ -9,7 +9,7 @@ the price a leg had at kickoff, a little sharper than the one at pick time."""
 import json,os,sys
 ROOT=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,ROOT)
-from markets import BUCKETS,Calibration,legs,settle
+from markets import BUCKETS,Calibration,cal_market,legs,settle
 
 def history():
     """(sport, prices, home score, away score, finish) for every finished, priced game."""
@@ -24,7 +24,7 @@ def build():
     cal=Calibration()
     for sport,o,hs,as_,finish in history():
         for leg in legs(sport,o,"home","away"):
-            cal.add(sport,leg["market"],leg["chance"],settle(leg,hs,as_,finish,sport))
+            cal.add(sport,cal_market(leg),leg["chance"],settle(leg,hs,as_,finish,sport))
     return cal
 
 def load():

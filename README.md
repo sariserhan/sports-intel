@@ -81,6 +81,14 @@ and why, swaps that raise the chance, and its own best slip at the same payout. 
 snapshot, so this runs in the browser (`src/dashboard/builder.client.js`) from the `board` that
 `research/weekly.py` writes, with the same rules and the same slip search as `research/slip.py`.
 
+Football games also offer bets ESPN does not price, marked ≈ on the page: whichever double chance
+the handicap line leaves out, both teams to score, and over or under 2.5 goals when the bookmaker's
+line is another. `research/markets.py` estimates them from the game's own 1X2 and total prices
+(independent Poisson goals) and adds the game's margin to get an approximate price. Each is
+calibrated under its own key (`soccer/btts_est` and so on), so history tests the estimate itself;
+on the history as of 2 Dec 2026 they won within about one point of their estimated chance. They are
+never put on the engine's slips or the Picks list, because their payout is only approximate.
+
 On LeagueCred's admin page, Evaluate first checks every game on the slip live: LeagueCred's
 `POST /admin/sports-intel/live` reads ESPN's summary for each game (status, current prices, players
 out or doubtful), and the page re-scores each leg at today's price with the same margin removal and

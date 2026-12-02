@@ -19,7 +19,9 @@ type Engine = {
   reasons: (g: BoardGame, l: BoardLeg, history: Board["history"]) => string[];
   evaluate: (picks: Pick[], ctx: Record<string, unknown>) => Report;
   fair: (prices: number[]) => number[];
-  legsFrom: (sport: string, o: Record<string, unknown>, home: string, away: string) => Array<{ m: string; s: string; l: number | null; t: string; p: number; f: number }>;
+  legsFrom: (sport: string, o: Record<string, unknown>, home: string, away: string) => Array<{ m: string; s: string; l: number | null; t: string; p: number; f: number; e?: number }>;
+  calKey: (l: Partial<BoardLeg>) => string;
+  problems: (g: BoardGame, l: BoardLeg, rules: Weekly["rules"]) => Array<{ kind: string; hard: boolean; text: string }>;
   scoreLeg: (sport: string, l: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => BoardLeg;
   liveGame: (g: BoardGame, live: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => { g: BoardGame & { state?: string }; changes: Array<{ kind: string; text: string }> };
   liveLeg: (x: Pick, live: Record<string, unknown> | undefined, markets: Record<string, unknown>, history: Board["history"]) => Pick & { before: BoardLeg; changes: Array<{ kind: string; text: string }> };
@@ -148,13 +150,42 @@ describe("the live check in the page", () => {
 
   it("turns raw prices into the same legs as markets.legs", () => {
     const football = engine.legsFrom("soccer", { H: 1.5, D: 4.2, A: 6.5, line: 2.5, over: 1.8, under: 2, hcap: -0.5, hcap_home: 1.5, hcap_away: 2.6 }, "A", "B");
-    expect(football.map((l) => [l.m, l.s, l.l, l.t])).toEqual([
-      ["winner", "home", null, "A to win"], ["winner", "away", null, "B to win"], ["double_chance", "away", 0.5, "B or draw"],
+    expect(football.filter((l) => !l.e).map((l) => [l.m, l.s, l.l, l.t])).toEqual([
+      ["winner", "home", null, "A to win"], ["winner", "draw", null, "Draw"], ["winner", "away", null, "B to win"], ["double_chance", "away", 0.5, "B or draw"],
       ["total", "over", 2.5, "Over 2.5 goals"], ["total", "under", 2.5, "Under 2.5 goals"]]);
-    expect(football[1]!.f).toBeCloseTo(0.13547328991946023, 9);
+    expect(football[2]!.f).toBeCloseTo(0.13547328991946023, 9);
     const basketball = engine.legsFrom("basketball", { H: 1.3, A: 3.6, line: 221.5, over: 1.91, under: 1.91, hcap: -8, hcap_home: 1.91, hcap_away: 1.91 }, "A", "B");
     expect(basketball.map((l) => l.t)).toEqual(["A to win", "B to win", "A -8", "B +8", "Over 221.5 points", "Under 221.5 points"]);
     expect(basketball[0]!.f).toBeCloseTo(0.751735, 6);
+  });
+
+  it("estimates the bets ESPN does not price exactly as markets.estimated does", () => {
+    // Bayer Leverkusen v RB Leipzig, 2 Dec 2026: the handicap prices only Leipzig or draw, and the total line is 3.5.
+    const legs = engine.legsFrom("soccer", { H: 1.95, D: 3.9, A: 3.25, line: 3.5, over: 1.8, under: 1.95, hcap: -0.5, hcap_home: 1.95, hcap_away: 1.8 }, "Bayer Leverkusen", "RB Leipzig");
+    expect(legs.filter((l) => l.e).map((l) => [l.m, l.s, l.l, l.t, l.p])).toEqual([
+      ["double_chance", "home", 0.5, "Bayer Leverkusen or draw", 1.3], ["btts", "yes", null, "Both teams to score", 1.32], ["btts", "no", null, "Not both teams to score", 3.22],
+      ["total", "over", 2.5, "Over 2.5 goals", 1.29], ["total", "under", 2.5, "Under 2.5 goals", 3.44]]);
+    const f = Object.fromEntries(legs.map((l) => [`${l.m}|${l.s}|${l.l}`, l.f]));
+    expect(f["double_chance|home|0.5"]).toBeCloseTo(0.7186663004, 9);
+    expect(f["btts|yes|null"]).toBeCloseTo(0.7093000853, 8);
+    expect(f["total|over|2.5"]).toBeCloseTo(0.7276157352, 8);
+    expect(f["winner|draw|null"]).toBeCloseTo(0.2312192634, 9);
+    expect(engine.legsFrom("basketball", { H: 1.3, A: 3.6, line: 221.5, over: 1.91, under: 1.91 }, "A", "B").some((l) => l.e)).toBe(false);
+  });
+
+  it("calibrates an estimated leg apart, and never puts one on the engine's list", () => {
+    expect(engine.calKey({ m: "btts", e: 1 })).toBe("btts_est");
+    expect(engine.calKey({ m: "total" })).toBe("total");
+    const est = game({}, [{ m: "btts", s: "yes", l: null, t: "Both teams to score", p: 1.32, f: 0.71, c: 0.71, e: 1 }]);
+    expect(engine.problems(est, est.legs[0]!, rules)).toEqual([]);
+    expect(engine.passes(est, est.legs[0]!, rules)).toBe(false);
+    const scored = engine.scoreLeg("soccer", { m: "btts", s: "yes", l: null, t: "x", p: 1.32, f: 0.71, e: 1 }, { "soccer/btts_est": { usable: true, n: 9000, gap: -0.003 } }, {});
+    expect(scored.u).toBe(true);
+    expect(scored.e).toBe(1);
+    expect(engine.reasons(est, est.legs[0]!, {})[0]).toContain("ESPN carries no price");
+    const r = engine.evaluate([{ g: est, l: est.legs[0]!, key: engine.key(est, est.legs[0]!) }], { rules, history: {}, now: NOW, cands: [], cap: 4, maxLegs: 25 });
+    expect(r.say[0]).toContain("pay about 1.32");
+    expect(r.say.join(" ")).toContain("estimated price");
   });
 
   it("scores a live leg like Calibration.adjust and refuses", () => {

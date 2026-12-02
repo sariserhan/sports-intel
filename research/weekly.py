@@ -18,7 +18,7 @@ legs of that sport, market and size (markets.Calibration.adjust)."""
 import json,os,sys,datetime as dt
 ROOT=os.path.dirname(os.path.abspath(__file__))
 sys.path[:0]=[ROOT,os.path.join(ROOT,"engine"),os.path.join(ROOT,"multi")]
-from markets import legs as market_legs
+from markets import cal_market,legs as market_legs
 from calibrate import load as load_calibration
 from explain import explain
 import slip
@@ -26,7 +26,8 @@ import slip
 MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
 TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
       ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
-NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total"}
+NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total",
+       "double_chance_est":"Double chance (estimated)","btts_est":"Both teams to score (estimated)","total_est":"Total (estimated)"}
 GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time")
 
 def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
@@ -44,28 +45,30 @@ def legs_of(g,cal,verdicts):
     out=[]
     for l in market_legs(g["sport"],g["prices"],g["home"],g["away"],winner=g["winner"]):
         backs=l["side"] if l["side"] in ("home","away") else "total"
-        v=verdicts.get((g["sport"],l["market"])) or {"usable":False,"why":"never tested"}
-        refused=cal.refuses(g["sport"],l["market"],l["chance"])
+        cm=cal_market(l)
+        v=verdicts.get((g["sport"],cm)) or {"usable":False,"why":"never tested"}
+        refused=cal.refuses(g["sport"],cm,l["chance"])
         if refused: v={"usable":False,"why":refused}
-        c=cal.adjust(g["sport"],l["market"],l["chance"])
+        c=cal.adjust(g["sport"],cm,l["chance"])
         out.append({"id":g["id"],"sport":g["sport"],"competition":g["competition"],"kickoff":g["kickoff"],"home":g["home"],"away":g["away"],
                     "market":l["market"],"side":l["side"],"line":l["line"],"pick":l["label"],"price":round(l["price"],2),
                     "priced_chance":round(l["chance"],4),"chance":round(c,4),"held_because":g["hold"][backs],
-                    "market_usable":v["usable"],"market_note":v.get("why")})
+                    "market_usable":v["usable"],"market_note":v.get("why")}|({"estimated":True} if l.get("est") else {}))
     return out
 
 def board(priced,every,cal):
     """Every priced game with every leg, for the Build a slip tab, where a reader picks any leg and
     the page scores the slip. Keys are short because every leg of the week is kept: m market,
     s side, l line, t label, p price, f the price's chance without margin, c the chance the engine
-    uses, u whether its market may go on a slip, n why not. Hold-backs are per side of the game.
+    uses, u whether its market passed calibration, n why not, e an estimated price (markets.estimated),
+    which the page offers but never puts on the engine's slip. Hold-backs are per side of the game.
     key_players (American sports) lets the page's live check tell a new key absence from a squad one."""
     by={}
     for l in every: by.setdefault(l["id"],[]).append(l)
     out=[]
     for g in sorted(priced,key=lambda g:(g["kickoff"],g["competition"])):
         legs=[{"m":l["market"],"s":l["side"],"l":l["line"],"t":l["pick"],"p":l["price"],"f":l["priced_chance"],"c":l["chance"],"u":l["market_usable"]}
-              |({"n":l["market_note"]} if l["market_note"] and not l["market_usable"] else {}) for l in by.get(g["id"],[])]
+              |({"n":l["market_note"]} if l["market_note"] and not l["market_usable"] else {})|({"e":1} if l.get("estimated") else {}) for l in by.get(g["id"],[])]
         if not legs: continue
         opening=(g.get("prices") or {}).get("open") or {}
         out.append({k:g.get(k) for k in GAME_KEYS if g.get(k) is not None}|{"hold":g["hold"],"open":{k:round(v,2) for k,v in opening.items() if v},"legs":legs})
@@ -77,7 +80,9 @@ def build(start,end,target=10.0):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
     priced,unpriced=games(start,end)
-    every=[l for g in priced for l in legs_of(g,cal,verdicts)]
+    board_legs=[l for g in priced for l in legs_of(g,cal,verdicts)]
+    # Estimated bets are only offered on the Build a slip board: the slips and the list use real prices.
+    every=[l for l in board_legs if not l.get("estimated")]
     ok=lambda l:l["market_usable"] and not l["held_because"] and l["chance"]>=MIN_LEG and l["price"]>=MIN_PRICE
     candidates=[l for l in every if ok(l)]
     by_game={g["id"]:g for g in priced}
@@ -103,7 +108,7 @@ def build(start,end,target=10.0):
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,
-            "board":board(priced,every,cal)}
+            "board":board(priced,board_legs,cal)}
 
 def main():
     today=dt.datetime.now(dt.timezone.utc).date()

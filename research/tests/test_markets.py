@@ -1,6 +1,7 @@
 import os,sys
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),".."))
-from markets import Calibration,legs,settle,MIN_TESTED
+import math
+from markets import Calibration,cal_market,fair_three,goals,legs,settle,MIN_TESTED
 import slip
 
 SOCCER={"H":1.5,"D":4.2,"A":6.5,"line":2.5,"over":1.8,"under":2.0,"hcap":0.5,"hcap_home":1.1,"hcap_away":6.5}
@@ -11,7 +12,26 @@ def by(ls): return {(l["market"],l["side"]):l for l in ls}
 def test_soccer_half_goal_handicap_is_double_chance():
     ls=by(legs("soccer",SOCCER,"A","B"))
     assert ls[("double_chance","home")]["label"]=="A or draw" and ("handicap","home") not in ls
-    assert ("double_chance","away") not in ls          # the plain away win is the winner leg already
+    assert not ls[("double_chance","home")].get("est")
+    assert ls[("double_chance","away")]["est"]          # the handicap only prices one side; the other is estimated
+
+def test_football_offers_the_draw_and_estimates_what_espn_does_not_price():
+    ls=by(legs("soccer",{**SOCCER,"line":3.5},"A","B"))
+    ph,pd,pa=fair_three(SOCCER)
+    assert ls[("winner","draw")]["price"]==4.2 and abs(ls[("winner","draw")]["chance"]-pd)<1e-9
+    assert abs(ls[("double_chance","away")]["chance"]-(pa+pd))<1e-9
+    assert abs(ls[("btts","yes")]["chance"]+ls[("btts","no")]["chance"]-1)<1e-9
+    over=[l for l in legs("soccer",{**SOCCER,"line":3.5},"A","B") if l["market"]=="total" and l["line"]==2.5]
+    assert len(over)==2 and all(l["est"] for l in over)          # 2.5 goals although the bookmaker's line is 3.5
+    assert not [l for l in legs("soccer",SOCCER,"A","B") if l.get("est") and l["market"]=="total"]   # the real 2.5 is kept instead
+    assert cal_market(ls[("btts","yes")])=="btts_est" and cal_market(ls[("winner","draw")])=="winner"
+    assert all(l["price"]>1 for l in ls.values())
+    assert not [l for l in legs("basketball",NBA,"A","B") if l.get("est")]
+
+def test_goals_reproduce_the_prices_they_came_from():
+    lh,la=goals(0.6,0.15,2.5,0.55)
+    mu=lh+la
+    assert abs((1-math.exp(-mu)*(1+mu+mu*mu/2))-0.55)<1e-6 and lh>la
 
 def test_every_market_of_an_nba_game():
     ls=by(legs("basketball",NBA,"A","B"))
@@ -26,6 +46,12 @@ def test_settling():
     assert settle({"market":"total","side":"over","line":2.5},2,1)==1 and settle({"market":"total","side":"under","line":2.5},2,1)==0
     dc={"market":"double_chance","side":"home","line":0.5}
     assert settle(dc,1,1)==1 and settle(dc,0,1)==0
+
+def test_settling_the_draw_and_both_teams_to_score():
+    d={"market":"winner","side":"draw"}
+    assert settle(d,1,1)==1 and settle(d,2,1)==0 and settle(d,2,2,"AET")==1
+    y,n={"market":"btts","side":"yes"},{"market":"btts","side":"no"}
+    assert settle(y,1,1)==1 and settle(y,2,0)==0 and settle(n,2,0)==1 and settle(y,1,1,"AET") is None
 
 def test_football_settles_on_ninety_minutes():
     w={"market":"winner","side":"home"}

@@ -8,7 +8,7 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js
  * snapshot, so the picking and the evaluation run in the browser (builder.client.js) from the
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
-export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string };
+export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number };
 export type BoardGame = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   hold: { home: string[]; away: string[]; total: string[] }; open?: Record<string, number>; legs: BoardLeg[];
@@ -53,7 +53,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
           <label class="toggle"><input type="checkbox" id="bs-only"> Only legs on the engine's list</label>
           <span class="muted small" id="bs-shown" role="status"></span>
         </div>
-        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span></div>
+        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span></div>
         <div id="bs-list"></div>
       </div>
       <aside class="bs-slip" aria-label="Your slip">
@@ -74,14 +74,14 @@ export const BUILDER_STYLE = `
 .bs{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}
-.bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}
+.bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}.bs-key.est{background:transparent;box-shadow:inset 0 0 0 2px var(--good)}
 .bs-games{display:grid;gap:10px}
 .bs-game{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.bs-game.started{opacity:.55}
 .bs-game-head{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.bs-game-head .time{font-variant-numeric:tabular-nums;color:var(--text2);font-size:13px;width:40px;flex:none}
 .bs-mkt{display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:start;padding:5px 0;border-top:1px solid var(--line)}.bs-mkt .mkt{padding-top:7px}
 .bs-odds{display:flex;flex-wrap:wrap;gap:6px}
 .bs-odd{display:inline-grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;text-align:left;padding:5px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-size:13px;position:relative;padding-left:18px}
-.bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}
+.bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}.bs-odd.est::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--good)}
 .bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
 .bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
 .bs-slip{position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto}

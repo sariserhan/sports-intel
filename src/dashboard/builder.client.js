@@ -10,7 +10,7 @@
 
 const SLIP_ENGINE = (() => {
   const SPORT = { soccer: "football", basketball: "basketball", hockey: "ice hockey", football: "American football", baseball: "baseball" };
-  const MARKET = { winner: "winners", double_chance: "double-chance picks", handicap: "handicap picks", total: "totals" };
+  const MARKET = { winner: "winners", double_chance: "double-chance picks", handicap: "handicap picks", total: "totals", btts: "both-teams-to-score picks" };
   const pct = (x) => `${Math.round(x * 100)}%`;
   const exact = (x) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
   const prod = (xs) => xs.reduce((a, b) => a * b, 1);
@@ -21,6 +21,8 @@ const SLIP_ENGINE = (() => {
   /** A leg's identity on the page: game, market, side and line. */
   const key = (g, l) => `${g.id}|${l.m}|${l.s}|${l.l}`;
   const backs = (l) => (l.s === "home" || l.s === "away" ? l.s : "total");
+  /** markets.cal_market: an estimated leg is calibrated apart from the priced legs of its market. */
+  const calKey = (l) => (l.e ? `${l.m}_est` : l.m);
   const heldFor = (g, l) => (g.hold && g.hold[backs(l)]) || [];
 
   /** Why the engine would not put this leg on a slip. Hard reasons are its own rules; soft ones are thresholds. */
@@ -34,7 +36,8 @@ const SLIP_ENGINE = (() => {
     if (l.p < (rules.min_price || 0)) out.push({ kind: "filler", hard: false, text: `at ${l.p.toFixed(2)} it adds almost nothing to the payout for the risk it adds` });
     return out;
   }
-  const passes = (g, l, rules) => problems(g, l, rules).length === 0;
+  /** On the engine's list: no problem, and a real price (the engine's slips never use an estimated one). */
+  const passes = (g, l, rules) => !l.e && problems(g, l, rules).length === 0;
 
   /** P(exactly k legs win) for k = 0..n, legs independent. */
   function distribution(chances) {
@@ -99,17 +102,22 @@ const SLIP_ENGINE = (() => {
   /** explain.py for any leg: the price paragraph and the checks paragraph. */
   function reasons(g, l, history) {
     const team = { home: g.home, away: g.away };
-    const s = [`The bookmakers price ${l.m === "total" ? l.t.toLowerCase() : l.t} at ${l.p.toFixed(2)}, which is a ${pct(l.f)} chance once their margin is taken out.`];
+    const what1 = l.m === "total" || l.m === "btts" ? l.t.toLowerCase() : l.t;
+    const s = [l.e
+      ? `ESPN carries no price for ${what1}, so the engine estimates it from this game's result and goals prices: a ${pct(l.f)} chance, which a bookmaker would price at about ${l.p.toFixed(2)}. Check the real price before you place it.`
+      : `The bookmakers price ${what1} at ${l.p.toFixed(2)}, which is a ${pct(l.f)} chance once their margin is taken out.`];
     if (l.m === "handicap" && l.l !== null) s.push(handicapWords(team[l.s], l.l));
     if (l.m === "double_chance") s.push(`It wins if ${team[l.s]} win or draw.`);
-    const b = band(history, g.sport, l.m, l.f);
-    const what = `${SPORT[g.sport] || g.sport} ${MARKET[l.m] || l.m}`;
+    if (l.m === "btts") s.push(l.s === "yes" ? "It wins if both teams score in the 90 minutes." : "It wins if at least one team fails to score in the 90 minutes.");
+    if (l.m === "winner" && l.s === "draw") s.push("It wins if the score is level after 90 minutes.");
+    const b = band(history, g.sport, calKey(l), l.f);
+    const what = `${SPORT[g.sport] || g.sport} ${MARKET[l.m] || l.m}${l.e ? " estimated this way" : ""}`;
     if (b) s.push(`In the last two seasons, ${what} priced between ${pct(b.from)} and ${pct(b.to)} won ${pct(b.won)} of ${b.n.toLocaleString("en-GB")} times.`);
     else if (l.f < 0.5) s.push("The engine's history only covers legs at 50% or more, the side it would ever pick; this leg is the outsider.");
     if (Math.round(l.c * 100) < Math.round(l.f * 100)) s.push(`Legs of this market have won a little less often than priced overall, so the engine lowers the chance to ${pct(l.c)}.`);
     else s.push(`The engine uses ${pct(l.c)}.`);
     const opening = g.open || {};
-    const was = l.m === "winner" ? opening[{ home: "H", away: "A" }[l.s]] : null;
+    const was = l.m === "winner" ? opening[{ home: "H", draw: "D", away: "A" }[l.s]] : null;
     if (was) {
       if (was - l.p >= 0.03) s.push(`The price has shortened from ${was.toFixed(2)} when the market opened, so money has come in on this side.`);
       else if (l.p - was >= 0.03) s.push(`The price has drifted from ${was.toFixed(2)} at the open, so the market has cooled on this side a little.`);
@@ -135,7 +143,7 @@ const SLIP_ENGINE = (() => {
       const mine = team[l.s]; const theirs = l.s === "home" ? g.away : g.home;
       c.push(`No check holds it back: ${mine} are not cold or on a losing run, and ${theirs} are not on a winning run.`);
     }
-    if (g.can_go_to_extra_time && (l.m === "winner" || l.m === "double_chance")) c.push("This tie can go to extra time, but the pick settles on the score after 90 minutes.");
+    if (g.can_go_to_extra_time && (l.m === "winner" || l.m === "double_chance" || l.m === "btts")) c.push("This tie can go to extra time, but the pick settles on the score after 90 minutes.");
     if (!l.u && l.n) c.push(`Its market is not used on slips: ${l.n}.`);
     return [s.join(" "), c.join(" ")].filter(Boolean);
   }
@@ -166,12 +174,58 @@ const SLIP_ENGINE = (() => {
   const signed = (x) => `${x > 0 ? "+" : ""}${x}`;
   const num = (x) => (x == null || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
 
-  /** markets.legs: every leg of one game from its raw prices, as {m, s, l, t, p, f}. */
+  /** P(N <= k) for N ~ Poisson(mu). */
+  function poissonCdf(k, mu) {
+    let term = Math.exp(-mu); let total = term;
+    for (let i = 1; i <= Math.floor(k); i++) { term *= mu / i; total += term; }
+    return total;
+  }
+  const overShare = (mu, line) => { const under = poissonCdf(Math.ceil(line) - 1, mu); const over = 1 - poissonCdf(Math.floor(line), mu); return over / (over + under); };
+  const factorial = (n) => { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; };
+  function homeShare(lh, la) {
+    const fh = []; const fa = [];
+    for (let i = 0; i < 16; i++) { fh.push(Math.exp(-lh) * lh ** i / factorial(i)); fa.push(Math.exp(-la) * la ** i / factorial(i)); }
+    let ph = 0; let pa = 0;
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { if (i > j) ph += fh[i] * fa[j]; else if (j > i) pa += fh[i] * fa[j]; }
+    return ph / (ph + pa);
+  }
+  /** markets.goals: expected goals (home, away) from the margin-free 1X2 and total chances. */
+  function goals(ph, pa, line, over) {
+    let lo = 0.05, hi = 10;
+    for (let i = 0; i < 60; i++) { const mu = (lo + hi) / 2; if (overShare(mu, line) < over) lo = mu; else hi = mu; }
+    const mu = (lo + hi) / 2; const want = ph / (ph + pa);
+    lo = 0.001; hi = 0.999;
+    for (let i = 0; i < 50; i++) { const s = (lo + hi) / 2; if (homeShare(s * mu, (1 - s) * mu) < want) lo = s; else hi = s; }
+    const s = (lo + hi) / 2;
+    return [s * mu, (1 - s) * mu];
+  }
+  /** markets.estimated: the football bets ESPN does not price, marked e. `have` holds "market|side|line" of the priced legs. */
+  function estimated(o, home, away, have) {
+    if (!o.H || !o.D || !o.A) return [];
+    const t = num(o.line);
+    if (t === null || !o.over || !o.under || Math.min(o.over, o.under) <= 1) return [];
+    const [ph, pd, pa] = fair([o.H, o.D, o.A]); const [qo] = fair([o.over, o.under]);
+    const margin = 1 / o.over + 1 / o.under;
+    const leg = (m, s, l, t, f) => ({ m, s, l, t, p: Math.round(100 / (f * margin)) / 100, f, e: 1 });
+    const out = [];
+    if (!have.has("double_chance|home|0.5")) out.push(leg("double_chance", "home", 0.5, `${home} or draw`, ph + pd));
+    if (!have.has("double_chance|away|0.5")) out.push(leg("double_chance", "away", 0.5, `${away} or draw`, pa + pd));
+    const [lh, la] = goals(ph, pa, t, qo);
+    const yes = (1 - Math.exp(-lh)) * (1 - Math.exp(-la));
+    out.push(leg("btts", "yes", null, "Both teams to score", yes), leg("btts", "no", null, "Not both teams to score", 1 - yes));
+    if (t !== 2.5) { const over = 1 - poissonCdf(2, lh + la); out.push(leg("total", "over", 2.5, "Over 2.5 goals", over), leg("total", "under", 2.5, "Under 2.5 goals", 1 - over)); }
+    return out;
+  }
+
+  /** markets.legs: every leg of one game from its raw prices, as {m, s, l, t, p, f}, estimated ones with e. */
   function legsFrom(sport, o, home, away) {
     if (!o || !o.H || !o.A) return [];
     const out = [];
-    const [ph, pa] = sport === "soccer" && o.D ? (([h, , a]) => [h, a])(fair([o.H, o.D, o.A])) : fair([o.H, o.A]);
-    out.push({ m: "winner", s: "home", l: null, t: `${home} to win`, p: o.H, f: ph }, { m: "winner", s: "away", l: null, t: `${away} to win`, p: o.A, f: pa });
+    const three = sport === "soccer" && o.D ? fair([o.H, o.D, o.A]) : null;
+    const [ph, pa] = three ? [three[0], three[2]] : fair([o.H, o.A]);
+    out.push({ m: "winner", s: "home", l: null, t: `${home} to win`, p: o.H, f: ph });
+    if (three) out.push({ m: "winner", s: "draw", l: null, t: "Draw", p: o.D, f: three[1] });
+    out.push({ m: "winner", s: "away", l: null, t: `${away} to win`, p: o.A, f: pa });
     const h = num(o.hcap);
     if (h !== null && o.hcap_home && o.hcap_away && Math.min(o.hcap_home, o.hcap_away) > 1) {
       const [qh, qa] = fair([o.hcap_home, o.hcap_away]);
@@ -187,6 +241,7 @@ const SLIP_ENGINE = (() => {
       const [qo, qu] = fair([o.over, o.under]);
       out.push({ m: "total", s: "over", l: t, t: `Over ${t} ${UNIT[sport] || ""}`.trim(), p: o.over, f: qo }, { m: "total", s: "under", l: t, t: `Under ${t} ${UNIT[sport] || ""}`.trim(), p: o.under, f: qu });
     }
+    if (sport === "soccer") out.push(...estimated(o, home, away, new Set(out.map((l) => `${l.m}|${l.s}|${l.l}`))));
     return out;
   }
 
@@ -200,9 +255,9 @@ const SLIP_ENGINE = (() => {
 
   /** A leg from live prices with the engine's chance and verdict: weekly.legs_of with Calibration.adjust. */
   function scoreLeg(sport, l, markets, history) {
-    const v = markets[`${sport}/${l.m}`] || { usable: false, why: "never tested", n: 0 };
+    const v = markets[`${sport}/${calKey(l)}`] || { usable: false, why: "never tested", n: 0 };
     const c = l.f < 0.5 || !v.n ? l.f : Math.max(l.f + (v.n / (v.n + 200)) * Math.min(v.gap || 0, 0), 0.01);
-    const refused = refuses(history, sport, l.m, l.f);
+    const refused = refuses(history, sport, calKey(l), l.f);
     const u = Boolean(v.usable) && !refused;
     const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
     return { ...l, p: round(l.p, 2), f: round(l.f, 4), c: round(c, 4), u, ...(u ? {} : { n: refused || v.why || "never tested" }) };
@@ -276,7 +331,7 @@ const SLIP_ENGINE = (() => {
     const dist = distribution(picks.map((x) => x.l.c));
     const legs = picks.map((x) => ({
       ...x, problems: problems(x.g, x.l, rules), started: x.g.state ? x.g.state !== "pre" : Date.parse(x.g.kickoff) <= now,
-      band: band(history, x.g.sport, x.l.m, x.l.f), without: { chance: chance / x.l.c, price: price / x.l.p }, reasons: reasons(x.g, x.l, history),
+      band: band(history, x.g.sport, calKey(x.l), x.l.f), without: { chance: chance / x.l.c, price: price / x.l.p }, reasons: reasons(x.g, x.l, history),
     }));
     const pool = ctx.cands.filter((x) => Date.parse(x.g.kickoff) > now);
     const taken = new Set(picks.map((x) => x.g.id));
@@ -303,8 +358,10 @@ const SLIP_ENGINE = (() => {
 
     const say = [];
     const oneIn = chance >= 0.5 ? `${pct(chance)} of the time` : `about 1 time in ${Math.round(1 / chance)}`;
-    say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${price.toFixed(2)}× and the engine gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
+    const estimates = picks.filter((x) => x.l.e);
+    say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${estimates.length ? "about " : ""}${price.toFixed(2)}× and the engine gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
       + `On average a slip like this returns ${(chance * price).toFixed(2)} per 1 staked: the bookmakers' margin, paid on every leg, takes about ${pct(Math.max(0, 1 - fair * price))} before the engine's own adjustments.`);
+    if (estimates.length) say.push(`${estimates.length === 1 ? `${estimates[0].l.t} has` : `${estimates.length} legs have`} an estimated price, because ESPN does not price ${estimates.length === 1 ? "that bet" : "those bets"}: the chance is the engine's, tested on past results, but the payout moves with what your bookmaker actually offers. The engine's own slips use real prices only.`);
     if (started.length) say.push(`${started.map((x) => x.l.t).join(", ")} ${started.length === 1 ? "has" : "have"} kicked off since this page was built, so the slip cannot be placed as it is.`);
     if (hard.length || soft.length) {
       const list = [...hard, ...soft].map((x) => `${x.l.t} (${x.problems.map((p) => p.text).join("; ")})`);
@@ -327,7 +384,7 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg };
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -344,8 +401,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const name = (code) => D.names[code] || code;
   const sportName = (s) => D.sports[s] || s;
-  const MARKETS = [["winner", "Winner"], ["double_chance", "Double chance"], ["handicap", "Handicap"], ["total", "Total"]];
+  const MARKETS = [["winner", "Winner"], ["double_chance", "Double chance"], ["handicap", "Handicap"], ["total", "Total"], ["btts", "Both teams to score"]];
   const marketName = Object.fromEntries(MARKETS);
+  const SIDES = ["home", "draw", "away", "over", "under", "yes", "no"];
   const rules = D.rules;
   const now = () => Date.now();
 
@@ -360,10 +418,11 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const save = () => { try { localStorage.setItem("bs-slip", JSON.stringify(slip)); } catch {} };
 
   const started = (g) => Date.parse(g.kickoff) <= now();
-  const status = (x) => (E.passes(x.g, x.l, rules) ? "ok" : (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []).length ? "held" : "off");
+  const status = (x) => (E.passes(x.g, x.l, rules) ? "ok" : x.l.e && !E.problems(x.g, x.l, rules).length ? "est" : (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []).length ? "held" : "off");
   const tipOf = (x) => {
     const p = E.problems(x.g, x.l, rules);
-    return `${x.l.t} at ${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : ". Passed every check"}`;
+    const est = x.l.e ? ". Estimated price: ESPN does not price this bet, so check your bookmaker's" : "";
+    return `${x.l.t} at ${x.l.e ? "about " : ""}${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}`;
   };
 
   function toggle(k) {
@@ -391,11 +450,11 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   function gameCard(g) {
     const off = started(g);
     const groups = MARKETS.map(([m, label]) => {
-      const legs = g.legs.filter((l) => l.m === m && (!state.only || E.passes(g, l, rules)));
+      const legs = g.legs.filter((l) => l.m === m && (!state.only || E.passes(g, l, rules))).sort((a, b) => Math.abs(a.l ?? 0) - Math.abs(b.l ?? 0) || SIDES.indexOf(a.s) - SIDES.indexOf(b.s));
       if (!legs.length) return "";
       return `<div class="bs-mkt"><span class="mkt">${label}</span><div class="bs-odds">${legs.map((l) => {
         const x = byKey.get(E.key(g, l));
-        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span></button>`;
+        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span></button>`;
       }).join("")}</div></div>`;
     }).join("");
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
@@ -443,7 +502,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const verdictBadge = { play: ["good", "✓ Would play"], change: ["warning", "! Would change"], avoid: ["critical", "✕ Would not play"] };
   const legBadge = (leg) => (leg.started ? `<span class="badge critical">✕ Started</span>`
     : leg.problems.some((p) => p.hard) ? `<span class="badge ${leg.problems.some((p) => p.kind === "held") ? "warning" : "critical"}">${leg.problems.some((p) => p.kind === "held") ? "! Held back" : "✕ Fails a rule"}</span>`
-    : leg.problems.length ? `<span class="badge neutral">• Below a floor</span>` : `<span class="badge good">✓ On the list</span>`);
+    : leg.problems.length ? `<span class="badge neutral">• Below a floor</span>` : leg.l.e ? `<span class="badge neutral">≈ Estimated price</span>` : `<span class="badge good">✓ On the list</span>`);
 
   /** What the live check found, leg by leg, or why there was none. */
   function liveCard(r) {
@@ -459,7 +518,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   function report(r) {
     const [tone, label] = verdictBadge[r.started ? "avoid" : r.level] || verdictBadge[r.level];
-    const passing = r.legs.filter((x) => !x.problems.length).length;
+    const passing = r.legs.filter((x) => !x.problems.length && !x.l.e).length;
     const stats = `<div class="stats">
       <div class="stat"><div class="stat-value">${times(r.price)}</div><div class="stat-label">pays</div></div>
       <div class="stat"><div class="stat-value">${exact(r.chance)}</div><div class="stat-label">chance all ${r.n} win${r.chance < 0.5 ? ` · 1 in ${Math.round(1 / r.chance)}` : ""}</div></div>
@@ -474,7 +533,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const rows = r.legs.map((x, i) => {
       const b = x.band;
       return `<tr><td class="n muted bs-num">${i + 1}</td><td class="bs-pick"><button type="button" class="why-btn pick" aria-expanded="false" aria-controls="bs-why-${i}">${esc(x.l.t)} <span class="why-arrow" aria-hidden="true">▾</span></button><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))}</div></td>
-        <td class="nowrap small" data-label="Kickoff UTC">${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</td><td class="n" data-label="Price">${x.l.p.toFixed(2)}</td>
+        <td class="nowrap small" data-label="Kickoff UTC">${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</td><td class="n" data-label="Price">${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}</td>
         <td class="n" data-label="Chance"><b>${pct(x.l.c)}</b>${Math.round(x.l.f * 100) !== Math.round(x.l.c * 100) ? `<div class="muted small">priced ${pct(x.l.f)}</div>` : ""}</td>
         <td class="n small" data-label="History">${b ? `<span tabindex="0" data-tip="${esc(`${b.n} settled legs priced ${pct(b.from)}–${pct(b.to)} in this sport and market: priced ${exact(b.priced)} on average, won ${exact(b.won)}`)}">${exact(b.won)} of ${b.n.toLocaleString("en-GB")}</span>` : `<span class="muted">–</span>`}</td>
         <td class="bs-eng">${legBadge(x)}${x.problems.length ? `<div class="muted small">${esc(x.problems.map((p) => p.text).join("; "))}</div>` : ""}</td>

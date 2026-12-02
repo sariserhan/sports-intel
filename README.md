@@ -89,6 +89,17 @@ calibrated under its own key (`soccer/btts_est` and so on), so history tests the
 on the history as of 2 Dec 2026 they won within about one point of their estimated chance. They are
 never put on the engine's slips or the Picks list, because their payout is only approximate.
 
+Evaluate opens with a form and match-up read: every leg ranked by how much the two teams' recent
+games argue against it, with the most doubtful one named in the verdict. `research/matchup.py`
+gives each priced game a profile from results the collectors already saved: each team's last six
+games with scores, goals (points, runs) for and against, and for football shots, shots on target,
+possession, clean sheets and games without a goal (`research/engine/stats.json`); the record at
+this venue over the last five; and up to four recent meetings. The page reads these against the bet
+(a win, a margin, not losing, a total, both teams scoring): for example a side out-shot on target,
+a host unbeaten at home, a total its recent games rarely reach, or a side that keeps the ball
+against one that plays without it. The read is descriptive. Unlike the chances it has not been
+tested against results, and it never changes a chance or the engine's own slips.
+
 On LeagueCred's admin page, Evaluate first checks every game on the slip live: LeagueCred's
 `POST /admin/sports-intel/live` reads ESPN's summary for each game (status, current prices, players
 out or doubtful), and the page re-scores each leg at today's price with the same margin removal and

@@ -32,6 +32,8 @@ from data import HERE
 from engine import features,fair,MIN_GAMES
 from model import predict
 from collect import LEAGUES,UEFA,CUPS,OTHER_LEAGUES,NATIONS,season_of,odds as fetch_odds
+sys.path.insert(0,os.path.dirname(HERE))
+import matchup
 
 COLD,HOT=4,11
 def points(form): return sum(3 if r=="W" else 1 if r=="D" else 0 for r in form)
@@ -75,7 +77,7 @@ def build(start,end,floor=0.50):
     due=[m for m in matches if window(m) and m["state"]=="pre" and (m["league"] in LEAGUES+CUPS+OTHER_LEAGUES+NATIONS)]
     due.sort(key=lambda m:m["date"])
     with cf.ThreadPoolExecutor(8) as ex: prices=list(ex.map(fetch_odds,due))
-    hist=league_form(matches); tables={}
+    hist=league_form(matches); tables={}; tech=matchup.Index(matches,stats)
     picks,held,unpriced,priced=[],[],[],[]
     for m,o in zip(due,prices):
         kind="league" if m["league"] in LEAGUES else "uefa" if m["league"] in UEFA else "other_league" if m["league"] in OTHER_LEAGUES else "nations" if m["league"] in NATIONS else "cup"
@@ -98,7 +100,7 @@ def build(start,end,floor=0.50):
                              ("opponent hot",theirs and len(theirs)==5 and points(theirs)>=HOT)) if hit]
         # Every priced game, with the reasons a leg backing either side would be held back. Totals
         # back neither side, so the side rules do not apply to them.
-        priced.append({**base,"prices":o,"winner":[p[0],p[2]],"chance_from":source,"form":{"home":fh,"away":fa},
+        priced.append({**base,"prices":o,"winner":[p[0],p[2]],"chance_from":source,"form":{"home":fh,"away":fa},"tech":matchup.game(tech,m),
                        "hold":{"home":hold(fh,fa),"away":hold(fa,fh),"total":[]},"top5_v_bottom5":{"home":t5b5("home",0),"away":t5b5("away",0)},
                        "can_go_to_extra_time":kind in ("cup","uefa","nations") and "league" not in (m.get("stage") or "") or (kind=="other_league" and not regular(m))})
         side,i=("home",0) if p[0]>=p[2] else ("away",2)

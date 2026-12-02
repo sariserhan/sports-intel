@@ -9,9 +9,17 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
 export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number };
+/** One team in matchup.py's profile: per-game averages over its last games and its record at this venue. */
+export type TechTeam = {
+  n: number; gf: number; ga: number; w: number; d?: number; l: number; cs?: number; fts?: number;
+  ns?: number; sf?: number; sa?: number; tf?: number; ta?: number; pos?: number;
+  last: Array<[string, string, "h" | "a", number, number]>; v?: { n: number; w: number; d?: number; l: number; gf: number; ga: number };
+};
 export type BoardGame = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   hold: { home: string[]; away: string[]; total: string[] }; open?: Record<string, number>; legs: BoardLeg[];
+  /** The two teams' recent games, venue records and meetings (research/matchup.py), read on Evaluate. */
+  tech?: { home?: TechTeam; away?: TechTeam; h2h?: Array<[string, number, number, number]> };
   [context: string]: unknown;
 };
 export type Board = { games: BoardGame[]; history: Record<string, Array<{ from: number; to: number; n: number; priced: number; won: number }>> };
@@ -93,6 +101,7 @@ export const BUILDER_STYLE = `
 .bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
 .bs-report{margin-top:22px;display:grid;gap:14px;scroll-margin-top:12px}.bs-report:empty{display:none}.bs-report .stats{margin:0}.bs-report .card h3{margin-top:0}.bs-report .grid2{align-items:start}
 .bs-verdict{border-radius:14px;padding:16px;border:1px solid var(--line)}.bs-verdict.good{background:var(--good-bg)}.bs-verdict.warning{background:var(--warning-bg)}.bs-verdict.critical{background:var(--critical-bg)}
+.bs-form .legs>li{padding:10px 0;border-top:1px solid var(--line)}.bs-form .legs>li:first-child{border-top:0}.bs-form-leg.worst{background:var(--critical-bg);border-radius:10px;padding:10px!important;border-top:0}.bs-form-leg .check{max-width:900px}.bs-tech{font-size:13px;margin-top:6px}.bs-tech{width:100%}.bs-tech th[scope=row]{font-weight:500;color:var(--text2);width:30%}.bs-tech td{min-width:120px;vertical-align:top}.bs-tech .wl i{font-size:12px;margin-right:3px}
 .bs-verdict h2{margin:0;color:var(--text)}.bs-verdict p{color:var(--text);margin:10px 0 0;max-width:900px}.bs-verdict .slip-head{flex-wrap:wrap}
 .bs-dist{display:flex;align-items:flex-end;gap:2px;height:120px;margin:6px 0 4px}.bs-dist .size{min-width:6px}.bs-dist .size-bar.all{background:var(--good)}
 .bs-table td{vertical-align:top}.bs-swap{background:none;border:1px solid var(--line2);border-radius:6px;padding:2px 6px;margin-top:4px;font-size:12px;color:var(--accent);text-align:left}

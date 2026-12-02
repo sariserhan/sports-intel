@@ -21,6 +21,8 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE)
 from us_engine import features,fair2,predict,SPORT
 from us_games import LEAGUES,summary,prices,absences
+sys.path.insert(0,os.path.dirname(HERE))
+import matchup
 
 KEY_SHARE=0.5; KEY_GAMES=10
 
@@ -45,7 +47,7 @@ def build(start,end,floor=0.50):
     feats={g["id"]:(f,c) for g,f,c in features(games) if window(g)}
     due=sorted((g for g in games if window(g) and g["state"]=="pre"),key=lambda g:g["date"])
     with cf.ThreadPoolExecutor(8) as ex: sums=list(ex.map(summary,due))
-    keys=key_players(games,used)
+    keys=key_players(games,used); tech=matchup.Index(games,by_league=True)
     picks,held,unpriced,priced_games=[],[],[],[]
     for g,s in zip(due,sums):
         o=prices(s); f,c=feats.get(g["id"],(None,None))
@@ -69,7 +71,7 @@ def build(start,end,floor=0.50):
         t5=lambda v:bool(c and c["rank"] and (lambda rh,ra,n:(rh<=5 and ra>n-5) if v=="home" else (ra<=5 and rh>n-5))(*c["rank"]))
         # A missing key player on either side makes the score itself less certain, so totals wait too.
         either=[f"key player out: {', '.join(missing['home']+missing['away'])}"] if missing["home"] or missing["away"] else []
-        priced_games.append({**base,"prices":o,"winner":[ph,1-ph],"chance_from":source,"form":form,
+        priced_games.append({**base,"prices":o,"winner":[ph,1-ph],"chance_from":source,"form":form,"tech":matchup.game(tech,g),
                              "hold":{"home":hold("home"),"away":hold("away"),"total":either},"top5_v_bottom5":{"home":t5("home"),"away":t5("away")},
                              "key_out":missing,"key_players":{v:sorted(key[v]) for v in team},
                              "rest_days":None if not c else {k:round(v,1) for k,v in c["rest"].items()}})

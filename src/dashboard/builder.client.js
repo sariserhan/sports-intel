@@ -317,6 +317,159 @@ const SLIP_ENGINE = (() => {
     return { g, l, key: x.key, before: x.l, changes };
   }
 
+  /** How many points (goals, runs) make a clear margin, and a total clearly off the line, by sport. */
+  const CLEAR = { soccer: 1, hockey: 1, baseball: 1.5, basketball: 8, football: 7 };
+  const OFF_LINE = { soccer: 0.3, hockey: 0.4, baseball: 0.7, basketball: 6, football: 4 };
+  const one = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+  /** "1 goal", "2.3 goals": the unit after a per-game average. */
+  const perGame = (x, unit) => `${one(x)} ${x === 1 ? unit.replace(/s$/, "") : unit}`;
+  const where = (v) => (v === "home" ? "at home" : "away");
+  /** A team's last games as text, newest first: "W 2-1 v Mainz (a)". */
+  const lastText = (t, k = 6) => t.last.slice(0, k).map(([, opp, v, f, a]) => `${f > a ? "W" : f < a ? "L" : "D"} ${f}-${a} v ${opp} (${v})`).join(", ");
+  const record = (v, draws) => `${v.w}-${draws ? `${v.d}-` : ""}${v.l}`;
+
+  /**
+   * The form and match-up read of one leg, from the game's profile (research/matchup.py): what in
+   * the two teams' recent games argues against the bet and what argues for it, each weighted 1
+   * (a note) or 2 (a clear sign), and a risk score (against minus half of for). Descriptive only:
+   * unlike the chances, these reads have not been tested against results.
+   */
+  function matchup(g, l) {
+    const t = g.tech || {};
+    const soccer = g.sport === "soccer";
+    const unit = UNIT[g.sport] || "points";
+    const name = { home: g.home, away: g.away };
+    const against = []; const support = [];
+    const no = (w, text) => against.push({ w, text });
+    const yes = (w, text) => support.push({ w, text });
+    const H = t.home; const A = t.away;
+    const thin = [[g.home, H], [g.away, A]].filter(([, x]) => !x || x.n < 4).map(([nm, x]) => `${nm} ${x ? `have only ${x.n} recent game${x.n === 1 ? "" : "s"}` : "have no recent games"} on record here`);
+    const note = thin.length ? `${thin.join(", and ")}, so this read is thin.` : null;
+    const done = () => ({ against: against.sort((a, b) => b.w - a.w), support: support.sort((a, b) => b.w - a.w), risk: against.reduce((a, x) => a + x.w, 0) - 0.5 * support.reduce((a, x) => a + x.w, 0), note });
+    if (!H && !A) return { ...done(), none: true };
+
+    if (l.s === "home" || l.s === "away") {
+      const s = l.s; const o = s === "home" ? "away" : "home";
+      const T = t[s]; const O = t[o]; const me = name[s]; const them = name[o];
+      // What the bet needs: a win, a win by a margin, or only not losing (by much).
+      const need = l.m === "double_chance" || (l.m === "handicap" && l.l > 0) ? "avoid" : "win";
+      const big = need === "win" ? 2 : 1;
+      if (T) {
+        const gd = T.gf - T.ga;
+        const goals = `${me} have scored ${one(T.gf)} and conceded ${perGame(T.ga, unit)} a game over their last ${T.n}`;
+        if (gd < 0) no(2, `${goals}.`);
+        else if (gd >= CLEAR[g.sport]) yes(1, `${goals}.`);
+        if (need === "win" && T.n >= 5 && T.w <= 1) no(2, `${me} have won ${T.w} of their last ${T.n}: ${lastText(T, 5)}.`);
+        else if (need === "win" && T.n >= 5 && T.w * 3 <= T.n) no(1, `${me} have won only ${T.w} of their last ${T.n}: ${lastText(T, 5)}.`);
+        if (need === "avoid" && T.n >= 5 && T.l >= 3) no(2, `${me} have lost ${T.l} of their last ${T.n}: ${lastText(T, 5)}.`);
+        const v = T.v;
+        if (v && v.n >= 3) {
+          const rec = `${me} are ${record(v, soccer)} in their last ${v.n} ${where(s)}, ${one(v.gf)} ${unit} for and ${one(v.ga)} against a game`;
+          if (need === "win" && v.w <= 1) no(2, `${rec}.`);
+          else if (need === "avoid" && v.l * 2 >= v.n) no(2, `${rec}.`);
+          else if (v.w >= v.n - 1) yes(1, `${rec}.`);
+        }
+        if (soccer && T.ns >= 3 && T.tf != null) {
+          const shots = `${me} have had ${one(T.tf)} shots on target a game and allowed ${one(T.ta)} (${one(T.sf)} shots to ${one(T.sa)}, ${T.ns} games with stats)`;
+          if (T.tf < T.ta) no(big, `${shots}, so they are being out-played.`);
+          else if (T.tf - T.ta >= 2) yes(1, `${shots}.`);
+          if (T.w * 2 > T.n && T.tf <= T.ta) no(1, `${me} have won ${T.w} of ${T.n} without creating more on target than they allow, so their results are running ahead of their play.`);
+        }
+        if (soccer && need === "win" && T.fts >= 2) no(2, `${me} failed to score in ${T.fts} of their last ${T.n}.`);
+        if (l.m === "handicap" && l.l < 0) {
+          const by = T.last.filter(([, , , f, a]) => f - a > -l.l).length;
+          if (by <= 1) no(2, `${me} won by more than ${-l.l} in ${by} of their last ${T.last.length}; this bet needs that.`);
+          else if (by * 3 >= T.last.length * 2) yes(1, `${me} won by more than ${-l.l} in ${by} of their last ${T.last.length}.`);
+        }
+        if (l.m === "handicap" && l.l > 0) {
+          const heavy = T.last.filter(([, , , f, a]) => a - f > l.l).length;
+          if (heavy >= 2) no(2, `${me} lost by more than ${l.l} in ${heavy} of their last ${T.last.length}.`);
+        }
+      }
+      if (O) {
+        const v = O.v;
+        if (v && v.n >= 4) {
+          const rec = `${them} are ${record(v, soccer)} in their last ${v.n} ${where(o)}`;
+          if (v.l === 0) no(need === "win" ? 2 : 1, `${rec}: unbeaten there.`);
+          else if (v.w === 0) yes(1, `${rec}: without a win there.`);
+        }
+        if (soccer && O.ns >= 3 && O.tf != null && O.w <= 1 && O.tf > O.ta + 1) no(1, `${them} have won ${O.w} of ${O.n} but out-shot their opponents on target (${one(O.tf)} to ${one(O.ta)} a game), so they are playing better than their results.`);
+        if (soccer && T && T.ta != null && O.tf != null && O.tf >= 5 && T.ta >= 4) no(1, `${them} put ${one(O.tf)} shots on target a game and ${me} allow ${one(T.ta)}.`);
+        if (soccer && need === "win" && T && O.fts === 0 && T.cs === 0 && O.n >= 5) no(1, `${them} scored in each of their last ${O.n} and ${me} kept no clean sheet in theirs, so ${me} will probably have to outscore them.`);
+        if (soccer && O.fts >= 3) yes(1, `${them} failed to score in ${O.fts} of their last ${O.n}.`);
+        // The tactical clash: the side that keeps the ball against a side that sits back and counters.
+        if (soccer && need === "win" && T && T.pos >= 57 && O.pos != null && O.pos <= 45) no(1, `${me} keep the ball (${T.pos}% possession) and ${them} usually play without it (${O.pos}%): against a deep block and the counter, a side that dominates the ball often drops points.`);
+      }
+      const met = (t.h2h || []).map(([, , h, a]) => (s === "home" ? [h, a] : [a, h]));
+      if (met.length >= 2) {
+        const won = met.filter(([f, a]) => f > a).length; const lost = met.filter(([f, a]) => f < a).length;
+        const list = (t.h2h || []).map(([d, , h, a]) => `${h}-${a} (${d.slice(0, 7)})`).join(", ");
+        if (need === "win" && won === 0) no(1, `${me} have not beaten ${them} in their last ${met.length} meetings (${g.home} first: ${list}).`);
+        else if (need === "avoid" && lost === met.length) no(1, `${me} lost all of their last ${met.length} meetings with ${them} (${g.home} first: ${list}).`);
+        else if (won === met.length) yes(1, `${me} won all of their last ${met.length} meetings with ${them}.`);
+      }
+      if (g.rest_days && (g.sport === "basketball" || g.sport === "hockey")) {
+        const r = g.rest_days;
+        if (r[s] != null && r[s] <= 1.2 && !(r[o] != null && r[o] <= 1.2)) no(1, `${me} play the second night of a back-to-back and ${them} do not.`);
+      }
+      return done();
+    }
+
+    if (l.m === "winner" && l.s === "draw") {
+      if (H && A && H.d != null) {
+        if (H.n >= 5 && A.n >= 5 && H.d + A.d === 0) no(1, `Neither side has drawn in its last games (${g.home} ${record(H, true)}, ${g.away} ${record(A, true)}).`);
+        else if (H.d + A.d >= 4) yes(1, `${H.d + A.d} of their last ${H.n + A.n} games together were draws.`);
+        const open = (H.gf + H.ga + A.gf + A.ga) / 2;
+        if (open >= 3.2) no(1, `Their games average ${one(open)} goals; draws are rarer in open games.`);
+        else if (open <= 2.2) yes(1, `Their games average ${one(open)} goals; tight, low-scoring games draw more often.`);
+        if (Math.abs((H.gf - H.ga) - (A.gf - A.ga)) >= 1.5) no(1, `The form gap is wide: ${g.home} ${one(H.gf - H.ga)} and ${g.away} ${one(A.gf - A.ga)} goal difference a game.`);
+      }
+      return done();
+    }
+
+    if (l.m === "total" && l.l != null) {
+      const over = l.s === "over"; const L = l.l;
+      const teams = [[g.home, H], [g.away, A]].filter(([, x]) => x);
+      const k = teams.reduce((a, [, x]) => a + x.last.filter(([, , , f, a2]) => f + a2 > L).length, 0);
+      const n = teams.reduce((a, [, x]) => a + x.last.length, 0);
+      const avg = teams.map(([nm, x]) => `${nm} ${one(x.gf + x.ga)}`).join(", ");
+      if (n >= 6) {
+        const share = k / n; const text = `${k} of their last ${n} games went over ${L} (${unit} a game: ${avg}).`;
+        if ((over && share <= 0.35) || (!over && share >= 0.65)) no(2, text);
+        else if ((over && share >= 0.65) || (!over && share <= 0.35)) yes(1, text);
+      }
+      if (H && A) {
+        const projected = (H.gf + A.ga) / 2 + (A.gf + H.ga) / 2;
+        const text = `On recent scoring this game projects to about ${one(projected)} ${unit} (each side's scoring averaged with what the other concedes), against a line of ${L}.`;
+        if ((over && projected < L - OFF_LINE[g.sport]) || (!over && projected > L + OFF_LINE[g.sport])) no(2, text);
+        else if ((over && projected > L + OFF_LINE[g.sport]) || (!over && projected < L - OFF_LINE[g.sport])) yes(1, text);
+        if (soccer && H.tf != null && A.tf != null) {
+          const target = H.tf + A.tf;
+          const text2 = `Together they put ${one(target)} shots on target a game.`;
+          if ((over && target <= 7) || (!over && target >= 11)) no(1, text2);
+          else if ((over && target >= 11) || (!over && target <= 7)) yes(1, text2);
+        }
+      }
+      return done();
+    }
+
+    if (l.m === "btts" && H && A) {
+      const yesBet = l.s === "yes";
+      const both = [H, A].reduce((a, x) => a + x.last.filter(([, , , f, a2]) => f > 0 && a2 > 0).length, 0);
+      const n = H.last.length + A.last.length;
+      const text = `Both teams scored in ${both} of their last ${n} games together.`;
+      if (n >= 6 && ((yesBet && both * 3 <= n) || (!yesBet && both * 3 >= n * 2))) no(2, text);
+      else if (n >= 6 && ((yesBet && both * 3 >= n * 2) || (!yesBet && both * 3 <= n))) yes(1, text);
+      for (const [nm, x, other, y] of [[g.home, H, g.away, A], [g.away, A, g.home, H]]) {
+        if (x.fts >= 2) (yesBet ? no : yes)(yesBet ? 2 : 1, `${nm} failed to score in ${x.fts} of their last ${x.n}.`);
+        if (y.cs >= 3) (yesBet ? no : yes)(1, `${other} kept ${y.cs} clean sheets in their last ${y.n}.`);
+      }
+      if (!yesBet && H.fts === 0 && A.fts === 0 && H.n >= 5 && A.n >= 5) no(2, `Both sides scored in every one of their last games (${H.n} and ${A.n}).`);
+      return done();
+    }
+    return done();
+  }
+
   /**
    * The engine's opinion of a hand-built slip. picks: [{g, l, key}] from the page's board.
    * ctx: { rules, history, now (ms), cands (legs that passed every check), cap, maxLegs, record (by_band tallies or null) }.
@@ -332,7 +485,10 @@ const SLIP_ENGINE = (() => {
     const legs = picks.map((x) => ({
       ...x, problems: problems(x.g, x.l, rules), started: x.g.state ? x.g.state !== "pre" : Date.parse(x.g.kickoff) <= now,
       band: band(history, x.g.sport, calKey(x.l), x.l.f), without: { chance: chance / x.l.c, price: price / x.l.p }, reasons: reasons(x.g, x.l, history),
+      tech: matchup(x.g, x.l),
     }));
+    // Most likely to break on form first; level reads go to the leg with the lower chance.
+    const onForm = [...legs].sort((a, b) => b.tech.risk - a.tech.risk || a.l.c - b.l.c);
     const pool = ctx.cands.filter((x) => Date.parse(x.g.kickoff) > now);
     const taken = new Set(picks.map((x) => x.g.id));
     const weakest = legs.reduce((a, b) => (b.l.c < a.l.c ? b : a));
@@ -357,6 +513,10 @@ const SLIP_ENGINE = (() => {
       : { play: "The engine would play this slip as it is", change: "Playable, but the engine would change it", avoid: "The engine would not play this slip" }[level];
 
     const say = [];
+    const worst = onForm[0];
+    if (worst.tech.risk > 0 && worst.tech.against.length) say.push(`On form and match-up, the leg most likely to break is ${worst.l.t} (${worst.g.home} v ${worst.g.away}): ${worst.tech.against[0].text.replace(/\.$/, "")}${worst.tech.against.length > 1 ? `, and ${worst.tech.against.length - 1} more point${worst.tech.against.length > 2 ? "s" : ""} against it below` : ""}.`);
+    else if (legs.every((x) => x.tech.none)) say.push("There is no form on record for these games, so the slip can only be judged on price.");
+    else say.push("On form and match-up, no leg stands out: nothing in the teams' recent games argues clearly against any of them.");
     const oneIn = chance >= 0.5 ? `${pct(chance)} of the time` : `about 1 time in ${Math.round(1 / chance)}`;
     const estimates = picks.filter((x) => x.l.e);
     say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${estimates.length ? "about " : ""}${price.toFixed(2)}× and the engine gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
@@ -381,10 +541,10 @@ const SLIP_ENGINE = (() => {
       const mostLikely = dist.indexOf(Math.max(...dist));
       say.push(`Most likely ${mostLikely} of the ${n} legs win. The chance of losing on exactly one leg is ${exact(dist[n - 1])}, about ${(dist[n - 1] / chance).toFixed(1)} times the chance of winning, which is why long slips feel close so often.`);
     }
-    return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, engine, ratio, level, headline, say, per, crowded };
+    return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg };
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -516,6 +676,52 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         : `<p class="small">Every game was re-checked: no price, line, kickoff or key-player change since this morning's build. Form and the table are as of this morning's results.</p>`}</div>`;
   }
 
+  const resultMark = ([, , , f, a]) => (f > a ? "W" : f < a ? "L" : "D");
+  /** One game's numbers side by side: the two teams' last games, scoring, shots, venue record and meetings. */
+  function numbers(g) {
+    const t = g.tech || {};
+    const H = t.home; const A = t.away;
+    if (!H && !A) return `<p class="muted small">No recent games on record for either team.</p>`;
+    const soccer = g.sport === "soccer";
+    const cell = (x, f) => (x ? f(x) : `<span class="muted">–</span>`);
+    const n1 = (x) => (x == null ? "–" : Number.isInteger(x) ? String(x) : x.toFixed(1));
+    const form = (x) => `<span class="wl">${x.last.map((m) => `<i class="r${resultMark(m)}" title="${esc(`${m[0]}: ${m[3]}-${m[4]} v ${m[1]} (${m[2] === "h" ? "home" : "away"})`)}">${resultMark(m)}</i>`).join("")}</span><div class="muted small">${esc(x.last.slice(0, 3).map((m) => `${m[3]}-${m[4]} v ${m[1]}`).join(", "))}</div>`;
+    const rows = [
+      ["Last games, newest first", (x) => form(x)],
+      [`${{ soccer: "Goals", hockey: "Goals", baseball: "Runs" }[g.sport] || "Points"} for / against a game`, (x) => `${n1(x.gf)} / ${n1(x.ga)}`],
+      ...(soccer ? [
+        ["Shots for / against", (x) => (x.sf != null ? `${n1(x.sf)} / ${n1(x.sa)}` : "–")],
+        ["On target for / against", (x) => (x.tf != null ? `${n1(x.tf)} / ${n1(x.ta)}` : "–")],
+        ["Possession", (x) => (x.pos != null ? `${x.pos}%` : "–")],
+        ["Clean sheets · failed to score", (x) => `${x.cs} · ${x.fts}`],
+      ] : []),
+    ];
+    const venue = (x, v) => (x.v ? `${x.v.w}-${soccer ? `${x.v.d}-` : ""}${x.v.l} ${v} <span class="muted small">(${n1(x.v.gf)}–${n1(x.v.ga)} a game)</span>` : "–");
+    const h2h = (t.h2h || []).length ? `<p class="small"><b>Last meetings</b> (${esc(g.home)} first): ${t.h2h.map(([d, hosted, h, a]) => `${h}-${a} <span class="muted">${esc(d.slice(0, 7))}${hosted ? "" : `, at ${esc(g.away)}`}</span>`).join(" · ")}</p>` : `<p class="muted small">No meetings between them on record.</p>`;
+    return `<div class="scroll"><table class="bs-tech"><thead><tr><th></th><th>${esc(g.home)}</th><th>${esc(g.away)}</th></tr></thead><tbody>
+      ${rows.map(([label, f]) => `<tr><th scope="row">${esc(label)}</th><td>${cell(H, f)}</td><td>${cell(A, f)}</td></tr>`).join("")}
+      <tr><th scope="row">At this venue</th><td>${cell(H, (x) => venue(x, "at home"))}</td><td>${cell(A, (x) => venue(x, "away"))}</td></tr></tbody></table></div>
+      ${h2h}${soccer && [H, A].some((x) => x && (x.ns ?? 0) < x.n) ? `<p class="muted small">Shots and possession come from the games ESPN has stats for: ${[[g.home, H], [g.away, A]].filter(([, x]) => x).map(([nm, x]) => `${esc(nm)} ${x.ns ?? 0} of ${x.n}`).join(", ")}.</p>` : ""}`;
+  }
+
+  /** Every leg ranked by how much the teams' recent games argue against it. */
+  function formCard(r) {
+    const tone = (x) => (x.tech.none ? ["neutral", "– No form on record"] : x.tech.risk >= 4 ? ["critical", "✕ Form against it"] : x.tech.risk >= 2 ? ["warning", "! Some doubts"] : x.tech.risk > 0 ? ["neutral", "• Minor doubts"] : ["good", "✓ Form backs it"]);
+    const items = r.onForm.map((x, i) => {
+      const [t, label] = tone(x);
+      const points = [...x.tech.against.map((p) => `<li class="c-against"><span class="mark" aria-hidden="true">${p.w > 1 ? "✕" : "!"}</span><span>${esc(p.text)}</span></li>`),
+        ...x.tech.support.map((p) => `<li class="c-for"><span class="mark" aria-hidden="true">✓</span><span>${esc(p.text)}</span></li>`)].join("");
+      return `<li class="bs-form-leg${i === 0 && x.tech.risk > 0 ? " worst" : ""}"><div class="leg-row"><div><span class="badge ${t}">${label}</span>${i === 0 && x.tech.risk > 0 ? ` <b class="small">Most likely to break</b>` : ""}
+        <div><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</span></div></div>
+        <div class="leg-chance">${pct(x.l.c)}<span class="muted small">engine</span></div></div>
+        ${x.tech.note && !x.tech.none ? `<p class="muted small">${esc(x.tech.note)}</p>` : ""}${x.tech.none ? `<p class="muted small">Neither team has recent games on record here, so there is no form to read.</p>` : `${points ? `<ul class="check">${points}</ul>` : `<p class="muted small">Nothing in the recent games argues either way.</p>`}
+        <details><summary>The numbers</summary>${numbers(x.g)}</details>`}</li>`;
+    }).join("");
+    return `<div class="card bs-form"><h3>Form and match-up: where the slip could break</h3>
+      <p class="muted small">Each leg is read against the two teams' last six games: results and scores, what they score and concede, shots, shots on target and possession (football), their record at this venue, and recent meetings. Legs are ranked from the most doubts to the fewest. These reads are as of this morning's results and, unlike the chances further down, have not been tested against past results.</p>
+      <ul class="legs">${items}</ul></div>`;
+  }
+
   function report(r) {
     const [tone, label] = verdictBadge[r.started ? "avoid" : r.level] || verdictBadge[r.level];
     const passing = r.legs.filter((x) => !x.problems.length && !x.l.e).length;
@@ -552,7 +758,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }).join("")}</tbody></table>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
     const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-      ${live}${stats}
+      ${formCard(r)}${live}${stats}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
         <div class="card"><h3>The engine's slip at your payout</h3>${engine}</div></div>
       <div class="card bs-table"><h3>Leg by leg</h3><p class="muted small">Open a pick to read why the engine rates it as it does. History is how often legs of the same sport, market and price won in the last two seasons. Without it: the slip's chance and payout if that leg is dropped.</p>

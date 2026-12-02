@@ -28,7 +28,7 @@ TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","
       ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
 NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total",
        "double_chance_est":"Double chance (estimated)","btts_est":"Both teams to score (estimated)","total_est":"Total (estimated)"}
-GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time")
+GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time","tech")
 
 def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
 
@@ -101,7 +101,7 @@ def build(start,end,target=10.0):
         for g in sorted(mine,key=lambda g:g["kickoff"]):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
-            rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players")}
+            rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
                    "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}

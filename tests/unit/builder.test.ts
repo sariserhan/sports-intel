@@ -184,7 +184,7 @@ describe("the live check in the page", () => {
     expect(scored.e).toBe(1);
     expect(engine.reasons(est, est.legs[0]!, {})[0]).toContain("ESPN carries no price");
     const r = engine.evaluate([{ g: est, l: est.legs[0]!, key: engine.key(est, est.legs[0]!) }], { rules, history: {}, now: NOW, cands: [], cap: 4, maxLegs: 25 });
-    expect(r.say[0]).toContain("pay about 1.32");
+    expect(r.say[1]).toContain("pay about 1.32");
     expect(r.say.join(" ")).toContain("estimated price");
   });
 
@@ -268,5 +268,75 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('data-panel="build"');
     expect(page).toContain('id="bs-eval"');
     expect(BUILDER_SCRIPT).not.toMatch(/<\/script/i);
+  });
+});
+
+type Tech = NonNullable<BoardGame["tech"]>;
+type Read = { against: Array<{ w: number; text: string }>; support: Array<{ w: number; text: string }>; risk: number };
+const matchup = (engine as unknown as { matchup: (g: BoardGame, l: BoardLeg) => Read }).matchup;
+const strong: NonNullable<Tech["home"]> = {
+  n: 6, gf: 2.5, ga: 0.5, w: 5, d: 1, l: 0, cs: 3, fts: 0, ns: 6, sf: 18, sa: 8, tf: 7, ta: 2.5, pos: 58,
+  last: [["2026-11-29", "A", "h", 3, 0], ["2026-11-22", "B", "a", 2, 1], ["2026-11-15", "C", "h", 4, 0], ["2026-11-08", "D", "a", 1, 1], ["2026-11-01", "E", "h", 3, 1], ["2026-10-25", "F", "a", 2, 0]],
+  v: { n: 5, w: 5, d: 0, l: 0, gf: 3, ga: 0.4 },
+};
+const weak: NonNullable<Tech["home"]> = {
+  n: 6, gf: 0.67, ga: 1.83, w: 1, d: 1, l: 4, cs: 0, fts: 3, ns: 6, sf: 9, sa: 15, tf: 2.5, ta: 5.5, pos: 41,
+  last: [["2026-11-29", "A", "a", 0, 2], ["2026-11-22", "B", "h", 1, 1], ["2026-11-15", "C", "a", 0, 3], ["2026-11-08", "D", "h", 2, 1], ["2026-11-01", "E", "a", 0, 2], ["2026-10-25", "F", "h", 1, 2]],
+  v: { n: 5, w: 0, d: 1, l: 4, gf: 0.4, ga: 2.2 },
+};
+
+describe("the form and match-up read on Evaluate", () => {
+  it("argues against a side that is out of form, out-shot and poor at this venue, and backs its opponent", () => {
+    const g = game({ tech: { home: weak, away: strong, h2h: [["2026-03-01", 1, 0, 2], ["2025-10-01", 0, 1, 3]] } }, [{}, { s: "away", t: "Away to win" }]);
+    const home = matchup(g, g.legs[0]!);
+    expect(home.against.map((x) => x.text).join(" ")).toMatch(/won 1 of their last 6.*/);
+    expect(home.against.some((x) => /out-played/.test(x.text))).toBe(true);
+    expect(home.against.some((x) => /unbeaten there/.test(x.text))).toBe(true);
+    expect(home.risk).toBeGreaterThanOrEqual(8);
+    const away = matchup(g, g.legs[1]!);
+    expect(away.risk).toBeLessThan(0);
+    expect(away.support.some((x) => /won all of their last 2 meetings/.test(x.text))).toBe(true);
+  });
+
+  it("reads a handicap against the margins the side has won and lost by", () => {
+    const g = game({ tech: { home: strong, away: weak } }, [{ m: "handicap", s: "home", l: -1.5, t: "Home -1.5" }, { m: "handicap", s: "away", l: 1.5, t: "Away +1.5" }]);
+    const minus = matchup(g, g.legs[0]!);
+    expect(minus.support.map((x) => x.text)).toContain(`${g.home} won by more than 1.5 in 4 of their last 6.`);
+    expect(JSON.stringify(minus)).not.toContain("NaN");
+    const plus = matchup(g, g.legs[1]!);
+    expect(plus.against.map((x) => x.text)).toContain(`${g.away} lost by more than 1.5 in 3 of their last 6.`);
+  });
+
+  it("reads totals and both teams to score from the scores of the last games", () => {
+    const g = game({ tech: { home: weak, away: weak } }, [{ m: "total", s: "over", l: 2.5, t: "Over 2.5 goals" }, { m: "btts", s: "yes", l: null, t: "Both teams to score" }]);
+    expect(matchup(g, g.legs[0]!).against.some((x) => /went over 2.5/.test(x.text))).toBe(false);
+    expect(matchup(g, g.legs[1]!).against.some((x) => /failed to score in 3/.test(x.text))).toBe(true);
+    const low = { ...strong, last: strong.last.map(([d, o, v]) => [d, o, v, 1, 0] as [string, string, "h" | "a", number, number]), gf: 1, ga: 0 };
+    const tight = game({ tech: { home: low, away: low } }, [{ m: "total", s: "over", l: 2.5, t: "Over 2.5 goals" }]);
+    const read = matchup(tight, tight.legs[0]!);
+    expect(read.against[0]).toMatchObject({ w: 2 });
+    expect(read.against.map((x) => x.text).join(" ")).toContain("0 of their last 12 games went over 2.5");
+  });
+
+  it("puts the leg with the most doubts first and names it in the verdict", () => {
+    const sound = game({ tech: { home: strong, away: weak } });
+    const shaky = game({ tech: { home: weak, away: strong } }, [{ c: 0.75, f: 0.75 }]);
+    const r = engine.evaluate([pick(sound), pick(shaky)], ctx([])) as Report & { onForm: Pick[] };
+    expect(r.onForm[0]!.g.id).toBe(shaky.id);
+    expect(r.say[0]).toMatch(new RegExp(`most likely to break is ${shaky.home} to win`));
+  });
+
+  it("says when one side's record is too short to read much from, without counting it against the bet", () => {
+    const g = game({ tech: { home: { ...weak, n: 1, last: weak.last.slice(0, 1) }, away: strong } }, [{ s: "away", t: "Away to win" }]);
+    const read = matchup(g, g.legs[0]!) as Read & { note: string | null };
+    expect(read.note).toMatch(/have only 1 recent game on record here, so this read is thin/);
+    expect(read.against.some((x) => /recent game/.test(x.text))).toBe(false);
+  });
+
+  it("says when there is nothing to read", () => {
+    const g = game();
+    expect(matchup(g, g.legs[0]!)).toMatchObject({ none: true, risk: 0, against: [] });
+    const r = engine.evaluate([pick(game({ tech: { home: strong, away: weak } }))], ctx([]));
+    expect(r.say[0]).toMatch(/no leg stands out/);
   });
 });

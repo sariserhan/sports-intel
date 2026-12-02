@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Closing line value (`docs/CLV.md`, 2 Dec): the first report found no edge (116 archived legs at −3.4%, every group of 45,230 winner sides at the open negative). Run `research/clv.py` each Monday; any rule, market or factor needs positive CLV over a few hundred legs before it is trusted. Ideas worth testing that way: best price across books, basketball favourites at the open, and the form read's flagged legs.
 - [ ] After the first monthly refit on 2 Dec, read `research/engine/REFITS.md`. The 28 Nov walk-forward found nothing that beats the bookmakers (`research/engine/README.md`), so expect "bookmakers only" until a factor earns its place.
 - [ ] Score `research/manual/2026-11-29-sun-mon-winners-30.json` after Monday night (18.6 wins expected; picks 23-30 are below the 55% rule and should be scored apart).
 - [ ] Re-price next weekend on Thu 3 Dec: `research/engine/picks.py 2026-12-04 2026-12-07` (all competitions; 91 of 179 games priced on 29 Nov) and update `research/manual/2026-12-05-weekend-winners.json`; then `picks.py 2026-12-08 2026-12-10` for the UEFA week. Score after each, counting AET and FT-Pens as a lost winner pick.
@@ -13,7 +14,7 @@
 - [ ] Form and match-up read on Evaluate (2 Dec): its thresholds (won a third or fewer, out-shot on target, 57%/45% possession, over-line share) are fixed guesses. Before trusting it, score it on settled legs: do legs it flags win less often than their chance says? If it holds up, it could become a hold-back; if not, say so on the page.
 - [ ] Volleyball: find a free source with prices that allows automated use (ESPN has US college only, no prices).
 - [ ] American sports follow-ups: NHL starting goalie (confirmed on the day), more priced seasons for the NFL and college football before their walk-forward can run, the spread as a market.
-- [ ] Engine follow-ups: price-at-pick-time against closing price (the daily job could record it), real prices for the draw and goals markets (estimated since 2 Dec), and a line-up factor (key player missing from the starting XI, from ESPN rosters).
+- [ ] Engine follow-ups: real prices for the draw and goals markets (estimated since 2 Dec), and a line-up factor (key player missing from the starting XI, from ESPN rosters).
 - [ ] Try ClubElo's free API again (it did not answer on 28 Nov) and test it as a factor.
 - [ ] Model v2 round 1 was not adopted (`docs/MODEL_V2.md`). Decide whether to freeze "league table + recalibration", the best on validation, and test it once on the holdout against `m3-1`.
 - [ ] Turn on LeagueCred's results: push LeagueCred (migration 0035 installs the contract), set `sports_intel_reader`'s password by hand, set the `LEAGUECRED_CONTRACT_URL` secret, run `ingest:leaguecred`, then read `join.unmatchedNames` and bridge names in `src/forward/names.ts` until Turkey passes the freshness gate.
@@ -43,7 +44,7 @@
 - Local research data and hosted state have diverged: the Oct 27 to Nov 1 news backfill, and the holdout records, are local only.
 - LeagueCred's results come from ESPN's undocumented feed and football-data.org, whose terms are unverified. On 2026-11-08 the owner accepted that risk for private research and training only (`owner_accepted`); commercial use and redistribution stay blocked.
 - Forward results depend on volunteer-edited pages. Turkey goes stale when its page is not updated.
-- One snapshot of prices a day cannot give closing lines.
+- One snapshot of prices a day cannot give closing lines for totals and handicaps before kickoff; `research/clv.py` reads DraftKings' close from ESPN after the game, and the caches keep opening prices for the money line only.
 - Stored bytes cannot yet be re-parsed under a new parser version.
 - A fixture removed upstream leaves no tombstone.
 - OpenLigaDB's terms page was not readable, so ML use stays unverified.

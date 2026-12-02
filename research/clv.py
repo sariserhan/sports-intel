@@ -1,0 +1,191 @@
+"""Closing line value: did the price we took beat the bookmaker's closing price?
+
+usage: clv.py [--no-fetch]
+
+Closing prices are accurate enough that beating them is the fastest honest test of an edge: a few
+hundred bets show it, where profit alone needs thousands. A bet's closing line value (CLV) is
+
+    price taken x closing chance - 1
+
+where the closing chance is DraftKings' closing price without the margin (power method, as the
+engine does). Positive means the bet was worth more than the market thought at kickoff.
+
+Two parts:
+
+1. Archived picks (research/picks/*.json): each leg at the price the daily job archived, against
+   the closing price ESPN shows for the finished game (its main price after the game is the close,
+   with the opening price beside it). A leg archived on several days counts once, at its first
+   archived price, because that is when it could first be bet. One summary call per game, for
+   games that have kicked off; the results come from the same call. A leg whose line moved by the
+   close has no closing price for its line and is counted apart.
+
+2. History (the collectors' caches): every winner side of every finished game with both DraftKings'
+   opening and closing money lines, bet at the opening price. This asks whether any group of bets
+   chosen before the market settles (favourites, the picks' 60% rule, a sport) beats the close.
+   The caches hold opening prices for the money line only, so the other markets are not here.
+
+Limits: DraftKings is not the sharpest book, so its close is a fair but not a perfect yardstick
+(Pinnacle's is the usual one, and is not free). The opening time is DraftKings', often days before.
+Nothing here is a model test: the engine's chances are the bookmakers' own unless a factor earns
+its place (engine/README.md), so this measures when we take a price and which prices we take."""
+import json,os,sys,glob,math,datetime as dt,concurrent.futures as cf
+from collections import defaultdict
+HERE=os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0,os.path.join(HERE,"engine")); sys.path.insert(0,os.path.join(HERE,"multi"))
+from collect import get,_prices as soccer_prices
+from us_games import prices as us_prices
+from markets import legs as legs_of,settle,fair_three,fair_pair
+
+SOCCER="https://site.web.api.espn.com/apis/site/v2/sports/soccer"
+SITE="https://site.api.espn.com/apis/site/v2/sports"
+CACHE=os.path.join(HERE,"out","clv_close.json")
+
+def archived():
+    """Every archived leg once, at its first archived price, with the archive it came from."""
+    out={}
+    for f in sorted(glob.glob(os.path.join(HERE,"picks","*.json"))):
+        day=os.path.basename(f)[:-5]
+        for l in json.load(open(f))["legs"]:
+            k=(l["id"],l["market"],l["side"],l["line"])
+            if k not in out: out[k]={**l,"archived":day}
+    return list(out.values())
+
+def url(l):
+    if l["sport"]=="soccer": return f"{SOCCER}/{l['competition']}/summary?event={l['id']}"
+    return f"{SITE}/{l['sport']}/{l['competition']}/summary?event={l['id']}"
+
+def closing(s,sport):
+    """(closing prices, home score, away score, finish) from a finished game's summary, or None."""
+    comp=(((s or {}).get("header") or {}).get("competitions") or [{}])[0]
+    st=(comp.get("status") or {}).get("type") or {}
+    if st.get("state")!="post": return None
+    side={c.get("homeAway"):c for c in comp.get("competitors",[])}
+    try: hs,as_=int(float(side["home"]["score"])),int(float(side["away"]["score"]))
+    except (KeyError,TypeError,ValueError): return None
+    return {"o":soccer_prices(s) if sport=="soccer" else us_prices(s),"hs":hs,"as":as_,"finish":st.get("shortDetail")}
+
+def fetch(games,refresh):
+    """Closing prices and results by game id, cached in out/clv_close.json once a game is final."""
+    cache=json.load(open(CACHE)) if os.path.exists(CACHE) else {}
+    if refresh:
+        now=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+        due=[g for g in games if g["id"] not in cache and g["kickoff"]<now]
+        with cf.ThreadPoolExecutor(6) as ex:
+            for g,s in zip(due,ex.map(lambda g:get(url(g)),due)):
+                c=closing(s,g["sport"])
+                if c: cache[g["id"]]=c
+        os.makedirs(os.path.dirname(CACHE),exist_ok=True); json.dump(cache,open(CACHE,"w"))
+    return cache
+
+def score(l,c):
+    """The leg against the close: clv, closing price and chance, result; or why it has none."""
+    if not c or not c["o"]: return {"why":"no closing price"}
+    close=[x for x in legs_of(l["sport"],c["o"],l["home"],l["away"]) if not x.get("est")]
+    same=[x for x in close if (x["market"],x["side"])==(l["market"],l["side"])]
+    hit=[x for x in same if x["line"]==l["line"]]
+    won=settle(l,c["hs"],c["as"],c["finish"],l["sport"])
+    if not hit:
+        if same and l["line"] is not None:
+            # A higher line is better for an over or a handicap side, worse for an under.
+            better=(same[0]["line"]<l["line"]) if l["side"]!="under" else (same[0]["line"]>l["line"])
+            return {"why":"line moved","line_better":better,"won":won}
+        return {"why":"no closing price"}
+    x=hit[0]
+    return {"clv":l["price"]*x["chance"]-1,"close_price":x["price"],"close_chance":x["chance"],"won":won}
+
+def table(rows,key,title):
+    """Markdown rows: n, mean CLV, share beating the close, settled, won, expected at close, ROI."""
+    g=defaultdict(list)
+    for r in rows: g[key(r)].append(r)
+    out=[f"| {title} | Legs | Mean CLV | At the close | Beat the close | Settled | Won | Expected at close | ROI at our price |","|---|---|---|---|---|---|---|---|---|"]
+    for k in sorted(g,key=lambda k:(-len(g[k]),str(k))):
+        out.append(line(str(k),g[k]))
+    out.append(line("**All**",rows))
+    return out
+
+def line(name,rs):
+    n=len(rs); clv=sum(r["clv"] for r in rs)/n
+    beat=sum(r["clv"]>0 for r in rs)/n
+    st=[r for r in rs if r["won"] is not None]
+    won=sum(r["won"] for r in st); exp=sum(r["close_chance"] for r in st)
+    roi=(sum(r["price"]*r["won"] for r in st)-len(st))/len(st) if st else None
+    se=_se(rs)
+    base=sum(r["close_price"]*r["close_chance"]-1 for r in rs)/n
+    return f"| {name} | {n} | {clv:+.1%} ± {1.96*se:.1%} | {base:+.1%} | {beat:.0%} | {len(st)} | {won} | {exp:.1f} | {'' if roi is None else f'{roi:+.1%}'} |"
+
+def _se(rs):
+    n=len(rs)
+    if n<2: return 0.0
+    m=sum(r["clv"] for r in rs)/n
+    return math.sqrt(sum((r["clv"]-m)**2 for r in rs)/(n-1)/n)
+
+def band(c):
+    for lo in (0.9,0.8,0.7,0.6,0.5):
+        if c>=lo: return f"{lo:.0%}+"
+    return "under 50%"
+
+def history():
+    """Winner sides bet at DraftKings' opening price, scored against its close and the result."""
+    rows=[]
+    for sport_of,games,odds in ((lambda g:"soccer","engine/matches.json","engine/odds.json"),
+                                (lambda g:g["sport"],"multi/games.json","multi/odds.json")):
+        gp,op=os.path.join(HERE,games),os.path.join(HERE,odds)
+        if not (os.path.exists(gp) and os.path.exists(op)): continue
+        cache=json.load(open(op))
+        for g in json.load(open(gp)):
+            o=cache.get(g["id"]); sport=sport_of(g)
+            if not o or not g.get("done") or g.get("hs") is None: continue
+            op_=o.get("open") or {}
+            three=sport=="soccer" and o.get("D")
+            sides=("H","D","A") if three else ("H","A")
+            if any(not op_.get(k) or op_[k]<=1 or not o.get(k) for k in sides): continue
+            if three: fo,fc=fair_three(op_),fair_three(o)
+            else: fo,fc=fair_pair(op_["H"],op_["A"]),fair_pair(o["H"],o["A"])
+            for i,k in enumerate(sides):
+                side={"H":"home","D":"draw","A":"away"}[k]
+                won=settle({"market":"winner","side":side},g["hs"],g["as"],g.get("finish"),sport)
+                rows.append({"sport":sport,"league":g["league"],"season":g.get("season"),"date":g["date"][:10],
+                             "price":op_[k],"close_price":o[k],"chance":fo[i],"close_chance":fc[i],"clv":op_[k]*fc[i]-1,"won":won,
+                             "fav":fo[i]==max(fo),"side":side,"moved":fc[i]-fo[i]})
+    return rows
+
+def main():
+    refresh="--no-fetch" not in sys.argv
+    legs=archived()
+    games=list({l["id"]:l for l in legs}.values())
+    close=fetch(games,refresh)
+    scored=[{**l,**score(l,close.get(l["id"]))} for l in legs]
+    priced=[r for r in scored if "clv" in r]
+    moved=[r for r in scored if r.get("why")=="line moved"]
+    waiting=[r for r in scored if r["id"] not in close]
+    rep=["# Closing line value",f"Built {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC by `research/clv.py`. "
+         "CLV = price taken × DraftKings' margin-free closing chance − 1; ± is a 95% interval. "
+         "At the close is the same bet taken at the closing price: what the margin alone costs. "
+         "The gap between the two is what our timing gained or lost. "
+         "ROI is from the few settled legs and is mostly noise at this size.","",
+         "## 1. Archived daily picks","",
+         f"{len(legs)} distinct legs in {len(glob.glob(os.path.join(HERE,'picks','*.json')))} archives; "
+         f"{len(priced)} have a closing price on their line, {len(moved)} saw the line move, "
+         f"{len(waiting)} have not finished, {len(scored)-len(priced)-len(moved)-len(waiting)} finished with no closing price.",""]
+    if priced:
+        rep+=table(priced,lambda r:f"{r['sport']} {r['market']}","Sport and market")+[""]
+        rep+=table(priced,lambda r:band(r["chance"]),"Our chance")+[""]
+        rep+=table(priced,lambda r:r["archived"],"Archived on")+[""]
+    if moved:
+        b=sum(r["line_better"] for r in moved)
+        rep+=[f"Lines that moved by the close: {b} of {len(moved)} moved in our favour (we held a better line than the close).",""]
+    hist=history()
+    rep+=["## 2. History: winner sides bet at the opening price","",
+          f"{len(hist):,} sides of finished games with DraftKings' opening and closing money lines "
+          "(the collectors' caches: football's 20 fitting leagues, the American sports' collected leagues).",""]
+    if hist:
+        rep+=table(hist,lambda r:r["sport"],"Sport")+[""]
+        rep+=table(hist,lambda r:band(r["chance"]),"Chance at the open")+[""]
+        rule=[r for r in hist if r["chance"]>=0.6 and r["price"]>=1.05]
+        rep+=["The daily picks' rule (chance at least 60%, price at least 1.05), applied at the open:",""]
+        rep+=table(rule,lambda r:r["sport"],"Sport")+[""]
+        rep+=table([r for r in hist if r["sport"]=="soccer"],lambda r:r["league"],"Football league")+[""]
+    out=os.path.join(HERE,"out","clv.md"); open(out,"w").write("\n".join(rep)+"\n")
+    print("\n".join(rep)); print(f"\nwritten {out}")
+
+if __name__=="__main__": main()

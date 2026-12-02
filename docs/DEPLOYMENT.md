@@ -204,7 +204,7 @@ It shows betting slips, every frozen prediction, runs, forecast quality, simulat
 
 Each daily run ends with `dashboard:publish`, which adds the rendered page to `dashboard_snapshots`. LeagueCred's `/admin/sports-intel` shows the newest one to admins and answers 404 to everyone else.
 
-- LeagueCred logs in as `leaguecred_viewer`, which can read `dashboard_snapshots` and nothing else. A test checks every table and every security definer function against that login.
+- LeagueCred logs in as `leaguecred_viewer`, which can read `dashboard_snapshots`, add a row to `placed_bets` (Build a slip's Save as placed, migration 0020) without reading, changing or deleting one, and nothing else. A test checks every table and every security definer function against that login.
 - The role is created by migration 0016 without a password. Its password is set once by hand and lives only in LeagueCred's `SPORTS_INTEL_DASHBOARD_URL` on Vercel:
 
   ```bash

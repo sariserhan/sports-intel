@@ -20,3 +20,14 @@ def test_a_moved_line_has_no_closing_price_and_says_which_way_it_went():
 def test_a_game_with_no_close_is_left_out():
     assert clv.score(LEG,None)=={"why":"no closing price"}
     assert clv.score(LEG,{**CLOSE,"o":None})=={"why":"no closing price"}
+
+def test_your_bets_are_scored_against_the_close_and_against_draftkings(tmp_path,monkeypatch):
+    bet={"id":"7","placed_at":"2026-12-02T18:00:00.000Z","book":"betmgm","slip_american":None,"slip_price":None,"stake":None,
+         "legs":[{"id":"1","sport":"basketball","league":"nba","kickoff":"2026-12-02T00:00Z","home":"H","away":"A","market":"winner","side":"home",
+                  "line":None,"pick":"H to win","american":"+70","price":1.7,"dk":{"price":1.6,"chance":0.6}}]}
+    f=tmp_path/"placed.json"; f.write_text(__import__("json").dumps([bet]))
+    monkeypatch.setattr(clv,"PLACED",str(f))
+    bets=clv.placed()
+    rep="\n".join(clv.your_bets(bets,{"1":CLOSE}))
+    assert "better on 1 of 1 legs" in rep and "+6.2% more" in rep
+    assert "| 7 | 2026-12-02 | 1 | 1.70 |" in rep and "| won |" in rep

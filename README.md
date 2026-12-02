@@ -64,7 +64,8 @@ research/.venv/bin/python research/calibrate.py          # how each market's leg
 research/.venv/bin/python research/weekly.py --out research/out/weekly.json
 research/.venv/bin/python research/review.py archive research/out/weekly.json   # once a day, before kickoff
 research/.venv/bin/python research/review.py report --out research/out/review.json
-research/.venv/bin/python research/clv.py                  # archived picks and opening prices against the close (docs/CLV.md)
+pnpm intel bets:export                                     # your saved BetMGM bets, for clv.py
+research/.venv/bin/python research/clv.py                  # your bets, archived picks and opening prices against the close (docs/CLV.md)
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 

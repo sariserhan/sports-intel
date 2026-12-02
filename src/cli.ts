@@ -8,6 +8,7 @@ import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/mar
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
+import { exportPlacedBets } from "./dashboard/bets.js";
 import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
@@ -83,6 +84,7 @@ const USAGE = `Commands:
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
+  bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   picks:preview [in] [out] [review]  render the Picks tab alone from research/weekly.py and review.py output, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
@@ -259,6 +261,9 @@ async function main() {
         break;
       case "benchmark:report":
         console.info(renderBenchmark(await loadBenchmark(sql)));
+        break;
+      case "bets:export":
+        console.info(await exportPlacedBets(sql, args[0]));
         break;
       case "benchmark:export":
         console.info(await exportBenchmark(sql, args[0] ?? "exports/benchmark"));

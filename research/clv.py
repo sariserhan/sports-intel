@@ -2,6 +2,10 @@
 
 usage: clv.py [--no-fetch]
 
+Your bets first: `pnpm intel bets:export` writes the bets saved from the Build a slip tab (each leg
+at the price typed from BetMGM, beside the DraftKings price the page had) to out/placed.json, and
+each is scored the same way against DraftKings' close.
+
 Closing prices are accurate enough that beating them is the fastest honest test of an edge: a few
 hundred bets show it, where profit alone needs thousands. A bet's closing line value (CLV) is
 
@@ -39,6 +43,42 @@ from markets import legs as legs_of,settle,fair_three,fair_pair
 SOCCER="https://site.web.api.espn.com/apis/site/v2/sports/soccer"
 SITE="https://site.api.espn.com/apis/site/v2/sports"
 CACHE=os.path.join(HERE,"out","clv_close.json")
+PLACED=os.path.join(HERE,"out","placed.json")
+BOOKS={"betmgm":"BetMGM","draftkings":"DraftKings","other":"Other"}
+
+def placed():
+    """Saved bets (pnpm intel bets:export), each leg shaped like an archived one, at the price typed."""
+    if not os.path.exists(PLACED): return []
+    out=[]
+    for b in json.load(open(PLACED)):
+        out.append({**b,"legs":[{**l,"competition":l["league"],"book":b["book"],"bet":b["id"],"dk_price":(l.get("dk") or {}).get("price")} for l in b["legs"]]})
+    return out
+
+def your_bets(bets,close):
+    """The report's first part: your legs against the close and against DraftKings at the time, then each slip."""
+    legs=[l for b in bets for l in b["legs"]]
+    scored=[{**l,**score(l,close.get(l["id"]))} for l in legs]
+    priced=[r for r in scored if "clv" in r]
+    rep=["## Your bets","",f"{len(bets)} saved bet{'s' if len(bets)!=1 else ''}, {len(legs)} legs; {len(priced)} finished with a closing price on their line.",""]
+    if priced:
+        rep+=table(priced,lambda r:f"{BOOKS.get(r['book'],r['book'])} {r['sport']} {r['market']}","Book, sport and market")+[""]
+    vs=[l for l in legs if l.get("dk_price")]
+    if vs:
+        more=sum(l["price"]>l["dk_price"]+0.005 for l in vs); less=sum(l["price"]<l["dk_price"]-0.005 for l in vs)
+        gain=sum(l["price"]/l["dk_price"]-1 for l in vs)/len(vs)
+        rep+=[f"Against DraftKings at the time: your price was better on {more} of {len(vs)} legs, worse on {less}; "
+              f"on average it paid {gain:+.1%} more.",""]
+    rows=[]
+    for b in bets:
+        ss=[{**l,**score(l,close.get(l["id"]))} for l in b["legs"]]
+        if not all("clv" in r for r in ss): continue
+        pays=b.get("slip_price") or math.prod(l["price"] for l in b["legs"])
+        q=math.prod(r["close_chance"] for r in ss)
+        won=None if any(r["won"] is None for r in ss) else int(all(r["won"] for r in ss))
+        rows.append(f"| {b['id']} | {b['placed_at'][:10]} | {len(ss)} | {pays:.2f} | {q:.1%} | {pays*q-1:+.1%} | {'' if won is None else 'won' if won else 'lost'} |")
+    if rows:
+        rep+=["| Bet | Placed | Legs | Pays | Chance at the close | CLV | Result |","|---|---|---|---|---|---|---|",*rows,""]
+    return rep
 
 def archived():
     """Every archived leg once, at its first archived price, with the archive it came from."""
@@ -151,8 +191,8 @@ def history():
 
 def main():
     refresh="--no-fetch" not in sys.argv
-    legs=archived()
-    games=list({l["id"]:l for l in legs}.values())
+    legs=archived(); bets=placed()
+    games=list({l["id"]:l for l in legs+[x for b in bets for x in b["legs"]]}.values())
     close=fetch(games,refresh)
     scored=[{**l,**score(l,close.get(l["id"]))} for l in legs]
     priced=[r for r in scored if "clv" in r]
@@ -163,6 +203,7 @@ def main():
          "At the close is the same bet taken at the closing price: what the margin alone costs. "
          "The gap between the two is what our timing gained or lost. "
          "ROI is from the few settled legs and is mostly noise at this size.","",
+         *(your_bets(bets,close) if bets else ["## Your bets","","None saved yet: save one from Build a slip, then run `pnpm intel bets:export`.",""]),
          "## 1. Archived daily picks","",
          f"{len(legs)} distinct legs in {len(glob.glob(os.path.join(HERE,'picks','*.json')))} archives; "
          f"{len(priced)} have a closing price on their line, {len(moved)} saw the line move, "

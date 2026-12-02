@@ -35,8 +35,9 @@ const legKey = (leg: { id: string; market: string; side: string; line: number | 
 /**
  * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
+ * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null) {
   const board = weekly?.board;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -47,6 +48,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     sports: SPORT_NAMES,
     record: review?.legs.by_band ?? null,
     live: liveAction,
+    // Where "Save as placed" sends a bet (LeagueCred's admin route); none on the local preview.
+    bets: betAction,
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
@@ -105,7 +108,11 @@ export const BUILDER_STYLE = `
 .bs-verdict h2{margin:0;color:var(--text)}.bs-verdict p{color:var(--text);margin:10px 0 0;max-width:900px}.bs-verdict .slip-head{flex-wrap:wrap}
 .bs-dist{display:flex;align-items:flex-end;gap:2px;height:120px;margin:6px 0 4px}.bs-dist .size{min-width:6px}.bs-dist .size-bar.all{background:var(--good)}
 .bs-table td{vertical-align:top}.bs-swap{background:none;border:1px solid var(--line2);border-radius:6px;padding:2px 6px;margin-top:4px;font-size:12px;color:var(--accent);text-align:left}
-.warning-text{color:var(--warning)}
+.warning-text{color:var(--warning)}.good-text{color:var(--good)}
+.bs-placed input{font:inherit;font-size:14px;width:96px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:5px 8px;font-variant-numeric:tabular-nums}.bs-placed td{vertical-align:middle}
+.bs-placed-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.bs-placed-foot input{width:140px}
+@media (max-width:640px){.bs-placed thead{display:none}.bs-placed tr{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--line)}.bs-placed td{border:0;padding:0}.bs-placed td.n{text-align:left}
+.bs-placed .bs-pick,.bs-placed td[data-label=Compared]{grid-column:1/-1}.bs-placed td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}
 #bs-stale{display:flex;gap:10px;align-items:center}#bs-stale[hidden]{display:none}
 @media (max-width:640px){.bs-table thead,.bs-table .bs-num{display:none}.bs-table tr:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bs-table tr.why-row:not([hidden]){display:block;padding-top:0}
 .bs-table td{border:0;padding:0}.bs-table td.n{text-align:left}.bs-table td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.bs-table .bs-pick,.bs-table .bs-eng,.bs-table .bs-without{grid-column:1/-1}.bs-table .why-row td:first-child{display:none}}

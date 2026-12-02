@@ -14,6 +14,7 @@ import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
 import { pageOf, publishDashboard } from "../../src/dashboard/publish.js";
 import { activateViewer } from "../../src/dashboard/viewer.js";
+import { exportPlacedBets } from "../../src/dashboard/bets.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
 import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
@@ -195,13 +196,42 @@ describe("the published dashboard", () => {
     }
   });
 
+  it("lets LeagueCred's login add a placed bet and never read, change or delete one", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "viewer-"));
+    const file = join(directory, "viewer.url");
+    try {
+      await activateViewer(sql, databaseUrl(database.name), file);
+      const viewer = connect((await readFile(file, "utf8")).trim());
+      try {
+        const leg = { id: "401", sport: "basketball", league: "nba", market: "winner", side: "home", line: null, american: "-450", price: 1.2222 };
+        await viewer`insert into placed_bets (book, slip_american, slip_price, legs) values ('betmgm', '-450', 1.2222, ${viewer.json([leg])})`;
+        await expect(viewer`select * from placed_bets`).rejects.toThrow(/permission denied/);
+        await expect(viewer`update placed_bets set book = 'other'`).rejects.toThrow(/permission denied/);
+        await expect(viewer`insert into placed_bets (book, slip_american, legs) values ('betmgm', '1.4', ${viewer.json([leg])})`).rejects.toThrow(/check constraint/);
+      } finally {
+        await viewer.end();
+      }
+      const [row] = await sql<{ book: string; legs: Array<{ american: string }> }[]>`select book, legs from placed_bets`;
+      expect(row).toMatchObject({ book: "betmgm", legs: [{ american: "-450" }] });
+      await expect(sql`update placed_bets set stake = 5`).rejects.toThrow();
+      const out = join(directory, "placed.json");
+      expect(await exportPlacedBets(sql, out)).toBe(`1 placed bet written to ${out}`);
+      expect(JSON.parse(await readFile(out, "utf8"))).toMatchObject([{ book: "betmgm", slip_american: "-450", slip_price: 1.2222, stake: null, legs: [{ id: "401", american: "-450" }] }]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("gives LeagueCred's login that table and nothing else", async () => {
     const tables = await sql<{ name: string; allowed: boolean }[]>`
       select c.relname as name, has_table_privilege('leaguecred_viewer', c.oid, 'select, insert, update, delete') as allowed
       from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')`;
     expect(tables.length).toBeGreaterThan(20);
-    expect(tables.filter((table) => table.allowed).map((table) => table.name)).toEqual(["dashboard_snapshots"]);
+    expect(tables.filter((table) => table.allowed).map((table) => table.name).sort()).toEqual(["dashboard_snapshots", "placed_bets"]);
     expect((await sql`select has_table_privilege('leaguecred_viewer', 'dashboard_snapshots', 'insert, update, delete') as allowed`)[0]!.allowed).toBe(false);
+    // A placed bet may be added from the admin page, and never read, changed or deleted from there.
+    expect((await sql`select has_table_privilege('leaguecred_viewer', 'placed_bets', 'insert') as allowed`)[0]!.allowed).toBe(true);
+    expect((await sql`select has_table_privilege('leaguecred_viewer', 'placed_bets', 'select, update, delete') as allowed`)[0]!.allowed).toBe(false);
     // A security definer function runs with its owner's rights, so one left open would read past the grants.
     const open = await sql<{ name: string }[]>`
       select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace

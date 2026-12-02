@@ -6,6 +6,15 @@ few hundred bets of positive CLV are good evidence of an edge, where profit alon
 `research/clv.py` builds the report into `research/out/clv.md` (not committed); this page records
 what it found. It places no bets.
 
+## Your bets
+
+On LeagueCred's admin page, after Evaluate, the "Placed it? Your BetMGM prices" card takes each
+leg's price as BetMGM shows it (+120, -450, or 1.40) and shows at once whether it beats DraftKings
+and what it is worth against DraftKings' margin-free chance. Save as placed keeps the bet in
+`placed_bets`. `pnpm intel bets:export` writes them to `research/out/placed.json`, and
+`research/clv.py` then scores each leg against the close, compares it with DraftKings at the time,
+and scores each slip at BetMGM's slip price (or its legs multiplied).
+
 ## How it is measured
 
 - Closing price: DraftKings' price as ESPN shows it after the game. ESPN lists the open and close

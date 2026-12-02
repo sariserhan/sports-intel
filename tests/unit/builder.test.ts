@@ -340,3 +340,56 @@ describe("the form and match-up read on Evaluate", () => {
     expect(r.say[0]).toMatch(/no leg stands out/);
   });
 });
+
+type Placed = {
+  americanOf: (p: number) => string;
+  readPrice: (text: unknown) => { price: number; american: string } | null;
+  placedBet: (picks: Pick[], typed: Record<string, string>, slip?: string, stake?: string) => { error?: string; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
+  worth: (price: number, chance: number) => number;
+};
+const placed = engine as unknown as Placed;
+
+describe("BetMGM prices typed on the page", () => {
+  it("reads American odds as BetMGM shows them, and decimal odds too", () => {
+    expect(placed.readPrice("+120")).toEqual({ price: 2.2, american: "+120" });
+    expect(placed.readPrice("-450")!.price).toBeCloseTo(1.2222, 4);
+    expect(placed.readPrice(" −450 ")!.american).toBe("-450");
+    expect(placed.readPrice("120")).toEqual({ price: 2.2, american: "+120" });
+    expect(placed.readPrice("even")).toEqual({ price: 2, american: "EVEN" });
+    expect(placed.readPrice("1.40")).toEqual({ price: 1.4, american: "-250" });
+    expect(placed.readPrice("1,4")!.price).toBe(1.4);
+    for (const bad of ["", "+50", "-99", "1", "abc", "1.4.5", "+12a"]) expect(placed.readPrice(bad)).toBeNull();
+  });
+
+  it("shows a decimal price in American odds", () => {
+    expect(placed.americanOf(2.2)).toBe("+120");
+    expect(placed.americanOf(2)).toBe("+100");
+    expect(placed.americanOf(1.25)).toBe("-400");
+    expect(placed.americanOf(1)).toBe("");
+  });
+
+  it("saves each leg at the typed price beside DraftKings' price and chance", () => {
+    const a = game({}, [{ p: 1.25, f: 0.78 }]); const b = game({ sport: "basketball", competition: "nba" }, [{ p: 1.5, f: 0.64 }]);
+    const picks = [pick(a), pick(b)];
+    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450" }).error).toMatch(/Type BetMGM's price for Home \d+ to win/);
+    const made = placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "+170", "10");
+    expect(made.bet).toMatchObject({ book: "betmgm", slip_american: "+170", slip_price: 2.7, stake: 10 });
+    expect(made.bet!.legs[1]).toMatchObject({ id: b.id, sport: "basketball", league: "nba", market: "winner", side: "home", line: null, american: "+105", price: 2.05, dk: { price: 1.5, chance: 0.64, estimated: false } });
+    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }).bet).toMatchObject({ slip_american: null, slip_price: null, stake: null });
+    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "x").error).toMatch(/slip price/);
+    expect(placed.placedBet(picks, { [picks[0]!.key]: "-450", [picks[1]!.key]: "+105" }, "", "-3").error).toMatch(/stake/);
+  });
+
+  it("values a price against the margin-free chance", () => {
+    expect(placed.worth(2.2, 0.5)).toBeCloseTo(0.1, 12);
+    expect(placed.worth(1.25, 0.78)).toBeCloseTo(-0.025, 12);
+  });
+
+  it("tells the page where to save a bet, and nowhere on the preview", () => {
+    const board = { games: [game()], history };
+    const w = { built: "2026-12-01T05:00Z", rules, tabs: {}, markets: {}, board } as unknown as Parameters<typeof renderBuilder>[0];
+    const read = (html: string) => JSON.parse(/<script type="application\/json" id="bs-data">(.*?)<\/script>/s.exec(html)![1]!);
+    expect(read(renderBuilder(w)).bets).toBeNull();
+    expect(read(renderBuilder(w, null, "/admin/sports-intel/live", "/admin/sports-intel/bets")).bets).toBe("/admin/sports-intel/bets");
+  });
+});

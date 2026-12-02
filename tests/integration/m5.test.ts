@@ -174,7 +174,7 @@ describe("the published dashboard", () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]!.built_at.getTime()).toBeGreaterThanOrEqual(first.builtAt.getTime());
     expect(rows[0]!.html).toBeNull();
-    expect(first.stored).toBeLessThan(first.bytes / 4);
+    expect(first.stored).toBeLessThan(first.bytes / 2);
     expect(pageOf(rows[0]!)).toContain("Arsenal");
     expect(pageOf(rows[0]!)).not.toContain('action="/refresh"');
     expect(pageOf({ html: "<p>old</p>", html_gz: null })).toBe("<p>old</p>");

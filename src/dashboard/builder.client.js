@@ -429,6 +429,9 @@ const SLIP_ENGINE = (() => {
     return { g: next, changes };
   }
 
+  /** A fall in the market's chance this big since the morning (5 points) is flagged as the market knowing more. */
+  const DRIFT_WARN = 0.05;
+
   /** A slip leg after the live check: the same market, side and line today, or the same side at a moved line. */
   function liveLeg(x, live, markets, history) {
     if (!live || !live.state) return { ...x, before: x.l, changes: [{ kind: "unread", text: "ESPN did not answer for this game, so this morning's numbers are used." }] };
@@ -442,6 +445,10 @@ const SLIP_ENGINE = (() => {
     if (!live.prices && live.state === "pre") changes.push({ kind: "gone", text: "ESPN shows no price for this game right now; this morning's price is used." });
     if (!l) { l = x.l; g.legs = x.g.legs; }
     if (Math.abs(l.p - x.l.p) >= 0.01) changes.push({ kind: "price", text: `Price ${x.l.p.toFixed(2)} this morning, ${l.p.toFixed(2)} now, so the chance is ${pct(l.c)} against ${pct(x.l.c)}.` });
+    // A big drift is the market learning something before kickoff: the losses the loss review calls
+    // "market knew more". The new price already counts it, but the pick the engine liked is gone.
+    const drop = (x.l.f ?? x.l.c) - (l.f ?? l.c);
+    if (l !== x.l && drop >= DRIFT_WARN) changes.push({ kind: "drift", points: Math.round(drop * 100), text: `The market has moved against it: ${pct(x.l.f ?? x.l.c)} this morning, ${pct(l.f ?? l.c)} now. A drop this size usually means news the engine has not seen (an absence, a line-up, weather). Consider dropping it.` });
     return { g, l, key: x.key, before: x.l, changes };
   }
 
@@ -752,9 +759,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const bookNames = (D.books && D.books.names) || {};
   const mgm = (l) => (l.x && l.x.betmgm) || null;
   const vsDk = (m, l) => (Math.abs(m - l.p) < 0.005 ? "same" : m > l.p ? "more" : "less");
+  /** What BetMGM's price is worth against Pinnacle's margin-free chance (soccer winners only); above 0 is value. */
+  const vsSharp = (l) => (mgm(l) && l.pf ? mgm(l) * l.pf - 1 : null);
+  const sharpNote = (l) => { const v = vsSharp(l); return v !== null && v > 0 ? ` · ${(v * 100).toFixed(1)}% above Pinnacle` : ""; };
   const mgmTag = (l) => {
     const m = mgm(l);
-    return m ? `<span class="bs-odd-x${vsDk(m, l) === "more" ? " up" : ""}">MGM ${esc(us(m))}</span>` : "";
+    const v = vsSharp(l);
+    return m ? `<span class="bs-odd-x${vsDk(m, l) === "more" ? " up" : ""}${v !== null && v > 0 ? " sharp" : ""}">MGM ${esc(us(m))}${esc(sharpNote(l))}</span>` : "";
   };
   const otherBooks = (l) => (l.x ? Object.entries(l.x).filter(([k]) => k !== "draftkings").map(([k, p]) => `${bookNames[k] || k} ${p.toFixed(2)} (${us(p)})`).join(", ") : "");
   const pricedAt = (g) => (g.xat ? `${shortDay(g.xat)} ${clock(g.xat)} UTC` : "");
@@ -833,7 +844,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
       <div class="muted small">${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : ""}</div>${badge}${why}</div>
-      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}</span>` : ""}</div>
+      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}${esc(sharpNote(x.l))}</span>` : ""}</div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button></li>`;
   }
   const heldReasons = (x) => (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []);
@@ -878,7 +889,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const more = at.filter((x) => vsDk(mgm(x.l), x.l) === "more").length;
       const less = at.filter((x) => vsDk(mgm(x.l), x.l) === "less").length;
       const all = at.length === picks.length ? picks.reduce((a, x) => a * mgm(x.l), 1) : null;
-      $("bs-cost").textContent += ` BetMGM this morning: more than DraftKings on ${more}, less on ${less}${at.length < picks.length ? `, no price on ${picks.length - at.length}` : ""} of ${picks.length} leg${picks.length === 1 ? "" : "s"}${all ? `; its legs multiply to ${all.toFixed(2)} (${us(all)}) against ${price.toFixed(2)}` : ""}. Check the app: prices move.`;
+      const value = picks.filter((x) => (vsSharp(x.l) ?? 0) > 0).length;
+      $("bs-cost").textContent += ` BetMGM this morning: more than DraftKings on ${more}, less on ${less}${at.length < picks.length ? `, no price on ${picks.length - at.length}` : ""} of ${picks.length} leg${picks.length === 1 ? "" : "s"}${all ? `; its legs multiply to ${all.toFixed(2)} (${us(all)}) against ${price.toFixed(2)}` : ""}.${value ? ` On ${value} it pays more than Pinnacle's fair price, the sharpest yardstick there is.` : ""} Check the app: prices move.`;
     }
     $("bs-eval").disabled = !picks.length;
     $("bs-clear").disabled = !picks.length;
@@ -893,6 +905,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   const verdictBadge = { play: ["good", "✓ Would play"], change: ["warning", "! Would change"], avoid: ["critical", "✕ Would not play"] };
   const legBadge = (leg) => (leg.started ? `<span class="badge critical">✕ Started</span>`
+    : leg.changes?.some((c) => c.kind === "drift") ? `<span class="badge warning">▼ Market moved against it</span>`
     : leg.problems.some((p) => p.hard) ? `<span class="badge ${leg.problems.some((p) => p.kind === "held") ? "warning" : "critical"}">${leg.problems.some((p) => p.kind === "held") ? "! Held back" : "✕ Fails a rule"}</span>`
     : leg.problems.length ? `<span class="badge neutral">• Below a floor</span>` : leg.l.e ? `<span class="badge neutral">≈ Estimated price</span>` : `<span class="badge good">✓ On the list</span>`);
 
@@ -903,7 +916,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (L.error) return `<p class="notice warning">The live check failed (${esc(L.error)}), so this uses this morning's prices and absences.</p>`;
     const changed = r.legs.filter((x) => x.changes?.length);
     const rows = changed.map((x) => `<li><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</span><ul class="check">${x.changes.map((c) => `<li class="c-${c.kind === "price" && x.l.c >= x.before.c ? "for" : c.kind === "back" ? "for" : "against"}"><span class="mark" aria-hidden="true">${c.kind === "price" ? (x.l.c >= x.before.c ? "▲" : "▼") : c.kind === "back" ? "✓" : "!"}</span><span>${esc(c.text)}</span></li>`).join("")}</ul></li>`).join("");
-    return `<div class="card"><h3>Live check <span class="muted small">ESPN at ${esc((L.checkedAt || "").slice(11, 16))} UTC</span></h3>
+    const drifted = r.legs.filter((x) => x.changes?.some((c) => c.kind === "drift"));
+    const warn = drifted.length ? `<p class="notice warning"><b>The market moved against ${drifted.length} of your legs since this morning:</b> ${esc(drifted.map((x) => `${x.l.t} (−${x.changes.find((c) => c.kind === "drift").points} points)`).join(", "))}. Past drops like these mean news the engine had not seen; consider swapping them out.</p>` : "";
+    return `${warn}<div class="card"><h3>Live check <span class="muted small">ESPN at ${esc((L.checkedAt || "").slice(11, 16))} UTC</span></h3>
       ${changed.length ? `<p class="small">${changed.length} of ${r.n} leg${r.n === 1 ? "" : "s"} changed since this morning; the verdict uses today's numbers.</p><ul class="legs">${rows}</ul>`
         : `<p class="small">Every game was re-checked: no price, line, kickoff or key-player change since this morning's build. Form and the table are as of this morning's results.</p>`}</div>`;
   }

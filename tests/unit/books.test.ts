@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachBooks, booksAllowance, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, SOCCER_DAILY_CREDITS, type Books } from "../../src/dashboard/books.js";
+import { attachBooks, booksAllowance, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, sharpChance, SOCCER_DAILY_CREDITS, type Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
 
 const raw = [{
@@ -87,10 +87,31 @@ describe("other books' prices", () => {
     expect(legPrice(lines, { m: "handicap", s: "home", l: -3.5 }, true)).toBe(1.87);
   });
 
+  it("keeps Pinnacle from the soccer files and gives a winner leg its margin-free chance", () => {
+    // Pinnacle 2.0 / 3.6 / 4.2: about 3% margin, which the power method takes out.
+    const lines = { at: "", h2h: { home: 2.0, draw: 3.6, away: 4.2 } };
+    const home = sharpChance(lines, { m: "winner", s: "home" }, false)!;
+    const draw = sharpChance(lines, { m: "winner", s: "draw" }, false)!;
+    const away = sharpChance(lines, { m: "winner", s: "away" }, false)!;
+    expect(home + draw + away).toBeCloseTo(1, 3);
+    expect(home).toBeGreaterThan(0.48);
+    expect(home).toBeLessThan(0.5);
+    // Swapped sides read the event's other team.
+    expect(sharpChance(lines, { m: "winner", s: "home" }, true)).toBe(away);
+    expect(sharpChance(lines, { m: "total", s: "over" }, false)).toBeNull();
+    expect(sharpChance({ at: "", h2h: { home: 2 } }, { m: "winner", s: "home" }, false)).toBeNull();
+    const soccer = [{ ...raw[0], home_team: "Arsenal", away_team: "Chelsea", bookmakers: [{ key: "pinnacle", markets: [{ key: "h2h", outcomes: [{ name: "Arsenal", price: 2.0 }, { name: "Chelsea", price: 4.2 }, { name: "Draw", price: 3.6 }] }] }] }];
+    const books: Books = { fetched: "", sports: {}, credits: null, note: null, soccer: { "en.1": { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(soccer)) } } };
+    const board: Board = { games: [game({ competition: "eng.1", home: "Arsenal", away: "Chelsea", kickoff: "2026-12-04T00:10Z" })], history: {} };
+    attachBooks(board, books);
+    expect(board.games[0]!.legs[0]!.x).toEqual({ pinnacle: 2 });
+    expect(board.games[0]!.legs[0]!.pf).toBe(home);
+  });
+
   it("puts each book's price on the board's legs, without touching games it cannot match", () => {
     const books: Books = { fetched: "", soccer: {}, credits: null, note: null, sports: { basketball_nba: { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(raw)) } } };
     const board: Board = { games: [game(), game({ id: "2", competition: "nhl" })], history: {} };
-    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel" } });
+    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", pinnacle: "Pinnacle" } });
     expect(board.games[0]!.legs[0]!.x).toEqual({ betmgm: 2.2, draftkings: 2.15 });
     expect(board.games[0]!.legs[3]!.x).toBeUndefined();
     expect(board.games[1]!.legs[0]!.x).toBeUndefined();

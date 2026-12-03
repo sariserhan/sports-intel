@@ -20,8 +20,14 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
 export const BOOKS_PATH = "research/out/books.json";
 export const BOOKS_SOURCE_ID = "the-odds-api-books";
 export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel"] as const;
-export type Bookmaker = (typeof BOOKMAKERS)[number];
-export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel" };
+/**
+ * Pinnacle, the sharpest book, is kept from the soccer files (its EU region) as a yardstick: where
+ * BetMGM pays more than Pinnacle's margin-free price, the page says so. It is never asked for in a
+ * call of ours, which would cost a second region.
+ */
+export const SHARP = "pinnacle";
+export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP;
+export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", pinnacle: "Pinnacle" };
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
 export const US_SPORTS: Readonly<Record<string, string>> = {
@@ -53,13 +59,13 @@ export type Books = {
 type RawEvent = { home_team: string; away_team: string; commence_time: string; bookmakers?: Array<{ key: string; last_update?: string; markets: Array<{ key: string; last_update?: string; outcomes: Array<{ name: string; price: number; point?: number }> }> }> };
 
 /** The Odds API's events, cut to the three books and the money line, totals and spreads. */
-export function parseBookEvents(body: string | Uint8Array): BookEvent[] {
+export function parseBookEvents(body: string | Uint8Array, keep: readonly string[] = [...BOOKMAKERS, SHARP]): BookEvent[] {
   const rows: unknown = JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body));
   if (!Array.isArray(rows)) throw new Error("The Odds API did not return a list.");
   return (rows as RawEvent[]).filter((r) => r && typeof r.home_team === "string" && typeof r.away_team === "string").map((r) => {
     const books: BookEvent["books"] = {};
     for (const b of r.bookmakers ?? []) {
-      if (!(BOOKMAKERS as readonly string[]).includes(b.key)) continue;
+      if (!keep.includes(b.key)) continue;
       const lines: Lines = { at: b.markets[0]?.last_update ?? b.last_update ?? "" };
       for (const m of b.markets) {
         const ok = m.outcomes.filter((o) => typeof o.price === "number" && o.price > 1);
@@ -269,6 +275,23 @@ export function legPrice(lines: Lines, leg: Pick<BoardLeg, "m" | "s" | "l">, swa
 export type BoardBooks = { at: Record<string, string>; names: Record<string, string> };
 
 /**
+ * Pinnacle's chance for a money-line leg with its margin taken out (power method, as the engine
+ * does), or null without all of Pinnacle's sides. Other markets have no Pinnacle price here.
+ */
+export function sharpChance(lines: Lines | undefined, leg: Pick<BoardLeg, "m" | "s">, swapped: boolean) {
+  const h = lines?.h2h;
+  if (!h || leg.m !== "winner" || !h.home || !h.away) return null;
+  const sides = (h.draw ? ["home", "draw", "away"] : ["home", "away"]) as Array<"home" | "draw" | "away">;
+  const inv = sides.map((s) => 1 / h[s]!);
+  let lo = 0.5, hi = 2;
+  for (let i = 0; i < 60; i += 1) { const k = (lo + hi) / 2; if (inv.reduce((a, r) => a + r ** k, 0) > 1) lo = k; else hi = k; }
+  const k = (lo + hi) / 2;
+  const side = swapped && (leg.s === "home" || leg.s === "away") ? (leg.s === "home" ? "away" : "home") : leg.s;
+  const i = sides.indexOf(side as "home" | "draw" | "away");
+  return i < 0 ? null : Math.round(inv[i]! ** k * 10000) / 10000;
+}
+
+/**
  * Adds each leg's price at the other books as `x` ({betmgm: 2.1, fanduel: 2.05}) and each priced
  * game's time as `xat`, for the page. Returns when each sport was priced, for the page to say.
  */
@@ -285,12 +308,14 @@ export function attachBooks(board: Board, books: Books | null): BoardBooks | nul
     let any = false;
     for (const leg of g.legs) {
       const x: Record<string, number> = {};
-      for (const b of BOOKMAKERS) {
+      for (const b of [...BOOKMAKERS, SHARP] as const) {
         const lines = found.ev.books[b];
         const p = lines ? legPrice(lines, leg, found.swapped) : null;
         if (p) x[b] = p;
       }
-      if (Object.keys(x).length) { (leg as BoardLeg & { x?: Record<string, number> }).x = x; any = true; }
+      if (Object.keys(x).length) { leg.x = x; any = true; }
+      const pf = sharpChance(found.ev.books[SHARP], leg, found.swapped);
+      if (pf !== null) leg.pf = pf;
     }
     if (any) { g.xat = priced.at; at[g.competition] = priced.at; }
   }

@@ -234,6 +234,21 @@ describe("the live check in the page", () => {
     expect(unread.l).toBe(g.legs[0]);
     expect(unread.changes[0]!.kind).toBe("unread");
   });
+
+  it("warns when the market has moved 5 points or more against a leg since the morning", () => {
+    const g = nhl();
+    // Home was 1.60 this morning; at 1.95 against 1.95 the market now makes it a coin toss.
+    const drifted = engine.liveLeg(pick(g, 0), { state: "pre", kickoff: g.kickoff, prices: { H: 1.95, A: 1.95 }, out: null }, markets, history);
+    const warn = drifted.changes.find((c) => c.kind === "drift") as { text: string; points: number } | undefined;
+    expect(warn).toBeDefined();
+    expect(warn!.points).toBeGreaterThanOrEqual(5);
+    expect(warn!.text).toContain("moved against it");
+    // A shortening price, or a small move, is no warning.
+    const better = engine.liveLeg(pick(g, 0), { state: "pre", kickoff: g.kickoff, prices: { H: 1.45, A: 2.8 }, out: null }, markets, history);
+    expect(better.changes.some((c) => c.kind === "drift")).toBe(false);
+    const small = engine.liveLeg(pick(g, 0), { state: "pre", kickoff: g.kickoff, prices: { H: 1.62, A: 2.3 }, out: null }, markets, history);
+    expect(small.changes.some((c) => c.kind === "drift")).toBe(false);
+  });
 });
 
 describe("the Build a slip tab", () => {

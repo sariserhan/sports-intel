@@ -10,7 +10,8 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
 export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number;
-  /** The same leg's price at other books (books.ts), such as {betmgm: 2.1}. */ x?: Record<string, number> };
+  /** The same leg's price at other books (books.ts), such as {betmgm: 2.1}. */ x?: Record<string, number>;
+  /** Pinnacle's margin-free chance for a soccer money-line leg (books.ts sharpChance). */ pf?: number };
 /** One team in matchup.py's profile: per-game averages over its last games and its record at this venue. */
 export type TechTeam = {
   n: number; gf: number; ga: number; w: number; d?: number; l: number; cs?: number; fts?: number;
@@ -40,7 +41,7 @@ function mgmLegend(books: BoardBooks | null) {
   if (!times.length) return "";
   const oldest = times.reduce((a, b) => (a < b ? a : b));
   const when = new Date(oldest).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  return `<span><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings. Check the app before betting.</span>`;
+  return `<span><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings, underlined when a football winner pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
 }
 
 /**
@@ -131,7 +132,7 @@ export const BUILDER_STYLE = `
 .bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}.bs-odd.est::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--good)}
 .bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
 .bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
-.bs-odd-x{grid-column:1/3;font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}.bs-odd-x.up{color:var(--good)}.bs-odd[aria-pressed=true] .bs-odd-x{color:#fff}.legend .bs-odd-x{display:inline;margin-right:5px}
+.bs-odd-x{grid-column:1/3;font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}.bs-odd-x.up{color:var(--good)}.bs-odd-x.sharp{color:var(--good);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}.bs-odd[aria-pressed=true] .bs-odd-x{color:#fff}.legend .bs-odd-x{display:inline;margin-right:5px}
 .bs-slip{position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto}
 .bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}

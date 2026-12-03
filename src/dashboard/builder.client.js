@@ -708,7 +708,41 @@ const SLIP_ENGINE = (() => {
     return sports;
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, BOOKS };
+  /**
+   * A round robin "by k": every slip of k legs from the n, the stake split evenly between them. It
+   * returns something when at least k legs win, so it pays far more often than the full slip, and
+   * pays less when everything wins. Per $1 in total: what it pays if all win, the chance of any
+   * return and of a profit (simulated with a fixed seed, so the page and the tests agree), and the
+   * average return at the engine's chances. Legs are {p, c}.
+   */
+  function roundRobin(legs, k, { trials = 20000, seed = 7 } = {}) {
+    const n = legs.length;
+    if (k < 1 || k > n) return null;
+    const combos = [];
+    (function pick(start, chosen) {
+      if (chosen.length === k) { combos.push(chosen.slice()); return; }
+      for (let i = start; i <= n - (k - chosen.length); i++) { chosen.push(i); pick(i + 1, chosen); chosen.pop(); }
+    })(0, []);
+    const each = 1 / combos.length;
+    const pays = combos.map((cb) => cb.reduce((a, i) => a * legs[i].p, 1) * each);
+    const avg = combos.reduce((a, cb) => a + cb.reduce((b, i) => b * legs[i].p * legs[i].c, 1) * each, 0);
+    let s = seed >>> 0;
+    const rand = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let any = 0, profit = 0;
+    const won = new Array(n);
+    for (let t = 0; t < trials; t++) {
+      let count = 0;
+      for (let i = 0; i < n; i++) { won[i] = rand() < legs[i].c; if (won[i]) count++; }
+      if (count < k) continue;
+      any++;
+      let back = 0;
+      for (let j = 0; j < combos.length; j++) if (combos[j].every((i) => won[i])) back += pays[j];
+      if (back > 1) profit++;
+    }
+    return { k, n, bets: combos.length, allWin: pays.reduce((a, x) => a + x, 0), any: any / trials, profit: profit / trials, avg };
+  }
+
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -1065,6 +1099,27 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
   }
 
+  /**
+   * The same legs as a round robin: all n on one slip, or every slip of n-1, n-2 or n-3 legs with the
+   * stake split between them. Shown for 3 to 15 legs; past that the number of slips gets silly.
+   */
+  function robinCard(r) {
+    const n = r.legs.length;
+    if (n < 3 || n > 15) return "";
+    const legs = r.legs.map((x) => ({ p: x.l.p, c: x.l.c }));
+    const trials = n > 10 ? 8000 : 20000;
+    const rows = [n, n - 1, n - 2, n - 3].filter((k) => k >= 2).map((k) => (k === n
+      ? { k, n, bets: 1, allWin: r.price, any: r.chance, profit: r.chance, avg: r.expected }
+      : E.roundRobin(legs, k, { trials })));
+    const money = (x) => `$${(10 * x).toFixed(2)}`;
+    return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("BetMGM's round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses the engine's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
+      <p class="muted small">$10 in total on the same ${n} legs, split evenly over the slips. Chances are simulated from the engine's chance for each leg.</p>
+      <div class="scroll"><table><thead><tr><th>How</th><th class="n">Slips</th><th class="n">Pays if all win</th><th class="n">Chance of any return</th><th class="n">Chance of a profit</th><th class="n">Average back</th></tr></thead><tbody>
+      ${rows.map((x) => `<tr><td>${x.k === n ? `<b>All ${n} on one slip</b>` : `Every ${x.k} of the ${n}`}</td><td class="n">${x.bets}${x.bets > 1 ? ` <span class="muted small">at ${money(1 / x.bets)}</span>` : ""}</td>
+        <td class="n">${money(x.allWin)}</td><td class="n">${exact(x.any)}</td><td class="n"><b>${exact(x.profit)}</b></td><td class="n">${money(x.avg)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="muted small">Smaller slips win something more often but pay less at best; the average back stays below $10, because every slip pays the bookmakers' cut. Check the round robin sizes BetMGM offers for your legs.</p></div>`;
+  }
+
   function report(r) {
     const [tone, label] = verdictBadge[r.started ? "avoid" : r.level] || verdictBadge[r.level];
     const passing = r.legs.filter((x) => !x.problems.length && !x.l.e).length;
@@ -1104,6 +1159,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       ${formCard(r)}${live}${stats}${placedCard(r)}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
         <div class="card"><h3>The engine's slip at your payout</h3>${engine}</div></div>
+      ${robinCard(r)}
       <div class="card bs-table"><h3>Leg by leg</h3><p class="muted small">Open a pick to read why the engine rates it as it does. History is how often legs of the same sport, market and price won in the last two seasons. Without it: the slip's chance and payout if that leg is dropped.</p>
         ${swaps.length > 1 ? `<button type="button" class="primary" id="bs-swap-all">Make all ${swaps.length} swaps</button>` : ""}
         <div class="scroll"><table><thead><tr><th class="n">#</th><th>Pick</th><th>Kickoff UTC</th><th class="n">Price</th><th class="n">Chance</th><th class="n">History</th><th>Engine</th><th>Without it</th></tr></thead><tbody>${rows}</tbody></table></div></div>

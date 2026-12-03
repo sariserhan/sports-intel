@@ -451,6 +451,26 @@ describe("prices typed on the page", () => {
     expect(fav(games, { per: 2, now: Date.parse("2026-12-03T00:00Z"), min: 0.92 } as never).map((s) => s.sport)).toEqual(["basketball"]);
   });
 
+  it("prices a round robin: every slip of k legs, the stake split between them", () => {
+    type RR = { k: number; n: number; bets: number; allWin: number; any: number; profit: number; avg: number };
+    const rr = (engine as unknown as { roundRobin: (l: Array<{ p: number; c: number }>, k: number, o?: { trials?: number; seed?: number }) => RR | null }).roundRobin;
+    const legs = [{ p: 2, c: 0.5 }, { p: 2, c: 0.5 }, { p: 2, c: 0.5 }];
+    const two = rr(legs, 2)!;
+    // Three slips of two legs, a third of the stake each: 4/3 each when all win, so 4 in all.
+    expect(two.bets).toBe(3);
+    expect(two.allWin).toBeCloseTo(4, 12);
+    // At fair prices the average back is the stake; at least 2 of 3 coin flips is 50%.
+    expect(two.avg).toBeCloseTo(1, 12);
+    expect(two.any).toBeCloseTo(0.5, 1);
+    // Exactly two winners pays 4/3, a profit, so profit and any return are the same chance here.
+    expect(two.profit).toBeCloseTo(two.any, 12);
+    expect(rr(legs, 2)).toEqual(two);
+    const all = rr(legs, 3)!;
+    expect(all.bets).toBe(1);
+    expect(all.allWin).toBeCloseTo(8, 12);
+    expect(rr(legs, 4)).toBeNull();
+  });
+
   it("says what a slip returns per dollar at the market's own chances, and the cut per leg", () => {
     expect(placed.slipCost([])).toBeNull();
     const c = placed.slipCost([{ p: 1.9, f: 0.5 }, { p: 1.25, f: 0.76 }])!;

@@ -681,25 +681,41 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
+  /** A goals leg (total, both teams to score) needs this chance to be shown on Favourites. */
+  const GOALS_MIN = 0.65;
+
   /**
    * The Favourites tab: in every competition, the games whose favourite is likeliest to win, `per` of
    * them, ranked by the engine's chance. One leg a game, its likelier side to win (never the draw), and
    * only games not started. Competitions come in order of their best favourite, grouped by sport.
    */
-  function favourites(games, { per = 2, now = Date.now(), min = 0.5 } = {}) {
+  function favourites(games, { per = 2, now = Date.now(), min = 0.5, goalsMin = GOALS_MIN } = {}) {
     const byComp = new Map();
+    const goalsBy = new Map();
+    const best = (legs) => legs.reduce((a, b) => (b.c > a.c ? b : a), legs[0]);
     for (const g of games) {
       if (Date.parse(g.kickoff) <= now) continue;
+      const k = `${g.sport}|${g.competition}`;
+      // Football only: a total or both-teams-to-score leg that is likely enough to sit beside the winners.
+      // Elsewhere totals are priced near 50/50, so none would belong in a list of likely legs.
+      if (g.sport === "soccer") {
+        for (const m of ["total", "btts"]) {
+          const ls = g.legs.filter((l) => l.m === m && l.c >= goalsMin);
+          if (ls.length) goalsBy.set(k, [...(goalsBy.get(k) || []), { g, l: best(ls), key: key(g, best(ls)) }]);
+        }
+      }
       const sides = g.legs.filter((l) => l.m === "winner" && (l.s === "home" || l.s === "away"));
       if (!sides.length) continue;
-      const l = sides.reduce((a, b) => (b.c > a.c ? b : a));
+      const l = best(sides);
       if (l.c < min) continue;
-      const k = `${g.sport}|${g.competition}`;
       byComp.set(k, [...(byComp.get(k) || []), { g, l, key: key(g, l) }]);
     }
-    const comps = [...byComp.values()].map((xs) => {
+    const comps = [...byComp.entries()].map(([k, xs]) => {
       const picks = xs.sort((a, b) => b.l.c - a.l.c || a.g.kickoff.localeCompare(b.g.kickoff)).slice(0, per);
-      return { sport: picks[0].g.sport, competition: picks[0].g.competition, best: picks[0].l.c, picks };
+      // The likeliest total and the likeliest both-teams-to-score leg in the competition, one of each at most.
+      const pool = (goalsBy.get(k) || []).sort((a, b) => b.l.c - a.l.c);
+      const goals = ["total", "btts"].map((m) => pool.find((x) => x.l.m === m)).filter(Boolean);
+      return { sport: picks[0].g.sport, competition: picks[0].g.competition, best: picks[0].l.c, picks, goals };
     }).sort((a, b) => b.best - a.best);
     const sports = [];
     for (const c of comps) {
@@ -885,12 +901,15 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const p = E.problems(x.g, x.l, rules);
     const st = status(x);
     const badge = st === "ok" ? `<span class="badge good">✓ On the engine's list</span>`
-      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral">≈ Estimated</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
+      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral" tabindex="0" data-tip="ESPN does not price this bet, so the price is the engine's estimate from the winner and goals markets. Check BetMGM's real price before adding it.">≈ Estimated price</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
     const why = st === "held" ? `<div class="muted small">${esc(heldReasons(x).join("; "))}</div>` : "";
     const on = slip.includes(x.key);
+    const team = x.l.m === "winner" || x.l.m === "handicap";
+    const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
+    const form = team && x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
-      <div class="muted small">${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : ""}</div>${badge}${why}</div>
-      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">DraftKings ${esc(us(x.l.p))}</span></div>
+      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${form}</div>${badge}${why}</div>
+      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.e ? "about " : "DraftKings "}${esc(us(x.l.p))}</span></div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
       ${favBooks(x.l)}</li>`;
   }
@@ -911,7 +930,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
     const shown = all.filter((s) => favState.sport === "all" || s.sport === favState.sport);
     $("fav-list").innerHTML = shown.length ? shown.map((s) => `<div class="fav-sport"><h3>${esc(sportName(s.sport))} <span class="muted small">· ${s.comps.length} competition${s.comps.length === 1 ? "" : "s"}</span></h3>
-      <div class="fav-grid">${s.comps.map((c) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(c.competition))}</b></div><ul class="fav-picks">${c.picks.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul></article>`).join("")}</div></div>`).join("")
+      <div class="fav-grid">${s.comps.map((c) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(c.competition))}</b></div><ul class="fav-picks">${c.picks.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")
       : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
     const picks = slip.map((k) => byKey.get(k));
     const price = picks.reduce((a, x) => a * x.l.p, 1); const chance = picks.reduce((a, x) => a * x.l.c, 1);

@@ -117,7 +117,7 @@ export const BUILDER_STYLE = `
 .fav-bar{position:sticky;top:50px;z-index:3;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 14px}
 .fav-bar span{flex:1;min-width:200px}.fav-sport h3{margin:18px 0 8px}
 .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
-.fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}
+.fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}.fav-goals{margin:10px 0 2px}
 .fav-picks{list-style:none;margin:0;padding:0}.fav-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.fav-books{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.fav-books .chip{font-weight:600}.fav-books .chip.up{color:var(--good);background:var(--good-bg)}
 .fav-pick.on{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}.fav-main{min-width:0}.fav-main .badge{margin-top:4px;white-space:normal;text-align:left}
 .fav-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.fav-n b{font-size:18px}

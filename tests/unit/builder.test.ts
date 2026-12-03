@@ -435,6 +435,23 @@ describe("prices typed on the page", () => {
     expect(placed.worth(1.25, 0.78)).toBeCloseTo(-0.025, 12);
   });
 
+  it("adds a football competition's likeliest total and both-teams-to-score leg, only at 65% or more", () => {
+    type Fav = { sport: string; comps: Array<{ competition: string; goals: Array<{ l: BoardLeg }> }> };
+    const fav = (engine as unknown as { favourites: (g: BoardGame[], o: { now?: number }) => Fav[] }).favourites;
+    const now = Date.parse("2026-12-03T00:00Z");
+    const g1 = game({ competition: "fra.2" }, [{ s: "home", c: 0.7 }, { m: "total", s: "over", l: 1.5, c: 0.74, e: 1 }, { m: "total", s: "under", l: 3.5, c: 0.71, e: 1 }, { m: "btts", s: "no", c: 0.62, e: 1 }]);
+    const g2 = game({ competition: "fra.2" }, [{ s: "home", c: 0.6 }, { m: "total", s: "over", l: 1.5, c: 0.8, e: 1 }, { m: "btts", s: "yes", c: 0.66, e: 1 }]);
+    const nba = game({ sport: "basketball", competition: "nba" }, [{ s: "home", c: 0.8 }, { m: "total", s: "over", l: 221.5, c: 0.7 }]);
+    const out = fav([g1, g2, nba], { now });
+    const ligue2 = out.find((s) => s.sport === "soccer")!.comps[0]!;
+    expect(ligue2.goals.map((x) => [x.l.m, x.l.c])).toEqual([["total", 0.8], ["btts", 0.66]]);
+    // Totals elsewhere are priced near 50/50, so other sports show none.
+    expect(out.find((s) => s.sport === "basketball")!.comps[0]!.goals).toEqual([]);
+    // Below 65% nothing goes up: g1's 62% both-teams-to-score never shows.
+    const low = fav([game({ competition: "x" }, [{ s: "home", c: 0.7 }, { m: "btts", s: "no", c: 0.62, e: 1 }])], { now });
+    expect(low[0]!.comps[0]!.goals).toEqual([]);
+  });
+
   it("finds the two likeliest winners in each competition, grouped by sport", () => {
     const fav = (engine as unknown as { favourites: (g: BoardGame[], o: { per?: number; now?: number }) => Array<{ sport: string; comps: Array<{ competition: string; picks: Array<{ l: BoardLeg; key: string }> }> }> }).favourites;
     const two = (c: number, comp: string, sport = "soccer", kickoff = "2026-12-05T15:00Z") =>

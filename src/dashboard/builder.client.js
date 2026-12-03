@@ -1263,3 +1263,23 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   drawList(); drawSlip(); drawFavs();
 })();
+
+// My bets' stake guide (mybets.ts stakeGuide): the bankroll typed there, kept in this browser only,
+// fills in each slip size's stake and what its longest normal losing run would cost.
+if (typeof document === "object" && document.getElementById("mb-bankroll")) (() => {
+  const input = document.getElementById("mb-bankroll");
+  const usd = (x) => `$${x >= 100 ? Math.round(x) : x.toFixed(2)}`;
+  const draw = () => {
+    const bank = Number(String(input.value).replace(/[$,\s]/g, ""));
+    const ok = Number.isFinite(bank) && bank > 0;
+    document.querySelectorAll("[data-stake]").forEach((td) => { td.textContent = ok ? usd(bank * Number(td.dataset.stake)) : "–"; });
+    document.querySelectorAll("[data-run]").forEach((td) => {
+      if (!ok) { td.textContent = "–"; return; }
+      const cost = bank * Number(td.dataset.share) * Number(td.dataset.run);
+      td.textContent = `${usd(cost)} (${Math.round((cost / bank) * 100)}%)`;
+    });
+  };
+  try { input.value = localStorage.getItem("mb-bankroll") || ""; } catch {}
+  input.addEventListener("input", () => { try { localStorage.setItem("mb-bankroll", input.value); } catch {} draw(); });
+  draw();
+})();

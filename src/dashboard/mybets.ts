@@ -81,10 +81,46 @@ function betCard(b: Bet) {
     <div class="scroll"><table class="mb-legs"><thead><tr><th>Pick</th><th class="n">Your price</th><th class="n">DraftKings then</th><th class="n">Close</th><th class="n">CLV</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }
 
+/** Slip payouts the stake guide covers, and the share of a bankroll suggested for each. */
+const SIZES: Array<[number, number]> = [[1.5, 0.03], [2, 0.02], [3, 0.02], [5, 0.01], [10, 0.01], [20, 0.005]];
+/** A slip's chance, roughly: the payout's own chance less the bookmakers' cut (about 12% on a slip). */
+const CUT = 0.88;
+/** Weekly slips in a year, for the longest losing run to expect. */
+const WEEKS = 52;
+
+/**
+ * The longest run of losses to expect in a year of weekly slips at chance q: about
+ * log(weeks x q) / -log(1 - q), the usual estimate for the longest run in a series of tries.
+ */
+export function longestRun(q: number, tries = WEEKS) {
+  if (q >= 1) return 0;
+  return Math.max(1, Math.round(Math.log(Math.max(tries * q, 1.0001)) / -Math.log(1 - q)));
+}
+
+/**
+ * How much to put on a slip so the long losing runs stay affordable: a share of a bankroll the
+ * reader types (kept in this browser by builder.client.js), and the longest losing run a year of
+ * weekly slips of each size will bring. Responsible-gambling sense, not a betting system.
+ */
+export function stakeGuide() {
+  const rows = SIZES.map(([pays, share]) => {
+    const q = Math.min(0.95, CUT / pays);
+    const run = longestRun(q);
+    return `<tr><td><b>${pays}×</b></td><td class="n">${Math.round(q * 100)}%</td><td class="n">${run} in a row</td>
+      <td class="n">${(share * 100).toFixed(share < 0.01 ? 1 : 0)}%</td><td class="n" data-stake="${share}">–</td><td class="n" data-run="${run}" data-share="${share}">–</td></tr>`;
+  }).join("");
+  return `<div class="card mb-stake"><h3>How much to stake</h3>
+    <p class="small">Long slips lose many weeks in a row even when every chance is right. Stake a small, fixed share of money you can afford to lose, so a normal losing run never hurts.</p>
+    <label class="bs-field mb-bank"><span>Your betting bankroll ($, kept only in this browser)</span><input id="mb-bankroll" inputmode="decimal" autocomplete="off" placeholder="for example 500"></label>
+    <div class="scroll"><table><thead><tr><th>Slip pays</th><th class="n">Wins about</th><th class="n">Longest losing run in a year of weekly slips</th><th class="n">Suggested stake</th><th class="n">That is</th><th class="n">That run costs</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted small">Chances are rough: the payout's own chance less a typical slip's bookmaker cut. Never raise the stake to win back a loss. If betting stops being fun, stop.</p></div>`;
+}
+
 export function renderMyBets(data: MyBets | null) {
   if (!data || !data.bets.length) {
     return `<p class="intro">Bets you record are tracked here: whether the prices you took beat the market's closing price, which is the clearest early sign of an edge, and how each leg finished.</p>
-      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Evaluate, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here from the next morning's build.</p>`;
+      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Evaluate, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here from the next morning's build.</p>
+      ${stakeGuide()}`;
   }
   const a = data.all;
   const stats = `<div class="stats">
@@ -98,6 +134,7 @@ export function renderMyBets(data: MyBets | null) {
   return `<p class="intro">${e(headline(a))}</p>
     ${stats}
     ${moneyCard(data.money ?? null)}
+    ${stakeGuide()}
     <div class="card"><h3>By where you bet</h3><p class="muted small">Against DraftKings then: how much more (or less) your price paid than DraftKings' at the moment you saved it, fees included. It is the quickest way to see which book pays you best.</p>
       <div class="scroll"><table><thead><tr><th>Book</th><th class="n">Legs</th><th class="n">Finished</th><th class="n">Average CLV</th><th class="n">Beat the close</th><th class="n">Against DraftKings then</th><th class="n">Won / expected</th></tr></thead><tbody>${books}</tbody></table></div></div>
     <h3>Your bets, newest first</h3>
@@ -145,6 +182,7 @@ export const MY_BETS_STYLE = `
 .mb-chart{margin:8px 0 0}.mb-chart svg{width:100%;height:140px;display:block;overflow:visible}.mb-chart line,.mb-chart polyline{vector-effect:non-scaling-stroke}
 .mb-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.mb-zero{stroke:var(--text3);stroke-width:1;stroke-dasharray:4 4}
 .mb-dot{stroke:var(--accent);stroke-width:10;stroke-linecap:round;cursor:default}.mb-dot:hover,.mb-dot:focus{outline:none;stroke:var(--text);stroke-width:12}
+.mb-bank{max-width:280px;margin:8px 0 10px}.mb-bank input{width:100%}
 .mb-list{display:grid;gap:10px;margin-bottom:14px}.mb-bet .slip-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}.mb-legs td{vertical-align:top}
 @media (max-width:640px){.mb-legs thead{display:none}.mb-legs tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.mb-legs td{border:0;padding:0}.mb-legs td.n{text-align:left}
 .mb-legs .bs-pick{grid-column:1/-1}.mb-legs td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderMyBets, type MyBets } from "../../src/dashboard/mybets.js";
+import { longestRun, renderMyBets, type MyBets } from "../../src/dashboard/mybets.js";
 
 const totals = (over: Partial<MyBets["all"]> = {}): MyBets["all"] => ({ legs: 2, scored: 1, clv: 0.031, beat: 1, settled: 1, won: 1, expected: 0.6, vs_dk: 0.02, ...over });
 const leg = (over: Record<string, unknown> = {}) => ({
@@ -54,6 +54,18 @@ describe("an exchange bet's trades", () => {
     expect(html).toContain("$30 in · back $17.50");
     expect(html).toContain("<polyline");
     expect(html).toContain("still riding");
+  });
+
+  it("guides the stake by the losing runs each slip size brings", () => {
+    // A 10x slip wins about 9%: over 52 weekly slips the longest losing run is about 17.
+    expect(longestRun(0.088)).toBe(17);
+    expect(longestRun(0.44)).toBe(5);
+    expect(longestRun(1)).toBe(0);
+    const html = renderMyBets(null);
+    expect(html).toContain("How much to stake");
+    expect(html).toContain('id="mb-bankroll"');
+    expect(html).toContain("17 in a row");
+    expect(renderMyBets(data())).toContain("How much to stake");
   });
 
   it("asks for a stake when no bet has an amount", () => {

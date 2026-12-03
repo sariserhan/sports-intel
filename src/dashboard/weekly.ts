@@ -69,6 +69,8 @@ export const COMPETITIONS: Record<string, string> = {
   "fra.1": "Ligue 1", "ned.1": "Eredivisie", "por.1": "Primeira Liga", "tur.1": "Süper Lig", "sco.1": "Scottish Premiership",
   "bel.1": "Belgian Pro League", "aut.1": "Austrian Bundesliga", "den.1": "Danish Superliga", "gre.1": "Greek Super League",
   "ksa.1": "Saudi Pro League", "bra.1": "Brasileirão", "usa.1": "MLS",
+  "jpn.1": "J1 League", "rsa.1": "South African Premiership", "aus.1": "A-League", "nor.1": "Eliteserien", "swe.1": "Allsvenskan",
+  "chi.1": "Chilean Primera", "arg.1": "Argentine Primera", "fra.2": "Ligue 2", "ned.2": "Eerste Divisie", "sco.2": "Scottish Championship",
   "uefa.champions": "Champions League", "uefa.europa": "Europa League", "uefa.europa.conf": "Conference League", "uefa.nations": "Nations League",
   "eng.fa": "FA Cup", "eng.league_cup": "League Cup", "esp.copa_del_rey": "Copa del Rey", "ita.coppa_italia": "Coppa Italia",
   "ger.dfb_pokal": "DFB-Pokal", "fra.coupe_de_france": "Coupe de France", "ned.cup": "KNVB Cup", "por.taca.portugal": "Taça de Portugal",

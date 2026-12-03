@@ -31,6 +31,8 @@ export const KALSHI_SERIES: Readonly<Record<string, string[]>> = {
   "ger.1": ["KXBUNDESLIGAGAME"], "ger.2": ["KXBUNDESLIGA2GAME"], "ger.dfb_pokal": ["KXDFBPOKALGAME"], "fra.1": ["KXLIGUE1GAME"], "ned.1": ["KXEREDIVISIEGAME"],
   "tur.1": ["KXSUPERLIGGAME"], "ksa.1": ["KXSAUDIPLGAME"], "sco.1": ["KXSCOTTISHPREMGAME"], "aut.1": ["KXAUTBUNDESGAME"], "den.1": ["KXDANISHSUPERLIGAGAME", "KXDENSUPERLIGAGAME"],
   "bra.1": ["KXBRASILEIROGAME"], "bel.1": ["KXBELGIANPLGAME"], "usa.1": ["KXMLSGAME"], "uefa.champions": ["KXUCLGAME"], "uefa.europa": ["KXUELGAME"],
+  "jpn.1": ["KXJLEAGUEGAME"], "rsa.1": ["KXSAPSLGAME"], "aus.1": ["KXALEAGUEGAME"], "nor.1": ["KXELITESERIENGAME"], "swe.1": ["KXALLSVENSKANGAME"],
+  "chi.1": ["KXCHLLDPGAME"], "arg.1": ["KXARGPREMDIVGAME"], "fra.2": ["KXLIGUE2GAME"], "ned.2": ["KXEERSTEDIVGAME"], "sco.2": ["KXSCOCHAMPGAME"],
 };
 /** Polymarket US: the American leagues by slug; soccer from the whole sport, matched by team names. */
 const POLY_LEAGUES: Readonly<Record<string, string>> = { nba: "nba", nhl: "nhl", nfl: "nfl", "mens-college-basketball": "cbb", "college-football": "cfb" };

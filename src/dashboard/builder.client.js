@@ -1140,7 +1140,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const money = (x) => `$${(10 * x).toFixed(2)}`;
     return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("BetMGM's round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses the engine's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
       <p class="muted small">$10 in total on the same ${n} legs, split evenly over the slips. Chances are simulated from the engine's chance for each leg.</p>
-      <div class="scroll"><table><thead><tr><th>How</th><th class="n">Slips</th><th class="n">Pays if all win</th><th class="n">Chance of any return</th><th class="n">Chance of a profit</th><th class="n">Average back</th></tr></thead><tbody>
+      <div class="scroll"><table class="robin"><thead><tr><th>How</th><th class="n">Slips</th><th class="n">Pays if all win</th><th class="n">Chance of any return</th><th class="n">Chance of a profit</th><th class="n">Average back</th></tr></thead><tbody>
       ${rows.map((x) => `<tr><td>${x.k === n ? `<b>All ${n} on one slip</b>` : `Every ${x.k} of the ${n}`}</td><td class="n">${x.bets}${x.bets > 1 ? ` <span class="muted small">at ${money(1 / x.bets)}</span>` : ""}</td>
         <td class="n">${money(x.allWin)}</td><td class="n">${exact(x.any)}</td><td class="n"><b>${exact(x.profit)}</b></td><td class="n">${money(x.avg)}</td></tr>`).join("")}</tbody></table></div>
       <p class="muted small">Smaller slips win something more often but pay less at best; the average back stays below $10, because every slip pays the bookmakers' cut. Check the round robin sizes BetMGM offers for your legs.</p></div>`;
@@ -1176,10 +1176,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const byComp = Object.fromEntries(Object.entries(r.per).map(([c, n]) => [name(c), n]));
     const bandOf = (c) => (c < 0.6 ? "under 60%" : c < 0.7 ? "60%-70%" : c < 0.8 ? "70%-80%" : c < 0.9 ? "80%-90%" : "90%-100%");
     const bands = [...new Set(r.legs.map((x) => bandOf(x.l.c)))];
-    const rec = D.record && bands.some((b) => D.record[b]?.settled) ? `<table><thead><tr><th>Engine's chance</th><th class="n">Your legs</th><th class="n">Engine's settled picks</th><th class="n">Won</th><th class="n">Expected</th></tr></thead><tbody>${bands.map((b) => {
+    const rec = D.record && bands.some((b) => D.record[b]?.settled) ? `<div class="scroll"><table><thead><tr><th>Engine's chance</th><th class="n">Your legs</th><th class="n">Engine's settled picks</th><th class="n">Won</th><th class="n">Expected</th></tr></thead><tbody>${bands.map((b) => {
       const t = D.record[b];
       return `<tr><td>${esc(b)}</td><td class="n">${r.legs.filter((x) => bandOf(x.l.c) === b).length}</td><td class="n">${t ? t.settled : 0}</td><td class="n">${t && t.settled ? `${t.won} (${pct(t.won / t.settled)})` : "–"}</td><td class="n">${t && t.settled ? `${t.expected.toFixed(1)} (${pct(t.expected / t.settled)})` : "–"}</td></tr>`;
-    }).join("")}</tbody></table>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
+    }).join("")}</tbody></table></div>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
     const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
       ${formCard(r)}${live}${stats}${placedCard(r)}

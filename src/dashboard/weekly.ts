@@ -365,6 +365,8 @@ export function renderReview(review: Review | null) {
 }
 
 export const WEEKLY_STYLE = `
+@media (max-width:640px){table.weekly thead{display:none}table.weekly tr:not([hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}table.weekly td{border:0;padding:0;width:auto;min-width:0}
+table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.weekly td:nth-child(3){grid-column:2}table.weekly td:nth-child(4){grid-column:3}table.weekly td:nth-child(5){grid-column:4}table.weekly td:nth-child(6),table.weekly td.others{grid-column:2/5}table.weekly tr.why-row td{grid-column:1/-1}}
 .rules{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.rules li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rules .badge{margin-left:6px}
 .against tr.group th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);padding-top:14px}
 .sport-panel .slips{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}

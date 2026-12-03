@@ -182,7 +182,7 @@ export const MY_BETS_STYLE = `
 .mb-chart{margin:8px 0 0}.mb-chart svg{width:100%;height:140px;display:block;overflow:visible}.mb-chart line,.mb-chart polyline{vector-effect:non-scaling-stroke}
 .mb-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.mb-zero{stroke:var(--text3);stroke-width:1;stroke-dasharray:4 4}
 .mb-dot{stroke:var(--accent);stroke-width:10;stroke-linecap:round;cursor:default}.mb-dot:hover,.mb-dot:focus{outline:none;stroke:var(--text);stroke-width:12}
-.mb-bank{max-width:280px;margin:8px 0 10px}.mb-bank input{width:100%}
+.mb-stake table,.mb-stake p{max-width:980px}.mb-bank{max-width:280px;margin:8px 0 10px}.mb-bank input{width:100%}
 .mb-list{display:grid;gap:10px;margin-bottom:14px}.mb-bet .slip-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}.mb-legs td{vertical-align:top}
 @media (max-width:640px){.mb-legs thead{display:none}.mb-legs tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.mb-legs td{border:0;padding:0}.mb-legs td.n{text-align:left}
 .mb-legs .bs-pick{grid-column:1/-1}.mb-legs td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}

@@ -200,7 +200,10 @@ export type Review = {
   distinct_slips?: Tally;
   recent_slips: Array<{ day: string; tab: string; tabs?: string[]; kind: string; legs: number; price: number; chance: number; result: string; picks: ReviewLeg[] }>;
   recent_legs: ReviewLeg[];
+  /** Do the picks win more often than their price says (research/review.py _against)? Older reviews lack it. */
+  against?: { all: Against; by_sport: Record<string, Against>; by_market: Record<string, Against>; by_band: Record<string, Against>; enough: number };
 };
+type Against = { settled: number; won?: number; engine?: number; price?: number; luck?: number; gap?: number; profit?: number; market?: number | null; verdict?: "too early" | "beating the price" | "behind the price" | "level with the price" };
 
 export function loadReview(path = REVIEW_PATH): Review | null {
   if (!existsSync(path)) return null;
@@ -232,6 +235,40 @@ function tallyTable(title: string, rows: Array<[string, Tally]>, tip: string) {
     ${rows.map(([label, tally]) => tallyRow(label, tally)).join("")}</tbody></table></div>`;
 }
 
+const VERDICT: Record<NonNullable<Against["verdict"]>, [string, string]> = {
+  "too early": ["neutral", "Too early"], "beating the price": ["good", "✓ Beating the price"],
+  "behind the price": ["critical", "✕ Behind the price"], "level with the price": ["neutral", "= Level with the price"],
+};
+
+/**
+ * The edge check: picks won against the wins their prices needed to break even (1 / price each).
+ * Ahead by more than luck explains is an edge over the bookmaker; level means the price was right.
+ */
+function againstPrice(a: NonNullable<Review["against"]>) {
+  const row = (label: string, t: Against) => {
+    if (!t.settled) return "";
+    const [tone, text] = VERDICT[t.verdict ?? "too early"];
+    const gap = t.gap ?? 0;
+    return `<tr><td>${e(label)}</td><td class="n">${e(t.settled)}</td><td class="n"><b>${e(t.won)}</b></td><td class="n">${(t.price ?? 0).toFixed(1)}</td>
+      <td class="n ${gap > 0 ? "good-text" : gap < 0 ? "warning-text" : ""}">${gap > 0 ? "+" : gap < 0 ? "−" : ""}${Math.abs(gap).toFixed(1)} <span class="muted small">± ${(t.luck ?? 0).toFixed(1)}</span></td>
+      <td class="n">${signedUnits(t.profit ?? 0)}</td><td><span class="badge ${tone}">${e(text)}</span></td></tr>`;
+  };
+  const group = (title: string, entries: Array<[string, Against]>) => entries.some(([, t]) => t.settled) ? `<tr class="group"><th colspan="7">${e(title)}</th></tr>${entries.map(([k, t]) => row(k, t)).join("")}` : "";
+  const all = a.all;
+  const say = !all.settled ? "" : all.verdict === "too early"
+    ? `${all.settled} picks have settled; about ${a.enough} are needed before a lead or lag on the price means anything, and a few hundred before trusting it.`
+    : all.verdict === "beating the price" ? "The picks are winning more often than their prices said, by more than luck explains. That is the first sign of an edge; keep watching it hold."
+    : all.verdict === "behind the price" ? "The picks are winning less often than their prices needed, by more than luck explains: on these prices, they lose money."
+    : "The picks win about as often as their prices said: the bookmakers priced them right, so there is no edge here yet.";
+  return `<h3>Against the price ${info("The real test of the analysis. Each pick's price says how often it must win to break even (1 ÷ price, which includes the bookmaker's margin). Ahead means the picks won more than that; ± is two standard errors, the range luck alone covers. A group is beating the price only when it is ahead by more than that.")}</h3>
+    <p class="small">${e(say)}</p>
+    <div class="scroll"><table class="against"><thead><tr><th></th><th class="n">Settled</th><th class="n">Won</th><th class="n">Price needed</th><th class="n">Ahead of the price</th><th class="n">Profit at 1 each</th><th>Verdict</th></tr></thead><tbody>
+    ${row("All picks", all)}
+    ${group("By sport", Object.entries(a.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]))}
+    ${group("By market", Object.entries(a.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]))}
+    ${group("By the engine's chance", Object.entries(a.by_band))}</tbody></table></div>`;
+}
+
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */
@@ -261,6 +298,7 @@ export function renderReview(review: Review | null) {
     ${review.recent_legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(leg.kickoff.slice(0, 10)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td><td class="muted small">${e(leg.home ?? "")} v ${e(leg.away ?? "")}</td><td class="n">${whole(leg.chance)}</td><td class="n">${leg.price.toFixed(2)}</td>
       <td><span class="badge ${RESULT_TONE[leg.result]}">${RESULT_MARK[leg.result]} ${e(leg.result)}</span></td></tr>`).join("")}</tbody></table></div>` : "";
   return `${intro}${stats}
+    ${review.against ? againstPrice(review.against) : ""}
     ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]), "Every archived pick that passed every check, by sport.")}
     ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
     ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
@@ -269,6 +307,7 @@ export function renderReview(review: Review | null) {
 }
 
 export const WEEKLY_STYLE = `
+.against tr.group th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);padding-top:14px}
 .sport-panel .slips{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .sport-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sport-tab{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.sport-tab[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .built{margin:0 0 14px}.games-head{margin-top:26px}

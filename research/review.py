@@ -9,14 +9,17 @@ price and chance at that moment. A leg that appears on several days counts once,
 day it was picked, so a later price cannot flatter it. A day's file is never rewritten: the first
 run of the day is the record. Results come from the two collectors (research/engine/matches.json
 and research/multi/games.json), so run them first."""
-import json,os,sys,glob,datetime as dt
+import json,math,os,sys,glob,datetime as dt
 from collections import defaultdict
 ROOT=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,ROOT)
 from markets import settle
 
 ARCHIVE=os.path.join(ROOT,"picks")
-LEG_KEYS=("id","sport","competition","kickoff","home","away","market","side","line","pick","price","chance")
+# priced_chance (the market's chance without its margin) is archived from 3 Dec 2026; older days lack it.
+LEG_KEYS=("id","sport","competition","kickoff","home","away","market","side","line","pick","price","chance","priced_chance")
+# Below this many settled picks, a group's lead or lag on its price is mostly luck.
+ENOUGH=100
 BANDS=[(0.6,0.7),(0.7,0.8),(0.8,0.9),(0.9,1.0001)]
 
 def key(l): return f'{l["id"]}|{l["market"]}|{l["side"]}|{l["line"]}'
@@ -60,6 +63,20 @@ def _tally(rows):
     return {"settled":len(settled),"won":sum(r["result"]=="won" for r in settled),"expected":round(sum(r["chance"] for r in settled),2),
             "profit":round(sum((r["price"]-1) if r["result"]=="won" else -1 for r in settled),2)}
 
+def _against(rows):
+    """Do these picks win more often than their price says? The price says 1/price: what a pick must
+    win to break even. More wins than that, by more than luck explains, is an edge over the bookmaker.
+    Luck is two standard errors of the count, sqrt(sum q(1-q))."""
+    s=[r for r in rows if r["result"] in ("won","lost")]
+    if not s: return {"settled":0}
+    q=[1/r["price"] for r in s]; won=sum(r["result"]=="won" for r in s)
+    need=sum(q); luck=2*math.sqrt(sum(x*(1-x) for x in q)); gap=won-need
+    fair=[r["priced_chance"] for r in s if r.get("priced_chance")]
+    verdict=("too early" if len(s)<ENOUGH else "beating the price" if gap>luck else "behind the price" if gap<-luck else "level with the price")
+    return {"settled":len(s),"won":won,"engine":round(sum(r["chance"] for r in s),2),"price":round(need,2),"luck":round(luck,2),
+            "gap":round(gap,2),"profit":round(sum((r["price"]-1) if r["result"]=="won" else -1 for r in s),2),
+            "market":round(sum(fair),2) if len(fair)==len(s) else None,"verdict":verdict}
+
 def report(today=None,directory=ARCHIVE,res=None):
     res=results() if res is None else res; first={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
     slips=[]
@@ -100,6 +117,10 @@ def report(today=None,directory=ARCHIVE,res=None):
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"days":[os.path.basename(p)[:10] for p in days],
             "legs":{"all":_tally(rows),"by_sport":by(lambda r:r["sport"]),"by_market":by(lambda r:r["market"]),"by_band":by(band),
                     "pending":sum(r["result"]=="pending" for r in rows)},
+            "against":{"all":_against(rows),"by_sport":{k:_against([r for r in rows if r["sport"]==k]) for k in sorted({r["sport"] for r in rows})},
+                       "by_market":{k:_against([r for r in rows if r["market"]==k]) for k in sorted({r["market"] for r in rows})},
+                       "by_band":{k:_against([r for r in rows if band(r)==k]) for k in sorted({band(r) for r in rows})},
+                       "enough":ENOUGH},
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
 

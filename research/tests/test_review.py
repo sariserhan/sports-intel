@@ -45,3 +45,15 @@ def test_the_same_slip_on_two_pages_counts_once(tmp_path):
     assert [s["tabs"] for s in out["recent_slips"]]==[["mix","soccer"]]
     # Each page's own row still shows the slip it built.
     assert [(s["tab"],s["settled"]) for s in out["slips"]]==[("mix",1),("soccer",1)]
+
+def test_picks_are_checked_against_what_their_price_needs():
+    rows=[{"price":2.0,"chance":0.6,"result":"won"}]*60+[{"price":2.0,"chance":0.6,"result":"lost"}]*40
+    a=review._against(rows)
+    # 100 picks at 2.0 need 50 wins; 60 is 10 ahead, and luck covers 2*sqrt(100*0.25)=10, so not yet beyond it.
+    assert (a["settled"],a["won"],a["price"],a["luck"],a["gap"],a["profit"])==(100,60,50.0,10.0,10.0,20.0)
+    assert a["verdict"]=="level with the price"
+    more=review._against(rows+[{"price":2.0,"chance":0.6,"result":"won"}]*5)
+    assert more["verdict"]=="beating the price"
+    assert review._against(rows[:30])["verdict"]=="too early"
+    assert review._against([{"price":2.0,"chance":0.5,"result":"void"}])=={"settled":0}
+    assert review._against([{"price":2.0,"chance":0.5,"priced_chance":0.48,"result":"won"}])["market"]==0.48

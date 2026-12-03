@@ -170,6 +170,20 @@ describe("why a pick, and the track record", () => {
     expect(html).toContain("the same slip on 2 pages, counted once");
   });
 
+  it("checks the picks against what their prices needed to break even", () => {
+    const r = review();
+    const t = (settled: number, won: number, price: number, gap: number, verdict: "too early" | "beating the price") => ({ settled, won, engine: price, price, luck: 7.1, gap, profit: gap, market: null, verdict });
+    r.against = { all: t(65, 47, 46.6, 0.4, "too early"), by_sport: { soccer: t(34, 23, 23.1, -0.1, "too early") }, by_market: { winner: t(43, 33, 32.3, 0.7, "too early") },
+      by_band: { "80%-90%": t(120, 118, 100, 18, "beating the price") }, enough: 100 };
+    const html = renderReview(r);
+    expect(html).toContain("Against the price");
+    expect(html).toContain("65 picks have settled; about 100 are needed");
+    expect(html).toContain("+0.4 <span class=\"muted small\">± 7.1</span>");
+    expect(html).toContain("−0.1");
+    expect(html).toContain("✓ Beating the price");
+    expect(renderReview(review())).not.toContain("Against the price");
+  });
+
   it("says when nothing is archived or settled yet", () => {
     expect(renderReview(null)).toContain("No picks archived yet");
     const empty = { ...review(), legs: { ...review().legs, all: tally(0, 0, 0, 0) } };

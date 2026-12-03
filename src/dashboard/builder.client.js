@@ -890,8 +890,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
       <div class="muted small">${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : ""}</div>${badge}${why}</div>
-      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}${esc(sharpNote(x.l))}</span>` : ""}${Object.entries(x.l.ex || {}).map(([k, c]) => `<span class="small ${exNet(k, c) > x.l.p + 0.005 ? "good-text" : "muted"}">${esc(E.BOOKS[k].name)} ${Math.round(c * 100)}¢</span>`).join("")}</div>
-      <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button></li>`;
+      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">DraftKings ${esc(us(x.l.p))}</span></div>
+      <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
+      ${favBooks(x.l)}</li>`;
+  }
+  /** The other places to bet a favourite, one chip each, green where it pays more than DraftKings (after fees for exchanges). */
+  function favBooks(l) {
+    const chips = [];
+    if (mgm(l)) chips.push([vsDk(mgm(l), l) === "more", `BetMGM ${us(mgm(l))}${sharpNote(l)}`]);
+    for (const [k, c] of Object.entries(l.ex || {})) chips.push([exNet(k, c) > l.p + 0.005, `${E.BOOKS[k].name} ${Math.round(c * 100)}¢`]);
+    return chips.length ? `<div class="fav-books">${chips.map(([up, t]) => `<span class="chip${up ? " up" : ""}">${esc(t)}</span>`).join("")}</div>` : "";
   }
   const heldReasons = (x) => (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []);
   function drawFavs() {
@@ -1192,8 +1200,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (!D.live) return null;
     const games = [...new Map(picks.map((x) => [x.g.id, { id: x.g.id, sport: x.g.sport, league: x.g.competition }])).values()].slice(0, 40);
     const response = await fetch(D.live, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ games }) });
-    if (!response.ok) throw new Error(`live check answered ${response.status}`);
-    return response.json();
+    if (response.status === 401 || response.status === 403) throw new Error("you seem to be signed out of LeagueCred; sign in again and press Evaluate");
+    if (!response.ok) throw new Error(`the site answered ${response.status}`);
+    // A login page or an error page is HTML, not the live data: say so in words, not a parser's message.
+    try { return await response.json(); } catch { throw new Error("the site sent a page instead of live data, often a sign-in page; reload and try again"); }
   }
 
   async function evaluate() {

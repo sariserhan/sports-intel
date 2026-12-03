@@ -44,4 +44,19 @@ describe("an exchange bet's trades", () => {
     const html = renderMyBets(data());
     expect(html).toContain("1 of 1 won · 1 to play");
   });
+  it("shows money in, money back and the running balance when amounts were typed", () => {
+    const money = { bets: 2, staked: 40, settled: 30, profit: -12.5, open: 10, expected: 1.2, path: [
+      { at: "2026-12-01T18:00:00.000Z", id: "1", name: "BetMGM", profit: 7.5, balance: 7.5 }, { at: "2026-12-02T18:00:00.000Z", id: "2", name: "BetMGM", profit: -20, balance: -12.5 }] };
+    const bets = data().bets.map((b) => ({ ...b, money: { staked: 30, settled: 30, returned: 17.5, open: 0, expected: 1.2 } }));
+    const html = renderMyBets(data({ money, bets }));
+    expect(html).toContain("You are down <b class=\"warning-text\">$12.50</b> on $30 settled");
+    expect(html).toContain("bad luck rather than bad prices");
+    expect(html).toContain("$30 in · back $17.50");
+    expect(html).toContain("<polyline");
+    expect(html).toContain("still riding");
+  });
+
+  it("asks for a stake when no bet has an amount", () => {
+    expect(renderMyBets(data())).toContain("Type a stake when you save");
+  });
 });

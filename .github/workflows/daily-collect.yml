@@ -199,6 +199,22 @@ jobs:
           python research/weekly.py --out research/out/weekly.json
           python research/review.py report --out research/out/review.json
 
+      # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip. Soccer's come from the
+      # price files Collect stored; the American sports spend only credits the soccer prices and
+      # scores leave spare. Its own cache, so yesterday's sports stay shown and a rerun spends nothing twice.
+      - name: Restore the other books' prices
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: research/out/books.json
+          key: books-${{ github.run_id }}
+          restore-keys: books-
+      - name: Price other books
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --silent intel books:fetch
+
       # The My bets tab: bets saved from Build a slip, scored against the closing price. A few
       # ESPN summaries for those games only, and a read of placed_bets (a few KB).
       - name: Score my bets

@@ -1,0 +1,298 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+
+import type { Sql } from "postgres";
+
+import { GuardedHttpClient } from "../ingest/http.js";
+import { ledgerDeps } from "../ingest/pipeline.js";
+import { getSource } from "../registry/sources.js";
+import { CREDITS_PER_CALL, SCORES_MONTHLY_CREDITS, SOURCE_ID as SCORES_SOURCE_ID } from "../sources/odds/scores.js";
+import { MONTHLY_CREDIT_CEILING, ODDS_SPORTS, REGIONS, SOURCE_ID as ODDS_SOURCE_ID } from "../sources/odds/theoddsapi.js";
+import type { Board, BoardGame, BoardLeg } from "./builder.js";
+
+/**
+ * Other sportsbooks' prices beside DraftKings' on Build a slip, so a leg can be bet where it pays
+ * most. Soccer's come free from the price files the daily soccer collection already stores (its US
+ * region carries BetMGM, DraftKings and FanDuel). The American sports cost a credit a call, so they
+ * get only what the soccer prices and scores leave under their monthly ceiling, one sport a call,
+ * the longest-waiting sport with games first. Nothing here is written to odds_snapshots.
+ */
+export const BOOKS_PATH = "research/out/books.json";
+export const BOOKS_SOURCE_ID = "the-odds-api-books";
+export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel"] as const;
+export type Bookmaker = (typeof BOOKMAKERS)[number];
+export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel" };
+
+/** Board competition to The Odds API's sport key, for the sports that cost credits. */
+export const US_SPORTS: Readonly<Record<string, string>> = {
+  nba: "basketball_nba", "mens-college-basketball": "basketball_ncaab", nhl: "icehockey_nhl", nfl: "americanfootball_nfl", "college-football": "americanfootball_ncaaf",
+};
+/** Board competition to the soccer collection's code (theoddsapi.ts ODDS_SPORTS). */
+export const SOCCER_CODES: Readonly<Record<string, string>> = { "eng.1": "en.1", "esp.1": "es.1", "ita.1": "it.1", "ger.1": "de.1", "fra.1": "fr.1" };
+
+/** What the soccer prices spend each daily run: one market in each region for each league. */
+export const SOCCER_DAILY_CREDITS = Object.keys(ODDS_SPORTS).length * REGIONS.split(",").length;
+/** Left unspent for a rerun or two of the collection. */
+export const SLACK_CREDITS = 10;
+/** Games further out are not priced yet worth spending on. */
+const HORIZON_HOURS = 36;
+/** A board game and a priced event this far apart in kickoff are not the same game. */
+const KICKOFF_TOLERANCE_MS = 3 * 3_600_000;
+
+export type Lines = { at: string; h2h?: { home?: number; away?: number; draw?: number }; totals?: Array<{ line: number; over: number; under: number }>; spreads?: Array<{ line: number; home: number; away: number }> };
+export type BookEvent = { home: string; away: string; commence: string; books: Partial<Record<Bookmaker, Lines>> };
+export type Priced = { at: string; markets: string[]; events: BookEvent[] };
+export type Books = {
+  fetched: string;
+  sports: Record<string, Priced>;
+  soccer: Record<string, Priced>;
+  credits: { used: number | null; allowance: number; spent: number; today: string; spentToday: number } | null;
+  note: string | null;
+};
+
+type RawEvent = { home_team: string; away_team: string; commence_time: string; bookmakers?: Array<{ key: string; last_update?: string; markets: Array<{ key: string; last_update?: string; outcomes: Array<{ name: string; price: number; point?: number }> }> }> };
+
+/** The Odds API's events, cut to the three books and the money line, totals and spreads. */
+export function parseBookEvents(body: string | Uint8Array): BookEvent[] {
+  const rows: unknown = JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body));
+  if (!Array.isArray(rows)) throw new Error("The Odds API did not return a list.");
+  return (rows as RawEvent[]).filter((r) => r && typeof r.home_team === "string" && typeof r.away_team === "string").map((r) => {
+    const books: BookEvent["books"] = {};
+    for (const b of r.bookmakers ?? []) {
+      if (!(BOOKMAKERS as readonly string[]).includes(b.key)) continue;
+      const lines: Lines = { at: b.markets[0]?.last_update ?? b.last_update ?? "" };
+      for (const m of b.markets) {
+        const ok = m.outcomes.filter((o) => typeof o.price === "number" && o.price > 1);
+        if (m.key === "h2h") {
+          const h2h: NonNullable<Lines["h2h"]> = {};
+          for (const o of ok) {
+            if (o.name === r.home_team) h2h.home = o.price;
+            else if (o.name === r.away_team) h2h.away = o.price;
+            else if (o.name.toLowerCase() === "draw") h2h.draw = o.price;
+          }
+          lines.h2h = h2h;
+        } else if (m.key === "totals") {
+          const over = ok.find((o) => o.name === "Over"); const under = ok.find((o) => o.name === "Under");
+          if (over && under && over.point === under.point && typeof over.point === "number") lines.totals = [{ line: over.point, over: over.price, under: under.price }];
+        } else if (m.key === "spreads") {
+          const home = ok.find((o) => o.name === r.home_team); const away = ok.find((o) => o.name === r.away_team);
+          if (home && away && typeof home.point === "number") lines.spreads = [{ line: home.point, home: home.price, away: away.price }];
+        }
+      }
+      books[b.key as Bookmaker] = lines;
+    }
+    return { home: r.home_team, away: r.away_team, commence: r.commence_time, books };
+  });
+}
+
+const daysIn = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+
+/**
+ * Credits the American sports may spend today. The soccer prices still need theirs for every day
+ * left in the month and scores what remains of their share, all under the same ceiling, so only
+ * the rest is spare. It is spread over the days left, and what was spent earlier today counts.
+ */
+export function booksAllowance({ used, now, scoresSpent, spentToday }: { used: number; now: Date; scoresSpent: number; spentToday: number }) {
+  const daysAfter = daysIn(now) - now.getUTCDate();
+  const spare = MONTHLY_CREDIT_CEILING - used - SOCCER_DAILY_CREDITS * daysAfter - Math.max(0, SCORES_MONTHLY_CREDITS - scoresSpent) - SLACK_CREDITS;
+  if (spare <= 0) return 0;
+  const today = Math.floor((spare + spentToday) / (daysAfter + 1)) - spentToday;
+  return Math.max(0, Math.min(today, spare, getSource(BOOKS_SOURCE_ID).quota.maxRequestsPerDay));
+}
+
+/**
+ * Which sports to call, cheapest first: each sport with games in the next day and a half gets its
+ * money line (1 credit), the one priced longest ago first, then the most games. Credits left over
+ * add totals to the busiest sports.
+ */
+export function planCalls(board: Board | null, previous: Books | null, credits: number, now: Date) {
+  const until = now.getTime() + HORIZON_HOURS * 3_600_000;
+  const games = new Map<string, number>();
+  for (const g of board?.games ?? []) {
+    const key = US_SPORTS[g.competition];
+    const at = Date.parse(g.kickoff);
+    if (key && at > now.getTime() && at <= until) games.set(key, (games.get(key) ?? 0) + 1);
+  }
+  const last = (key: string) => (previous?.sports[key]?.at ? Date.parse(previous.sports[key]!.at) : 0);
+  const rank = Object.values(US_SPORTS);
+  const order = [...games.keys()].sort((a, b) => last(a) - last(b) || games.get(b)! - games.get(a)! || rank.indexOf(a) - rank.indexOf(b));
+  const calls = order.slice(0, credits).map((sport) => ({ sport, markets: ["h2h"] }));
+  let left = credits - calls.length;
+  for (const call of [...calls].sort((a, b) => games.get(b.sport)! - games.get(a.sport)!)) {
+    if (left <= 0) break;
+    call.markets.push("totals"); left -= 1;
+  }
+  return calls;
+}
+
+export function booksUrl(sport: string, markets: readonly string[]) {
+  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?bookmakers=${BOOKMAKERS.join(",")}&markets=${markets.join(",")}&oddsFormat=decimal&dateFormat=iso`;
+}
+
+export function loadBooks(path = BOOKS_PATH): Books | null {
+  if (!existsSync(path)) return null;
+  try {
+    const data = JSON.parse(readFileSync(path, "utf8")) as Books;
+    return data && data.sports && data.soccer ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a sport's events whose games have not started; drops the sport once none is left. */
+function stillAhead(prices: Record<string, Priced>, now: Date) {
+  const out: Record<string, Priced> = {};
+  for (const [k, v] of Object.entries(prices)) {
+    const events = v.events.filter((ev) => Date.parse(ev.commence) > now.getTime());
+    if (events.length) out[k] = { ...v, events };
+  }
+  return out;
+}
+
+/** The latest stored soccer price file per league from the last day and a half. Costs nothing. */
+async function soccerFromStore(sql: Sql, now: Date) {
+  const since = new Date(now.getTime() - HORIZON_HOURS * 3_600_000);
+  const rows = await sql<{ path: string; body: Uint8Array; at: Date }[]>`
+    select distinct on (split_part(logical_path, '/', 1)) logical_path as path, body, first_fetched_at as at
+    from source_artifacts where source_id = ${ODDS_SOURCE_ID} and first_fetched_at >= ${since}
+    order by split_part(logical_path, '/', 1), first_fetched_at desc`;
+  const out: Record<string, Priced> = {};
+  for (const row of rows) {
+    try {
+      out[row.path.split("/")[0]!] = { at: row.at.toISOString(), markets: ["h2h"], events: parseBookEvents(row.body) };
+    } catch {
+      // An unreadable file leaves that league without other books' prices; the page still builds.
+    }
+  }
+  return out;
+}
+
+/**
+ * Writes research/out/books.json: the stored soccer prices, plus today's calls for the American
+ * sports within the spare credits. Without a key, or with no credits spare, it keeps what it had.
+ */
+export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, now = new Date(), fetchImpl }: { apiKey?: string; board: Board | null; path?: string; now?: Date; fetchImpl?: typeof fetch }) {
+  const previous = loadBooks(path);
+  const today = now.toISOString().slice(0, 10);
+  const books: Books = {
+    fetched: now.toISOString(), sports: stillAhead(previous?.sports ?? {}, now), soccer: await soccerFromStore(sql, now),
+    credits: null, note: null,
+  };
+  if (!apiKey) books.note = "ODDS_API_KEY is not set, so only the stored soccer prices are shown.";
+  else {
+    const month = `${today.slice(0, 7)}-01`;
+    const [quota] = await sql<{ used: number | null }[]>`select used from odds_quota_log where recorded_at >= ${month} order by recorded_at desc, id desc limit 1`;
+    const [scores] = await sql<{ calls: string }[]>`select count(*) as calls from request_ledger where source_id = ${SCORES_SOURCE_ID} and requested_at >= ${month} and outcome = 'ok'`;
+    const used = quota?.used ?? 0;
+    const spentToday = previous?.credits?.today === today ? previous.credits.spentToday : 0;
+    const allowance = booksAllowance({ used, now, scoresSpent: Number(scores?.calls ?? 0) * CREDITS_PER_CALL, spentToday });
+    const calls = planCalls(board, previous, allowance, now);
+    let spent = 0;
+    if (calls.length) {
+      const [run] = await sql<{ id: string }[]>`insert into ingest_runs (source_id, job, pinned_ref, parser_version) values (${BOOKS_SOURCE_ID}, 'books', null, 'books-1') returning id`;
+      const http = new GuardedHttpClient(getSource(BOOKS_SOURCE_ID), ledgerDeps(sql, BOOKS_SOURCE_ID, run!.id, fetchImpl ? { fetch: fetchImpl } : {}));
+      const faults: string[] = [];
+      for (const call of calls) {
+        try {
+          const response = await http.get(booksUrl(call.sport, call.markets), "application/json", { apiKey });
+          const header = (name: string) => (response.headers[name] === undefined ? null : Number(response.headers[name]));
+          // Logged under the soccer prices' id: their ceiling reads the account's latest count from there.
+          await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values (${ODDS_SOURCE_ID}, ${header("x-requests-used")}, ${header("x-requests-remaining")}, ${header("x-requests-last")})`;
+          spent += header("x-requests-last") ?? call.markets.length;
+          books.sports[call.sport] = { at: now.toISOString(), markets: call.markets, events: parseBookEvents(response.body) };
+        } catch (error) {
+          faults.push(`${call.sport}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      await sql`insert into ingest_run_outcomes (run_id, status, counts, error)
+        values (${run!.id}, ${faults.length === calls.length ? "failed" : faults.length ? "partial" : "succeeded"}, ${sql.json({ calls: calls.length, spent })}, ${faults.join(" | ") || null})`;
+    }
+    books.credits = { used, allowance, spent, today, spentToday: spentToday + spent };
+    if (!calls.length) books.note = allowance ? "No American game in the next day and a half needed prices." : "No credits spare today: the soccer prices and scores come first.";
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(books));
+  return books;
+}
+
+/** Spellings reduced to the words that tell teams apart, the same way on both sides. */
+const SAME: Record<string, string> = {
+  saint: "st", state: "st", la: "los angeles",
+  // Clubs ESPN and the price files spell differently, each checked against a real pair.
+  hamburger: "hamburg", koln: "cologne", internazionale: "inter", rennais: "rennes",
+};
+const DROP = new Set(["fc", "cf", "afc", "sc", "the", "of", "university", "u", "club", "de"]);
+export function nameTokens(name: string) {
+  const words = name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+  return new Set(words.flatMap((w) => (SAME[w] ?? w).split(" ")).filter((w) => !DROP.has(w)));
+}
+/** Shared words over the shorter name's words: 1 when one name holds the other. */
+export function nameMatch(a: string, b: string) {
+  const x = nameTokens(a); const y = nameTokens(b);
+  if (!x.size || !y.size) return 0;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared += 1;
+  return shared / Math.min(x.size, y.size);
+}
+
+/**
+ * The priced event for a board game: kickoffs within three hours and both names matching well,
+ * the best one only when no other is as good. A neutral-site game listed the other way round
+ * matches too, with its sides swapped.
+ */
+export function findEvent(game: Pick<BoardGame, "home" | "away" | "kickoff">, events: readonly BookEvent[]) {
+  const at = Date.parse(game.kickoff);
+  const scored = events.filter((ev) => Math.abs(Date.parse(ev.commence) - at) <= KICKOFF_TOLERANCE_MS).flatMap((ev) => {
+    const straight = Math.min(nameMatch(game.home, ev.home), nameMatch(game.away, ev.away));
+    const swapped = Math.min(nameMatch(game.home, ev.away), nameMatch(game.away, ev.home));
+    return [{ ev, score: straight, swapped: false }, { ev, score: swapped, swapped: true }];
+  }).filter((x) => x.score >= 0.6).sort((a, b) => b.score - a.score);
+  if (!scored.length || (scored[1] && scored[1].score === scored[0]!.score && scored[1].ev !== scored[0]!.ev)) return null;
+  return scored[0]!;
+}
+
+/** One book's price for a board leg, or null when that book has no such line. */
+export function legPrice(lines: Lines, leg: Pick<BoardLeg, "m" | "s" | "l">, swapped: boolean) {
+  const side = swapped && (leg.s === "home" || leg.s === "away") ? (leg.s === "home" ? "away" : "home") : leg.s;
+  if (leg.m === "winner") return lines.h2h?.[side as "home" | "away" | "draw"] ?? null;
+  if (leg.m === "total" && (leg.s === "over" || leg.s === "under")) return lines.totals?.find((t) => t.line === leg.l)?.[leg.s] ?? null;
+  if (leg.m === "handicap" && (side === "home" || side === "away")) {
+    // The leg's line belongs to its team, which is the event's `side`. A spread is stored as the
+    // event's home line; the away team's is its negative.
+    if (leg.l === null) return null;
+    const homeLine = side === "home" ? leg.l : -leg.l;
+    return lines.spreads?.find((s) => s.line === homeLine)?.[side] ?? null;
+  }
+  return null;
+}
+
+export type BoardBooks = { at: Record<string, string>; names: Record<string, string> };
+
+/**
+ * Adds each leg's price at the other books as `x` ({betmgm: 2.1, fanduel: 2.05}) and each priced
+ * game's time as `xat`, for the page. Returns when each sport was priced, for the page to say.
+ */
+export function attachBooks(board: Board, books: Books | null): BoardBooks | null {
+  if (!books) return null;
+  const at: Record<string, string> = {};
+  for (const g of board.games) {
+    const soccer = SOCCER_CODES[g.competition];
+    const sport = US_SPORTS[g.competition];
+    const priced = soccer ? books.soccer[soccer] : sport ? books.sports[sport] : undefined;
+    if (!priced) continue;
+    const found = findEvent(g, priced.events);
+    if (!found) continue;
+    let any = false;
+    for (const leg of g.legs) {
+      const x: Record<string, number> = {};
+      for (const b of BOOKMAKERS) {
+        const lines = found.ev.books[b];
+        const p = lines ? legPrice(lines, leg, found.swapped) : null;
+        if (p) x[b] = p;
+      }
+      if (Object.keys(x).length) { (leg as BoardLeg & { x?: Record<string, number> }).x = x; any = true; }
+    }
+    if (any) { g.xat = priced.at; at[g.competition] = priced.at; }
+  }
+  return { at, names: { ...BOOK_NAMES } };
+}

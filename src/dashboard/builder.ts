@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 
+import { attachBooks, type BoardBooks, type Books } from "./books.js";
 import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js";
 
 /**
@@ -8,7 +9,8 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js
  * snapshot, so the picking and the evaluation run in the browser (builder.client.js) from the
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
-export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number };
+export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number;
+  /** The same leg's price at other books (books.ts), such as {betmgm: 2.1}. */ x?: Record<string, number> };
 /** One team in matchup.py's profile: per-game averages over its last games and its record at this venue. */
 export type TechTeam = {
   n: number; gf: number; ga: number; w: number; d?: number; l: number; cs?: number; fts?: number;
@@ -32,13 +34,22 @@ const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => 
 const embed = (value: unknown) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 
+/** The legend's line for BetMGM's price on a leg, saying when each competition was priced. Empty when none was. */
+function mgmLegend(books: BoardBooks | null) {
+  const times = Object.values(books?.at ?? {});
+  if (!times.length) return "";
+  const oldest = times.reduce((a, b) => (a < b ? a : b));
+  const when = new Date(oldest).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `<span><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings. Check the app before betting.</span>`;
+}
+
 /**
  * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
  * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null) {
-  const board = weekly?.board;
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null) {
+  const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
   const data = {
@@ -50,6 +61,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     live: liveAction,
     // Where "Save as placed" sends a bet (LeagueCred's admin route); none on the local preview.
     bets: betAction,
+    // Other books' prices on the legs (leg.x), and when each competition was priced.
+    books: attachBooks(board, books),
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
@@ -64,7 +77,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
           <label class="toggle"><input type="checkbox" id="bs-only"> Only legs on the engine's list</label>
           <span class="muted small" id="bs-shown" role="status"></span>
         </div>
-        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span></div>
+        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>
         <div id="bs-list"></div>
       </div>
       <aside class="bs-slip" aria-label="Your slip">
@@ -72,6 +85,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <ol class="bs-legs" id="bs-legs"></ol>
         <p class="muted small bs-note" id="bs-note" role="status"></p>
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
+        <p class="small bs-cost" id="bs-cost" role="status"></p>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
         <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the engine's 10× slip</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
       </aside>
@@ -95,10 +109,11 @@ export const BUILDER_STYLE = `
 .bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}.bs-odd.est::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--good)}
 .bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
 .bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
+.bs-odd-x{grid-column:1/3;font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}.bs-odd-x.up{color:var(--good)}.bs-odd[aria-pressed=true] .bs-odd-x{color:#fff}.legend .bs-odd-x{display:inline;margin-right:5px}
 .bs-slip{position:sticky;top:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto}
 .bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
-.bs-note{margin:0}.bs-note:empty{display:none}
+.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
 .bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
 .bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}

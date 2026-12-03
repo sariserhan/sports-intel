@@ -9,6 +9,7 @@ import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
 import { exportPlacedBets } from "./dashboard/bets.js";
+import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { loadMyBets } from "./dashboard/mybets.js";
 import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
@@ -86,6 +87,7 @@ const USAGE = `Commands:
   dashboard [port]             private read-only page on this machine, port 4310 by default
   dashboard:publish            save the rendered page for LeagueCred's admin view
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
+  books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
@@ -107,7 +109,7 @@ const USAGE = `Commands:
 async function main() {
   if (command === "picks:preview") {
     const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
-    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets()));
+    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets(), loadBooks()));
     console.info(`Wrote ${output} from ${input}.`);
     return;
   }
@@ -266,6 +268,12 @@ async function main() {
       case "bets:export":
         console.info(await exportPlacedBets(sql, args[0]));
         break;
+      case "books:fetch": {
+        const books = await fetchBooks(sql, { apiKey: process.env.ODDS_API_KEY?.trim() || undefined, board: loadWeekly()?.board ?? null, path: args[0] });
+        const events = (p: Record<string, { events: unknown[] }>) => Object.values(p).reduce((n, v) => n + v.events.length, 0);
+        console.info(`Other books: ${events(books.soccer)} soccer and ${events(books.sports)} American events; ${books.credits ? `${books.credits.spent} of ${books.credits.allowance} credits spent today` : "no credits"}${books.note ? `. ${books.note}` : ""}`);
+        break;
+      }
       case "benchmark:export":
         console.info(await exportBenchmark(sql, args[0] ?? "exports/benchmark"));
         break;

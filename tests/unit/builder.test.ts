@@ -348,6 +348,7 @@ type Placed = {
   exchangePrice: (p: number, rate: number, spent?: number | null, fee?: number | null) => { net: number; fee: number; exact: boolean };
   placedBet: (book: string, picks: Pick[], typed: Record<string, Record<string, string>>, opts?: { slip?: string; stake?: string; maker?: boolean }) => { error?: string; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
   worth: (price: number, chance: number) => number;
+  slipCost: (legs: Array<{ p: number; f: number; e?: number }>) => { back: number; keep: number; perLeg: number; estimated: boolean } | null;
 };
 const placed = engine as unknown as Placed;
 
@@ -417,6 +418,16 @@ describe("prices typed on the page", () => {
   it("values a price against the margin-free chance", () => {
     expect(placed.worth(2.2, 0.5)).toBeCloseTo(0.1, 12);
     expect(placed.worth(1.25, 0.78)).toBeCloseTo(-0.025, 12);
+  });
+
+  it("says what a slip returns per dollar at the market's own chances, and the cut per leg", () => {
+    expect(placed.slipCost([])).toBeNull();
+    const c = placed.slipCost([{ p: 1.9, f: 0.5 }, { p: 1.25, f: 0.76 }])!;
+    expect(c.back).toBeCloseTo(0.95 * 0.95, 12);
+    expect(c.keep).toBeCloseTo(1 - 0.9025, 12);
+    expect(c.perLeg).toBeCloseTo(0.05, 12);
+    expect(c.estimated).toBe(false);
+    expect(placed.slipCost([{ p: 1.9, f: 0.5, e: 1 }])!.estimated).toBe(true);
   });
 
   it("tells the page where to save a bet, and nowhere on the preview", () => {

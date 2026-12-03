@@ -17,8 +17,11 @@ type Leg = {
   dk_price: number | null; dk_chance: number | null; state: "pending" | "won" | "lost" | "void";
   clv: number | null; close_price: number | null; close_chance: number | null; line_moved: boolean; score: [number, number] | null;
 };
-type Bet = { id: string; placed_at: string; book: string; name: string; exchange: boolean; stake: number | null; pays: number | null; shown: string | null; legs: Leg[]; result: "won" | "lost" | null; clv: number | null };
-export type MyBets = { built: string; bets: Bet[]; books: Record<string, Totals>; names: Record<string, string>; all: Totals };
+/** Dollars on one bet, when a stake (or an exchange spend) was typed. Returned is null until it settles. */
+type Money = { staked: number; settled: number; returned: number | null; open: number; expected: number | null };
+type MoneyTotals = { bets: number; staked: number; settled: number; profit: number; open: number; expected: number | null; path: Array<{ at: string; id: string; name: string; profit: number; balance: number }> };
+type Bet = { id: string; placed_at: string; book: string; name: string; exchange: boolean; stake: number | null; pays: number | null; shown: string | null; legs: Leg[]; result: "won" | "lost" | null; clv: number | null; money?: Money | null };
+export type MyBets = { built: string; bets: Bet[]; books: Record<string, Totals>; names: Record<string, string>; all: Totals; money?: MoneyTotals | null };
 
 export function loadMyBets(path = MY_BETS_PATH): MyBets | null {
   if (!existsSync(path)) return null;
@@ -36,6 +39,8 @@ const share = (x: number) => `${Math.round(x * 100)}%`;
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
 const american = (p: number) => (p >= 2 ? `+${Math.round((p - 1) * 100)}` : `-${Math.round(100 / (p - 1))}`);
 const tone = (x: number | null) => (x === null ? "" : x > 0 ? "good-text" : x < -0.03 ? "warning-text" : "");
+const usd = (x: number) => `${x < 0 ? "−" : ""}$${Math.abs(x).toFixed(Math.abs(x) >= 100 || Number.isInteger(x) ? 0 : 2)}`;
+const plusUsd = (x: number) => `${x > 0 ? "+" : ""}${usd(x)}`;
 /** Below this many scored legs the average CLV is mostly noise, so the headline says so. */
 const ENOUGH = 200;
 
@@ -56,9 +61,11 @@ function betCard(b: Bet) {
   const [t, label] = b.exchange
     ? (done.length ? [won === done.length ? "good" : won ? "warning" : "critical", `${won} of ${done.length} won${done.length < b.legs.length ? ` · ${b.legs.length - done.length} to play` : ""}`] : ["neutral", "Open"])
     : b.result === "won" ? ["good", "✓ Won"] : b.result === "lost" ? ["critical", "✕ Lost"] : ["neutral", "Open"];
+  const m = b.money;
+  const cash = m ? ` · ${usd(m.staked)} in${m.returned !== null ? ` · back ${usd(m.returned)} (<b class="${tone(m.returned - m.settled)}">${plusUsd(m.returned - m.settled)}</b>)` : ""}` : "";
   const head = b.exchange
-    ? `${b.legs.length} trade${b.legs.length === 1 ? "" : "s"}`
-    : `${b.legs.length}-leg slip · pays ${b.pays ? `${b.pays.toFixed(2)} (${e(b.shown ?? american(b.pays))})` : "–"}${b.stake ? ` · stake ${b.stake}` : ""}`;
+    ? `${b.legs.length} trade${b.legs.length === 1 ? "" : "s"}${cash}`
+    : `${b.legs.length}-leg slip · pays ${b.pays ? `${b.pays.toFixed(2)} (${e(b.shown ?? american(b.pays))})` : "–"}${cash}`;
   const rows = b.legs.map((l) => {
     const [st, sl] = STATE[l.state];
     const close = l.clv !== null ? `${l.close_price!.toFixed(2)}<div class="muted small">${share(l.close_chance!)} chance</div>` : l.line_moved ? `<span class="muted small">line moved</span>` : `<span class="muted">–</span>`;
@@ -90,6 +97,7 @@ export function renderMyBets(data: MyBets | null) {
     <td class="n ${tone(t.vs_dk)}">${signed(t.vs_dk)}</td><td class="n">${t.settled ? `${t.won} / ${t.expected.toFixed(1)}` : "–"}</td></tr>`).join("");
   return `<p class="intro">${e(headline(a))}</p>
     ${stats}
+    ${moneyCard(data.money ?? null)}
     <div class="card"><h3>By where you bet</h3><p class="muted small">Against DraftKings then: how much more (or less) your price paid than DraftKings' at the moment you saved it, fees included. It is the quickest way to see which book pays you best.</p>
       <div class="scroll"><table><thead><tr><th>Book</th><th class="n">Legs</th><th class="n">Finished</th><th class="n">Average CLV</th><th class="n">Beat the close</th><th class="n">Against DraftKings then</th><th class="n">Won / expected</th></tr></thead><tbody>${books}</tbody></table></div></div>
     <h3>Your bets, newest first</h3>
@@ -98,7 +106,45 @@ export function renderMyBets(data: MyBets | null) {
       <p class="small">Results swing for hundreds of bets; CLV settles in a few hundred legs. Scored ${e(data.built.replace("T", " ").replace("Z", ""))} UTC by research/clv.py. Private research, not advice.</p></details>`;
 }
 
+/** The running balance after each settled bet, as a line from $0. Each point has its own tooltip. */
+function balanceChart(path: MoneyTotals["path"]) {
+  if (path.length < 2) return "";
+  const W = 1000, H = 160, P = 8;
+  const ys = [0, ...path.map((p) => p.balance)];
+  const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const x = (i: number) => P + (i / path.length) * (W - 2 * P);
+  const y = (v: number) => P + ((hi - v) / span) * (H - 2 * P);
+  const line = [`${x(0)},${y(0)}`, ...path.map((p, i) => `${x(i + 1).toFixed(1)},${y(p.balance).toFixed(1)}`)].join(" ");
+  // The chart stretches to any width at a fixed height, so a dot is a zero-length round-capped line,
+  // which stays round and the same size where a circle would turn into an oval.
+  const dots = path.map((p, i) => {
+    const [cx, cy] = [x(i + 1).toFixed(1), y(p.balance).toFixed(1)];
+    return `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy}" class="mb-dot" tabindex="0" data-tip="${e(`Bet ${p.id} at ${p.name}, ${p.at.slice(0, 10)}: ${plusUsd(p.profit)}, balance ${plusUsd(p.balance)}`)}"><title>${e(`Bet ${p.id}: ${plusUsd(p.profit)}, balance ${plusUsd(p.balance)}`)}</title></line>`;
+  }).join("");
+  return `<figure class="mb-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${e(`Running balance after each of ${path.length} settled bets, ending at ${plusUsd(path[path.length - 1]!.balance)}`)}">
+    <line x1="${P}" x2="${W - P}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="mb-zero"/><polyline points="${line}" class="mb-line"/>${dots}</svg>
+    <figcaption class="muted small">Running balance after each settled bet, oldest first. The dashed line is $0.</figcaption></figure>`;
+}
+
+function moneyCard(m: MoneyTotals | null) {
+  if (!m) return `<div class="card"><h3>Money</h3><p class="muted small">Type a stake when you save a BetMGM slip (or what you spent on a Kalshi or Polymarket trade) and this shows what you put in, what came back, and whether you are up or down.</p></div>`;
+  const luck = m.expected === null || !m.settled ? "" : m.profit >= m.expected
+    ? `That is ${usd(m.profit - m.expected)} better than the closing prices expected (${plusUsd(m.expected)}): luck so far, until the closing line value says otherwise.`
+    : `The closing prices expected ${plusUsd(m.expected)}, so ${usd(m.expected - m.profit)} of this is bad luck rather than bad prices.`;
+  const verdict = !m.settled ? "None of these bets has settled yet." : `You are ${m.profit >= 0 ? "up" : "down"} <b class="${tone(m.profit)}">${usd(Math.abs(m.profit))}</b> on ${usd(m.settled)} settled. ${luck}`;
+  return `<div class="card"><h3>Money</h3>
+    <div class="stats">
+      <div class="stat"><div class="stat-value">${usd(m.staked)}</div><div class="stat-label">staked · ${m.bets} bet${m.bets === 1 ? "" : "s"} with an amount</div></div>
+      <div class="stat"><div class="stat-value ${tone(m.profit)}">${m.settled ? plusUsd(m.profit) : "–"}</div><div class="stat-label">profit on settled bets</div></div>
+      <div class="stat"><div class="stat-value">${m.expected === null ? "–" : plusUsd(m.expected)}</div><div class="stat-label" tabindex="0" data-tip="Each bet's stake times its closing line value, added up: what the bets were worth at the market's final prices, win or lose.">expected at the close</div></div>
+      <div class="stat"><div class="stat-value">${usd(m.open)}</div><div class="stat-label">still riding</div></div></div>
+    <p class="small">${verdict}</p>${balanceChart(m.path)}</div>`;
+}
+
 export const MY_BETS_STYLE = `
+.mb-chart{margin:8px 0 0}.mb-chart svg{width:100%;height:140px;display:block;overflow:visible}.mb-chart line,.mb-chart polyline{vector-effect:non-scaling-stroke}
+.mb-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.mb-zero{stroke:var(--text3);stroke-width:1;stroke-dasharray:4 4}
+.mb-dot{stroke:var(--accent);stroke-width:10;stroke-linecap:round;cursor:default}.mb-dot:hover,.mb-dot:focus{outline:none;stroke:var(--text);stroke-width:12}
 .mb-list{display:grid;gap:10px;margin-bottom:14px}.mb-bet .slip-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}.mb-legs td{vertical-align:top}
 @media (max-width:640px){.mb-legs thead{display:none}.mb-legs tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.mb-legs td{border:0;padding:0}.mb-legs td.n{text-align:left}
 .mb-legs .bs-pick{grid-column:1/-1}.mb-legs td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}

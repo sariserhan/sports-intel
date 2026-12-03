@@ -47,3 +47,28 @@ def test_the_my_bets_data_has_each_legs_state_and_totals_per_book(tmp_path,monke
     k=d["books"]["kalshi"]
     assert k["legs"]==2 and k["scored"]==1 and k["settled"]==1 and k["won"]==1
     assert abs(k["vs_dk"]-((1.6/1.6-1)+(1.75/1.8-1))/2)<1e-12
+
+def test_money_counts_stakes_returns_and_what_the_close_expected(tmp_path,monkeypatch):
+    leg={"sport":"basketball","league":"nba","kickoff":"2026-12-02T00:00Z","market":"winner","side":"home","line":None,"dk":{"price":1.6,"chance":0.6}}
+    slip={"id":"1","placed_at":"2026-12-01T18:00:00.000Z","book":"betmgm","slip_american":"+70","slip_price":1.7,"stake":10,
+          "legs":[{**leg,"id":"1","home":"H","away":"A","pick":"H to win","shown":"+70","price":1.7}]}
+    lost={"id":"2","placed_at":"2026-12-02T18:00:00.000Z","book":"betmgm","slip_american":None,"slip_price":None,"stake":5,
+          "legs":[{**leg,"id":"1","home":"H","away":"A","side":"away","pick":"A to win","shown":"+150","price":2.5}]}
+    # 60¢ with $30 spent and $0.50 fee: 50 contracts for $30.50, so 1.6393 a dollar.
+    trade={"id":"3","placed_at":"2026-12-02T19:00:00.000Z","book":"kalshi","slip_american":None,"slip_price":None,"stake":None,
+           "legs":[{**leg,"id":"1","home":"H","away":"A","pick":"H to win","shown":"60¢","price":1.6667,"net":50/30.5,"spent":30,"fee_paid":0.5},
+                   {**leg,"id":"5","home":"X","away":"Y","pick":"X to win","shown":"55¢","price":1.8182,"net":1.75}]}
+    unstaked={**slip,"id":"4","stake":None}
+    f=tmp_path/"placed.json"; f.write_text(__import__("json").dumps([slip,lost,trade,unstaked])); monkeypatch.setattr(clv,"PLACED",str(f))
+    d=clv.bets_data(clv.placed(),{"1":CLOSE})
+    by={b["id"]:b["money"] for b in d["bets"]}
+    assert by["4"] is None
+    assert by["1"]["staked"]==10 and by["1"]["returned"]==17 and by["1"]["open"]==0
+    assert by["2"]["returned"]==0
+    # Only the trade with a spend counts; it won, so 50 contracts pay $50.
+    assert by["3"]["staked"]==30.5 and by["3"]["returned"]==50 and by["3"]["open"]==0
+    m=d["money"]
+    assert m["bets"]==3 and m["staked"]==45.5 and m["profit"]==round(7-5+19.5,2)
+    assert [p["balance"] for p in m["path"]]==[7,2,21.5]
+    q=d["bets"][-1]["legs"][0]["close_chance"]
+    assert abs(m["expected"]-round(10*(1.7*q-1)+5*(2.5*(1-q)-1)+30.5*(50/30.5*q-1),2))<0.02

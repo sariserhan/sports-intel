@@ -207,7 +207,10 @@ def bets_data(bets,close):
             leg={k:l.get(k) for k in ("pick","home","away","league","sport","kickoff","shown","market","side","line")}
             leg|={"net":l["price"],"dk_price":l.get("dk_price"),"dk_chance":(l.get("dk") or {}).get("chance"),"state":state,
                   "clv":r.get("clv"),"close_price":r.get("close_price"),"close_chance":r.get("close_chance"),"line_moved":r.get("why")=="line moved",
-                  "score":[c["hs"],c["as"]] if c else None,"won":won}
+                  "score":[c["hs"],c["as"]] if c else None,"won":won,
+                  # What an exchange trade cost, when the spend was typed: contracts over the price after fee,
+                  # which is the spend plus the fee paid (or the fee the rate gives, when none was typed).
+                  "cost":round(l["spent"]/(float(l["shown"].rstrip("¢"))/100)/l["price"],4) if l.get("spent") else None}
             legs.append(leg); legs_all.append({**leg,"book":b["book"]})
         exchange=b["book"] in ("kalshi","polymarket")
         pays=None if exchange else (b.get("slip_price") or math.prod(l["net"] for l in legs))
@@ -216,7 +219,8 @@ def bets_data(bets,close):
         slip_clv=None
         if pays and all(l["clv"] is not None for l in legs): slip_clv=pays*math.prod(l["close_chance"] for l in legs)-1
         out.append({"id":b["id"],"placed_at":b["placed_at"],"book":b["book"],"name":BOOKS.get(b["book"],b["book"]),"exchange":exchange,
-                    "stake":b.get("stake"),"pays":pays,"shown":b.get("slip_american"),"legs":legs,"result":result,"clv":slip_clv})
+                    "stake":b.get("stake"),"pays":pays,"shown":b.get("slip_american"),"legs":legs,"result":result,"clv":slip_clv,
+                    "money":money(b,legs,pays,exchange,result,slip_clv)})
     def totals(ls):
         sc=[l for l in ls if l["clv"] is not None]; st=[l for l in ls if l["won"] is not None]
         return {"legs":len(ls),"scored":len(sc),"clv":(sum(l["clv"] for l in sc)/len(sc)) if sc else None,
@@ -225,7 +229,39 @@ def bets_data(bets,close):
                 "vs_dk":(sum(l["net"]/l["dk_price"]-1 for l in ls if l["dk_price"])/max(1,sum(1 for l in ls if l["dk_price"])))}
     books={k:totals([l for l in legs_all if l["book"]==k]) for k in sorted({l["book"] for l in legs_all})}
     return {"built":dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),"bets":out,"books":books,
-            "names":{k:BOOKS.get(k,k) for k in books},"all":totals(legs_all)}
+            "names":{k:BOOKS.get(k,k) for k in books},"all":totals(legs_all),"money":money_totals(out)}
+
+def money(b,legs,pays,exchange,result,slip_clv):
+    """Dollars on one bet: staked, returned once settled, and what the closing prices expected it to make.
+    A bet with no stake (or a trade with no spend) typed has none. A void leg is refunded at an exchange;
+    at a sportsbook it drops out of the slip, so the payout is divided by its price."""
+    parts=[]
+    if exchange:
+        for l in legs:
+            if l["cost"] is None: continue
+            got=None if l["state"]=="pending" else l["cost"]*l["net"] if l["state"]=="won" else l["cost"] if l["state"]=="void" else 0.0
+            parts.append((l["cost"],got,l["cost"]*l["clv"] if l["clv"] is not None else None))
+    elif b.get("stake"):
+        st=b["stake"]; voids=math.prod(l["net"] for l in legs if l["state"]=="void")
+        got=None if result is None else st*pays/voids if result=="won" else 0.0
+        parts.append((st,got,st*slip_clv if slip_clv is not None else None))
+    if not parts: return None
+    done=[p for p in parts if p[1] is not None]
+    return {"staked":round(sum(p[0] for p in parts),2),"settled":round(sum(p[0] for p in done),2),"returned":round(sum(p[1] for p in done),2) if done else None,
+            "open":round(sum(p[0] for p in parts if p[1] is None),2),
+            "expected":round(sum(p[2] for p in parts if p[2] is not None),2) if any(p[2] is not None for p in parts) else None}
+
+def money_totals(bets):
+    """Across bets with money typed: staked, settled, profit so far, and the running balance by bet, oldest first."""
+    ms=[(b,b["money"]) for b in sorted(bets,key=lambda b:b["placed_at"]) if b["money"]]
+    if not ms: return None
+    run=0.0; path=[]
+    for b,m in ms:
+        if m["returned"] is None: continue
+        run+=m["returned"]-m["settled"]; path.append({"at":b["placed_at"],"id":b["id"],"name":b["name"],"profit":round(m["returned"]-m["settled"],2),"balance":round(run,2)})
+    exp=[m["expected"] for _,m in ms if m["expected"] is not None]
+    return {"bets":len(ms),"staked":round(sum(m["staked"] for _,m in ms),2),"settled":round(sum(m["settled"] for _,m in ms),2),
+            "profit":round(run,2),"open":round(sum(m["open"] for _,m in ms),2),"expected":round(sum(exp),2) if exp else None,"path":path}
 
 def main():
     if "--bets-json" in sys.argv:

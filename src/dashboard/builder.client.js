@@ -142,6 +142,17 @@ const SLIP_ENGINE = (() => {
   /** What a price is worth against a margin-free chance: price × chance − 1 (positive beats the market). */
   const worth = (price, chance) => price * chance - 1;
 
+  /**
+   * What a slip costs before it is placed: its payout times the market's own chance without the
+   * margin (each leg's f) is what $1 returns on average. Below 1 is the bookmakers' cut, and it
+   * compounds with every leg. Null for an empty slip.
+   */
+  function slipCost(legs) {
+    if (!legs.length) return null;
+    const back = legs.reduce((a, l) => a * l.p * l.f, 1);
+    return { back, keep: 1 - back, perLeg: 1 - back ** (1 / legs.length), estimated: legs.some((l) => l.e) };
+  }
+
   /** Why the engine would not put this leg on a slip. Hard reasons are its own rules; soft ones are thresholds. */
   function problems(g, l, rules) {
     const out = [];
@@ -661,7 +672,7 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, BOOKS };
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -705,12 +716,27 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   try { const b = localStorage.getItem("bs-book"); if (b && E.BOOKS[b]) book = b; } catch {}
   const us = (p) => E.americanOf(p);
 
+  /**
+   * Other books' prices on a leg (books.ts puts them on leg.x): BetMGM's, since that is where the
+   * owner bets, and how it compares with the DraftKings price the page is built on.
+   */
+  const bookNames = (D.books && D.books.names) || {};
+  const mgm = (l) => (l.x && l.x.betmgm) || null;
+  const vsDk = (m, l) => (Math.abs(m - l.p) < 0.005 ? "same" : m > l.p ? "more" : "less");
+  const mgmTag = (l) => {
+    const m = mgm(l);
+    return m ? `<span class="bs-odd-x${vsDk(m, l) === "more" ? " up" : ""}">MGM ${esc(us(m))}</span>` : "";
+  };
+  const otherBooks = (l) => (l.x ? Object.entries(l.x).filter(([k]) => k !== "draftkings").map(([k, p]) => `${bookNames[k] || k} ${p.toFixed(2)} (${us(p)})`).join(", ") : "");
+  const pricedAt = (g) => (g.xat ? `${shortDay(g.xat)} ${clock(g.xat)} UTC` : "");
+
   const started = (g) => Date.parse(g.kickoff) <= now();
   const status = (x) => (E.passes(x.g, x.l, rules) ? "ok" : x.l.e && !E.problems(x.g, x.l, rules).length ? "est" : (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []).length ? "held" : "off");
   const tipOf = (x) => {
     const p = E.problems(x.g, x.l, rules);
     const est = x.l.e ? ". Estimated price: ESPN does not price this bet, so check your bookmaker's" : "";
-    return `${x.l.t} at ${x.l.e ? "about " : ""}${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}`;
+    const others = otherBooks(x.l);
+    return `${x.l.t} at ${x.l.e ? "about " : ""}${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}${others ? `. Other books at ${pricedAt(x.g)}: ${others}` : ""}`;
   };
 
   function toggle(k) {
@@ -742,7 +768,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       if (!legs.length) return "";
       return `<div class="bs-mkt"><span class="mkt">${label}</span><div class="bs-odds">${legs.map((l) => {
         const x = byKey.get(E.key(g, l));
-        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span></button>`;
+        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span>${mgmTag(l)}</button>`;
       }).join("")}</div></div>`;
     }).join("");
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
@@ -771,11 +797,25 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const chance = picks.reduce((p, x) => p * x.l.c, 1);
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
     $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</div></div>
-      <div class="bs-leg-n"><b>${x.l.p.toFixed(2)}</b><span class="muted small">${esc(us(x.l.p))} · ${pct(x.l.c)}</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
+      <div class="bs-leg-n"><b>${x.l.p.toFixed(2)}</b><span class="muted small">${esc(us(x.l.p))} · ${pct(x.l.c)}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}</span>` : ""}</div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
       || `<li class="muted small bs-hint">Pick legs from the games. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length ? times(price) : "–";
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
     $("bs-note").textContent = note;
+    const cost = E.slipCost(picks.map((x) => x.l));
+    const back = cost ? `${cost.estimated ? "about " : ""}$${(10 * cost.back).toFixed(2)}` : "";
+    $("bs-cost").className = `small bs-cost${cost && cost.back < 0.85 ? " warning-text" : ""}`;
+    $("bs-cost").textContent = !cost ? "" : cost.back >= 1
+      ? `On average $10 on this slip comes back as ${back} at the market's own chances: these prices carry no bookmaker's cut.`
+      : `On average $10 on this slip comes back as ${back} at the market's own chances. The bookmakers keep ${pct(cost.keep)}${picks.length > 1 ? `, about ${(cost.perLeg * 100).toFixed(1)}% for each leg` : ""}.`;
+    // Where it pays more: BetMGM's prices from the morning's check, leg by leg against DraftKings'.
+    const at = picks.filter((x) => mgm(x.l));
+    if (at.length) {
+      const more = at.filter((x) => vsDk(mgm(x.l), x.l) === "more").length;
+      const less = at.filter((x) => vsDk(mgm(x.l), x.l) === "less").length;
+      const all = at.length === picks.length ? picks.reduce((a, x) => a * mgm(x.l), 1) : null;
+      $("bs-cost").textContent += ` BetMGM this morning: more than DraftKings on ${more}, less on ${less}${at.length < picks.length ? `, no price on ${picks.length - at.length}` : ""} of ${picks.length} leg${picks.length === 1 ? "" : "s"}${all ? `; its legs multiply to ${all.toFixed(2)} (${us(all)}) against ${price.toFixed(2)}` : ""}. Check the app: prices move.`;
+    }
     $("bs-eval").disabled = !picks.length;
     $("bs-clear").disabled = !picks.length;
   }
@@ -907,7 +947,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
       return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
         <td class="n" data-label="DraftKings">${dk}</td>
-        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.f) : us(x.l.p))}" value="${esc(t.price || "")}"></td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">this morning ${esc(us(mgm(x.l)))}</div>` : ""}</td>
         ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
     }).join("");
     const foot = ex
@@ -963,7 +1003,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const rows = r.legs.map((x, i) => {
       const b = x.band;
       return `<tr><td class="n muted bs-num">${i + 1}</td><td class="bs-pick"><button type="button" class="why-btn pick" aria-expanded="false" aria-controls="bs-why-${i}">${esc(x.l.t)} <span class="why-arrow" aria-hidden="true">▾</span></button><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))}</div></td>
-        <td class="nowrap small" data-label="Kickoff UTC">${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</td><td class="n" data-label="Price">${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div></td>
+        <td class="nowrap small" data-label="Kickoff UTC">${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</td><td class="n" data-label="Price">${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div>${mgm(x.l) ? `<div class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}</div>` : ""}</td>
         <td class="n" data-label="Chance"><b>${pct(x.l.c)}</b>${Math.round(x.l.f * 100) !== Math.round(x.l.c * 100) ? `<div class="muted small">priced ${pct(x.l.f)}</div>` : ""}</td>
         <td class="n small" data-label="History">${b ? `<span tabindex="0" data-tip="${esc(`${b.n} settled legs priced ${pct(b.from)}–${pct(b.to)} in this sport and market: priced ${exact(b.priced)} on average, won ${exact(b.won)}`)}">${exact(b.won)} of ${b.n.toLocaleString("en-GB")}</span>` : `<span class="muted">–</span>`}</td>
         <td class="bs-eng">${legBadge(x)}${x.problems.length ? `<div class="muted small">${esc(x.problems.map((p) => p.text).join("; "))}</div>` : ""}</td>

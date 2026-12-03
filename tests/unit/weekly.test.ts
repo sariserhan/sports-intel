@@ -184,6 +184,27 @@ describe("why a pick, and the track record", () => {
     expect(renderReview(review())).not.toContain("Against the price");
   });
 
+  it("says why picks lost, and asks for approval before a rule acts", () => {
+    const r = review();
+    r.losses = {
+      built: "2026-12-03T05:30+00:00", enough: 100,
+      all: { settled: 174, lost: 54, expected: 53.1, luck: 11.9, over: 0.9, verdict: "as its chances said" },
+      verdicts: { "close call": 25, "beaten clearly": 26, "market knew more": 3 },
+      lost: [{ pick: "Galatasaray to win", home: "Galatasaray", away: "Eyüpspor", sport: "soccer", competition: "tur.1", kickoff: "2026-12-01T17:00Z", market: "winner", price: 1.2, chance: 0.8, verdict: "market knew more", why: "Picked at 80%; by kickoff the market gave it 70%." }],
+      proposals: [
+        { id: "hold-market-basketball winner", kind: "market", value: "basketball winner", state: "awaiting your approval", evidence: "60 lost of 120 where 36.0 were expected", on: null },
+        { id: "hold-competition-tur.1", kind: "competition", value: "tur.1", state: "approved", evidence: "x", on: "2026-12-20" },
+      ],
+    };
+    const html = renderReview(r);
+    expect(html).toContain("within what luck covers");
+    expect(html).toContain("market knew more (our miss)");
+    expect(html).toContain("Hold Basketball winner picks");
+    expect(html).toContain("approve hold-market-basketball winner");
+    expect(html).toContain("✓ Approved 2026-12-20");
+    expect(html).toContain("Picked at 80%");
+  });
+
   it("says when nothing is archived or settled yet", () => {
     expect(renderReview(null)).toContain("No picks archived yet");
     const empty = { ...review(), legs: { ...review().legs, all: tally(0, 0, 0, 0) } };

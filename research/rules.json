@@ -1,0 +1,4 @@
+{
+  "about": "Decisions on the loss review's proposed rules (research/losses.py). Only approved rules act; weekly.py holds the legs they cover. Edited when the owner approves or rejects a rule; rejected ones stay so they are not proposed again.",
+  "rules": {}
+}

@@ -202,14 +202,28 @@ export type Review = {
   recent_legs: ReviewLeg[];
   /** Do the picks win more often than their price says (research/review.py _against)? Older reviews lack it. */
   against?: { all: Against; by_sport: Record<string, Against>; by_market: Record<string, Against>; by_band: Record<string, Against>; enough: number };
+  /** research/losses.py beside it: why each pick lost, and the rules it proposes. */
+  losses?: Losses | null;
 };
 type Against = { settled: number; won?: number; engine?: number; price?: number; luck?: number; gap?: number; profit?: number; market?: number | null; verdict?: "too early" | "beating the price" | "behind the price" | "level with the price" };
+type LossVerdict = "market knew more" | "close call" | "beaten clearly";
+type LossGroup = { settled: number; lost?: number; expected?: number; luck?: number; over?: number; verdict?: string };
+export type Losses = {
+  built: string; enough: number; all: LossGroup; verdicts: Partial<Record<LossVerdict, number>>;
+  lost: Array<{ pick: string; home: string; away: string; sport: string; competition: string; kickoff: string; market: string; price: number; chance: number; verdict: LossVerdict; why: string }>;
+  proposals: Array<{ id: string; kind: string; value: string; state: string; evidence: string; on: string | null }>;
+};
 
 export function loadReview(path = REVIEW_PATH): Review | null {
   if (!existsSync(path)) return null;
   try {
     const data = JSON.parse(readFileSync(path, "utf8")) as Review;
-    return data && typeof data === "object" && data.legs ? data : null;
+    if (!data || typeof data !== "object" || !data.legs) return null;
+    const losses = path.replace(/review\.json$/, "losses.json");
+    if (losses !== path && existsSync(losses)) {
+      try { data.losses = JSON.parse(readFileSync(losses, "utf8")) as Losses; } catch { data.losses = null; }
+    }
+    return data;
   } catch {
     return null;
   }
@@ -269,6 +283,49 @@ function againstPrice(a: NonNullable<Review["against"]>) {
     ${group("By the engine's chance", Object.entries(a.by_band))}</tbody></table></div>`;
 }
 
+const LOSS_TONE: Record<LossVerdict, [string, string]> = { "close call": ["neutral", "Close call"], "beaten clearly": ["warning", "Beaten clearly"], "market knew more": ["critical", "Market knew more"] };
+
+/** A rule's words from its id and kind, with competition codes as names. */
+function ruleWords(p: Losses["proposals"][number]) {
+  if (p.kind === "competition") return `Hold every pick in ${competition(p.value)}`;
+  if (p.kind === "band") return `Hold picks the engine gives ${p.value}`;
+  if (p.kind === "sport") return `Hold every ${SPORT_NAMES[p.value] ?? p.value} pick`;
+  const [sport, market] = p.value.split(" ");
+  return `Hold ${SPORT_NAMES[sport!] ?? sport} ${(MARKET_NAMES[market as WeeklyLeg["market"]] ?? market ?? "").toLowerCase()} picks`;
+}
+
+/**
+ * Why picks lost (research/losses.py): luck or the engine's mistake, overall and pick by pick, and
+ * the rules it proposes. A rule acts only once the owner approves it; until then it is evidence.
+ */
+function lossReview(l: Losses) {
+  const a = l.all;
+  if (!a.settled) return "";
+  const v = l.verdicts;
+  const total = (v["close call"] ?? 0) + (v["beaten clearly"] ?? 0) + (v["market knew more"] ?? 0);
+  const overall = a.verdict === "too early" ? `${a.lost} of ${a.settled} settled picks lost, where their chances said ${a.expected?.toFixed(1)}. That is within luck so far (±${a.luck?.toFixed(1)}); about ${l.enough} settled picks in a group are needed before a lag means a mistake.`
+    : a.verdict === "losing more than its chances" ? `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected: more than luck explains (±${a.luck?.toFixed(1)}). The engine's chances are too high somewhere; the rules below say where.`
+    : `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected, within what luck covers (±${a.luck?.toFixed(1)}): the losses are the ones the chances allowed for, not the engine's mistakes.`;
+  const tiles = total ? `<div class="stats">
+    <div class="stat"><div class="stat-value">${v["close call"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="Lost narrowly while the market still agreed with us at kickoff: the losses a chance allows for.">close calls (luck)</div></div>
+    <div class="stat"><div class="stat-value">${v["beaten clearly"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="Lost by more, while the market agreed. One is noise; many in one sport, market or league is a pattern, which the rules below look for.">beaten clearly</div></div>
+    <div class="stat"><div class="stat-value">${v["market knew more"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="The closing price fell at least 7 points below our chance before kickoff: news we did not have. These are the engine's misses.">market knew more (our miss)</div></div></div>` : "";
+  const rules = l.proposals.length ? `<ul class="rules">${l.proposals.map((p) => {
+    const [tone, label] = p.state === "approved" ? ["good", `✓ Approved ${p.on ?? ""}`] : p.state === "rejected" ? ["neutral", `Rejected ${p.on ?? ""}`] : p.state === "awaiting your approval" ? ["warning", "! Awaiting your approval"] : ["neutral", "Watching"];
+    return `<li><div><b>${e(ruleWords(p))}</b> <span class="badge ${tone}">${e(label.trim())}</span><div class="muted small">${e(p.evidence)}</div>${p.state === "awaiting your approval" ? `<div class="small">To apply it, tell Claude: <code>approve ${e(p.id)}</code> (or reject it).</div>` : ""}</div></li>`;
+  }).join("")}</ul>` : `<p class="muted small">No sport, market, league or chance group is losing more than its chances say, so there is nothing to change yet.</p>`;
+  const rows = l.lost.slice(0, 30).map((x) => {
+    const [tone, label] = LOSS_TONE[x.verdict];
+    return `<tr><td class="nowrap">${e(shortDate(x.kickoff.slice(0, 10)))}</td><td><span class="pick">${e(x.pick)}</span><div class="muted small">${e(x.home)} v ${e(x.away)} · ${e(competition(x.competition))}</div></td>
+      <td class="n">${whole(x.chance)}</td><td><span class="badge ${tone}">${e(label)}</span><div class="muted small">${e(x.why)}</div></td></tr>`;
+  }).join("");
+  return `<h3>Why picks lost ${info("Each lost pick is checked against DraftKings' closing price and the score. Close call: the market agreed and it lost narrowly, which is luck. Beaten clearly: lost by more while the market agreed. Market knew more: the price moved against it before kickoff, news the engine missed.")}</h3>
+    <p class="small">${e(overall)}</p>${tiles}
+    <h3>What the engine is learning ${info("A sport, market, league or chance group that loses more often than its chances say, by more than luck covers over at least 100 settled picks, becomes a proposed rule. Nothing changes until you approve it; then the daily build holds the picks it covers. Every chance is also recalibrated monthly from all settled results.")}</h3>
+    ${rules}
+    ${rows ? `<details class="card"><summary><b>Every recent loss, with its reason</b></summary><div class="scroll"><table><thead><tr><th>Day</th><th>Pick</th><th class="n">Chance</th><th>Why it lost</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : ""}`;
+}
+
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */
@@ -299,6 +356,7 @@ export function renderReview(review: Review | null) {
       <td><span class="badge ${RESULT_TONE[leg.result]}">${RESULT_MARK[leg.result]} ${e(leg.result)}</span></td></tr>`).join("")}</tbody></table></div>` : "";
   return `${intro}${stats}
     ${review.against ? againstPrice(review.against) : ""}
+    ${review.losses ? lossReview(review.losses) : ""}
     ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]), "Every archived pick that passed every check, by sport.")}
     ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
     ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
@@ -307,6 +365,7 @@ export function renderReview(review: Review | null) {
 }
 
 export const WEEKLY_STYLE = `
+.rules{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.rules li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rules .badge{margin-left:6px}
 .against tr.group th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);padding-top:14px}
 .sport-panel .slips{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .sport-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sport-tab{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.sport-tab[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}

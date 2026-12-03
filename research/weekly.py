@@ -22,6 +22,9 @@ from markets import cal_market,legs as market_legs
 from calibrate import load as load_calibration
 from explain import explain
 import slip
+import rules
+# Rules the owner approved from the loss review (losses.py, rules.json). None until one is approved.
+APPROVED=rules.approved()
 
 MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
 TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
@@ -50,6 +53,9 @@ def legs_of(g,cal,verdicts):
         refused=cal.refuses(g["sport"],cm,l["chance"])
         if refused: v={"usable":False,"why":refused}
         c=cal.adjust(g["sport"],cm,l["chance"])
+        # A rule the owner approved from the loss review holds the leg like a failed market check.
+        ruled=rules.held_by({"sport":g["sport"],"market":l["market"],"competition":g["competition"]},c,APPROVED)
+        if ruled: v={"usable":False,"why":ruled}
         out.append({"id":g["id"],"sport":g["sport"],"competition":g["competition"],"kickoff":g["kickoff"],"home":g["home"],"away":g["away"],
                     "market":l["market"],"side":l["side"],"line":l["line"],"pick":l["label"],"price":round(l["price"],2),
                     "priced_chance":round(l["chance"],4),"chance":round(c,4),"held_because":g["hold"][backs],

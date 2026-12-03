@@ -67,6 +67,7 @@ research/.venv/bin/python research/review.py report --out research/out/review.js
 pnpm intel bets:export                                     # bets saved at BetMGM, Kalshi or Polymarket, for clv.py (the My bets tab)
 pnpm intel books:fetch                                     # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip (research/out/books.json)
 research/.venv/bin/python research/clv.py                  # your bets, archived picks and opening prices against the close (docs/CLV.md)
+research/.venv/bin/python research/losses.py               # why each archived pick lost, and rules proposed for approval (research/rules.json)
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 

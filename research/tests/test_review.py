@@ -34,3 +34,14 @@ def test_unfinished_games_wait(tmp_path):
     review.archive(str(w),directory=str(tmp_path/"a"))
     out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{})
     assert out["legs"]["pending"]==1 and out["legs"]["all"]["settled"]==0 and out["slips"]==[]
+
+def test_the_same_slip_on_two_pages_counts_once(tmp_path):
+    w=weekly([leg(1),leg(2)])
+    w["tabs"]["soccer"]={"slips":{"ten":w["tabs"]["mix"]["slips"]["ten"],"long":None},"rows":[]}
+    p=tmp_path/"w.json"; p.write_text(json.dumps(w))
+    review.archive(str(p),directory=str(tmp_path/"a"))
+    out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(2,0,"FT"),"2":(0,1,"FT")})
+    assert out["distinct_slips"]["settled"]==1 and out["distinct_slips"]["won"]==0
+    assert [s["tabs"] for s in out["recent_slips"]]==[["mix","soccer"]]
+    # Each page's own row still shows the slip it built.
+    assert [(s["tab"],s["settled"]) for s in out["slips"]]==[("mix",1),("soccer",1)]

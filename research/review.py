@@ -67,17 +67,24 @@ def report(today=None,directory=ARCHIVE,res=None):
         rec=json.load(open(path)); day=os.path.basename(path)[:10]
         legs={key(l):l for l in rec["legs"]}
         for k,l in legs.items(): first.setdefault(k,{**l,"day":day})
+        # Two pages can build the very same slip (a mix of one sport is that sport's slip). It is one
+        # bet, so it counts once, under the first page, and names every page that showed it.
+        seen={}
         for tab,kinds in rec["slips"].items():
             for kind,s in kinds.items():
                 if not s: continue
+                same=seen.get(frozenset(s["legs"]))
+                if same is not None:
+                    same["tabs"].append(tab); continue
                 ls=[legs[k] for k in s["legs"] if k in legs]
                 outs=[outcome(l,res) for l in ls]
                 state="lost" if "lost" in outs else "pending" if "pending" in outs else "won"
                 paid=1.0
                 for l,o in zip(ls,outs):
                     if o!="void": paid*=l["price"]
-                slips.append({"day":day,"tab":tab,"kind":kind,"legs":len(ls),"price":round(paid if state=="won" else s["price"],2),"chance":s["chance"],
+                slips.append({"day":day,"tab":tab,"tabs":[tab],"kind":kind,"legs":len(ls),"price":round(paid if state=="won" else s["price"],2),"chance":s["chance"],
                               "result":state,"picks":[{"pick":l["pick"],"sport":l["sport"],"kickoff":l["kickoff"],"price":l["price"],"chance":l["chance"],"result":o} for l,o in zip(ls,outs)]})
+                seen[frozenset(s["legs"])]=slips[-1]
     rows=[{**l,"result":outcome(l,res)} for l in first.values()]
     by=lambda f:{k:_tally([r for r in rows if f(r)==k]) for k in sorted({f(r) for r in rows})}
     band=lambda r:next((f"{lo:.0%}-{min(hi,1):.0%}" for lo,hi in BANDS if lo<=r["chance"]<hi),"under 60%")
@@ -86,15 +93,20 @@ def report(today=None,directory=ARCHIVE,res=None):
     slip_rows=[{"tab":t,"kind":k,"settled":len(ss),"won":sum(s["result"]=="won" for s in ss),"expected":round(sum(s["chance"] for s in ss),2),
                 "profit":round(sum((s["price"]-1) if s["result"]=="won" else -1 for s in ss),2)}
                for (t,k),ss in sorted(_group([s for s in slips if s["result"]!="pending"]).items())]
+    done=[s for s in slips if s["result"]!="pending"]
+    # Each distinct slip once, for the headline: a page's row above still counts the slip it showed.
+    distinct={"settled":len(done),"won":sum(s["result"]=="won" for s in done),"expected":round(sum(s["chance"] for s in done),2),
+              "profit":round(sum((s["price"]-1) if s["result"]=="won" else -1 for s in done),2)}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"days":[os.path.basename(p)[:10] for p in days],
             "legs":{"all":_tally(rows),"by_sport":by(lambda r:r["sport"]),"by_market":by(lambda r:r["market"]),"by_band":by(band),
                     "pending":sum(r["result"]=="pending" for r in rows)},
-            "slips":slip_rows,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
+            "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
 
 def _group(slips):
     out=defaultdict(list)
-    for s in slips: out[(s["tab"],s["kind"])].append(s)
+    for s in slips:
+        for t in s.get("tabs",[s["tab"]]): out[(t,s["kind"])].append(s)
     return out
 
 if __name__=="__main__":

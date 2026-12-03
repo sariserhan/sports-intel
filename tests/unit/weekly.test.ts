@@ -157,6 +157,19 @@ describe("why a pick, and the track record", () => {
     expect(html).toContain("Almería to win");
   });
 
+  it("counts a slip shown on two pages once, and names both pages", () => {
+    const r = review();
+    r.slips = [{ tab: "mix", kind: "ten", settled: 1, won: 0, expected: 0.083, profit: -1 }, { tab: "soccer", kind: "ten", settled: 1, won: 0, expected: 0.083, profit: -1 }];
+    const before = renderReview(r);
+    expect(before).toContain("0 / 2</div><div class=\"stat-label\"");
+    r.distinct_slips = tally(1, 0, 0.083, -1);
+    r.recent_slips[0]!.tabs = ["mix", "soccer"];
+    const html = renderReview(r);
+    expect(html).toContain("0 / 1</div><div class=\"stat-label\"");
+    expect(html).toContain("All sports and Football, 10× slip");
+    expect(html).toContain("the same slip on 2 pages, counted once");
+  });
+
   it("says when nothing is archived or settled yet", () => {
     expect(renderReview(null)).toContain("No picks archived yet");
     const empty = { ...review(), legs: { ...review().legs, all: tally(0, 0, 0, 0) } };

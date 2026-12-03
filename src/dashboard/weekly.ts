@@ -196,7 +196,9 @@ export type Review = {
   built: string; days: string[];
   legs: { all: Tally; by_sport: Record<string, Tally>; by_market: Record<string, Tally>; by_band: Record<string, Tally>; pending: number };
   slips: Array<Tally & { tab: string; kind: string }>;
-  recent_slips: Array<{ day: string; tab: string; kind: string; legs: number; price: number; chance: number; result: string; picks: ReviewLeg[] }>;
+  /** Each distinct slip once: the same legs on two pages (a mix of one sport) are one slip. Older reviews lack it. */
+  distinct_slips?: Tally;
+  recent_slips: Array<{ day: string; tab: string; tabs?: string[]; kind: string; legs: number; price: number; chance: number; result: string; picks: ReviewLeg[] }>;
   recent_legs: ReviewLeg[];
 };
 
@@ -232,6 +234,14 @@ function tallyTable(title: string, rows: Array<[string, Tally]>, tip: string) {
 
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 
+/** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */
+function slipStat(review: Review) {
+  if (!review.slips.length) return "";
+  const t = review.distinct_slips ?? review.slips.reduce((a, s) => ({ settled: a.settled + s.settled, won: a.won + s.won, expected: a.expected + s.expected, profit: a.profit + s.profit }), { settled: 0, won: 0, expected: 0, profit: 0 });
+  const tip = `A 10× slip is priced to win about 1 time in 12, so a run of losses is the normal result: with ${t.settled} settled, ${t.expected.toFixed(1)} wins were expected. Judge the engine on its picks above, which settle far faster. The same slip shown on two pages counts once.`;
+  return `<div class="stat"><div class="stat-value">${t.won} / ${t.settled}</div><div class="stat-label" tabindex="0" data-tip="${e(tip)}">slips won (expected ${t.expected.toFixed(1)})</div></div>`;
+}
+
 export function renderReview(review: Review | null) {
   if (!review || review.days.length === 0) return `<p class="empty">No picks archived yet. The daily picks run saves each morning's picks before kickoff and settles them once their games finish.</p>`;
   const all = review.legs.all;
@@ -241,10 +251,10 @@ export function renderReview(review: Review | null) {
     <div class="stat"><div class="stat-value">${e(all.won)} / ${e(all.settled)}</div><div class="stat-label">picks won (${whole(all.won / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">the engine expected (${whole(all.expected / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${signedUnits(all.profit)}</div><div class="stat-label">profit at 1 per pick</div></div>
-    ${review.slips.length ? `<div class="stat"><div class="stat-value">${review.slips.reduce((n, s) => n + s.won, 0)} / ${review.slips.reduce((n, s) => n + s.settled, 0)}</div><div class="stat-label">slips won (expected ${review.slips.reduce((n, s) => n + s.expected, 0).toFixed(1)})</div></div>` : ""}</div>`;
+    ${slipStat(review)}</div>`;
   const slipRows = review.slips.map((s) => [`${TAB_NAMES[s.tab] ?? s.tab}, ${s.kind === "ten" ? "10× slip" : "long slip"}`, s] as [string, Tally]);
   const recent = review.recent_slips.length ? `<h3>Recent slips</h3><ul class="legs record-slips">${[...review.recent_slips].reverse().map((s) => `<li><details class="why-leg"><summary><div class="leg-row"><div><span class="badge ${RESULT_TONE[s.result]}">${RESULT_MARK[s.result]} ${e(s.result === "won" ? "Won" : "Lost")}</span>
-      <b>${e(TAB_NAMES[s.tab] ?? s.tab)}, ${s.kind === "ten" ? "10× slip" : "long slip"}</b><div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
+      <b>${e((s.tabs ?? [s.tab]).map((t) => TAB_NAMES[t] ?? t).join(" and "))}, ${s.kind === "ten" ? "10× slip" : "long slip"}</b>${(s.tabs?.length ?? 1) > 1 ? ` <span class="muted small">(the same slip on ${s.tabs!.length} pages, counted once)</span>` : ""}<div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
       <div class="leg-chance">${times(s.price)}</div></div><span class="why-hint" aria-hidden="true">Legs</span></summary>
       <ul class="check">${s.picks.map((leg) => `<li class="c-${leg.result === "won" ? "for" : leg.result === "lost" ? "against" : "info"}"><span class="mark" aria-hidden="true">${RESULT_MARK[leg.result]}</span><span>${e(leg.pick)} <span class="muted">${whole(leg.chance)} @ ${leg.price.toFixed(2)}</span></span></li>`).join("")}</ul></details></li>`).join("")}</ul>` : "";
   const legs = review.recent_legs.length ? `<h3>Picks settled in the last week</h3><div class="scroll"><table><thead><tr><th>Kickoff</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th><th>Result</th></tr></thead><tbody>

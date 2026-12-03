@@ -76,3 +76,5 @@
 - [x] M5: Neon live, odds live, paper study registered and deciding, budget guards, recovery from a Neon dump, Bournemouth v Brentford resolved.
 - [x] M4: current results for six leagues, freshness gate, forward forecasts and settlement, verified backups and off-site restore, odds adapter and provider audit.
 - [x] M3: private repository, hosted daily collection with alerts, country-repository parser, licence checks, odds interface, prediction engine, sealed holdout evaluation.
+
+- [x] 3 Dec 2026: Kalshi prices for the Conference League (series KXUECLGAME); the Europa League and Champions League were already read.

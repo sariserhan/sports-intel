@@ -30,7 +30,7 @@ export const KALSHI_SERIES: Readonly<Record<string, string[]>> = {
   "esp.1": ["KXLALIGAGAME"], "esp.2": ["KXLALIGA2GAME"], "esp.copa_del_rey": ["KXCOPADELREYGAME"], "ita.1": ["KXSERIEAGAME"], "ita.coppa_italia": ["KXCOPPAITALIAGAME"],
   "ger.1": ["KXBUNDESLIGAGAME"], "ger.2": ["KXBUNDESLIGA2GAME"], "ger.dfb_pokal": ["KXDFBPOKALGAME"], "fra.1": ["KXLIGUE1GAME"], "ned.1": ["KXEREDIVISIEGAME"],
   "tur.1": ["KXSUPERLIGGAME"], "ksa.1": ["KXSAUDIPLGAME"], "sco.1": ["KXSCOTTISHPREMGAME"], "aut.1": ["KXAUTBUNDESGAME"], "den.1": ["KXDANISHSUPERLIGAGAME", "KXDENSUPERLIGAGAME"],
-  "bra.1": ["KXBRASILEIROGAME"], "bel.1": ["KXBELGIANPLGAME"], "usa.1": ["KXMLSGAME"], "uefa.champions": ["KXUCLGAME"], "uefa.europa": ["KXUELGAME"],
+  "bra.1": ["KXBRASILEIROGAME"], "bel.1": ["KXBELGIANPLGAME"], "usa.1": ["KXMLSGAME"], "uefa.champions": ["KXUCLGAME"], "uefa.europa": ["KXUELGAME"], "uefa.europa.conf": ["KXUECLGAME"],
   "jpn.1": ["KXJLEAGUEGAME"], "rsa.1": ["KXSAPSLGAME"], "aus.1": ["KXALEAGUEGAME"], "nor.1": ["KXELITESERIENGAME"], "swe.1": ["KXALLSVENSKANGAME"],
   "chi.1": ["KXCHLLDPGAME"], "arg.1": ["KXARGPREMDIVGAME"], "fra.2": ["KXLIGUE2GAME"], "ned.2": ["KXEERSTEDIVGAME"], "sco.2": ["KXSCOCHAMPGAME"],
 };

@@ -41,7 +41,7 @@ function mgmLegend(books: BoardBooks | null) {
   if (!times.length) return "";
   const oldest = times.reduce((a, b) => (a < b ? a : b));
   const when = new Date(oldest).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  return `<span><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings, underlined when a football winner pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
+  return `<span><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings, underlined when it pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
 }
 
 /**

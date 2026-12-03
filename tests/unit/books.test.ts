@@ -35,8 +35,8 @@ describe("other books' prices", () => {
     expect(() => parseBookEvents("{}")).toThrow(/list/);
   });
 
-  it("asks for the three books as one region, so a market costs one credit", () => {
-    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
+  it("asks for up to ten books as one region, so a market costs one credit", () => {
+    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
   });
 
   it("spends only what soccer prices and scores leave under the ceiling, spread over the month", () => {
@@ -99,6 +99,10 @@ describe("other books' prices", () => {
     // Swapped sides read the event's other team.
     expect(sharpChance(lines, { m: "winner", s: "home" }, true)).toBe(away);
     expect(sharpChance(lines, { m: "total", s: "over" }, false)).toBeNull();
+    // A total on the same line, from Pinnacle's over and under (1.95 / 1.95 is an even 50%).
+    const totals = { at: "", totals: [{ line: 221.5, over: 1.95, under: 1.95 }] };
+    expect(sharpChance(totals, { m: "total", s: "over", l: 221.5 }, false)).toBe(0.5);
+    expect(sharpChance(totals, { m: "total", s: "under", l: 219.5 }, false)).toBeNull();
     expect(sharpChance({ at: "", h2h: { home: 2 } }, { m: "winner", s: "home" }, false)).toBeNull();
     const soccer = [{ ...raw[0], home_team: "Arsenal", away_team: "Chelsea", bookmakers: [{ key: "pinnacle", markets: [{ key: "h2h", outcomes: [{ name: "Arsenal", price: 2.0 }, { name: "Chelsea", price: 4.2 }, { name: "Draw", price: 3.6 }] }] }] }];
     const books: Books = { fetched: "", sports: {}, credits: null, note: null, soccer: { "en.1": { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(soccer)) } } };
@@ -111,7 +115,7 @@ describe("other books' prices", () => {
   it("puts each book's price on the board's legs, without touching games it cannot match", () => {
     const books: Books = { fetched: "", soccer: {}, credits: null, note: null, sports: { basketball_nba: { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(raw)) } } };
     const board: Board = { games: [game(), game({ id: "2", competition: "nhl" })], history: {} };
-    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", pinnacle: "Pinnacle" } });
+    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", pinnacle: "Pinnacle" } });
     expect(board.games[0]!.legs[0]!.x).toEqual({ betmgm: 2.2, draftkings: 2.15 });
     expect(board.games[0]!.legs[3]!.x).toBeUndefined();
     expect(board.games[1]!.legs[0]!.x).toBeUndefined();

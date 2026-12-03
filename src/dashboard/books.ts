@@ -19,15 +19,16 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
  */
 export const BOOKS_PATH = "research/out/books.json";
 export const BOOKS_SOURCE_ID = "the-odds-api-books";
-export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel"] as const;
+/** US books shown beside DraftKings: BetMGM (where the owner bets) and the free-plan books with the best prices. */
+export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "betrivers", "espnbet"] as const;
 /**
- * Pinnacle, the sharpest book, is kept from the soccer files (its EU region) as a yardstick: where
- * BetMGM pays more than Pinnacle's margin-free price, the page says so. It is never asked for in a
- * call of ours, which would cost a second region.
+ * Pinnacle, the sharpest book, is the yardstick: where BetMGM pays more than Pinnacle's margin-free
+ * price, the page says so. The soccer files carry it (their EU region); the American sports' call
+ * names it among its bookmakers, which costs nothing more, since up to 10 bookmakers count as one region.
  */
 export const SHARP = "pinnacle";
 export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP;
-export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", pinnacle: "Pinnacle" };
+export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", pinnacle: "Pinnacle" };
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
 export const US_SPORTS: Readonly<Record<string, string>> = {
@@ -132,7 +133,7 @@ export function planCalls(board: Board | null, previous: Books | null, credits: 
 }
 
 export function booksUrl(sport: string, markets: readonly string[]) {
-  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?bookmakers=${BOOKMAKERS.join(",")}&markets=${markets.join(",")}&oddsFormat=decimal&dateFormat=iso`;
+  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?bookmakers=${[...BOOKMAKERS, SHARP].join(",")}&markets=${markets.join(",")}&oddsFormat=decimal&dateFormat=iso`;
 }
 
 export function loadBooks(path = BOOKS_PATH): Books | null {
@@ -274,21 +275,33 @@ export function legPrice(lines: Lines, leg: Pick<BoardLeg, "m" | "s" | "l">, swa
 
 export type BoardBooks = { at: Record<string, string>; names: Record<string, string> };
 
-/**
- * Pinnacle's chance for a money-line leg with its margin taken out (power method, as the engine
- * does), or null without all of Pinnacle's sides. Other markets have no Pinnacle price here.
- */
-export function sharpChance(lines: Lines | undefined, leg: Pick<BoardLeg, "m" | "s">, swapped: boolean) {
-  const h = lines?.h2h;
-  if (!h || leg.m !== "winner" || !h.home || !h.away) return null;
-  const sides = (h.draw ? ["home", "draw", "away"] : ["home", "away"]) as Array<"home" | "draw" | "away">;
-  const inv = sides.map((s) => 1 / h[s]!);
+/** Margin-free chances from prices that cover every outcome (power method, as the engine does). */
+function powerFair(prices: number[]) {
+  const inv = prices.map((p) => 1 / p);
   let lo = 0.5, hi = 2;
   for (let i = 0; i < 60; i += 1) { const k = (lo + hi) / 2; if (inv.reduce((a, r) => a + r ** k, 0) > 1) lo = k; else hi = k; }
   const k = (lo + hi) / 2;
+  return inv.map((r) => Math.round(r ** k * 10000) / 10000);
+}
+
+/**
+ * Pinnacle's chance for a leg with its margin taken out: a money line from all its sides, or a
+ * total on the same line from its over and under. Null where Pinnacle has no such price.
+ */
+export function sharpChance(lines: Lines | undefined, leg: Pick<BoardLeg, "m" | "s"> & { l?: number | null }, swapped: boolean) {
+  if (leg.m === "total" && (leg.s === "over" || leg.s === "under")) {
+    const t = lines?.totals?.find((x) => x.line === leg.l);
+    if (!t) return null;
+    const [over, under] = powerFair([t.over, t.under]);
+    return leg.s === "over" ? over! : under!;
+  }
+  const h = lines?.h2h;
+  if (!h || leg.m !== "winner" || !h.home || !h.away) return null;
+  const sides = (h.draw ? ["home", "draw", "away"] : ["home", "away"]) as Array<"home" | "draw" | "away">;
+  const fair = powerFair(sides.map((s) => h[s]!));
   const side = swapped && (leg.s === "home" || leg.s === "away") ? (leg.s === "home" ? "away" : "home") : leg.s;
   const i = sides.indexOf(side as "home" | "draw" | "away");
-  return i < 0 ? null : Math.round(inv[i]! ** k * 10000) / 10000;
+  return i < 0 ? null : fair[i]!;
 }
 
 /**

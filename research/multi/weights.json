@@ -1,5 +1,5 @@
 {
- "refitted": "2026-11-29",
+ "refitted": "2026-12-03",
  "leagues": {
   "nba": {
    "setting": "bookmakers only",
@@ -14,11 +14,11 @@
     "2026-04",
     "2026-11"
    ],
-   "tested_games": 753,
+   "tested_games": 763,
    "log_loss": {
-    "bookmakers only": 0.5303,
-    "favourite correction": 0.541,
-    "everything": 0.5454
+    "bookmakers only": 0.5318,
+    "favourite correction": 0.5424,
+    "everything": 0.5463
    }
   },
   "wnba": {
@@ -44,13 +44,14 @@
     "2026-01",
     "2026-02",
     "2026-03",
-    "2026-11"
+    "2026-11",
+    "2026-12"
    ],
-   "tested_games": 3901,
+   "tested_games": 4059,
    "log_loss": {
-    "bookmakers only": 0.5695,
-    "favourite correction": 0.5704,
-    "everything": 0.5727
+    "bookmakers only": 0.5661,
+    "favourite correction": 0.567,
+    "everything": 0.5692
    }
   },
   "womens-college-basketball": {
@@ -67,7 +68,7 @@
    "log_loss": {
     "bookmakers only": 0.49626478202638913,
     "favourite correction": 0.49541432058012225,
-    "everything": 0.5007556584099756
+    "everything": 0.5007556785974503
    },
    "note": "fewer than 3 months to test: bookmakers only"
   },
@@ -84,7 +85,7 @@
     "2026-10",
     "2026-11"
    ],
-   "tested_games": 756,
+   "tested_games": 759,
    "log_loss": {
     "bookmakers only": 0.6691,
     "favourite correction": 0.67,

@@ -39,8 +39,18 @@ describe("what Git can hold", () => {
   });
 
   it("refers to secrets in workflows only through the secrets store", () => {
-    const workflow = readFileSync(".github/workflows/daily-collect.yml", "utf8");
-    expect(workflow).toMatch(/secrets\.INTEL_DATABASE_URL/);
-    expect(workflow).not.toMatch(/echo .*(URL|secrets)/i);
+    for (const file of ["daily-collect.yml", "midday-refresh.yml"]) {
+      const workflow = readFileSync(`.github/workflows/${file}`, "utf8");
+      expect(workflow).toMatch(/secrets\.INTEL_DATABASE_URL/);
+      expect(workflow).not.toMatch(/echo .*(URL|secrets)/i);
+    }
+  });
+
+  it("keeps the midday refresh from collecting, migrating or overlapping the daily run", () => {
+    const workflow = readFileSync(".github/workflows/midday-refresh.yml", "utf8");
+    expect(workflow).toContain("group: daily-collection");
+    expect(workflow).not.toMatch(/intel (collect|migrate)\b/);
+    // Restores the daily run's caches without saving over them.
+    expect(workflow).not.toMatch(/uses: actions\/cache@/);
   });
 });

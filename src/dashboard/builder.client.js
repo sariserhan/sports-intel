@@ -63,7 +63,9 @@ const SLIP_ENGINE = (() => {
   const BOOKS = {
     betmgm: { name: "BetMGM", exchange: false },
     kalshi: { name: "Kalshi", exchange: true, taker: 0.07, maker: 0.0175 },
-    polymarket: { name: "Polymarket", exchange: true, taker: 0.05, maker: 0 },
+    // Polymarket US (docs.polymarket.us/fees, 3 Dec 2026): app and web takers pay 0.11 x C x p x (1 - p)
+    // at the lowest 30-day volume tier (0.0695 at the highest and for API traders); makers pay nothing.
+    polymarket: { name: "Polymarket", exchange: true, taker: 0.11, maker: 0 },
   };
 
   /** An exchange price as typed: 72, 72¢, 72.5c or $0.72. Returns the price as a share of $1 and its text, or null. */
@@ -802,6 +804,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     return m ? `<span class="bs-odd-x${vsDk(m, l) === "more" ? " up" : ""}${v !== null && v > 0 ? " sharp" : ""}">MGM ${esc(us(m))}${esc(sharpNote(l))}</span>` : "";
   };
   const otherBooks = (l) => (l.x ? Object.entries(l.x).filter(([k]) => k !== "draftkings").map(([k, p]) => `${bookNames[k] || k} ${p.toFixed(2)} (${us(p)})`).join(", ") : "");
+  const exchangesText = (l) => Object.entries(l.ex || {}).map(([k, c]) => `${E.BOOKS[k].name} ${Math.round(c * 100)}¢ (${exNet(k, c).toFixed(2)} after fee)`).join(", ");
+  const exAt = () => (D.exchanges?.fetched ? `${shortDay(D.exchanges.fetched)} ${clock(D.exchanges.fetched)} UTC` : "");
+  /** What $1 at an exchange's price returns per $1 after its taker fee, as a decimal price. */
+  const exNet = (book, c) => E.exchangePrice(c, E.BOOKS[book].taker).net;
+  /** The exchange that pays most for a leg after fees, as [book, cents, net], or null. */
+  const bestEx = (l) => Object.entries(l.ex || {}).map(([k, c]) => [k, c, exNet(k, c)]).sort((a, b) => b[2] - a[2])[0] || null;
+  const exTag = (l) => {
+    const b = bestEx(l);
+    return b ? `<span class="bs-odd-x${b[2] > l.p + 0.005 ? " up" : ""}">${esc(E.BOOKS[b[0]].name)} ${Math.round(b[1] * 100)}¢</span>` : "";
+  };
   const pricedAt = (g) => (g.xat ? `${shortDay(g.xat)} ${clock(g.xat)} UTC` : "");
 
   const started = (g) => Date.parse(g.kickoff) <= now();
@@ -810,7 +822,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const p = E.problems(x.g, x.l, rules);
     const est = x.l.e ? ". Estimated price: ESPN does not price this bet, so check your bookmaker's" : "";
     const others = otherBooks(x.l);
-    return `${x.l.t} at ${x.l.e ? "about " : ""}${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}${others ? `. Other books at ${pricedAt(x.g)}: ${others}` : ""}`;
+    return `${x.l.t} at ${x.l.e ? "about " : ""}${x.l.p.toFixed(2)}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}${others ? `. Other books at ${pricedAt(x.g)}: ${others}` : ""}${x.l.ex ? `. Exchanges at ${exAt()}: ${exchangesText(x.l)}` : ""}`;
   };
 
   function toggle(k) {
@@ -842,7 +854,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       if (!legs.length) return "";
       return `<div class="bs-mkt"><span class="mkt">${label}</span><div class="bs-odds">${legs.map((l) => {
         const x = byKey.get(E.key(g, l));
-        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span>${mgmTag(l)}</button>`;
+        return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span>${mgmTag(l)}${exTag(l)}</button>`;
       }).join("")}</div></div>`;
     }).join("");
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
@@ -878,7 +890,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
       <div class="muted small">${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : ""}</div>${badge}${why}</div>
-      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}${esc(sharpNote(x.l))}</span>` : ""}</div>
+      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}${esc(sharpNote(x.l))}</span>` : ""}${Object.entries(x.l.ex || {}).map(([k, c]) => `<span class="small ${exNet(k, c) > x.l.p + 0.005 ? "good-text" : "muted"}">${esc(E.BOOKS[k].name)} ${Math.round(c * 100)}¢</span>`).join("")}</div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button></li>`;
   }
   const heldReasons = (x) => (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []);
@@ -925,6 +937,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const all = at.length === picks.length ? picks.reduce((a, x) => a * mgm(x.l), 1) : null;
       const value = picks.filter((x) => (vsSharp(x.l) ?? 0) > 0).length;
       $("bs-cost").textContent += ` BetMGM this morning: more than DraftKings on ${more}, less on ${less}${at.length < picks.length ? `, no price on ${picks.length - at.length}` : ""} of ${picks.length} leg${picks.length === 1 ? "" : "s"}${all ? `; its legs multiply to ${all.toFixed(2)} (${us(all)}) against ${price.toFixed(2)}` : ""}.${value ? ` On ${value} it pays more than Pinnacle's fair price, the sharpest yardstick there is.` : ""} Check the app: prices move.`;
+    }
+    // The exchanges, after their taker fees: legs where Kalshi or Polymarket US pays more than DraftKings.
+    const onEx = picks.filter((x) => bestEx(x.l));
+    if (onEx.length) {
+      const better = onEx.filter((x) => bestEx(x.l)[2] > x.l.p + 0.005);
+      $("bs-cost").textContent += ` Kalshi or Polymarket price ${onEx.length} of the legs; after fees ${better.length ? `they pay more than DraftKings on ${better.length} (${better.map((x) => `${x.l.t}: ${E.BOOKS[bestEx(x.l)[0]].name} ${Math.round(bestEx(x.l)[1] * 100)}¢`).join(", ")})` : "none pays more than DraftKings"}. An exchange trade is per leg, not a slip.`;
     }
     $("bs-eval").disabled = !picks.length;
     $("bs-clear").disabled = !picks.length;
@@ -1060,7 +1078,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
       return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
         <td class="n" data-label="DraftKings">${dk}</td>
-        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">this morning ${esc(us(mgm(x.l)))}</div>` : ""}</td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">this morning ${esc(us(mgm(x.l)))}</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
         ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
     }).join("");
     const foot = ex

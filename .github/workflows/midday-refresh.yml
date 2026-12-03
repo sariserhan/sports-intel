@@ -102,6 +102,7 @@ jobs:
         timeout-minutes: 10
         run: |
           pnpm --silent intel books:fetch
+          pnpm --silent intel exchanges:fetch
           python research/losses.py --out research/out/losses.json
           pnpm --silent intel bets:export research/out/placed.json
           python research/clv.py --bets-json research/out/mybets.json

@@ -247,9 +247,9 @@ export function nameMatch(a: string, b: string) {
  * the best one only when no other is as good. A neutral-site game listed the other way round
  * matches too, with its sides swapped.
  */
-export function findEvent(game: Pick<BoardGame, "home" | "away" | "kickoff">, events: readonly BookEvent[]) {
+export function findEvent<E extends Pick<BookEvent, "home" | "away" | "commence">>(game: Pick<BoardGame, "home" | "away" | "kickoff">, events: readonly E[], tolerance = KICKOFF_TOLERANCE_MS) {
   const at = Date.parse(game.kickoff);
-  const scored = events.filter((ev) => Math.abs(Date.parse(ev.commence) - at) <= KICKOFF_TOLERANCE_MS).flatMap((ev) => {
+  const scored = events.filter((ev) => Math.abs(Date.parse(ev.commence) - at) <= tolerance).flatMap((ev) => {
     const straight = Math.min(nameMatch(game.home, ev.home), nameMatch(game.away, ev.away));
     const swapped = Math.min(nameMatch(game.home, ev.away), nameMatch(game.away, ev.home));
     return [{ ev, score: straight, swapped: false }, { ev, score: swapped, swapped: true }];

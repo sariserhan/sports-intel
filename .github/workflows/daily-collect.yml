@@ -219,6 +219,14 @@ jobs:
         timeout-minutes: 5
         run: pnpm --silent intel books:fetch
 
+      # Kalshi's and Polymarket US's game-winner prices, from their public market data (no key,
+      # no account). About 30 Kalshi series and a few Polymarket pages, only for leagues on the board.
+      - name: Price the exchanges
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --silent intel exchanges:fetch
+
       # Why each archived pick lost (luck or the engine's miss), and the rules it proposes for the
       # owner's approval (research/rules.json). One ESPN summary per newly finished game.
       - name: Review the losses

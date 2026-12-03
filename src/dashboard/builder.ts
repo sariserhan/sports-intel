@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import { attachBooks, type BoardBooks, type Books } from "./books.js";
+import { attachExchanges, type Exchanges } from "./exchanges.js";
 import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js";
 
 /**
@@ -11,7 +12,8 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js
  */
 export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number;
   /** The same leg's price at other books (books.ts), such as {betmgm: 2.1}. */ x?: Record<string, number>;
-  /** Pinnacle's margin-free chance for a soccer money-line leg (books.ts sharpChance). */ pf?: number };
+  /** Pinnacle's margin-free chance for a soccer money-line leg (books.ts sharpChance). */ pf?: number;
+  /** Kalshi's and Polymarket US's cost of a $1 contract on a winner leg, before fees (exchanges.ts). */ ex?: Record<string, number> };
 /** One team in matchup.py's profile: per-game averages over its last games and its record at this venue. */
 export type TechTeam = {
   n: number; gf: number; ga: number; w: number; d?: number; l: number; cs?: number; fts?: number;
@@ -49,7 +51,7 @@ function mgmLegend(books: BoardBooks | null) {
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
  * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -64,6 +66,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     bets: betAction,
     // Other books' prices on the legs (leg.x), and when each competition was priced.
     books: attachBooks(board, books),
+    // Kalshi's and Polymarket US's prices on winner legs (leg.ex), and when they were read.
+    exchanges: attachExchanges(board, exchanges),
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };

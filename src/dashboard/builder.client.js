@@ -672,7 +672,36 @@ const SLIP_ENGINE = (() => {
     return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, BOOKS };
+  /**
+   * The Favourites tab: in every competition, the games whose favourite is likeliest to win, `per` of
+   * them, ranked by the engine's chance. One leg a game, its likelier side to win (never the draw), and
+   * only games not started. Competitions come in order of their best favourite, grouped by sport.
+   */
+  function favourites(games, { per = 2, now = Date.now(), min = 0.5 } = {}) {
+    const byComp = new Map();
+    for (const g of games) {
+      if (Date.parse(g.kickoff) <= now) continue;
+      const sides = g.legs.filter((l) => l.m === "winner" && (l.s === "home" || l.s === "away"));
+      if (!sides.length) continue;
+      const l = sides.reduce((a, b) => (b.c > a.c ? b : a));
+      if (l.c < min) continue;
+      const k = `${g.sport}|${g.competition}`;
+      byComp.set(k, [...(byComp.get(k) || []), { g, l, key: key(g, l) }]);
+    }
+    const comps = [...byComp.values()].map((xs) => {
+      const picks = xs.sort((a, b) => b.l.c - a.l.c || a.g.kickoff.localeCompare(b.g.kickoff)).slice(0, per);
+      return { sport: picks[0].g.sport, competition: picks[0].g.competition, best: picks[0].l.c, picks };
+    }).sort((a, b) => b.best - a.best);
+    const sports = [];
+    for (const c of comps) {
+      let s = sports.find((x) => x.sport === c.sport);
+      if (!s) { s = { sport: c.sport, comps: [] }; sports.push(s); }
+      s.comps.push(c);
+    }
+    return sports;
+  }
+
+  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -789,6 +818,41 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   function syncButtons() {
     document.querySelectorAll(".bs-odd").forEach((b) => b.setAttribute("aria-pressed", slip.includes(b.dataset.key)));
+    drawFavs();
+  }
+
+  /** The Favourites tab: two likeliest winners a competition, picked into the same slip as Build a slip. */
+  const favState = { sport: "all" };
+  function favRow(x) {
+    const opp = x.l.s === "home" ? x.g.away : x.g.home;
+    const p = E.problems(x.g, x.l, rules);
+    const st = status(x);
+    const badge = st === "ok" ? `<span class="badge good">✓ On the engine's list</span>`
+      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral">≈ Estimated</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
+    const why = st === "held" ? `<div class="muted small">${esc(heldReasons(x).join("; "))}</div>` : "";
+    const on = slip.includes(x.key);
+    return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
+      <div class="muted small">${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : ""}</div>${badge}${why}</div>
+      <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.p.toFixed(2)} · ${esc(us(x.l.p))}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}</span>` : ""}</div>
+      <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button></li>`;
+  }
+  const heldReasons = (x) => (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []);
+  function drawFavs() {
+    if (!$("fav-list")) return;
+    const all = E.favourites(D.board.games, { per: 2, now: now() });
+    if (!$("fav-sports").dataset.ready) {
+      $("fav-sports").innerHTML = [["all", "All sports"], ...all.map((s) => [s.sport, sportName(s.sport)])].map(([s, t]) => `<button type="button" class="bs-sport" data-s="${esc(s)}" aria-pressed="${s === favState.sport}">${esc(t)}</button>`).join("");
+      $("fav-sports").dataset.ready = "1";
+    }
+    const shown = all.filter((s) => favState.sport === "all" || s.sport === favState.sport);
+    $("fav-list").innerHTML = shown.length ? shown.map((s) => `<div class="fav-sport"><h3>${esc(sportName(s.sport))} <span class="muted small">· ${s.comps.length} competition${s.comps.length === 1 ? "" : "s"}</span></h3>
+      <div class="fav-grid">${s.comps.map((c) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(c.competition))}</b></div><ul class="fav-picks">${c.picks.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul></article>`).join("")}</div></div>`).join("")
+      : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
+    const picks = slip.map((k) => byKey.get(k));
+    const price = picks.reduce((a, x) => a * x.l.p, 1); const chance = picks.reduce((a, x) => a * x.l.c, 1);
+    $("fav-bar").innerHTML = picks.length
+      ? `<span><b>${picks.length}</b> in your slip · pays <b>${times(price)}</b> · chance all win <b>${exact(chance)}</b></span><button type="button" class="primary" id="fav-open">Evaluate on Build a slip</button><button type="button" class="bs-link" id="fav-clear">Clear</button>`
+      : `<span class="muted">Add picks to build a slip. They go into the same slip as Build a slip, where Evaluate checks them.</span>`;
   }
 
   function drawSlip() {
@@ -1113,5 +1177,18 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     else if (t.id === "bs-swap-all" && evaluated) { const m = new Map(evaluated.legs.filter((x) => x.swap).map((x) => [x.key, x.swap.key])); setSlip(slip.map((k) => m.get(k) || k)); evaluate(); }
   });
 
-  drawList(); drawSlip();
+  if ($("fav-list")) {
+    $("fav-sports").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".bs-sport"); if (!b) return;
+      favState.sport = b.dataset.s;
+      $("fav-sports").querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawFavs();
+    });
+    $("fav-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
+    $("fav-bar").addEventListener("click", (ev) => {
+      if (ev.target.id === "fav-clear") setSlip([]);
+      else if (ev.target.id === "fav-open") { document.querySelector('[role=tab][aria-controls="build"]')?.click(); evaluate(); $("bs-report")?.scrollIntoView({ block: "start" }); }
+    });
+  }
+
+  drawList(); drawSlip(); drawFavs();
 })();

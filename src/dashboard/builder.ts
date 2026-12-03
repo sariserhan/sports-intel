@@ -95,7 +95,29 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     <script type="application/json" id="bs-data">${embed(data)}</script>`;
 }
 
+/**
+ * The Favourites tab: the two games a competition whose favourite the engine rates likeliest to win,
+ * across every sport this week, to pick from. builder.client.js draws it from Build a slip's data and
+ * puts picks in the same slip, so it needs that tab on the page.
+ */
+export function renderFavourites(weekly: Weekly | null) {
+  if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
+  return `<p class="intro">The two likeliest winners in every competition this week, ranked by the engine's chance. Add the ones you like: they go into your slip on Build a slip, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
+    <div class="bs-sports" id="fav-sports" role="group" aria-label="Sport"></div>
+    <div class="fav-bar" id="fav-bar" role="status"></div>
+    <div id="fav-list"></div>`;
+}
+
 export const BUILDER_STYLE = `
+.fav-bar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 14px}
+.fav-bar span{flex:1;min-width:200px}.fav-sport h3{margin:18px 0 8px}
+.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}
+.fav-picks{list-style:none;margin:0;padding:0}.fav-pick{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.fav-pick.on{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}.fav-main{min-width:0}.fav-main .badge{margin-top:4px;white-space:normal;text-align:left}
+.fav-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.fav-n b{font-size:18px}
+.fav-add{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-weight:600;font-size:13px;white-space:nowrap}.fav-add[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:640px){.fav-grid{grid-template-columns:1fr}}
 .bs{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}

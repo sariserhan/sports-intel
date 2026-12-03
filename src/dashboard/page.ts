@@ -8,7 +8,7 @@ import type { Dashboard, Run } from "./data.js";
 import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product, reasons, type Leg, type Match, type Slip } from "./slips.js";
 import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
-import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder } from "./builder.js";
+import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites } from "./builder.js";
 import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Review, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 
@@ -427,7 +427,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["favs", "Favourites"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -439,6 +439,7 @@ const TABS = [["picks", "Picks"], ["build", "Build a slip"], ["mybets", "My bets
 export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
+    favs: renderFavourites(weekly),
     build: renderBuilder(weekly, review, liveAction, betAction, books),
     mybets: renderMyBets(myBets),
     slips: slips(data),
@@ -461,8 +462,9 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
 export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null, myBets: MyBets | null = null, books: Books | null = null) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
-    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
+    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
+    <section class="panel-body" id="favs" role="tabpanel">${renderFavourites(weekly)}</section>
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
   </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;

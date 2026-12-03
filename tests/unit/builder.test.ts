@@ -420,6 +420,22 @@ describe("prices typed on the page", () => {
     expect(placed.worth(1.25, 0.78)).toBeCloseTo(-0.025, 12);
   });
 
+  it("finds the two likeliest winners in each competition, grouped by sport", () => {
+    const fav = (engine as unknown as { favourites: (g: BoardGame[], o: { per?: number; now?: number }) => Array<{ sport: string; comps: Array<{ competition: string; picks: Array<{ l: BoardLeg; key: string }> }> }> }).favourites;
+    const two = (c: number, comp: string, sport = "soccer", kickoff = "2026-12-05T15:00Z") =>
+      game({ competition: comp, sport, kickoff }, [{ s: "home", c, p: 1 / c }, { s: "draw", c: 0.9 }, { s: "away", c: 1 - c, p: 1 / (1 - c) }]);
+    const games = [two(0.8, "tur.1"), two(0.9, "tur.1"), two(0.55, "tur.1"), two(0.3, "eng.1"), two(0.45, "eng.1"), two(0.95, "nba", "basketball"), two(0.99, "tur.1", "soccer", "2026-12-01T15:00Z")];
+    const out = fav(games, { per: 2, now: Date.parse("2026-12-03T00:00Z") });
+    expect(out.map((s) => s.sport)).toEqual(["basketball", "soccer"]);
+    const soccer = out[1]!.comps;
+    expect(soccer.map((c) => c.competition)).toEqual(["tur.1", "eng.1"]);
+    // Galatasaray-style favourites first; the started game and the draw never appear.
+    expect(soccer[0]!.picks.map((x) => x.l.c)).toEqual([0.9, 0.8]);
+    // The away side when it is the likelier, here 70% and 55%.
+    expect(soccer[1]!.picks.map((x) => [x.l.s, Math.round(x.l.c * 100)])).toEqual([["away", 70], ["away", 55]]);
+    expect(fav(games, { per: 2, now: Date.parse("2026-12-03T00:00Z"), min: 0.92 } as never).map((s) => s.sport)).toEqual(["basketball"]);
+  });
+
   it("says what a slip returns per dollar at the market's own chances, and the cut per leg", () => {
     expect(placed.slipCost([])).toBeNull();
     const c = placed.slipCost([{ p: 1.9, f: 0.5 }, { p: 1.25, f: 0.76 }])!;

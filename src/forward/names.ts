@@ -46,6 +46,11 @@ export const FORWARD_NAME_BRIDGE: Readonly<Record<string, Readonly<Record<string
     "NEC Nijmegen": "NEC",
     "Willem II (football club)": "Willem II Tilburg",
     "Feyenoord": "Feyenoord Rotterdam",
+    // 3 Dec 2026: the results' short spellings left 14 of 126 due matches unmatched, so the
+    // Eredivisie read as "Results behind" and its forecasts paused.
+    "Excelsior": "SBV Excelsior",
+    "Willem II": "Willem II Tilburg",
+    "Ajax Amsterdam": "AFC Ajax",
   },
   "pt.1": {
     "Vitória S.C.": "Vitória Guimarães",

@@ -437,11 +437,11 @@ const TABS = [["picks", "Picks"], ["favs", "Favourites"], ["build", "Build a sli
  * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
  * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
     favs: renderFavourites(weekly),
-    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges),
+    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction),
     mybets: renderMyBets(myBets),
     slips: slips(data),
     predictions: predictions(data),

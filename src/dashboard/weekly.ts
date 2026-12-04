@@ -93,6 +93,8 @@ function legLine(leg: WeeklyLeg) {
 /** The engine's reasons as paragraphs, or nothing when the builder wrote none. */
 const whyText = (leg: WeeklyLeg) => (leg.why?.length ? leg.why.map((paragraph) => `<p>${e(paragraph)}</p>`).join("") : "");
 
+/** A leg's key in Build a slip's board (builder.client.js E.key), so a slip here can be loaded into the slip panel. */
+const legKey = (leg: WeeklyLeg) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 /** A slip leg that opens to the engine's reasons and closes again on a second click. */
 const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
   ? `<li><details class="why-leg"><summary>${legLine(leg)}<span class="why-hint" aria-hidden="true">Why</span></summary><div class="why-text">${whyText(leg)}</div></details></li>`
@@ -106,7 +108,8 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> (target ${times(target)}) · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
-    <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul></article>`;
+    <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
+    <button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button></article>`;
 }
 
 /** How the slip's chance falls as legs are added: the reason the long slip stops where it does. */

@@ -791,7 +791,46 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   let note = "";
   let evaluated = null;
   try { slip = (JSON.parse(localStorage.getItem("bs-slip") || "[]") || []).filter((k) => byKey.has(k)); } catch { slip = []; }
-  const save = () => { try { localStorage.setItem("bs-slip", JSON.stringify(slip)); } catch {} };
+  /**
+   * The slip is kept in this browser and, on LeagueCred's admin page, on the site too (D.slip), so
+   * the phone and the computer show the same one. A change is sent a moment after it is made; the
+   * site's copy is read when the page opens and whenever the reader comes back to it. A change not
+   * yet sent wins over the site's copy, so nothing picked is lost to a slow connection.
+   */
+  let unsent = false;
+  try { unsent = localStorage.getItem("bs-unsent") === "1"; } catch {}
+  let sending;
+  const markUnsent = (on) => { unsent = on; try { localStorage.setItem("bs-unsent", on ? "1" : "0"); } catch {} };
+  const save = () => {
+    try { localStorage.setItem("bs-slip", JSON.stringify(slip)); } catch {}
+    if (!D.slip) return;
+    markUnsent(true);
+    clearTimeout(sending);
+    sending = setTimeout(push, 600);
+  };
+  async function push() {
+    const sent = [...slip];
+    try {
+      const r = await fetch(D.slip, { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ legs: sent }) });
+      if (r.ok && sent.join() === slip.join()) markUnsent(false);
+    } catch {}
+  }
+  async function pull() {
+    if (!D.slip) return;
+    if (unsent) { push(); return; }
+    try {
+      const r = await fetch(D.slip, { credentials: "same-origin", cache: "no-store" });
+      if (!r.ok) return;
+      const keys = ((await r.json()).legs || []).filter((k) => byKey.has(k));
+      if (unsent || keys.join() === slip.join()) return;
+      const had = slip.length;
+      slip = keys; order();
+      try { localStorage.setItem("bs-slip", JSON.stringify(slip)); } catch {}
+      note = ""; drawSlip(); syncButtons();
+      if (evaluated) $("bs-stale").hidden = false;
+      if (!had && slip.length && !phone()) setOpen(true);
+    } catch {}
+  }
   /**
    * What was typed in the "Placed it?" card, per book and leg ({price, spent, fee}), plus each
    * sportsbook's slip price and the exchanges' maker box. Kept in this browser until the bet is saved.
@@ -802,7 +841,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const saveTyped = () => { try { localStorage.setItem("bs-typed2", JSON.stringify(typed)); } catch {} };
   let book = "betmgm";
   try { const b = localStorage.getItem("bs-book"); if (b && E.BOOKS[b]) book = b; } catch {}
-  const us = (p) => E.americanOf(p);
+  /** A price as BetMGM shows it; 1.00 has no American form, so it stays decimal. */
+  const us = (p) => E.americanOf(p) || p.toFixed(2);
 
   /**
    * Other books' prices on a leg (books.ts puts them on leg.x): BetMGM's, since that is where the
@@ -976,12 +1016,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     $("bs-tab-p").textContent = picks.length ? `pays ${times(price)}` : "";
     $("bs-tab").setAttribute("aria-label", picks.length ? `Open your slip: ${picks.length} leg${picks.length === 1 ? "" : "s"}, pays ${times(price)}` : "Open your slip, empty");
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
-    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC · ${esc(name(x.g.competition))}</div>${legOdds(x.l)}</div>
+    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${started(x.g) ? "started" : status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC · ${esc(name(x.g.competition))}</div>${started(x.g) ? `<span class="badge critical">✕ Started: remove it</span>` : legOdds(x.l)}</div>
       <div class="bs-leg-n"><b>${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}</b><span class="muted small">${pct(x.l.c)} chance</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
       || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length ? times(price) : "–";
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
-    $("bs-note").textContent = note;
+    const gone = picks.filter((x) => started(x.g)).length;
+    $("bs-note").textContent = gone ? `${gone} of your legs ${gone === 1 ? "has" : "have"} started and can no longer be bet. Remove ${gone === 1 ? "it" : "them"}.${note ? ` ${note}` : ""}` : note;
     const cost = E.slipCost(picks.map((x) => x.l));
     const back = cost ? `${cost.estimated ? "about " : ""}$${(10 * cost.back).toFixed(2)}` : "";
     $("bs-cost").className = `small bs-cost${cost && cost.back < 0.85 ? " warning-text" : ""}`;
@@ -1339,7 +1380,22 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     $("fav-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
   }
 
+  // Picks: "Put these legs in your slip" replaces the slip with one of the engine's.
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest?.(".slip-load"); if (!b) return;
+    let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
+    const had = slip.length;
+    setSlip(keys);
+    const missing = keys.length - slip.length;
+    note = `${had ? "Replaced your slip with" : "Loaded"} the engine's ${keys.length}-leg slip${missing ? `; ${missing} of its legs ${missing === 1 ? "has" : "have"} started or left the board` : ""}.`;
+    drawSlip(); if (phone()) pulse(); else setOpen(true);
+  });
+  // Games kick off while the page is open: redraw the slip each minute so started legs show.
+  setInterval(() => { if (slip.some((k) => started(byKey.get(k).g))) drawSlip(); }, 60000);
+
   drawList(); drawSlip(); drawFavs(); setOpen(startOpen && slip.length > 0 && !phone());
+  pull();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
 })();
 
 // My bets' stake guide (mybets.ts stakeGuide): the bankroll typed there, kept in this browser only,

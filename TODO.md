@@ -79,3 +79,4 @@
 
 - [x] 3 Dec 2026: Kalshi prices for the Conference League (series KXUECLGAME); the Europa League and Champions League were already read.
 - [x] 4 Dec 2026: the slip is a panel fixed to the right edge on every tab (a bar along the bottom on a phone): it opens on the first pick, collapses to a tab with the legs and payout, lists every book's and exchange's price per leg, and Evaluate jumps to the report on Build a slip. Replaces the Favourites slip bar.
+- [x] 4 Dec 2026: Picks slips get "Put these legs in your slip"; legs whose game has started show as Started in the slip panel; a 1.00 price shows as decimal; the slip is kept per admin on LeagueCred (GET/PUT /admin/sports-intel/slip) so every device shows the same one, needing LeagueCred deployed with migration 0038.

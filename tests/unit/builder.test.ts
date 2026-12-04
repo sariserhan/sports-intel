@@ -505,4 +505,21 @@ describe("prices typed on the page", () => {
     expect(read(renderBuilder(w)).bets).toBeNull();
     expect(read(renderBuilder(w, null, "/admin/sports-intel/live", "/admin/sports-intel/bets")).bets).toBe("/admin/sports-intel/bets");
   });
+
+  it("tells the page where the slip is kept on the site, and keeps it in the browser only on the preview", () => {
+    const board = { games: [game()], history };
+    const w = { built: "2026-12-01T05:00Z", rules, tabs: {}, markets: {}, board } as unknown as Parameters<typeof renderBuilder>[0];
+    const read = (html: string) => JSON.parse(/<script type="application\/json" id="bs-data">(.*?)<\/script>/s.exec(html)![1]!);
+    expect(read(renderBuilder(w)).slip).toBeNull();
+    expect(read(renderBuilder(w, null, null, null, null, null, "/admin/sports-intel/slip")).slip).toBe("/admin/sports-intel/slip");
+  });
+
+  it("puts the slip in a panel with a collapsed tab, outside the games list", () => {
+    const w = { built: "2026-12-01T05:00Z", rules, tabs: {}, markets: {}, board: { games: [game()], history } } as unknown as Parameters<typeof renderBuilder>[0];
+    const html = renderBuilder(w);
+    expect(html).toContain('id="bs-tab"');
+    expect(html).toContain('aria-controls="bs-body"');
+    expect(html).toContain('id="bs-collapse"');
+    expect(html.indexOf('id="bs-slip"')).toBeGreaterThan(html.indexOf('id="bs-list"'));
+  });
 });

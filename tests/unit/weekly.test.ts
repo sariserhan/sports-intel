@@ -61,6 +61,13 @@ describe("weekly picks page", () => {
     expect(html).toContain("Basketball 1");
   });
 
+  it("gives each engine slip a button that loads its legs into the slip panel by their board keys", () => {
+    const html = renderWeekly(weekly());
+    const keys = [...html.matchAll(/class="slip-load" data-keys="([^"]*)"/g)].map((m) => JSON.parse(m[1]!.replace(/&#34;/g, '"')) as string[]);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const k of keys[0]!) expect(k).toMatch(/^[^|]+\|[a-z_]+\|[a-z]+\|(null|-?[\d.]+)$/);
+  });
+
   it("explains an empty slip instead of drawing one", () => {
     expect(renderWeekly(weekly())).toContain("No set of legs that passed every check pays 10×");
   });

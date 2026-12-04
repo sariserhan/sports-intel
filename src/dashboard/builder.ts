@@ -50,8 +50,9 @@ function mgmLegend(books: BoardBooks | null) {
  * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
  * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
+ * slipAction is where the slip panel is kept per admin; without one, it stays in this browser only.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -64,6 +65,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     live: liveAction,
     // Where "Save as placed" sends a bet (LeagueCred's admin route); none on the local preview.
     bets: betAction,
+    // Where the slip is kept per admin, so every device shows the same one; none on the local preview.
+    slip: slipAction,
     // Other books' prices on the legs (leg.x), and when each competition was priced.
     books: attachBooks(board, books),
     // Kalshi's and Polymarket US's prices on winner legs (leg.ex), and when they were read.
@@ -148,6 +151,8 @@ export const BUILDER_STYLE = `
 .slip-tab.pulse{animation:slip-pulse .6s ease-out}@keyframes slip-pulse{0%{transform:translateX(-10px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.slip-tab.pulse{animation:none}}
 .slip-head{display:flex;align-items:center;gap:8px}.slip-head h3{margin:0}.slip-head #bs-count{flex:1}.slip-close{background:none;border:1px solid var(--line2);border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;color:var(--text2)}.slip-close:hover{color:var(--text);border-color:var(--text3)}
+.slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:hover{background:var(--accent);color:#fff}
+.bs-leg.started{opacity:.6;border-left-color:var(--critical)}.bs-leg .badge{margin-top:4px}
 .bs-leg-odds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bs-leg-odds span{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--raised);border:1px solid var(--line);color:var(--text2);font-variant-numeric:tabular-nums}.bs-leg-odds span.up{color:var(--good);background:var(--good-bg);border-color:transparent}
 @media (min-width:1200px){body.slip-open main{padding-right:392px}}
 .bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}

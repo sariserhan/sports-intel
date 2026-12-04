@@ -845,6 +845,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const x = byKey.get(k);
     if (!x) return;
     note = "";
+    const was = slip.length;
     if (slip.includes(k)) slip = slip.filter((s) => s !== k);
     else {
       const same = slip.find((s) => byKey.get(s).g.id === x.g.id);
@@ -853,7 +854,31 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
     order(); save(); drawSlip(); syncButtons();
     if (evaluated) $("bs-stale").hidden = false;
+    // On a phone the open slip would cover the games, so there it stays a bar that nudges.
+    if (slip.length >= was && slip.length) { if (!was && !phone()) setOpen(true); else if (!isOpen()) pulse(); }
   }
+
+  /**
+   * The slip sits on the page itself, outside the tabs, so it follows the reader to every tab. It
+   * opens on the first pick and remembers being collapsed; collapsed, it is a tab on the right edge
+   * (a bar along the bottom on a phone) with the legs and the payout.
+   */
+  const slipBox = $("bs-slip");
+  document.body.append(slipBox);
+  const isOpen = () => slipBox.classList.contains("open");
+  const phone = () => matchMedia("(max-width:900px)").matches;
+  function setOpen(on) {
+    slipBox.classList.toggle("open", on);
+    document.body.classList.toggle("slip-open", on);
+    $("bs-tab").setAttribute("aria-expanded", on);
+    try { localStorage.setItem("bs-open", on ? "1" : "0"); } catch {}
+  }
+  function pulse() { const t = $("bs-tab"); t.classList.remove("pulse"); void t.offsetWidth; t.classList.add("pulse"); }
+  let startOpen = false;
+  try { startOpen = localStorage.getItem("bs-open") === "1"; } catch {}
+  $("bs-tab").addEventListener("click", () => { setOpen(true); $("bs-collapse").focus(); });
+  $("bs-collapse").addEventListener("click", () => { setOpen(false); $("bs-tab").focus(); });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && isOpen() && slipBox.contains(document.activeElement)) { setOpen(false); $("bs-tab").focus(); } });
 
   function filtered() {
     const q = state.q.trim().toLowerCase();
@@ -932,21 +957,28 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     $("fav-list").innerHTML = shown.length ? shown.map((s) => `<div class="fav-sport"><h3>${esc(sportName(s.sport))} <span class="muted small">· ${s.comps.length} competition${s.comps.length === 1 ? "" : "s"}</span></h3>
       <div class="fav-grid">${s.comps.map((c) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(c.competition))}</b></div><ul class="fav-picks">${c.picks.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")
       : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
-    const picks = slip.map((k) => byKey.get(k));
-    const price = picks.reduce((a, x) => a * x.l.p, 1); const chance = picks.reduce((a, x) => a * x.l.c, 1);
-    $("fav-bar").innerHTML = picks.length
-      ? `<span><b>${picks.length}</b> in your slip · pays <b>${times(price)}</b> · chance all win <b>${exact(chance)}</b></span><button type="button" class="primary" id="fav-open">Evaluate on Build a slip</button><button type="button" class="bs-link" id="fav-clear">Clear</button>`
-      : `<span class="muted">Add picks to build a slip. They go into the same slip as Build a slip, where Evaluate checks them.</span>`;
+  }
+
+  /** Every price on a leg in the slip, one chip each, green where it pays more than DraftKings (after fees for the exchanges). */
+  function legOdds(l) {
+    const chips = [[false, `DraftKings ${l.e ? "about " : ""}${us(l.p)}`]];
+    if (mgm(l)) chips.push([vsDk(mgm(l), l) === "more", `BetMGM ${us(mgm(l))}`]);
+    for (const [k, p] of Object.entries(l.x || {})) if (k !== "betmgm" && k !== "draftkings") chips.push([p > l.p + 0.005, `${bookNames[k] || k} ${us(p)}`]);
+    for (const [k, c] of Object.entries(l.ex || {})) chips.push([exNet(k, c) > l.p + 0.005, `${E.BOOKS[k].name} ${Math.round(c * 100)}¢`]);
+    return `<div class="bs-leg-odds">${chips.map(([up, t]) => `<span${up ? ' class="up"' : ""}>${esc(t)}</span>`).join("")}</div>`;
   }
 
   function drawSlip() {
     const picks = slip.map((k) => byKey.get(k));
     const price = picks.reduce((p, x) => p * x.l.p, 1);
     const chance = picks.reduce((p, x) => p * x.l.c, 1);
+    $("bs-tab-n").textContent = picks.length;
+    $("bs-tab-p").textContent = picks.length ? `pays ${times(price)}` : "";
+    $("bs-tab").setAttribute("aria-label", picks.length ? `Open your slip: ${picks.length} leg${picks.length === 1 ? "" : "s"}, pays ${times(price)}` : "Open your slip, empty");
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
-    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</div></div>
-      <div class="bs-leg-n"><b>${x.l.p.toFixed(2)}</b><span class="muted small">${esc(us(x.l.p))} · ${pct(x.l.c)}</span>${mgm(x.l) ? `<span class="small ${vsDk(mgm(x.l), x.l) === "more" ? "good-text" : "muted"}">BetMGM ${esc(us(mgm(x.l)))}</span>` : ""}</div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
-      || `<li class="muted small bs-hint">Pick legs from the games. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
+    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC · ${esc(name(x.g.competition))}</div>${legOdds(x.l)}</div>
+      <div class="bs-leg-n"><b>${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}</b><span class="muted small">${pct(x.l.c)} chance</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
+      || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length ? times(price) : "–";
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
     $("bs-note").textContent = note;
@@ -1238,6 +1270,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     button.textContent = "Evaluate"; button.disabled = !slip.length;
     $("bs-stale").hidden = true;
     $("bs-report").innerHTML = r ? report(r) : "";
+    // The report is on Build a slip: go there from any tab, and on a phone fold the slip away to read it.
+    if ($("build").hidden) document.querySelector('[role=tab][aria-controls="build"]')?.click();
+    if (phone()) setOpen(false);
     $("bs-report").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -1302,13 +1337,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       $("fav-sports").querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawFavs();
     });
     $("fav-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
-    $("fav-bar").addEventListener("click", (ev) => {
-      if (ev.target.id === "fav-clear") setSlip([]);
-      else if (ev.target.id === "fav-open") { document.querySelector('[role=tab][aria-controls="build"]')?.click(); evaluate(); $("bs-report")?.scrollIntoView({ block: "start" }); }
-    });
   }
 
-  drawList(); drawSlip(); drawFavs();
+  drawList(); drawSlip(); drawFavs(); setOpen(startOpen && slip.length > 0 && !phone());
 })();
 
 // My bets' stake guide (mybets.ts stakeGuide): the bankroll typed there, kept in this browser only,

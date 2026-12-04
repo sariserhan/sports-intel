@@ -78,3 +78,4 @@
 - [x] M3: private repository, hosted daily collection with alerts, country-repository parser, licence checks, odds interface, prediction engine, sealed holdout evaluation.
 
 - [x] 3 Dec 2026: Kalshi prices for the Conference League (series KXUECLGAME); the Europa League and Champions League were already read.
+- [x] 4 Dec 2026: the slip is a panel fixed to the right edge on every tab (a bar along the bottom on a phone): it opens on the first pick, collapses to a tab with the legs and payout, lists every book's and exchange's price per leg, and Evaluate jumps to the report on Build a slip. Replaces the Favourites slip bar.

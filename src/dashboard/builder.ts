@@ -71,7 +71,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
-  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games, then press Evaluate for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
+  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games into the slip on the right, then press Evaluate for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
     <div class="bs">
       <div class="bs-main">
         <div class="bs-sports" id="bs-sports" role="group" aria-label="Sport"></div>
@@ -85,14 +85,17 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>
         <div id="bs-list"></div>
       </div>
-      <aside class="bs-slip" aria-label="Your slip">
-        <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span></div>
+      <aside class="bs-slip" id="bs-slip" aria-label="Your slip">
+        <button type="button" class="slip-tab" id="bs-tab" aria-expanded="false" aria-controls="bs-body"><span class="slip-tab-t">Your slip</span><b id="bs-tab-n">0</b><span id="bs-tab-p"></span></button>
+        <div class="slip-body" id="bs-body">
+        <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span><button type="button" class="slip-close" id="bs-collapse" aria-label="Collapse the slip" title="Collapse">⟩</button></div>
         <ol class="bs-legs" id="bs-legs"></ol>
         <p class="muted small bs-note" id="bs-note" role="status"></p>
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
         <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the engine's 10× slip</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
+        </div>
       </aside>
     </div>
     <p class="notice warning" id="bs-stale" hidden>The slip has changed since this evaluation. <button type="button" class="bs-link" id="bs-stale-btn">Evaluate again</button></p>
@@ -107,15 +110,13 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
  */
 export function renderFavourites(weekly: Weekly | null) {
   if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
-  return `<p class="intro">The two likeliest winners in every competition this week, ranked by the engine's chance. Add the ones you like: they go into your slip on Build a slip, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
+  return `<p class="intro">The two likeliest winners in every competition this week, ranked by the engine's chance. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
     <div class="bs-sports" id="fav-sports" role="group" aria-label="Sport"></div>
-    <div class="fav-bar" id="fav-bar" role="status"></div>
     <div id="fav-list"></div>`;
 }
 
 export const BUILDER_STYLE = `
-.fav-bar{position:sticky;top:50px;z-index:3;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 14px}
-.fav-bar span{flex:1;min-width:200px}.fav-sport h3{margin:18px 0 8px}
+.fav-sport h3{margin:18px 0 8px}
 .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
 .fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}.fav-goals{margin:10px 0 2px}
 .fav-picks{list-style:none;margin:0;padding:0}.fav-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.fav-books{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.fav-books .chip{font-weight:600}.fav-books .chip.up{color:var(--good);background:var(--good-bg)}
@@ -123,7 +124,7 @@ export const BUILDER_STYLE = `
 .fav-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.fav-n b{font-size:18px}
 .fav-add{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-weight:600;font-size:13px;white-space:nowrap}.fav-add[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (max-width:640px){.fav-grid{grid-template-columns:1fr}}
-.bs{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.bs{display:block}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}
 .bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}.bs-key.est{background:transparent;box-shadow:inset 0 0 0 2px var(--good)}
@@ -137,7 +138,18 @@ export const BUILDER_STYLE = `
 .bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
 .bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
 .bs-odd-x{grid-column:1/3;font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}.bs-odd-x.up{color:var(--good)}.bs-odd-x.sharp{color:var(--good);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}.bs-odd[aria-pressed=true] .bs-odd-x{color:#fff}.legend .bs-odd-x{display:inline;margin-right:5px}
-.bs-slip{position:sticky;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 72px);overflow:auto}
+/* The slip: fixed to the right edge on every tab, a narrow tab when collapsed. */
+.bs-slip{position:fixed;z-index:6;right:12px;top:64px;width:360px;max-width:calc(100vw - 24px)}
+.slip-body{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 76px);overflow:auto;box-shadow:0 8px 28px rgb(0 0 0 / .16)}
+.bs-slip:not(.open) .slip-body{display:none}.bs-slip.open .slip-tab{display:none}
+.bs-slip:not(.open){width:auto;right:0;top:50%;transform:translateY(-50%)}
+.slip-tab{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--accent);border-right:0;border-radius:12px 0 0 12px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgb(0 0 0 / .18)}
+.slip-tab-t{writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.02em}.slip-tab b{background:#fff;color:var(--accent);border-radius:999px;min-width:22px;padding:1px 6px;font-variant-numeric:tabular-nums}#bs-tab-p{writing-mode:vertical-rl;transform:rotate(180deg);font-variant-numeric:tabular-nums}
+.slip-tab.pulse{animation:slip-pulse .6s ease-out}@keyframes slip-pulse{0%{transform:translateX(-10px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.slip-tab.pulse{animation:none}}
+.slip-head{display:flex;align-items:center;gap:8px}.slip-head h3{margin:0}.slip-head #bs-count{flex:1}.slip-close{background:none;border:1px solid var(--line2);border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;color:var(--text2)}.slip-close:hover{color:var(--text);border-color:var(--text3)}
+.bs-leg-odds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bs-leg-odds span{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--raised);border:1px solid var(--line);color:var(--text2);font-variant-numeric:tabular-nums}.bs-leg-odds span.up{color:var(--good);background:var(--good-bg);border-color:transparent}
+@media (min-width:1200px){body.slip-open main{padding-right:392px}}
 .bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
@@ -160,5 +172,9 @@ export const BUILDER_STYLE = `
 #bs-stale{display:flex;gap:10px;align-items:center}#bs-stale[hidden]{display:none}
 @media (max-width:640px){.bs-table thead,.bs-table .bs-num{display:none}.bs-table tr:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bs-table tr.why-row:not([hidden]){display:block;padding-top:0}
 .bs-table td{border:0;padding:0}.bs-table td.n{text-align:left}.bs-table td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.bs-table .bs-pick,.bs-table .bs-eng,.bs-table .bs-without{grid-column:1/-1}.bs-table .why-row td:first-child{display:none}}
-@media (max-width:900px){.bs-slip{gap:6px;padding:10px 12px}.bs-slip .bs-hint,.bs-slip h3+.muted:empty{display:none}.bs-totals b{font-size:18px}.bs-eval{padding:8px}.bs{grid-template-columns:1fr}.bs-slip{position:sticky;top:auto;bottom:0;z-index:3;max-height:55vh;box-shadow:0 -6px 18px rgb(0 0 0 / .12)}.bs-legs{max-height:24vh;overflow:auto}.bs-mkt{grid-template-columns:1fr}.bs-mkt .mkt{padding-top:0}}
+@media (max-width:900px){.bs-mkt{grid-template-columns:1fr}.bs-mkt .mkt{padding-top:0}
+.bs-slip,.bs-slip:not(.open){left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;transform:none}
+.slip-body{border-radius:14px 14px 0 0;gap:6px;padding:10px 12px;max-height:75vh;box-shadow:0 -8px 24px rgb(0 0 0 / .18)}.bs-slip .bs-hint{display:none}.bs-totals b{font-size:18px}.bs-eval{padding:8px}.bs-legs{max-height:34vh;overflow:auto}
+.slip-tab{width:100%;flex-direction:row;justify-content:center;border-radius:14px 14px 0 0;border:0;padding:12px 16px}.slip-tab-t,#bs-tab-p{writing-mode:horizontal-tb;transform:none}.slip-close{transform:rotate(90deg)}
+main{padding-bottom:72px}}
 `;

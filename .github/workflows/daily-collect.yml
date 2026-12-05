@@ -199,6 +199,22 @@ jobs:
           python research/weekly.py --out research/out/weekly.json
           python research/review.py report --out research/out/review.json
 
+      # Basketball and American football on the Predictions tab: each board game's Elo, market and
+      # engine chances as of the last run before kickoff (us_forecasts.json, its own cache so the
+      # log outlives a run), scored once played. No network: it reads files the steps above wrote.
+      - name: Restore the basketball and American football forecasts
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: research/out/us_forecasts.json
+          key: us-forecasts-${{ github.run_id }}
+          restore-keys: us-forecasts-
+      - name: Log the basketball and American football forecasts
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python research/multi/us_predictions.py
+
       # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip. Soccer's come from the
       # price files Collect stored; the American sports spend only credits the soccer prices and
       # scores leave spare. Its own cache, so yesterday's sports stay shown and a rerun spends nothing twice.

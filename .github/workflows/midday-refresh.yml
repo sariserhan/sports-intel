@@ -97,6 +97,18 @@ jobs:
           python research/weekly.py --out research/out/weekly.json
           python research/review.py report --out research/out/review.json
 
+      # The forecast log the daily run saved; refreshed here for the page, saved only by the daily run.
+      - name: Restore the basketball and American football forecasts
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/us_forecasts.json
+          key: us-forecasts-${{ github.run_id }}
+          restore-keys: us-forecasts-
+      - name: Basketball and American football forecasts
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python research/multi/us_predictions.py
+
       - name: Other books, the loss review and My bets
         continue-on-error: true
         timeout-minutes: 10

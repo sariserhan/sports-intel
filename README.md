@@ -69,6 +69,7 @@ pnpm intel books:fetch                                     # BetMGM, DraftKings 
 pnpm intel exchanges:fetch                                 # Kalshi and Polymarket US game prices, public data, no keys (research/out/exchanges.json)
 research/.venv/bin/python research/clv.py                  # your bets, archived picks and opening prices against the close (docs/CLV.md)
 research/.venv/bin/python research/losses.py               # why each archived pick lost, and rules proposed for approval (research/rules.json)
+research/.venv/bin/python research/multi/us_predictions.py  # basketball and American football on Predictions: Elo, market and engine chances kept from before kickoff
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 

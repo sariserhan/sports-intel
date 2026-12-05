@@ -760,7 +760,52 @@ const SLIP_ENGINE = (() => {
     return { k, n, bets: combos.length, allWin: pays.reduce((a, x) => a + x, 0), any: any / trials, profit: profit / trials, avg };
   }
 
-  return { key, calKey, goals, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
+  /** The least edge, against Pinnacle's fair chance, that the Value tab lists: 2% back per $1 on average. */
+  const VALUE_MIN = 0.02;
+  /** Above this the "edge" is far likelier a mismatched game or line than a real price, so it is left out. */
+  const VALUE_MAX = 0.25;
+  /** Books the page can bet at; Pinnacle is the yardstick, not a place to bet from the US. */
+  const BETTABLE = ["draftkings", "betmgm", "fanduel", "betrivers", "espnbet"];
+
+  /**
+   * The Value tab: legs where a book or exchange pays more than Pinnacle's margin-free chance says
+   * the leg is worth. Pinnacle takes the sharpest bettors' money and moves to it, so its fair chance
+   * is the best estimate there is; a price above it, taken before the close, is where long-run edge
+   * comes from. edge = best price (after an exchange's taker fee) x fair chance - 1. Kelly is the
+   * full Kelly share of a bankroll, (edge) / (price - 1); the page suggests a quarter of it.
+   * Only games not started, legs with Pinnacle's price, and edges between VALUE_MIN and VALUE_MAX.
+   */
+  function valueBets(games, { now = Date.now(), min = VALUE_MIN, max = VALUE_MAX } = {}) {
+    const out = [];
+    for (const g of games) {
+      if (Date.parse(g.kickoff) <= now) continue;
+      for (const l of g.legs) {
+        if (!(l.pf > 0 && l.pf < 1) || l.e) continue;
+        const offers = [];
+        const dk = (l.x && l.x.draftkings) || l.p;
+        for (const b of BETTABLE) {
+          const price = b === "draftkings" ? dk : l.x && l.x[b];
+          if (price > 1) offers.push({ book: b, price, net: price });
+        }
+        for (const [b, c] of Object.entries(l.ex || {})) {
+          if (!(c > 0 && c < 1) || !BOOKS[b]) continue;
+          const taker = exchangePrice(c, BOOKS[b].taker).net;
+          const maker = exchangePrice(c, BOOKS[b].maker).net;
+          offers.push({ book: b, price: 1 / c, net: taker, cents: c, maker });
+        }
+        if (!offers.length) continue;
+        offers.sort((a, b) => b.net - a.net);
+        const best = offers[0];
+        const edge = best.net * l.pf - 1;
+        if (edge < min || edge > max) continue;
+        out.push({ key: key(g, l), g, l, fair: l.pf, offers, best, edge, kelly: edge / (best.net - 1),
+          worth: offers.filter((o) => o.net * l.pf - 1 >= min).map((o) => o.book) });
+      }
+    }
+    return out.sort((a, b) => b.edge - a.edge);
+  }
+
+  return { key, calKey, goals, valueBets, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -956,7 +1001,42 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   function syncButtons() {
     document.querySelectorAll(".bs-odd").forEach((b) => b.setAttribute("aria-pressed", slip.includes(b.dataset.key)));
-    drawFavs();
+    drawFavs(); drawValue();
+  }
+
+  /** The Value tab: legs a book or exchange pays above Pinnacle's fair chance for, biggest edge first. */
+  const valState = { sport: "all" };
+  const bankroll = () => { try { return Number(localStorage.getItem("mb-bankroll")) || 0; } catch { return 0; } };
+  /** A quarter of the Kelly share, never more than 2% of the bankroll on one bet. */
+  const valStake = (v) => Math.min(v.kelly / 4, 0.02);
+  const BOOK_LABEL = { draftkings: "DraftKings", betmgm: "BetMGM", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet" };
+  const offerText = (o) => (o.cents ? `${E.BOOKS[o.book].name} ${Math.round(o.cents * 100)}¢ (${us(o.net)} after fee)` : `${bookNames[o.book] || BOOK_LABEL[o.book] || o.book} ${us(o.price)}`);
+  function valRow(v) {
+    const on = slip.includes(v.key);
+    const money = bankroll();
+    const share = valStake(v);
+    const maker = v.best.cents && v.best.maker ? ` An order resting at ${Math.round(v.best.cents * 100)}¢ pays ${us(v.best.maker)} after the maker fee: ${((v.best.maker * v.fair - 1) * 100).toFixed(1)}% edge, if someone fills it.` : "";
+    return `<article class="val-row${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(v.l.t)}</div>
+      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))} UTC</div>
+      <div class="small">Worth <b>${exact(v.fair)}</b> (${esc(us(1 / v.fair))}) · best <span class="val-best">${esc(offerText(v.best))}</span></div></div>
+      <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
+      <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
+      <div class="fav-books">${v.offers.map((o) => `<span class="chip${o.net * v.fair - 1 >= E.VALUE_MIN ? " up" : ""}">${esc(offerText(o))}</span>`).join("")}</div>
+      <div class="val-stake">Stake: ${(share * 100).toFixed(1)}% of your bankroll${money ? ` = <b>$${(money * share).toFixed(2)}</b> of $${money.toFixed(0)}` : " (type your bankroll on My bets to see dollars)"}, a quarter of the Kelly share.${esc(maker)}</div></article>`;
+  }
+  function drawValue() {
+    if (!$("val-list")) return;
+    const all = E.valueBets(D.board.games, { now: now() });
+    const sportsHere = [...new Set(all.map((v) => v.g.sport))];
+    if ($("val-sports").dataset.n !== String(sportsHere.length)) {
+      $("val-sports").innerHTML = [["all", "All sports"], ...sportsHere.map((x) => [x, sportName(x)])].map(([x, t]) => `<button type="button" class="bs-sport" data-s="${esc(x)}" aria-pressed="${x === valState.sport}">${esc(t)}</button>`).join("");
+      $("val-sports").dataset.n = String(sportsHere.length);
+    }
+    const shown = all.filter((v) => valState.sport === "all" || v.g.sport === valState.sport);
+    const sharp = D.board.games.filter((g) => !started(g) && g.legs.some((l) => l.pf)).length;
+    $("val-shown").textContent = `${shown.length} value bet${shown.length === 1 ? "" : "s"} · ${sharp} game${sharp === 1 ? "" : "s"} still to play have Pinnacle's price to compare with`;
+    $("val-list").innerHTML = shown.length ? `<div class="val-list">${shown.map(valRow).join("")}</div>`
+      : `<p class="empty">No book pays ${Math.round(E.VALUE_MIN * 100)}% or more above Pinnacle's fair price right now. That is normal: value is rare and goes fast. The midday refresh checks again.</p>`;
   }
 
   /** The Favourites tab: two likeliest winners a competition, picked into the same slip as Build a slip. */
@@ -1371,6 +1451,15 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     else if (t.id === "bs-swap-all" && evaluated) { const m = new Map(evaluated.legs.filter((x) => x.swap).map((x) => [x.key, x.swap.key])); setSlip(slip.map((k) => m.get(k) || k)); evaluate(); }
   });
 
+  if ($("val-list")) {
+    $("val-sports").addEventListener("click", (ev) => {
+      const b = ev.target.closest(".bs-sport"); if (!b) return;
+      valState.sport = b.dataset.s;
+      $("val-sports").querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawValue();
+    });
+    $("val-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
+  }
+
   if ($("fav-list")) {
     $("fav-sports").addEventListener("click", (ev) => {
       const b = ev.target.closest(".bs-sport"); if (!b) return;
@@ -1393,7 +1482,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   // Games kick off while the page is open: redraw the slip each minute so started legs show.
   setInterval(() => { if (slip.some((k) => started(byKey.get(k).g))) drawSlip(); }, 60000);
 
-  drawList(); drawSlip(); drawFavs(); setOpen(startOpen && slip.length > 0 && !phone());
+  drawList(); drawSlip(); drawFavs(); drawValue(); setOpen(startOpen && slip.length > 0 && !phone());
   pull();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
 })();

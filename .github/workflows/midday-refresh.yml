@@ -119,5 +119,18 @@ jobs:
           pnpm --silent intel bets:export research/out/placed.json
           python research/clv.py --bets-json research/out/mybets.json
 
+      # The value bets' log the daily run saved, restored only: midday shows fresh value bets on the
+      # page and rescores the record, but only the daily run adds to the log.
+      - name: Restore the value bets' log
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/value_log.json
+          key: value-log-${{ github.run_id }}
+          restore-keys: value-log-
+      - name: Score the value bets
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python research/value.py
+
       - name: Publish the page
         run: pnpm --silent intel dashboard:publish

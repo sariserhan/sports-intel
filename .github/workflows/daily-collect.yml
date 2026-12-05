@@ -243,6 +243,24 @@ jobs:
         timeout-minutes: 5
         run: pnpm --silent intel exchanges:fetch
 
+      # The Value tab's track record: each price above Pinnacle's fair chance is logged when first
+      # found (value_log.json, its own cache, saved by this run and the midday one), then scored
+      # against the closing price and the result. ESPN summaries come through clv.py's cache.
+      - name: Restore the value bets' log
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: research/out/value_log.json
+          key: value-log-${{ github.run_id }}
+          restore-keys: value-log-
+      - name: Log and score the value bets
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          pnpm --silent intel value:log
+          python research/value.py
+
       # Why each archived pick lost (luck or the engine's miss), and the rules it proposes for the
       # owner's approval (research/rules.json). One ESPN summary per newly finished game.
       - name: Review the losses

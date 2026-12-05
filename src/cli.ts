@@ -12,6 +12,7 @@ import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
+import { runValueLog } from "./dashboard/value.js";
 import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
@@ -90,6 +91,7 @@ const USAGE = `Commands:
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
+  value:log [file]                   log today's value bets (a price above Pinnacle's fair chance) for research/value.py
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
   budget                       free-tier use this month
@@ -109,6 +111,11 @@ const USAGE = `Commands:
   gate <source> <purpose>      check a use; exits 1 if refused`;
 
 async function main() {
+  if (command === "value:log") {
+    const result = runValueLog(loadWeekly(), loadBooks(), loadExchanges(), args[0]);
+    console.info(`Value bets: ${result.seen} found now, ${result.added} new, ${result.total} in the log.`);
+    return;
+  }
   if (command === "picks:preview") {
     const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
     writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets(), loadBooks(), loadExchanges()));

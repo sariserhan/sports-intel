@@ -24,6 +24,8 @@ type Engine = {
   problems: (g: BoardGame, l: BoardLeg, rules: Weekly["rules"]) => Array<{ kind: string; hard: boolean; text: string }>;
   scoreLeg: (sport: string, l: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => BoardLeg;
   liveGame: (g: BoardGame, live: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => { g: BoardGame & { state?: string }; changes: Array<{ kind: string; text: string }> };
+  valueBets: (games: BoardGame[], o?: { now?: number; min?: number; max?: number }) => Array<{ key: string; fair: number; edge: number; kelly: number; best: { book: string; price: number; net: number; maker?: number }; offers: Array<{ book: string; net: number }>; worth: string[] }>;
+  VALUE_MIN: number;
   liveLeg: (x: Pick, live: Record<string, unknown> | undefined, markets: Record<string, unknown>, history: Board["history"]) => Pick & { before: BoardLeg; changes: Array<{ kind: string; text: string }> };
 };
 
@@ -521,5 +523,43 @@ describe("prices typed on the page", () => {
     expect(html).toContain('aria-controls="bs-body"');
     expect(html).toContain('id="bs-collapse"');
     expect(html.indexOf('id="bs-slip"')).toBeGreaterThan(html.indexOf('id="bs-list"'));
+  });
+});
+
+describe("the Value tab", () => {
+  it("lists a leg a book pays above Pinnacle's fair chance, best price first, with a Kelly share", () => {
+    // Pinnacle says 50%; BetMGM pays 2.10, so $1 returns 1.05 on average: a 5% edge.
+    const g = game({}, [{ p: 1.95, pf: 0.5, x: { draftkings: 1.95, betmgm: 2.1, pinnacle: 1.98 } }]);
+    const [v] = engine.valueBets([g], { now: NOW });
+    expect(v!.best.book).toBe("betmgm");
+    expect(v!.edge).toBeCloseTo(0.05, 6);
+    expect(v!.kelly).toBeCloseTo(0.05 / 1.1, 6);
+    expect(v!.worth).toEqual(["betmgm"]);
+    expect(v!.offers.map((o) => o.book)).not.toContain("pinnacle");
+  });
+
+  it("scores an exchange after its taker fee, and shows the fee a resting order would pay", () => {
+    // Kalshi at 45c: 1/0.45 = 2.22 before fee; the taker fee takes it to about 2.15.
+    const g = game({}, [{ p: 1.9, pf: 0.5, ex: { kalshi: 0.45 } }]);
+    const [v] = engine.valueBets([g], { now: NOW });
+    expect(v!.best.book).toBe("kalshi");
+    expect(v!.best.net).toBeCloseTo(1 / (0.45 + 0.07 * 0.45 * 0.55), 6);
+    expect(v!.best.maker!).toBeGreaterThan(v!.best.net);
+  });
+
+  it("leaves out edges too small, too large to be real, estimated prices, legs without Pinnacle, and started games", () => {
+    const small = game({}, [{ p: 2.02, pf: 0.5 }]);
+    const silly = game({}, [{ p: 3, pf: 0.5 }]);
+    const estimated = game({}, [{ p: 2.2, pf: 0.5, e: 1 }]);
+    const noSharp = game({}, [{ p: 2.2 }]);
+    const started = game({ kickoff: "2026-11-30T15:00Z" }, [{ p: 2.2, pf: 0.5 }]);
+    expect(engine.valueBets([small, silly, estimated, noSharp, started], { now: NOW })).toEqual([]);
+    expect(engine.VALUE_MIN).toBe(0.02);
+  });
+
+  it("ranks the biggest edge first", () => {
+    const a = game({}, [{ p: 2.06, pf: 0.5 }]);
+    const b = game({}, [{ p: 2.16, pf: 0.5 }]);
+    expect(engine.valueBets([a, b], { now: NOW }).map((v) => v.key)).toEqual([engine.key(b, b.legs[0]!), engine.key(a, a.legs[0]!)]);
   });
 });

@@ -118,7 +118,42 @@ export function renderFavourites(weekly: Weekly | null) {
     <div id="fav-list"></div>`;
 }
 
+/** What the value bets logged so far did against the close and in results (research/value.py). */
+export type ValueRecord = {
+  built: string; since: string | null; logged: number; settled: number;
+  rows: Array<{ group: string; n: number; edge: number; clv: number | null; beat: number | null; closed: number; settled: number; won: number; expected: number; roi: number | null }>;
+};
+
+function valueRecordCard(record: ValueRecord | null) {
+  const pc = (x: number | null, signed = true) => (x === null ? "–" : `${signed && x > 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
+  if (!record || !record.rows.length) {
+    return `<div class="card"><h3>Track record</h3><p class="muted">Nothing settled yet. Each morning's value bets are logged as found and checked against the closing price once the game is played, so the record starts filling within days.</p></div>`;
+  }
+  return `<div class="card"><h3>Track record <span class="muted small">since ${e((record.since ?? "").slice(0, 10))} · ${e(record.logged)} logged · ${e(record.settled)} settled</span></h3>
+    <p class="muted small">The real test is the closing price: a bet that pays more than the price was worth just before kickoff wins over time, even before results show it. "Beat the close" over about half, and an average against the close above zero, means the edge is real. Results swing far more: a few hundred bets are needed before profit means much.</p>
+    <div class="scroll"><table><thead><tr><th>Group</th><th class="n">Bets</th><th class="n">Edge when found</th><th class="n">Against the close</th><th class="n">Beat the close</th><th class="n">Settled</th><th class="n">Won</th><th class="n">Expected</th><th class="n">Profit per $1</th></tr></thead><tbody>
+    ${record.rows.map((r) => `<tr><td>${r.group === "all" ? "<b>All</b>" : e(r.group)}</td><td class="n">${r.n}</td><td class="n">${pc(r.edge)}</td><td class="n">${pc(r.clv)}</td><td class="n">${r.beat === null ? "–" : `${Math.round(r.beat * 100)}% of ${r.closed}`}</td><td class="n">${r.settled}</td><td class="n">${r.won}</td><td class="n">${r.expected.toFixed(1)}</td><td class="n">${pc(r.roi)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+
+/**
+ * The Value tab: bets a book or exchange pays more for than Pinnacle's fair chance says they are
+ * worth, from builder.client.js valueBets, with the track record research/value.py keeps.
+ */
+export function renderValue(weekly: Weekly | null, record: ValueRecord | null = null) {
+  if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
+  return `<p class="intro"><span>Bets where a book or exchange pays more than the bet is worth. "Worth" is Pinnacle's price with its margin taken out: Pinnacle takes the sharpest bettors' money and moves its prices to it, so it is the best estimate of the real chance there is. Edge is what $1 returns on average at the best price, after an exchange's fee. Taking prices like these, before they move, is how bettors beat bookmakers over time. These are singles: an edge does not survive being mixed with other legs in a slip. Prices are from this morning's check; open the app and confirm the price before betting.</span></p>
+    ${valueRecordCard(record)}
+    <div class="bs-sports" id="val-sports" role="group" aria-label="Sport"></div>
+    <p class="muted small" id="val-shown" role="status"></p>
+    <div id="val-list"></div>`;
+}
+
 export const BUILDER_STYLE = `
+.val-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));align-items:start}
+.val-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center}
+.val-row.on{box-shadow:inset 3px 0 0 var(--accent)}.val-edge{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.val-edge b{font-size:20px;color:var(--good)}
+.val-row .fav-books,.val-row .val-stake{grid-column:1/-1}.val-stake{font-size:13px;color:var(--text2)}.val-best{font-weight:700}
 .fav-sport h3{margin:18px 0 8px}
 .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
 .fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}.fav-goals{margin:10px 0 2px}

@@ -30,7 +30,8 @@ SETS["ratings"]=SETS["elo"]+[f"{p}_{k}" for p in "hda" for k in ("gf","ga")]+[f"
 SETS["chances"]=SETS["ratings"]+[f"{p}_{k}" for p in "hda" for k in ("xg_for","xg_against","shots_for","shots_against","sot_for","sot_against")]
 SETS["style"]=SETS["chances"]+[f"{p}_{k}" for p in "hda" for k in ("poss","pass_acc","passes","direct","cross","press","fouls","cards","tempo")] \
     +[f"{p}_{k}" for p in "ha" for k in ("back3","two_up","lone","keep","press_vs_build","attack_vs_def")]+["shape_back3_v_back4"]
-SETS["lineup"]=SETS["style"]+[f"{p}_{k}" for p in "ha" for k in ("pred_regulars","xi_ratio")]
+SETS["players"]=SETS["style"]+[f"{p}_{k}" for p in "ha" for k in ("pred_regulars","pred_att")]
+SETS["lineup"]=SETS["players"]+[f"{p}_{k}" for p in "ha" for k in ("xi_ratio","att_ratio")]
 PARAMS={"objective":"multiclass","num_class":3,"learning_rate":0.03,"num_leaves":15,"min_data_in_leaf":60,"feature_fraction":0.8,
         "bagging_fraction":0.8,"bagging_freq":1,"lambda_l2":5.0,"verbose":-1,"seed":7}
 ROUNDS=350
@@ -97,7 +98,8 @@ def pressing_check(rows,preds):
 def main():
     arg=lambda name,default:sys.argv[sys.argv.index(name)+1] if name in sys.argv else default
     start=arg("--from","2025-12"); out_path=arg("--out",os.path.join(HERE,"evaluation.json"))
-    matches=json.load(open(os.path.join(ENGINE,"matches.json")))
+    import history
+    matches=history.matches_all(json.load(open(os.path.join(ENGINE,"matches.json"))))
     tactics=json.load(open(os.path.join(HERE,"tactics.json")))
     odds=json.load(open(os.path.join(ENGINE,"odds.json")))
     rows=dataset(matches,tactics)

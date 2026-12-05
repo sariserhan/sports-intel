@@ -16,75 +16,85 @@
  ],
  "all_games": {
   "elo": {
-   "games": 12032,
-   "log_loss": 1.0367,
-   "hit_rate": 0.4855
+   "games": 12207,
+   "log_loss": 1.0194,
+   "hit_rate": 0.4941
   },
   "ratings": {
-   "games": 12032,
-   "log_loss": 1.0351,
-   "hit_rate": 0.4855
+   "games": 12207,
+   "log_loss": 1.016,
+   "hit_rate": 0.4959
   },
   "chances": {
-   "games": 12032,
-   "log_loss": 1.0312,
-   "hit_rate": 0.4889
+   "games": 12207,
+   "log_loss": 1.0116,
+   "hit_rate": 0.5025
   },
   "style": {
-   "games": 12032,
-   "log_loss": 1.0286,
-   "hit_rate": 0.4929
+   "games": 12207,
+   "log_loss": 1.0117,
+   "hit_rate": 0.5035
+  },
+  "players": {
+   "games": 12207,
+   "log_loss": 1.0114,
+   "hit_rate": 0.5013
   },
   "lineup": {
-   "games": 12032,
-   "log_loss": 1.0267,
-   "hit_rate": 0.494
+   "games": 12207,
+   "log_loss": 1.0092,
+   "hit_rate": 0.5025
   }
  },
  "priced_games": {
   "elo": {
-   "games": 6406,
-   "log_loss": 1.0229,
-   "hit_rate": 0.4916
+   "games": 6451,
+   "log_loss": 1.0073,
+   "hit_rate": 0.4984
   },
   "ratings": {
-   "games": 6406,
-   "log_loss": 1.024,
-   "hit_rate": 0.4939
+   "games": 6451,
+   "log_loss": 1.0067,
+   "hit_rate": 0.4995
   },
   "chances": {
-   "games": 6406,
-   "log_loss": 1.0221,
-   "hit_rate": 0.4998
+   "games": 6451,
+   "log_loss": 1.0018,
+   "hit_rate": 0.5086
   },
   "style": {
-   "games": 6406,
-   "log_loss": 1.0204,
-   "hit_rate": 0.5009
+   "games": 6451,
+   "log_loss": 1.0011,
+   "hit_rate": 0.5117
+  },
+  "players": {
+   "games": 6451,
+   "log_loss": 1.0007,
+   "hit_rate": 0.5098
   },
   "lineup": {
-   "games": 6406,
-   "log_loss": 1.0186,
-   "hit_rate": 0.4997
+   "games": 6451,
+   "log_loss": 0.9986,
+   "hit_rate": 0.5119
   },
   "bookmakers": {
-   "games": 6406,
-   "log_loss": 0.9806,
-   "hit_rate": 0.5272
+   "games": 6451,
+   "log_loss": 0.9809,
+   "hit_rate": 0.5266
   }
  },
  "pressing": {
   "pressing side at home": {
-   "games": 509,
-   "points_per_game": 1.809,
-   "expected_per_game": 1.792,
-   "scored_in": 0.835
+   "games": 675,
+   "points_per_game": 1.704,
+   "expected_per_game": 1.716,
+   "scored_in": 0.807
   },
   "pressing side at away": {
-   "games": 517,
-   "points_per_game": 1.329,
-   "expected_per_game": 1.354,
-   "scored_in": 0.772
+   "games": 696,
+   "points_per_game": 1.346,
+   "expected_per_game": 1.327,
+   "scored_in": 0.74
   }
  }
 }

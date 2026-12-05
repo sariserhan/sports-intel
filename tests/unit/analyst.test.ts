@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+
+import { gap, renderAnalyst, type Analyst, type AnalystGame } from "../../src/dashboard/analyst.js";
+
+const f = (p: [number, number, number]) => ({ p, goals: [1.6, 0.9] as [number, number], over25: 0.5, btts: 0.45, score: "1-0", score_p: 0.12 });
+const game = (o: Partial<AnalystGame> = {}): AnalystGame => ({
+  id: "g1", league: "ger.1", kickoff: "2026-12-06T14:30Z", home: "Bayern Munich", away: "SC Paderborn 07", early: f([0.7, 0.18, 0.12]),
+  xi: {
+    home: { formation: "4-2-3-1", players: [["Manuel Neuer", "G"]], out: [], injured: [{ name: "Michael Olise", t: "Olise verletzt", p: "kicker", at: "2026-12-03T10:00Z", u: "https://kicker.de/x" }],
+      key: [{ name: "Harry Kane", share: 0.3, missing: null }, { name: "Michael Olise", share: 0.22, missing: "reported out: Olise verletzt (kicker)" }] },
+    away: { formation: "4-4-2", players: [["<script>", "G"]], out: [] },
+  },
+  style: { home: { press: [8, 0] }, away: { press: [14, 2] } }, market: [0.82, 0.11, 0.07], ...o,
+});
+const analyst = (games: AnalystGame[]): Analyst => ({ built: "2026-12-05T06:00Z", games: Object.fromEntries(games.map((g) => [g.id, g])), record: {}, tested: null });
+
+describe("the Analyst tab", () => {
+  it("says when there is nothing yet", () => {
+    expect(renderAnalyst(null)).toContain("No Analyst forecasts yet");
+  });
+
+  it("shows the forecast, the bookmakers, key players missing and the style words, escaped", () => {
+    const html = renderAnalyst(analyst([game()]));
+    expect(html).toContain("Disagrees with the bookmakers");
+    expect(html).toContain("Key player out: Michael Olise");
+    expect(html).toContain("presses hard");
+    expect(html).toContain("sits off");
+    expect(html).not.toContain("<script>");
+  });
+
+  it("measures disagreement on the confirmed forecast once there is one", () => {
+    expect(gap(game())).toBeCloseTo(0.12);
+    expect(gap(game({ confirmed: f([0.8, 0.12, 0.08]) }))).toBeCloseTo(0.02);
+    expect(gap(game({ market: null }))).toBeNull();
+  });
+});

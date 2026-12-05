@@ -4,7 +4,8 @@ statistics, from ESPN's free match summary. No prices are read here: the Analyst
 usage: tactics.py [--limit N]     adds every finished game in research/engine/matches.json not yet kept,
                                   and the confirmed line-ups of games starting in the next 3 hours
 
-tactics.json: game id -> {"f": {home, away} formation ("4-3-3"), "xi": {home, away} [[player id, position, formation place], ...],
+tactics.json: game id -> {"ps": {home, away} {player id: [goals, assists, shots, on target, yellow, red, taken off]},
+                          "f": {home, away} formation ("4-3-3"), "xi": {home, away} [[player id, position, formation place], ...],
                           "st": {home, away} {stat: value}, "sub": {home, away} [player ids who came on], "c": confirmed before kickoff (1) or played (0)}
 players.json: player id -> [name, position]
 A game is kept only with both teams' statistics or both elevens; ESPN has neither for some cups."""
@@ -14,6 +15,9 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 ENGINE=os.path.join(HERE,"..","engine")
 TACTICS=os.path.join(HERE,"tactics.json")
 PLAYERS=os.path.join(HERE,"players.json")
+# Per player who played: goals, assists, shots, shots on target, yellow and red cards, then 1 if taken off.
+# Only players with something to record are kept; a player absent from "ps" played and did none of these.
+PLAYER_STATS=("totalGoals","goalAssists","totalShots","shotsOnTarget","yellowCards","redCards")
 STATS=("foulsCommitted","yellowCards","redCards","offsides","wonCorners","saves","possessionPct","totalShots","shotsOnTarget",
        "accuratePasses","totalPasses","accurateCrosses","totalCrosses","totalLongBalls","accurateLongBalls","blockedShots",
        "effectiveTackles","totalTackles","interceptions","totalClearance")
@@ -40,12 +44,12 @@ def read(s,m,players):
         v=side(t["team"]["id"])
         vals={x["name"]:num(x.get("displayValue")) for x in t.get("statistics",[]) if x["name"] in STATS}
         if v and vals.get("totalShots") is not None: st[v]={k:x for k,x in vals.items() if x is not None}
-    f={}; xi={}; sub={}
+    f={}; xi={}; sub={}; ps={}
     for r in s.get("rosters") or []:
         v=side((r.get("team") or {}).get("id"))
         if not v: continue
         if r.get("formation"): f[v]=r["formation"]
-        starters=[]; came=[]
+        starters=[]; came=[]; mine={}
         for p in r.get("roster") or []:
             a=p.get("athlete") or {}; pid=str(a.get("id") or "")
             if not pid: continue
@@ -53,9 +57,13 @@ def read(s,m,players):
             players[pid]=[a.get("displayName") or "",pos]
             if p.get("starter"): starters.append([pid,pos,int(p.get("formationPlace") or 0)])
             elif p.get("subbedIn"): came.append(pid)
-        if len(starters)>=11: xi[v]=starters; sub[v]=came
+            else: continue
+            x={k["name"]:k.get("value") for k in p.get("stats") or []}
+            row=[int(x.get(k) or 0) for k in PLAYER_STATS]
+            if any(row) or p.get("subbedOut"): mine[pid]=row+[1 if p.get("subbedOut") else 0]
+        if len(starters)>=11: xi[v]=starters; sub[v]=came; ps[v]=mine
     if len(st)<2 and len(xi)<2: return None
-    return {"f":f,"xi":xi,"st":st if len(st)==2 else {},"sub":sub}
+    return {"f":f,"xi":xi,"st":st if len(st)==2 else {},"sub":sub,"ps":ps}
 
 def summary(m):
     return get(f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{m['league']}/summary?event={m['id']}")
@@ -63,12 +71,13 @@ def summary(m):
 def main():
     arg=lambda name,default:sys.argv[sys.argv.index(name)+1] if name in sys.argv else default
     limit=int(arg("--limit","0"))
-    matches=json.load(open(os.path.join(ENGINE,"matches.json")))
+    import history
+    matches=history.matches_all(json.load(open(os.path.join(ENGINE,"matches.json"))))
     keep=json.load(open(TACTICS)) if os.path.exists(TACTICS) else {}
     players=json.load(open(PLAYERS)) if os.path.exists(PLAYERS) else {}
     now=dt.datetime.now(dt.timezone.utc); soon=(now+dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%MZ"); stamp=now.strftime("%Y-%m-%dT%H:%MZ")
     # Played games once; a game about to start is read again each run until its line-ups appear.
-    need=[m for m in matches if m.get("hs") is not None and (m["id"] not in keep or keep[m["id"]].get("c"))]
+    need=[m for m in matches if m.get("hs") is not None and (m["id"] not in keep or keep[m["id"]].get("c") or "ps" not in keep[m["id"]])]
     need.sort(key=lambda m:m["date"],reverse=True)
     coming=[m for m in matches if m.get("hs") is None and stamp<=m["date"][:16]<=soon and m["id"] not in keep]
     if limit: need=need[:limit]

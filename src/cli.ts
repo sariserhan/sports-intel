@@ -14,6 +14,7 @@ import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
 import { runValueLog } from "./dashboard/value.js";
 import { loadPress } from "./dashboard/press.js";
+import { loadAnalyst } from "./dashboard/analyst.js";
 import { REVIEW_PATH, WEEKLY_PATH, loadReview, loadWeekly } from "./dashboard/weekly.js";
 import { activateViewer } from "./dashboard/viewer.js";
 import { serveDashboard } from "./dashboard/server.js";
@@ -119,7 +120,7 @@ async function main() {
   }
   if (command === "picks:preview") {
     const [input, output] = [args[0] ?? WEEKLY_PATH, args[1] ?? "picks-preview.html"];
-    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets(), loadBooks(), loadExchanges(), loadPress()));
+    writeFileSync(output, renderPicksPage(loadWeekly(input), loadReview(args[2] ?? REVIEW_PATH), null, loadMyBets(), loadBooks(), loadExchanges(), loadPress(), loadAnalyst()));
     console.info(`Wrote ${output} from ${input}.`);
     return;
   }

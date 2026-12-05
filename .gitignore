@@ -28,3 +28,5 @@ research/out/
 research/analyst/tactics.json
 research/analyst/players.json
 research/analyst/__pycache__/
+research/analyst/history.json
+research/analyst/models/

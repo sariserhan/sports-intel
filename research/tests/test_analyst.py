@@ -1,4 +1,4 @@
-import os,sys
+import math,os,sys
 sys.path.insert(0,os.path.join(os.path.dirname(__file__),"..","analyst"))
 import features as F
 
@@ -38,3 +38,46 @@ def test_the_expected_eleven_and_its_regulars():
     assert set(xi)=={f"p{j}" for j in range(11)} and form=="4-3-3"
     assert abs(F.regulars(t,xi)-(10+0.8))<1e-9
     assert F.regulars(t,[f"q{j}" for j in range(11)])==0
+
+def test_player_threat_and_a_sent_off_player_left_out():
+    assert abs(F.threat([1,1,4,2,0,0])-(0.6+0.08+0.15+0.1))<1e-9
+    ms=[m(i,f"2026-01-0{i}T15:00Z","A",f"O{i}",1,0) for i in range(1,6)]
+    tac={str(i):{"f":{"home":"4-4-2"},"xi":{"home":xi("a"),"away":xi(f"x{i}")},"st":{},"sub":{},"ps":{"home":{"a0":[1,0,5,3,0,1 if i==4 else 0,0]}}} for i in range(1,5)}
+    out=list(F.walk(ms,tac))
+    _,h4,_=out[3]; _,h5,_=out[4]
+    # a0 (the only one with shots) was sent off in game 4: the expected eleven for game 5 leaves him
+    # out, so it has fewer regulars and less threat than before game 4.
+    assert h4["pred_regulars"]==11 and h5["pred_regulars"]<11 and h5["pred_att"]<h4["pred_att"]
+
+import predict as P
+
+def test_goal_markets_from_expected_goals():
+    g=P.goals_markets(1.5,1.0)
+    assert abs(g["btts"]-(1-math.exp(-1.5))*(1-math.exp(-1.0)))<1e-9
+    assert 0.45<g["over25"]<0.47 and g["score"]=="1-0"
+
+def test_the_scoreboard_puts_the_analyst_beside_the_bookmakers():
+    log={"1":{"kickoff":"x","early":{"p":[0.5,0.3,0.2]},"confirmed":{"p":[0.6,0.25,0.15]},"market":[0.4,0.3,0.3],"result":0},
+         "2":{"kickoff":"x","early":{"p":[0.2,0.3,0.5]},"result":1},
+         "3":{"kickoff":"x","early":{"p":[0.2,0.3,0.5]}}}
+    r=P.scoreboard(log)
+    assert r["analyst"]["games"]==2 and abs(r["analyst"]["log_loss"]-(-(math.log(0.6)+math.log(0.3))/2))<1e-4
+    assert r["head_to_head"]=={"games":1,"analyst":round(-math.log(0.6),4),"bookmakers":round(-math.log(0.4),4)}
+
+def test_injury_headlines_take_a_player_out_until_he_is_back():
+    import datetime as dt
+    now=dt.datetime(2026,12,5,6,0,tzinfo=dt.timezone.utc)
+    meta={"1":["Michael Olise","F"],"2":["Harry Kane","F"],"3":["Joao Silva","D"]}
+    log={"a":{"t":"Bayern, Olise verletzt: Ausfall für zwei Wochen","p":"kicker","at":"2026-12-03T10:00Z","u":"a"},
+         "b":{"t":"Kane injury scare in training","p":"BBC","at":"2026-12-02T10:00Z","u":"b"},
+         "c":{"t":"Kane back in training for Bayern","p":"BBC","at":"2026-12-04T10:00Z","u":"c"},
+         "d":{"t":"Silva injured for Benfica","p":"Record","at":"2026-12-04T10:00Z","u":"d"}}
+    out=P.reported_out("Bayern Munich",{"1","2","3"},meta,log,now,common={"silva"})
+    assert list(out)==["1"] and out["1"]["p"]=="kicker"
+
+def test_the_injury_is_the_player_named_nearest_its_word():
+    import datetime as dt
+    now=dt.datetime(2026,12,5,6,0,tzinfo=dt.timezone.utc)
+    meta={"1":["Donyell Malen","F"],"2":["Wesley Franca","D"]}
+    log={"a":{"t":"La Roma cade a Bologna: Malen sbaglia un rigore. E c'è l'infortunio di Franca","p":"CdS","at":"2026-12-04T22:00Z","u":"a"}}
+    assert list(P.reported_out("AS Roma",{"1","2"},meta,log,now,common=set()))==["2"]

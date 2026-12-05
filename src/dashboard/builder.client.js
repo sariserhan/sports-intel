@@ -823,6 +823,29 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const name = (code) => D.names[code] || code;
   const TAG_NAME = { injury: "Injury", ban: "Ban", coach: "Coach", fans: "Fan unrest", crisis: "Crisis" };
   const LANG_NAME = { it: "Italian", es: "Spanish", de: "German", fr: "French", nl: "Dutch", pt: "Portuguese", tr: "Turkish", no: "Norwegian", sv: "Swedish", da: "Danish", el: "Greek" };
+  /** The Analyst's chance for a leg from its home/draw/away and expected goals, or null where it has none. */
+  function anChance(g, l) {
+    const a = g.an;
+    if (!a) return null;
+    const [h, d, w] = a.p;
+    if (l.m === "winner") return l.s === "home" ? h : l.s === "away" ? w : l.s === "draw" ? d : null;
+    if (l.m === "double_chance") return l.s === "home" ? h + d : l.s === "away" ? w + d : null;
+    const pois = (k, m) => { let p = Math.exp(-m); for (let i = 1; i <= k; i++) p *= m / i; return p; };
+    if ((l.m === "total" || l.m === "total_est") && l.l != null) {
+      const m = a.g[0] + a.g[1]; let under = 0;
+      for (let k = 0; k <= Math.floor(l.l); k++) under += pois(k, m);
+      return l.s === "over" ? 1 - under : l.s === "under" ? under : null;
+    }
+    if (l.m === "btts" || l.m === "btts_est") {
+      const yes = (1 - Math.exp(-a.g[0])) * (1 - Math.exp(-a.g[1]));
+      return l.s === "yes" ? yes : l.s === "no" ? 1 - yes : null;
+    }
+    return null;
+  }
+  function anLine(g) {
+    if (!g.an) return "";
+    return `<div class="muted small">Analyst${g.an.c ? " (line-ups confirmed)" : ""}: ${esc(g.home)} ${pct(g.an.p[0])} · draw ${pct(g.an.p[1])} · ${esc(g.away)} ${pct(g.an.p[2])}</div>`;
+  }
   /** A game's local headlines, both teams together, newest first; a story naming both teams once. */
   function pressItems(g) {
     const seen = new Set(); const out = [];
@@ -1015,7 +1038,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
     const out = [...(g.key_out?.home || []), ...(g.key_out?.away || [])];
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div>${pressBlock(g)}</div></div>${groups}</article>`;
+      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div>${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {
@@ -1222,6 +1245,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       return `<li class="bs-form-leg${i === 0 && x.tech.risk > 0 ? " worst" : ""}"><div class="leg-row"><div><span class="badge ${t}">${label}</span>${i === 0 && x.tech.risk > 0 ? ` <b class="small">Most likely to break</b>` : ""}
         <div><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</span></div></div>
         <div class="leg-chance">${pct(x.l.c)}<span class="muted small">engine</span></div></div>
+        ${(() => { const a = anChance(x.g, x.l); if (a == null) return ""; const gap = a - x.l.c; return `<p class="small${gap <= -0.1 ? " an-low" : ""}">Analyst ${pct(a)}${x.g.an.c ? " with the confirmed line-ups" : ""}${gap <= -0.1 ? `: ${Math.round(-gap * 100)} points below the engine, a reason to look again` : gap >= 0.1 ? `: ${Math.round(gap * 100)} points above the engine` : ""}.</p>`; })()}
         ${x.tech.note && !x.tech.none ? `<p class="muted small">${esc(x.tech.note)}</p>` : ""}${x.tech.none ? `<p class="muted small">Neither team has recent games on record here, so there is no form to read.</p>` : `${points ? `<ul class="check">${points}</ul>` : `<p class="muted small">Nothing in the recent games argues either way.</p>`}
         <details><summary>The numbers</summary>${numbers(x.g)}</details>`}</li>`;
     }).join("");

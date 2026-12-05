@@ -14,6 +14,7 @@ import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Review, type Weekly } f
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import type { Press } from "./press.js";
+import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst } from "./analyst.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -430,7 +431,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -439,19 +440,20 @@ const TABS = [["picks", "Picks"], ["favs", "Favourites"], ["value", "Value"], ["
  * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
  * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
+    analyst: renderAnalyst(analyst),
     favs: renderFavourites(weekly),
     value: renderValue(weekly, valueRecord),
-    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press),
+    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst),
     mybets: renderMyBets(myBets),
     slips: slips(data),
     predictions: predictions(data) + renderUsPredictions(usPredictions),
     results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -459,18 +461,19 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
-export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null, myBets: MyBets | null = null, books: Books | null = null, exchanges: Exchanges | null = null, press: Press | null = null) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}</style></head><body><main>
+export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null, myBets: MyBets | null = null, books: Books | null = null, exchanges: Exchanges | null = null, press: Press | null = null, analyst: Analyst | null = null) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
-    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
+    <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
+    <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst)}</section>
     <section class="panel-body" id="favs" role="tabpanel">${renderFavourites(weekly)}</section>
     <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly)}</section>
-    <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press)}</section>
+    <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }

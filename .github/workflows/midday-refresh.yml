@@ -7,7 +7,13 @@ name: Midday refresh
 # spare, and the morning usually took it). Neon pays only the page's publish, about 7 MB.
 on:
   schedule:
+    # Five times a day, about an hour before the main European kickoffs, when line-ups come out:
+    # each run also redoes the Analyst with the confirmed elevens.
     - cron: "40 10 * * *"
+    - cron: "35 13 * * *"
+    - cron: "50 16 * * *"
+    - cron: "50 18 * * *"
+    - cron: "45 19 * * *"
   workflow_dispatch:
 
 permissions:
@@ -21,7 +27,7 @@ concurrency:
 
 jobs:
   # Only after today's daily collection has succeeded (it builds the morning page and caches),
-  # and once a day.
+  # and at most five times a day (the line-up checks).
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -38,7 +44,7 @@ jobs:
           daily=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Daily collection" --status success --created ">=$today" --json databaseId --jq length)
           mine=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Midday refresh" --status success --created ">=$today" --json databaseId --jq length)
           if [ "$daily" -eq 0 ]; then echo "Today's daily collection has not succeeded yet; it will publish the page."; echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "$mine" -gt 0 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed today."; echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
           else echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
   refresh:
@@ -128,6 +134,27 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: python research/press.py --no-fetch
+
+      # The Analyst again with the newest line-ups (games starting within three hours) and the
+      # models the daily run trained. Restored only; the daily run saves the Analyst's data.
+      - name: Restore the Analyst's data
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            research/analyst/history.json
+            research/analyst/tactics.json
+            research/analyst/players.json
+            research/analyst/evaluation.json
+            research/analyst/models
+            research/out/analyst_log.json
+          key: analyst-${{ github.run_id }}
+          restore-keys: analyst-
+      - name: The Analyst with the newest line-ups
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          python research/analyst/tactics.py
+          python research/analyst/predict.py --reuse
 
       - name: Other books, the loss review and My bets
         continue-on-error: true

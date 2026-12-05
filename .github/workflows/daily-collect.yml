@@ -240,6 +240,37 @@ jobs:
         timeout-minutes: 5
         run: python research/press.py --no-fetch
 
+      # The Analyst: a price-free forecast of every football game from results, chances, style,
+      # formation and expected elevens (key players' threat, players sent off or reported injured
+      # in the local press left out). Its data (older seasons, every game's line-ups and statistics,
+      # the trained models and the forecast log) is its own cache, saved by this run only. The first
+      # run reads about 44,000 match summaries; later runs only new games. The walk-forward test
+      # is redone when a month old.
+      - name: Restore the Analyst's data
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: |
+            research/analyst/history.json
+            research/analyst/tactics.json
+            research/analyst/players.json
+            research/analyst/evaluation.json
+            research/analyst/models
+            research/out/analyst_log.json
+          key: analyst-${{ github.run_id }}
+          restore-keys: analyst-
+      - name: The Analyst
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          python research/analyst/history.py
+          python research/analyst/tactics.py
+          if [ ! -f research/analyst/evaluation.json ] || [ $(( $(date +%s) - $(stat -c %Y research/analyst/evaluation.json) )) -gt 2419200 ]; then
+            python research/analyst/evaluate.py > /dev/null
+          fi
+          python research/analyst/predict.py
+
       # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip. Soccer's come from the
       # price files Collect stored; the American sports spend only credits the soccer prices and
       # scores leave spare. Its own cache, so yesterday's sports stay shown and a rerun spends nothing twice.

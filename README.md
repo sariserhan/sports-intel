@@ -72,6 +72,7 @@ research/.venv/bin/python research/losses.py               # why each archived p
 research/.venv/bin/python research/multi/us_predictions.py  # basketball and American football on Predictions: Elo, market and engine chances kept from before kickoff
 pnpm intel value:log && research/.venv/bin/python research/value.py  # the Value tab: log prices above Pinnacle's fair chance, score them against the close
 research/.venv/bin/python research/press.py  # local press: each league's own papers' headlines on Build a slip and in Evaluate
+research/.venv/bin/python research/analyst/history.py && research/.venv/bin/python research/analyst/tactics.py && research/.venv/bin/python research/analyst/predict.py  # the Analyst: price-free forecasts from style, formation and expected elevens (evaluate.py tests it)
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 

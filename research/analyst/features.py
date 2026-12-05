@@ -35,7 +35,7 @@ def shape(formation):
 class Team:
     def __init__(self):
         self.elo=1500.0; self.n=0; self.ns=0; self.s={}; self.last=None; self.dates=deque(maxlen=12)
-        self.shape=None; self.xi=None; self.keep=None; self.xis=deque(maxlen=10); self.formations=deque(maxlen=5)
+        self.shape=None; self.xi=None; self.keep=None; self.xis=deque(maxlen=10); self.formations=deque(maxlen=5); self.banned=set()
     def ew(self,key,value):
         if value is None: return
         old=self.s.get(key)
@@ -53,7 +53,8 @@ def predicted(t):
     (recent games weigh more), and the formation used most in the last five games."""
     w=defaultdict(float)
     for i,xi in enumerate(reversed(t.xis)):
-        for p in xi: w[p]+=0.85**i
+        for p in xi:
+            if p not in t.banned: w[p]+=0.85**i
     xi=[p for p,_ in sorted(w.items(),key=lambda kv:-kv[1])[:11]]
     forms=list(t.formations)
     form=max(set(forms),key=lambda f:(forms.count(f),-forms[::-1].index(f))) if forms else None
@@ -63,6 +64,18 @@ def regulars(t,xi):
     """How many usual starters an eleven has: the sum of its players' shares of recent starts (0 to 11)."""
     sh=share(t)
     return sum(sh.get(p,0.0) for p in xi) if sh and xi else None
+
+PLAYER_ALPHA=1-0.5**(1/10)
+PLAYER_PRIOR=0.08
+
+def threat(row):
+    """A player's attacking threat in one game: a shot-quality estimate of his shots, plus assists and goals."""
+    g,a,sh,sot=row[:4]
+    return 0.30*sot+0.04*max(sh-sot,0)+0.15*a+0.10*g
+
+def xi_threat(players,xi):
+    """The summed threat of an eleven; a player seen fewer than three times counts as an ordinary one."""
+    return sum(players[p][0] if p in players and players[p][1]>=3 else PLAYER_PRIOR for p in xi) if xi else None
 
 def per_game(me,them,gf,ga):
     """One team's numbers from one game."""
@@ -79,7 +92,7 @@ def per_game(me,them,gf,ga):
 def days(a,b):
     return (dt.datetime.fromisoformat(b.replace("Z","+00:00"))-dt.datetime.fromisoformat(a.replace("Z","+00:00"))).total_seconds()/86400
 
-def snapshot(t,when):
+def snapshot(t,when,players=None):
     """A team's numbers as they stand before a game at `when`."""
     out={"elo":t.elo,"n":t.n,"ns":t.ns}
     for k in STYLE: out[k]=t.s.get(k)
@@ -89,21 +102,24 @@ def snapshot(t,when):
     out["keep"]=t.keep
     xi,_=predicted(t)
     out["pred_regulars"]=regulars(t,xi) if len(t.xis)>=3 else None
+    out["pred_att"]=xi_threat(players or {},xi) if len(t.xis)>=3 else None
     return out
 
-def walk(matches,tactics):
+def walk(matches,tactics,state=None):
     """Every finished game in date order with both teams' snapshots taken before it, then updates
     the teams with it. Yields (game, home snapshot, away snapshot)."""
     teams=defaultdict(Team)
+    players={}   # player id -> [weighted threat per appearance, appearances]
     for m in sorted((m for m in matches if m.get("hs") is not None),key=lambda m:m["date"]):
         H=teams[m["hid"]]; A=teams[m["aid"]]
         t=tactics.get(m["id"]) or {}
-        hs,as_=snapshot(H,m["date"]),snapshot(A,m["date"])
+        hs,as_=snapshot(H,m["date"],players),snapshot(A,m["date"],players)
         # The eleven that actually started, scored against each team's past: known about an hour before
         # kickoff, so only the confirmed-line-up model may use it.
         for snap,team,side in ((hs,H,"home"),(as_,A,"away")):
             xi=[p[0] for p in (t.get("xi") or {}).get(side,[])]
             snap["xi_regulars"]=regulars(team,xi) if len(xi)>=11 and len(team.xis)>=3 else None
+            snap["xi_att"]=xi_threat(players,xi) if len(xi)>=11 and len(team.xis)>=3 else None
         yield m,hs,as_
         # Elo, with the goal difference scaling the step (World Football Elo's multiplier).
         exp=1/(1+10**(-(H.elo+ELO_HOME-A.elo)/400)); res=1.0 if m["hs"]>m["as"] else 0.5 if m["hs"]==m["as"] else 0.0
@@ -123,6 +139,16 @@ def walk(matches,tactics):
             if len(xi)>=11:
                 if me.xi: me.ew("keep_raw",len(xi&me.xi)/11); me.keep=me.s.get("keep_raw")
                 me.xi=xi; me.xis.append(xi)
+                ps=(t.get("ps") or {}).get(side,{})
+                came=set((t.get("sub") or {}).get(side,[]))
+                for p in xi|came:
+                    row=ps.get(p,[0]*7); v=threat(row)
+                    if p in came: v*=1.6   # a substitute's threat in fewer minutes, scaled toward a full game
+                    old=players.get(p)
+                    players[p]=[v,1] if old is None else [old[0]+PLAYER_ALPHA*(v-old[0]),old[1]+1]
+                # A player sent off misses the next game.
+                me.banned={p for p,row in ps.items() if len(row)>5 and row[5]>0}
+    if state is not None: state.update(teams=teams,players=players)
 
 def row(h,a):
     """Model inputs for one game: both teams' numbers, their differences, and the match-ups the owner
@@ -144,4 +170,6 @@ def row(h,a):
     for p,x in (("h",h),("a",a)):
         f[f"{p}_pred_regulars"]=x.get("pred_regulars")
         f[f"{p}_xi_ratio"]=None if not x.get("xi_regulars") or not x.get("pred_regulars") else x["xi_regulars"]/x["pred_regulars"]
+        f[f"{p}_pred_att"]=x.get("pred_att")
+        f[f"{p}_att_ratio"]=None if not x.get("xi_att") or not x.get("pred_att") else x["xi_att"]/x["pred_att"]
     return f

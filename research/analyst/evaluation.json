@@ -1,0 +1,90 @@
+{
+ "months": [
+  "2025-12",
+  "2026-01",
+  "2026-02",
+  "2026-03",
+  "2026-04",
+  "2026-05",
+  "2026-06",
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10",
+  "2026-11",
+  "2026-12"
+ ],
+ "all_games": {
+  "elo": {
+   "games": 12032,
+   "log_loss": 1.0367,
+   "hit_rate": 0.4855
+  },
+  "ratings": {
+   "games": 12032,
+   "log_loss": 1.0351,
+   "hit_rate": 0.4855
+  },
+  "chances": {
+   "games": 12032,
+   "log_loss": 1.0312,
+   "hit_rate": 0.4889
+  },
+  "style": {
+   "games": 12032,
+   "log_loss": 1.0286,
+   "hit_rate": 0.4929
+  },
+  "lineup": {
+   "games": 12032,
+   "log_loss": 1.0267,
+   "hit_rate": 0.494
+  }
+ },
+ "priced_games": {
+  "elo": {
+   "games": 6406,
+   "log_loss": 1.0229,
+   "hit_rate": 0.4916
+  },
+  "ratings": {
+   "games": 6406,
+   "log_loss": 1.024,
+   "hit_rate": 0.4939
+  },
+  "chances": {
+   "games": 6406,
+   "log_loss": 1.0221,
+   "hit_rate": 0.4998
+  },
+  "style": {
+   "games": 6406,
+   "log_loss": 1.0204,
+   "hit_rate": 0.5009
+  },
+  "lineup": {
+   "games": 6406,
+   "log_loss": 1.0186,
+   "hit_rate": 0.4997
+  },
+  "bookmakers": {
+   "games": 6406,
+   "log_loss": 0.9806,
+   "hit_rate": 0.5272
+  }
+ },
+ "pressing": {
+  "pressing side at home": {
+   "games": 509,
+   "points_per_game": 1.809,
+   "expected_per_game": 1.792,
+   "scored_in": 0.835
+  },
+  "pressing side at away": {
+   "games": 517,
+   "points_per_game": 1.329,
+   "expected_per_game": 1.354,
+   "scored_in": 0.772
+  }
+ }
+}

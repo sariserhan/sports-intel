@@ -25,3 +25,6 @@ research/multi/odds.json
 research/multi/players.json
 research/multi/__pycache__/
 research/out/
+research/analyst/tactics.json
+research/analyst/players.json
+research/analyst/__pycache__/

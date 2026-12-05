@@ -821,7 +821,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const dayName = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const name = (code) => D.names[code] || code;
-  const TAG_NAME = { injury: "Injury", ban: "Ban", coach: "Coach", fans: "Fans", crisis: "Crisis" };
+  const TAG_NAME = { injury: "Injury", ban: "Ban", coach: "Coach", fans: "Fan unrest", crisis: "Crisis" };
   const LANG_NAME = { it: "Italian", es: "Spanish", de: "German", fr: "French", nl: "Dutch", pt: "Portuguese", tr: "Turkish", no: "Norwegian", sv: "Swedish", da: "Danish", el: "Greek" };
   /** A game's local headlines, both teams together, newest first; a story naming both teams once. */
   function pressItems(g) {
@@ -846,7 +846,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const rows = games.map((g) => [g, pressItems(g)]).filter(([, items]) => items.length);
     const none = games.length - rows.length;
     return `<div class="card bs-presscard"><h3>Local press on your games</h3>
-      <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))} UTC. Tags mark injuries, bans, the coach, the fans and a crisis. They do not change any chance: by the time a story is printed the prices have usually moved with it, so read them for what the numbers cannot see, such as a squad in revolt, not as a tip.</p>
+      <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))} UTC. Tags mark injuries, bans, the coach, fan unrest and a crisis. In football, fan unrest, a coach under threat or a crisis holds the side it names back from the engine's slips, like a cold run (shown with the leg's other hold-backs); injuries and bans are shown only. No headline changes a chance, and the hold is untested: the track record scores the legs it holds, so it can be dropped if they win as often as their price says.</p>
       ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${esc(name(g.competition))}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
       ${rows.length && none ? `<p class="muted small">${none} other game${none === 1 ? "" : "s"} on the slip had no headline naming either team.</p>` : ""}</div>`;
   }

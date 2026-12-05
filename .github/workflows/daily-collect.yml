@@ -187,6 +187,24 @@ jobs:
             research/multi/players.json
           key: refit-odds-${{ github.run_id }}
           restore-keys: refit-odds-
+      # Local press: each league's own papers (RSS, headlines only). Read before the picks are built,
+      # because a football side whose papers report fan unrest, a coach under threat or a crisis is
+      # held back (press.holds, the owner's rule of 5 Dec 2026). The headline log (press_log.json,
+      # ten days) is its own cache, saved by this run only.
+      - name: Restore the local press log
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: research/out/press_log.json
+          key: press-log-${{ github.run_id }}
+          restore-keys: press-log-
+      - name: Read the local press
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir -p research/out
+          python research/press.py --fetch-only
       - name: Build the weekly picks
         if: always()
         continue-on-error: true
@@ -215,21 +233,12 @@ jobs:
         timeout-minutes: 5
         run: python research/multi/us_predictions.py
 
-      # Local press: each league's own papers (RSS, headlines only) matched to the week's games and
-      # shown under each game and in Evaluate. The headline log (press_log.json, ten days) is its
-      # own cache, saved by this run only, so a later test can ask whether a tag says anything.
-      - name: Restore the local press log
-        if: always()
-        uses: actions/cache@v5
-        with:
-          path: research/out/press_log.json
-          key: press-log-${{ github.run_id }}
-          restore-keys: press-log-
-      - name: Read the local press
+      # Local press for the page: each game's headlines, from the log read before the picks were built.
+      - name: Match the local press to the games
         if: always()
         continue-on-error: true
         timeout-minutes: 5
-        run: python research/press.py
+        run: python research/press.py --no-fetch
 
       # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip. Soccer's come from the
       # price files Collect stored; the American sports spend only credits the soccer prices and

@@ -68,3 +68,29 @@ def test_sources_follow_the_competitions():
     keys={s[0] for s in press.sources({"ita.1","nba"})}
     assert keys=={"ita","espn:nba"}
     assert {s[0] for s in press.sources({"uefa.europa"})}==set(press.FEEDS)
+
+def test_fan_unrest_coach_and_crisis_hold_the_side_they_name_in_football_only():
+    log=log_of(("Juventus fischiata dai tifosi allo Stadium","https://a/1","ita","2026-12-04T17:00Z"),
+               ("Udinese, nuovo infortunio per Davis","https://a/2","ita","2026-12-04T17:00Z"),
+               ("Fans will start to trust me when Man Utd win","https://b/1","eng","2026-12-04T17:00Z"),
+               ("Celtics coach under pressure after loss","https://c/1","espn:nba","2026-12-04T17:00Z"))
+    games=[game("g1","Juventus","Udinese")|{"sport":"soccer"},game("g2","Manchester United","Leeds United","eng.1")|{"sport":"soccer"},
+           game("g3","Boston Celtics","Miami Heat","nba")|{"sport":"basketball"}]
+    h=press.holds(games,log,NOW)
+    assert h=={"g1":{"home":"local press, fan unrest: Juventus fischiata dai tifosi allo Stadium (ANSA)"}}
+
+def test_weekly_adds_the_press_holds_to_the_side():
+    import weekly
+    g={"id":"g1","sport":"soccer","competition":"ita.1","kickoff":"2026-12-06T17:00Z","home":"AS Roma","away":"Bologna","hold":{"home":["backed side cold"],"away":[],"total":[]}}
+    log=log_of(("Roma, trasferta vietata ai tifosi a Bologna","https://a/1","ita","2026-12-04T17:00Z"))
+    assert weekly.press_holds([g],log,NOW)==1
+    assert g["hold"]["home"][1].startswith("local press, fan unrest: Roma, trasferta vietata") and g["hold"]["away"]==[]
+
+def test_a_lifted_ban_holds_no_one_and_short_names_need_capitals():
+    log=log_of(("Fenerbahçe ile Trabzonspor arasındaki deplasman yasağı kaldırıldı!","https://t/1","tur","2026-12-04T10:00Z"),
+               ("Het is crisis: om te huilen bij Club Brugge","https://b/1","bel","2026-12-04T10:00Z"),
+               ("OM : la crise s'installe","https://f/1","fra","2026-12-04T10:00Z"))
+    games=[game("g1","Fenerbahce","Konyaspor","tur.1")|{"sport":"soccer"},game("g2","Marseille","Club Brugge","uefa.europa","2026-12-10T20:00Z")|{"sport":"soccer"}]
+    h=press.holds(games,log,NOW)
+    assert "g1" not in h
+    assert h["g2"]=={"home":"local press, crisis: OM : la crise s'installe (ANSA)","away":"local press, crisis: Het is crisis: om te huilen bij Club Brugge (ANSA)"}

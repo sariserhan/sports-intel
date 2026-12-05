@@ -57,3 +57,15 @@ def test_picks_are_checked_against_what_their_price_needs():
     assert review._against(rows[:30])["verdict"]=="too early"
     assert review._against([{"price":2.0,"chance":0.5,"result":"void"}])=={"settled":0}
     assert review._against([{"price":2.0,"chance":0.5,"priced_chance":0.48,"result":"won"}])["market"]==0.48
+
+def test_legs_held_only_by_the_local_press_are_scored_apart(tmp_path):
+    held={**leg(2),"held_because":["local press, fan unrest: Juventus fischiata (ANSA)"]}
+    cold={**leg(3),"held_because":["backed side cold","local press, crisis: x (ANSA)"]}
+    w=tmp_path/"w.json"; s=weekly([leg(1)]); s["tabs"]["mix"]["rows"]=[{"legs":[leg(1),held,cold]}]
+    w.write_text(json.dumps(s))
+    review.archive(str(w),directory=str(tmp_path/"a"))
+    rec=json.load(open(next((tmp_path/"a").iterdir())))
+    assert [l["id"] for l in rec["legs"]]==["1"] and [l["id"] for l in rec["press_held"]]==["2"]
+    out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT"),"2":(0,1,"FT")})
+    assert out["legs"]["all"]["settled"]==1
+    assert out["press_held"]["settled"]==1 and out["press_held"]["won"]==0 and out["press_held"]["profit"]==-1

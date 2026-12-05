@@ -29,17 +29,23 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
     w=json.load(open(weekly_path)); day=day or w["built"][:10]
     os.makedirs(directory,exist_ok=True); path=os.path.join(directory,f"{day}.json")
     if os.path.exists(path): return None
-    legs={}
+    legs={}; press_held={}
+    passes=lambda l:l["market_usable"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0)
     for tab in w["tabs"].values():
         for s in (tab["slips"]["ten"],tab["slips"]["long"]):
             for l in (s or {}).get("picks",[]): legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
         for row in tab["rows"]:
             for l in row["legs"]:
-                if l["market_usable"] and not l["held_because"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0):
+                if passes(l) and not l["held_because"]:
                     legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
+                # Held only by the local press (weekly.press_holds): kept apart, so the report can say
+                # whether holding them helped. They are never part of the picks' record.
+                elif passes(l) and all(h.startswith("local press") for h in l["held_because"]):
+                    press_held[key(l)]={k:l.get(k) for k in LEG_KEYS}|{"held_because":l["held_because"]}
     slips={t:{kind:({"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]} if s else None)
               for kind,s in (("ten",tab["slips"]["ten"]),("long",tab["slips"]["long"]))} for t,tab in w["tabs"].items()}
-    json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips},
+    json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
+               "press_held":sorted(press_held.values(),key=lambda l:(l["kickoff"],l["id"]))},
               open(path,"w"),indent=0,ensure_ascii=False)
     return path
 
@@ -78,12 +84,13 @@ def _against(rows):
             "market":round(sum(fair),2) if len(fair)==len(s) else None,"verdict":verdict}
 
 def report(today=None,directory=ARCHIVE,res=None):
-    res=results() if res is None else res; first={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
+    res=results() if res is None else res; first={}; held={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
     slips=[]
     for path in days:
         rec=json.load(open(path)); day=os.path.basename(path)[:10]
         legs={key(l):l for l in rec["legs"]}
         for k,l in legs.items(): first.setdefault(k,{**l,"day":day})
+        for l in rec.get("press_held",[]): held.setdefault(key(l),{**l,"day":day})
         # Two pages can build the very same slip (a mix of one sport is that sport's slip). It is one
         # bet, so it counts once, under the first page, and names every page that showed it.
         seen={}
@@ -121,6 +128,8 @@ def report(today=None,directory=ARCHIVE,res=None):
                        "by_market":{k:_against([r for r in rows if r["market"]==k]) for k in sorted({r["market"] for r in rows})},
                        "by_band":{k:_against([r for r in rows if band(r)==k]) for k in sorted({band(r) for r in rows})},
                        "enough":ENOUGH},
+            # Legs the local-press rule held back: winning less often than their price says means it helped.
+            "press_held":(lambda hr:{**_tally(hr),"against":_against(hr),"pending":sum(r["result"]=="pending" for r in hr)})([{**l,"result":outcome(l,res)} for k,l in held.items() if k not in first]),
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
 

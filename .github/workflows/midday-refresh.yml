@@ -87,6 +87,21 @@ jobs:
           key: books-${{ github.run_id }}
           restore-keys: books-
 
+      # Today's headlines, read before the picks are rebuilt (they can hold a side back); the log is
+      # saved only by the daily run.
+      - name: Restore the local press log
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/press_log.json
+          key: press-log-${{ github.run_id }}
+          restore-keys: press-log-
+      - name: Read the local press
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir -p research/out
+          python research/press.py --fetch-only
+
       - name: Rebuild the picks from midday prices
         timeout-minutes: 25
         run: |
@@ -109,17 +124,10 @@ jobs:
         timeout-minutes: 5
         run: python research/multi/us_predictions.py
 
-      # Today's headlines on the page; the log is saved only by the daily run.
-      - name: Restore the local press log
-        uses: actions/cache/restore@v5
-        with:
-          path: research/out/press_log.json
-          key: press-log-${{ github.run_id }}
-          restore-keys: press-log-
-      - name: Read the local press
+      - name: Match the local press to the games
         continue-on-error: true
         timeout-minutes: 5
-        run: python research/press.py
+        run: python research/press.py --no-fetch
 
       - name: Other books, the loss review and My bets
         continue-on-error: true

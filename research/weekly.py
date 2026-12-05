@@ -8,7 +8,8 @@ Decision rules, in order, for a leg to go on a slip:
   2. Its market has enough settled legs in calibrate.py's history, and legs of its chance in that
      market did not win significantly less often than priced (markets.Calibration).
   3. It passes the hold-backs of the side it backs (form, runs, key players; see the pick
-     builders). A total backs neither side; in American sports it waits when a key player of
+     builders; in football also fan unrest, a coach under threat or a crisis in its own papers,
+     press.holds, the owner's rule of 5 Dec 2026, untested). A total backs neither side; in American sports it waits when a key player of
      either side is out.
   4. Its calibrated chance is at least MIN_LEG and its price at least MIN_PRICE: a leg at 1.01
      cuts the slip's chance by about as much as it adds to the payout, so it is filler.
@@ -22,6 +23,7 @@ from markets import cal_market,legs as market_legs
 from calibrate import load as load_calibration
 from explain import explain
 import slip
+import press
 import rules
 # Rules the owner approved from the loss review (losses.py, rules.json). None until one is approved.
 APPROVED=rules.approved()
@@ -43,6 +45,15 @@ def games(start,end):
     unpriced={}
     for x in f["unpriced"]+u["unpriced"]: unpriced[x["sport"]]=unpriced.get(x["sport"],0)+1
     return f["priced_games"]+u["priced_games"],unpriced
+
+def press_holds(priced,log=None,now=None):
+    """Adds local-press hold-backs to football sides (press.holds). Returns how many sides it held."""
+    found=press.holds(priced,press.load_log() if log is None else log,now or dt.datetime.now(dt.timezone.utc))
+    n=0
+    for g in priced:
+        for side,why in found.get(g["id"],{}).items():
+            g["hold"][side].append(why); n+=1
+    return n
 
 def legs_of(g,cal,verdicts):
     out=[]
@@ -86,6 +97,7 @@ def build(start,end,target=10.0):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
     priced,unpriced=games(start,end)
+    press_holds(priced)
     board_legs=[l for g in priced for l in legs_of(g,cal,verdicts)]
     # Estimated bets are only offered on the Build a slip board: the slips and the list use real prices.
     every=[l for l in board_legs if not l.get("estimated")]

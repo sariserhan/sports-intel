@@ -37,13 +37,28 @@
   },
   "players": {
    "games": 12207,
-   "log_loss": 1.0114,
-   "hit_rate": 0.5013
+   "log_loss": 1.0112,
+   "hit_rate": 0.5008
   },
   "lineup": {
    "games": 12207,
-   "log_loss": 1.0092,
-   "hit_rate": 0.5025
+   "log_loss": 1.0088,
+   "hit_rate": 0.5044
+  },
+  "impact": {
+   "games": 12207,
+   "log_loss": 1.0088,
+   "hit_rate": 0.5022
+  },
+  "context": {
+   "games": 12207,
+   "log_loss": 1.0054,
+   "hit_rate": 0.505
+  },
+  "confirmed": {
+   "games": 12207,
+   "log_loss": 1.0036,
+   "hit_rate": 0.5063
   }
  },
  "priced_games": {
@@ -69,13 +84,43 @@
   },
   "players": {
    "games": 6451,
-   "log_loss": 1.0007,
-   "hit_rate": 0.5098
+   "log_loss": 1.0009,
+   "hit_rate": 0.5094
   },
   "lineup": {
    "games": 6451,
-   "log_loss": 0.9986,
-   "hit_rate": 0.5119
+   "log_loss": 0.9985,
+   "hit_rate": 0.5109
+  },
+  "impact": {
+   "games": 6451,
+   "log_loss": 0.9998,
+   "hit_rate": 0.5086
+  },
+  "context": {
+   "games": 6451,
+   "log_loss": 0.9974,
+   "hit_rate": 0.5115
+  },
+  "confirmed": {
+   "games": 6451,
+   "log_loss": 0.9955,
+   "hit_rate": 0.5117
+  },
+  "blend_early": {
+   "games": 6451,
+   "log_loss": 0.9816,
+   "hit_rate": 0.5255
+  },
+  "blend": {
+   "games": 6451,
+   "log_loss": 0.9815,
+   "hit_rate": 0.5252
+  },
+  "blend_open": {
+   "games": 3873,
+   "log_loss": 0.9858,
+   "hit_rate": 0.521
   },
   "bookmakers": {
    "games": 6451,
@@ -96,5 +141,38 @@
    "expected_per_game": 1.327,
    "scored_in": 0.74
   }
+ },
+ "early_bets": {
+  "edge 2%+": {
+   "bets": 876,
+   "moved_our_way": 0.513,
+   "avg_move": 0.002,
+   "avg_clv": -0.0666,
+   "won": 301,
+   "roi": -0.0103
+  },
+  "edge 4%+": {
+   "bets": 494,
+   "moved_our_way": 0.516,
+   "avg_move": 0.0018,
+   "avg_clv": -0.0646,
+   "won": 160,
+   "roi": 0.0381
+  },
+  "edge 6%+": {
+   "bets": 277,
+   "moved_our_way": 0.527,
+   "avg_move": 0.0031,
+   "avg_clv": -0.062,
+   "won": 88,
+   "roi": 0.0496
+  }
+ },
+ "opening_games": {
+  "games": 3873,
+  "opening_price": 0.9864,
+  "blend_open": 0.9858,
+  "closing_price": 0.9782,
+  "analyst": 0.9971
  }
 }

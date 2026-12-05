@@ -35,7 +35,7 @@ def shape(formation):
 class Team:
     def __init__(self):
         self.elo=1500.0; self.n=0; self.ns=0; self.s={}; self.last=None; self.dates=deque(maxlen=12)
-        self.shape=None; self.xi=None; self.keep=None; self.xis=deque(maxlen=10); self.formations=deque(maxlen=5); self.banned=set()
+        self.shape=None; self.xi=None; self.keep=None; self.xis=deque(maxlen=10); self.formations=deque(maxlen=5); self.banned=set(); self.long=deque(maxlen=25)
     def ew(self,key,value):
         if value is None: return
         old=self.s.get(key)
@@ -89,6 +89,25 @@ def per_game(me,them,gf,ga):
             "xg_for":xg(me),"xg_against":xg(them),"gf":gf,"ga":ga,"shots_for":me.get("totalShots"),"shots_against":them.get("totalShots"),
             "sot_for":me.get("shotsOnTarget"),"sot_against":them.get("shotsOnTarget")}
 
+def comp_type(league):
+    """0 a domestic league, 1 a domestic cup, 2 a UEFA competition."""
+    if league.startswith("uefa."): return 2
+    return 0 if league.split(".",1)[-1].isdigit() else 1
+
+class Table:
+    """A league season's table as it stands: points, games and goal difference per team."""
+    def __init__(self): self.t={}
+    def add(self,team,gf,ga):
+        p,n,gd=self.t.get(team,(0,0,0)); self.t[team]=(p+(3 if gf>ga else 1 if gf==ga else 0),n+1,gd+gf-ga)
+    def context(self,team):
+        """Position as a share of the table, points a game, and the gaps to the top and to the bottom three
+        per game left (season length from the number of teams seen), and how far through the season."""
+        if team not in self.t or len(self.t)<6: return None
+        order=sorted(self.t,key=lambda k:(-self.t[k][0],-self.t[k][2]))
+        n=len(order); p,g,_=self.t[team]; total=2*(n-1); left=max(total-g,1)
+        top=self.t[order[0]][0]; safe=self.t[order[max(n-4,0)]][0]
+        return {"rank":order.index(team)/(n-1),"ppg":p/max(g,1),"gap_top":(top-p)/left,"gap_drop":(p-safe)/left,"progress":min(g/total,1.0)}
+
 def days(a,b):
     return (dt.datetime.fromisoformat(b.replace("Z","+00:00"))-dt.datetime.fromisoformat(a.replace("Z","+00:00"))).total_seconds()/86400
 
@@ -103,6 +122,7 @@ def snapshot(t,when,players=None):
     xi,_=predicted(t)
     out["pred_regulars"]=regulars(t,xi) if len(t.xis)>=3 else None
     out["pred_att"]=xi_threat(players or {},xi) if len(t.xis)>=3 else None
+    out["pred_xi"]=xi if len(t.xis)>=3 else []
     return out
 
 def walk(matches,tactics,state=None):
@@ -110,6 +130,7 @@ def walk(matches,tactics,state=None):
     the teams with it. Yields (game, home snapshot, away snapshot)."""
     teams=defaultdict(Team)
     players={}   # player id -> [weighted threat per appearance, appearances]
+    tables=defaultdict(Table); home_edge=defaultdict(lambda:0.6)
     for m in sorted((m for m in matches if m.get("hs") is not None),key=lambda m:m["date"]):
         H=teams[m["hid"]]; A=teams[m["aid"]]
         t=tactics.get(m["id"]) or {}
@@ -120,7 +141,14 @@ def walk(matches,tactics,state=None):
             xi=[p[0] for p in (t.get("xi") or {}).get(side,[])]
             snap["xi_regulars"]=regulars(team,xi) if len(xi)>=11 and len(team.xis)>=3 else None
             snap["xi_att"]=xi_threat(players,xi) if len(xi)>=11 and len(team.xis)>=3 else None
+            snap["xi_ids"]=xi if len(xi)>=11 else []
+        lg=m.get("league",""); ct=comp_type(lg); table=tables[(lg,m.get("season"))]
+        for snap,tid in ((hs,m["hid"]),(as_,m["aid"])):
+            snap["comp"]=ct; snap["league_home"]=home_edge[lg]
+            snap["table"]=table.context(tid) if ct==0 else None
         yield m,hs,as_
+        if ct==0: table.add(m["hid"],m["hs"],m["as"]); table.add(m["aid"],m["as"],m["hs"])
+        home_edge[lg]+=0.01*((1.0 if m["hs"]>m["as"] else 0.5 if m["hs"]==m["as"] else 0.0)-home_edge[lg])
         # Elo, with the goal difference scaling the step (World Football Elo's multiplier).
         exp=1/(1+10**(-(H.elo+ELO_HOME-A.elo)/400)); res=1.0 if m["hs"]>m["as"] else 0.5 if m["hs"]==m["as"] else 0.0
         gd=abs(m["hs"]-m["as"]); mult=1 if gd<=1 else 1.5 if gd==2 else (11+gd)/8
@@ -138,7 +166,7 @@ def walk(matches,tactics,state=None):
             xi={p[0] for p in (t.get("xi") or {}).get(side,[])}
             if len(xi)>=11:
                 if me.xi: me.ew("keep_raw",len(xi&me.xi)/11); me.keep=me.s.get("keep_raw")
-                me.xi=xi; me.xis.append(xi)
+                me.xi=xi; me.xis.append(xi); me.long.append(xi)
                 ps=(t.get("ps") or {}).get(side,{})
                 came=set((t.get("sub") or {}).get(side,[]))
                 for p in xi|came:
@@ -148,7 +176,7 @@ def walk(matches,tactics,state=None):
                     players[p]=[v,1] if old is None else [old[0]+PLAYER_ALPHA*(v-old[0]),old[1]+1]
                 # A player sent off misses the next game.
                 me.banned={p for p,row in ps.items() if len(row)>5 and row[5]>0}
-    if state is not None: state.update(teams=teams,players=players)
+    if state is not None: state.update(teams=teams,players=players,tables=tables,home_edge=home_edge)
 
 def row(h,a):
     """Model inputs for one game: both teams' numbers, their differences, and the match-ups the owner
@@ -165,6 +193,14 @@ def row(h,a):
         f[f"{p}_attack_vs_def"]=None if me["xg_for"] is None or them["xg_against"] is None else me["xg_for"]*them["xg_against"]
     f["shape_back3_v_back4"]=None if h["back3"] is None or a["back3"] is None else h["back3"]-a["back3"]
     f["min_games"]=min(h["ns"],a["ns"])
+    f["comp"]=h.get("comp"); f["league_home"]=h.get("league_home")
+    for p,x in (("h",h),("a",a)):
+        tc=x.get("table") or {}
+        for k in ("rank","ppg","gap_top","gap_drop","progress"): f[f"{p}_{k}"]=tc.get(k)
+    # Players' impact (impact.py), filled in by the caller from a fit on earlier games only.
+    for k in ("imp_att","imp_def","imp","xi_imp","imp_drop"):
+        for p,x in (("h",h),("a",a)): f[f"{p}_{k}"]=x.get(k)
+    f["d_imp"]=None if h.get("imp") is None or a.get("imp") is None else h["imp"]-a["imp"]
     # Line-up: before line-ups the expected eleven's strength; once confirmed, the actual one's
     # against it (1 is the usual side, lower means regulars are missing).
     for p,x in (("h",h),("a",a)):

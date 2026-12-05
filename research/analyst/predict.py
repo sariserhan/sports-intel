@@ -22,6 +22,7 @@ sys.path.insert(0,HERE)
 import features as F
 import evaluate as E
 import history
+import impact as I
 sys.path.insert(0,os.path.join(HERE,".."))
 import press
 
@@ -57,6 +58,7 @@ def train(rows,cols):
     return cols,res,hg,ag
 
 MODELS=os.path.join(HERE,"models")
+EARLY,CONFIRMED="context","confirmed"   # evaluate.py's feature sets: before line-ups, and with them
 
 def save(model,name,directory=MODELS):
     cols,*boosters=model
@@ -65,6 +67,7 @@ def save(model,name,directory=MODELS):
     json.dump(cols,open(os.path.join(directory,f"{name}_cols.json"),"w"))
 
 def load(name,directory=MODELS):
+    if not os.path.exists(os.path.join(directory,"impact.json")): return None
     """A saved model, or None when there is none or it was trained on other columns than today's."""
     try:
         cols=json.load(open(os.path.join(directory,f"{name}_cols.json")))
@@ -130,21 +133,30 @@ def reported_out(team_name,ids,meta,log,now,common):
         out[keys[mm.group(1)]]={"t":v["t"],"p":v["p"],"at":v["at"],"u":v["u"]}
     return out
 
-def key_players(team,players,meta,out,banned,expected):
-    """The usual eleven's biggest attacking threats (KEY_SHARE of its threat or more), each with its
-    share, whether he is missing from the expected eleven (reported injured or banned, sent off, or
+KEY_IMPACT=0.12
+
+def key_players(team,ratings,meta,out,banned,expected):
+    """The usual eleven's most important players by impact (impact.py: chances made minus chances
+    allowed with him on the pitch, goals a game above an average player; KEY_IMPACT or more, at most
+    four), defenders and goalkeepers included, each with whether he is missing from the expected eleven (reported injured or banned, sent off, or
     dropped out of the recent line-ups), and whether he is a doubt (in it, but not started the last two)."""
     sh=F.share(team)
     usual=[p for p,_ in sorted(sh.items(),key=lambda kv:-kv[1])[:11]]
-    thr={p:(players[p][0] if p in players and players[p][1]>=3 else F.PLAYER_PRIOR) for p in usual}
-    total=sum(thr.values()) or 1
+    # A regular of the last 25 games who has dropped out (a long injury) stays a key player, shown missing.
+    starts={}
+    for xi in team.long:
+        for p in xi: starts[p]=starts.get(p,0)+1
+    usual+=[p for p,n in starts.items() if n>=8 and p not in usual]
+    imp={p:(ratings[p][0]-ratings[p][1]) for p in usual if p in ratings and ratings[p][2]>=10}
     recent=set().union(*list(team.xis)[-2:]) if team.xis else set()
     rows=[]
-    for p in sorted(usual,key=lambda p:-thr[p]):
-        if thr[p]/total<KEY_SHARE: break
+    ranked=[p for p in sorted(imp,key=lambda p:-imp[p]) if imp[p]>=KEY_IMPACT]
+    # The four most important, and any other key player who is missing, at most six.
+    gone=lambda p:p in out or p in banned or p not in expected
+    for p in (ranked[:4]+[p for p in ranked[4:] if gone(p)])[:6]:
         why=("reported out: "+out[p]["t"][:90]+f" ({out[p]['p']})") if p in out else "sent off last game" if p in banned else "not in the recent line-ups" if p not in expected else None
         doubt="has not started the last two games" if not why and p not in recent else None
-        rows.append({"name":(meta.get(p) or ["?"])[0],"share":round(thr[p]/total,3),"missing":why,"doubt":doubt})
+        rows.append({"name":(meta.get(p) or ["?"])[0],"impact":round(imp[p],3),"missing":why,"doubt":doubt})
     return rows
 
 START={}   # player id -> (position, formation place) at his latest start; filled by main()
@@ -197,10 +209,18 @@ def main():
             for pid,pos,place in side: START[pid]=(pos,place)
     state={}
     rows=[(m,F.row(h,a),h,a) for m,h,a in F.walk(matches,tactics,state) if h["n"]>=5 and a["n"]>=5]
-    early=load("players") if "--reuse" in sys.argv else None
-    confirmed=load("lineup") if "--reuse" in sys.argv else None
-    if early is None: early=train(rows,E.SETS["players"]); save(early,"players")
-    if confirmed is None: confirmed=train(rows,E.SETS["lineup"]); save(confirmed,"lineup")
+    reuse="--reuse" in sys.argv
+    early=load(EARLY) if reuse else None
+    confirmed=load(CONFIRMED) if reuse else None
+    ratings_path=os.path.join(MODELS,"impact.json")
+    if early is None or confirmed is None:
+        E.add_impact(rows,matches,tactics)
+        early=train(rows,E.SETS[EARLY]); save(early,EARLY)
+        confirmed=train(rows,E.SETS[CONFIRMED]); save(confirmed,CONFIRMED)
+        ratings=I.fit(matches,tactics,stamp)
+        json.dump(ratings,open(ratings_path,"w"),separators=(",",":"))
+    else:
+        ratings=json.load(open(ratings_path)) if os.path.exists(ratings_path) else I.fit(matches,tactics,stamp)
     teams,players=state["teams"],state["players"]; cuts=tertiles(teams)
     coming=sorted((m for m in matches if m.get("hs") is None and stamp<m["date"][:16]<=until),key=lambda m:m["date"])
     log=json.load(open(log_path)) if os.path.exists(log_path) else {}
@@ -219,8 +239,13 @@ def main():
         # Reported injuries and bans leave the expected eleven like a red card does, for this forecast only.
         H.banned=sent["home"]|set(out["home"]); A.banned=sent["away"]|set(out["away"])
         h=F.snapshot(H,m["date"],players); a=F.snapshot(A,m["date"],players)
+        ct=F.comp_type(m["league"]); table=state["tables"].get((m["league"],m.get("season")))
+        for snap,tid in ((h,m["hid"]),(a,m["aid"])):
+            snap["comp"]=ct; snap["league_home"]=state["home_edge"].get(m["league"],0.6)
+            snap["table"]=table.context(tid) if ct==0 and table else None
+            at,de=I.side_strength(ratings,snap["pred_xi"]); snap["imp_att"]=at; snap["imp_def"]=de; snap["imp"]=at-de
         pred={v:F.predicted(t) for v,t in (("home",H),("away",A))}
-        keys={v:key_players(t,players,meta,out[v],sent[v],set(pred[v][0])) for v,t in (("home",H),("away",A))}
+        keys={v:key_players(t,ratings,meta,out[v],sent[v],set(pred[v][0])) for v,t in (("home",H),("away",A))}
         g={"id":m["id"],"league":m["league"],"kickoff":m["date"],"home":m["home"],"away":m["away"],
            "early":forecast(early,F.row(h,a)),
            "xi":{v:{"formation":pred[v][1],"players":names(meta,pred[v][0],order=True),"out":names(meta,sorted(sent[v])),
@@ -231,6 +256,7 @@ def main():
             for snap,team,v in ((h,H,"home"),(a,A,"away")):
                 xi=[p[0] for p in t["xi"][v]]
                 snap["xi_regulars"]=F.regulars(team,xi); snap["xi_att"]=F.xi_threat(players,xi)
+                xa,xd=I.side_strength(ratings,xi); snap["xi_imp"]=xa-xd; snap["imp_drop"]=(xa-xd)-snap["imp"]
                 exp=set(pred[v][0])
                 g["xi"][v]["confirmed"]={"formation":(t.get("f") or {}).get(v),"players":[[(meta.get(p[0]) or ["?"])[0],p[1]] for p in sorted(t["xi"][v],key=lambda p:p[2] or 99)],
                                           "in":names(meta,[p for p in xi if p not in exp]),"dropped":names(meta,[p for p in pred[v][0] if p not in set(xi)])}

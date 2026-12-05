@@ -7,7 +7,7 @@ const game = (o: Partial<AnalystGame> = {}): AnalystGame => ({
   id: "g1", league: "ger.1", kickoff: "2026-12-06T14:30Z", home: "Bayern Munich", away: "SC Paderborn 07", early: f([0.7, 0.18, 0.12]),
   xi: {
     home: { formation: "4-2-3-1", players: [["Manuel Neuer", "G"]], out: [], injured: [{ name: "Michael Olise", t: "Olise verletzt", p: "kicker", at: "2026-12-03T10:00Z", u: "https://kicker.de/x" }],
-      key: [{ name: "Harry Kane", share: 0.3, missing: null }, { name: "Michael Olise", share: 0.22, missing: "reported out: Olise verletzt (kicker)" }] },
+      key: [{ name: "Harry Kane", impact: 0.17, missing: null }, { name: "Michael Olise", impact: 0.46, missing: "reported out: Olise verletzt (kicker)" }] },
     away: { formation: "4-4-2", players: [["<script>", "G"]], out: [] },
   },
   style: { home: { press: [8, 0] }, away: { press: [14, 2] } }, market: [0.82, 0.11, 0.07], ...o,

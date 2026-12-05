@@ -81,3 +81,26 @@ def test_the_injury_is_the_player_named_nearest_its_word():
     meta={"1":["Donyell Malen","F"],"2":["Wesley Franca","D"]}
     log={"a":{"t":"La Roma cade a Bologna: Malen sbaglia un rigore. E c'è l'infortunio di Franca","p":"CdS","at":"2026-12-04T22:00Z","u":"a"}}
     assert list(P.reported_out("AS Roma",{"1","2"},meta,log,now,common=set()))==["2"]
+
+import impact as I
+
+def test_a_player_who_makes_his_team_better_is_rated_higher():
+    # Team A with "star" makes 2 chances a game, without him 1; everyone else is the same.
+    ms=[]; tac={}
+    for i in range(40):
+        star=i%2==0
+        mid=str(i); ms.append({"id":mid,"date":f"2026-0{1+i//20}-{1+i%20:02d}T15:00Z","hid":"A","aid":"B","hs":1,"as":1})
+        home=[[f"a{k}","M",k+1] for k in range(10)]+[["star" if star else "spare","F",11]]
+        tac[mid]={"xi":{"home":home,"away":[[f"b{k}","M",k+1] for k in range(11)]},"sub":{},"ps":{},
+                  "st":{"home":{"totalShots":10,"shotsOnTarget":7 if star else 3},"away":{"totalShots":10,"shotsOnTarget":3}}}
+    r=I.fit(ms,tac,"2026-04-01",lam=1.0)
+    assert r["star"][0]>r["spare"][0]+0.3
+    assert I.side_strength(r,["star"])[0]==r["star"][0] and I.side_strength(r,["nobody"])==(0.0,0.0)
+
+def test_competitions_and_the_table():
+    assert F.comp_type("ita.1")==0 and F.comp_type("ita.coppa_italia")==1 and F.comp_type("uefa.champions")==2
+    t=F.Table()
+    for k in range(6): t.add(f"t{k}",k,0)
+    c=t.context("t5")
+    assert c["rank"]==0 and c["gap_top"]==0 and c["progress"]==0.1
+    assert t.context("t0")["rank"]==1 and t.context("nobody") is None

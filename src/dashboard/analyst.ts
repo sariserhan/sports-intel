@@ -12,7 +12,7 @@ export const ANALYST_PATH = "research/out/analyst.json";
 type Forecast = { p: [number, number, number]; goals: [number, number]; over25: number; btts: number; score: string; score_p: number };
 type Eleven = { formation: string | null; players: Array<[string, string]>; out: Array<[string, string]>;
   injured?: Array<{ name: string; t: string; p: string; at: string; u: string }>;
-  key?: Array<{ name: string; share: number; missing: string | null; doubt?: string | null }>;
+  key?: Array<{ name: string; impact: number; missing: string | null; doubt?: string | null }>;
   confirmed?: { formation: string | null; players: Array<[string, string]>; in: Array<[string, string]>; dropped: Array<[string, string]> } };
 export type AnalystGame = {
   id: string; league: string; kickoff: string; home: string; away: string; early: Forecast; confirmed?: Forecast;
@@ -78,7 +78,7 @@ function eleven(side: Eleven, team: string) {
   const c = side.confirmed;
   const list = (c ?? side).players.map(([name, pos]) => `<li><span class="pos">${e(pos)}</span>${e(name)}</li>`).join("");
   const changes = c ? `${c.in.length ? `<p class="small"><b>In:</b> ${e(c.in.map(([n]) => n).join(", "))}</p>` : ""}${c.dropped.length ? `<p class="small"><b>Expected but not starting:</b> ${e(c.dropped.map(([n]) => n).join(", "))}</p>` : ""}${!c.in.length && !c.dropped.length ? `<p class="muted small">As expected.</p>` : ""}` : "";
-  const key = (side.key ?? []).length ? `<p class="small"><b>Key players</b> <span class="muted">(share of the usual eleven's attacking threat)</span>: ${side.key!.map((k) => `${k.missing ? `<s>${e(k.name)}</s>` : e(k.name)} ${pct(k.share)}${k.missing ? ` <span class="badge critical">missing</span>` : k.doubt ? ` <span class="badge warning">doubtful</span>` : ""}`).join(" · ")}</p>
+  const key = (side.key ?? []).length ? `<p class="small"><b>Key players</b> <span class="muted">(goals a game they add over an average player, chances made and allowed)</span>: ${side.key!.map((k) => `${k.missing ? `<s>${e(k.name)}</s>` : e(k.name)} +${k.impact.toFixed(2)}${k.missing ? ` <span class="badge critical">missing</span>` : k.doubt ? ` <span class="badge warning">doubtful</span>` : ""}`).join(" · ")}</p>
     ${side.key!.filter((k) => k.missing || k.doubt).map((k) => `<p class="muted small">${e(k.name)}: ${e(k.missing || k.doubt)}</p>`).join("")}` : "";
   const hurt = (side.injured ?? []).filter((x) => !(side.key ?? []).some((k) => k.name === x.name && k.missing));
   const injured = hurt.length ? `<p class="small"><b>Reported out:</b> ${hurt.map((x) => `${e(x.name)} <a class="muted small" href="${e(/^https?:\/\//.test(x.u) ? x.u : "#")}" target="_blank" rel="noopener noreferrer">${e(x.p)}, ${e(x.at.slice(0, 10))}</a>`).join(" · ")}</p>` : "";
@@ -118,7 +118,8 @@ function gameCard(g: AnalystGame) {
 function recordCard(a: Analyst) {
   const t = a.tested;
   const r = a.record;
-  const tested = t?.lineup && t.bookmakers ? `<p class="small">Tested on ${e(t.lineup.games.toLocaleString("en-US"))} past games, each predicted only from earlier ones: the Analyst picked the result ${pct(t.lineup.hit_rate)} of the time (log loss ${t.lineup.log_loss.toFixed(4)}), the bookmakers ${pct(t.bookmakers.hit_rate)} (${t.bookmakers.log_loss.toFixed(4)}). Lower log loss is better: the bookmakers are still ahead.</p>` : "";
+  const best = t?.confirmed ?? t?.lineup;
+  const tested = best && t?.bookmakers ? `<p class="small">Tested on ${e(best.games.toLocaleString("en-US"))} past games, each predicted only from earlier ones: with confirmed line-ups the Analyst picked the result ${pct(best.hit_rate)} of the time (log loss ${best.log_loss.toFixed(4)}), the bookmakers' closing prices ${pct(t.bookmakers.hit_rate)} (${t.bookmakers.log_loss.toFixed(4)}). Lower log loss is better: the bookmakers are still ahead, and adding the Analyst to their price did not improve it, so treat it as a second opinion, not a tip.</p>` : "";
   const live = r.head_to_head?.games
     ? `<p class="small">Since forecasts began, on ${e(r.head_to_head.games)} played games: Analyst ${r.head_to_head.analyst.toFixed(4)}, bookmakers ${r.head_to_head.bookmakers.toFixed(4)} (log loss, lower is better)${r.analyst ? `; it picked the result in ${pct(r.analyst.hit_rate)} of ${e(r.analyst.games)} games` : ""}.</p>`
     : `<p class="muted small">Its live record starts as these games are played.</p>`;

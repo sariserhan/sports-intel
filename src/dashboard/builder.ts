@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { attachBooks, type BoardBooks, type Books } from "./books.js";
 import { attachExchanges, type Exchanges } from "./exchanges.js";
+import { attachPress, type Press } from "./press.js";
 import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js";
 
 /**
@@ -52,7 +53,7 @@ function mgmLegend(books: BoardBooks | null) {
  * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
  * slipAction is where the slip panel is kept per admin; without one, it stays in this browser only.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -71,6 +72,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     books: attachBooks(board, books),
     // Kalshi's and Polymarket US's prices on winner legs (leg.ex), and when they were read.
     exchanges: attachExchanges(board, exchanges),
+    // Local papers' headlines on each game (game.press), from research/press.py; read, never scored.
+    press: attachPress(board, press),
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
@@ -150,6 +153,7 @@ export function renderValue(weekly: Weekly | null, record: ValueRecord | null = 
 }
 
 export const BUILDER_STYLE = `
+.bs-press{margin:6px 0 2px;font-size:13px}.bs-press summary{cursor:pointer;color:var(--text2)}.bs-press summary b{color:var(--text)}.press{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.press li{line-height:1.35}.press a{color:var(--text)}.press .when{color:var(--text3,var(--text2));font-size:12px;margin-right:4px}.press .tr{font-size:12px;margin-left:6px;color:var(--text2)}.ptag{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:999px;margin-left:6px;background:var(--warning-bg,#fff3d6);color:var(--text)}.ptag.injury,.ptag.ban{background:var(--critical-bg,#fde2e1)}.bs-pressgame{padding:8px 0;border-top:1px solid var(--line)}.bs-pressgame:first-of-type{border-top:0}
 .val-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));align-items:start}
 .val-row{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px;align-items:center}
 .val-row.on{box-shadow:inset 3px 0 0 var(--accent)}.val-edge{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.val-edge b{font-size:20px;color:var(--good)}

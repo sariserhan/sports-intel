@@ -71,6 +71,7 @@ research/.venv/bin/python research/clv.py                  # your bets, archived
 research/.venv/bin/python research/losses.py               # why each archived pick lost, and rules proposed for approval (research/rules.json)
 research/.venv/bin/python research/multi/us_predictions.py  # basketball and American football on Predictions: Elo, market and engine chances kept from before kickoff
 pnpm intel value:log && research/.venv/bin/python research/value.py  # the Value tab: log prices above Pinnacle's fair chance, score them against the close
+research/.venv/bin/python research/press.py  # local press: each league's own papers' headlines on Build a slip and in Evaluate
 pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 

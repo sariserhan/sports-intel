@@ -112,3 +112,13 @@ A pick is held back, and listed under "Held back" with the reason, when the side
 - or meets a hot opponent.
 
 Unnamed injury news ("Arsenal injury update") and rumours are shown, never blocking. Streaks and heat are only claimed when every result a club has played this season is dated, since an undated match could sit anywhere in a run. A club the news feed cannot be matched to is shown as not checked, not as having no news. Headlines are claims, not an injury list: we cannot tell whether a player is a key one.
+
+## Local press (research/press.py)
+
+A second, simpler news reader for the Build a slip page, separate from the claims pipeline above.
+
+- **Sources.** Free RSS feeds from each league's own country, in its own language: Gazzetta, Corriere dello Sport and ANSA (Italy); Marca, AS and Mundo Deportivo (Spain); kicker and Sportschau (Germany); L'Equipe and RMC (France); BBC and the Guardian (England, Scotland); VI and NU.nl (Netherlands); Record and Maisfutebol (Portugal); A Spor and Sabah (Turkey); Sporza and HLN (Belgium); NRK, VG, SVT, DR, ORF, Gazzetta.gr, ge and UOL, and Olé. ESPN's news API covers the American sports, MLS and Saudi Arabia. A UEFA cup game reads every country's feeds.
+- **Kept.** Headline, link, publisher, language and time, as with GDELT; never the article. The summary is kept only to drop other sports (futsal, basketball, women's sides) and is never shown.
+- **Matching.** Headlines only, accent-folded, against each club's name without FC/AS/..., a distinctive first word, and a hand list of what papers call the big clubs (Juve, Barça, BVB, Fener). A longer name of another club is masked first, so "Juve Stabia" is not Juventus. Summaries are not matched: they name the next opponent or a rival too often.
+- **Tags.** Keyword stems in each language for injury, ban, coach, fans and crisis. These are crude and untested.
+- **Use.** Shown under each game and in Evaluate, with a translation link. Nothing changes a chance. The log (press_log.json, ten days) is kept so a registered test can later ask whether a tag says anything the closing price did not.

@@ -821,6 +821,35 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const dayName = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const name = (code) => D.names[code] || code;
+  const TAG_NAME = { injury: "Injury", ban: "Ban", coach: "Coach", fans: "Fans", crisis: "Crisis" };
+  const LANG_NAME = { it: "Italian", es: "Spanish", de: "German", fr: "French", nl: "Dutch", pt: "Portuguese", tr: "Turkish", no: "Norwegian", sv: "Swedish", da: "Danish", el: "Greek" };
+  /** A game's local headlines, both teams together, newest first; a story naming both teams once. */
+  function pressItems(g) {
+    const seen = new Set(); const out = [];
+    for (const side of ["home", "away"]) for (const it of (g.press && g.press[side]) || []) if (!seen.has(it.u)) { seen.add(it.u); out.push(it); }
+    return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  }
+  const translate = (u) => `https://translate.google.com/translate?sl=auto&tl=en&u=${encodeURIComponent(u)}`;
+  function pressList(items) {
+    return `<ul class="press">${items.map((it) => `<li><span class="when">${esc(shortDay(it.at))} ${esc(clock(it.at))} · ${esc(it.p)}</span><a href="${esc(it.u)}" target="_blank" rel="noopener noreferrer"${it.lang !== "en" ? ` lang="${esc(it.lang)}"` : ""}>${esc(it.t)}</a>${it.tags.map((t) => `<span class="ptag ${esc(t)}">${esc(TAG_NAME[t] || t)}</span>`).join("")}${it.lang !== "en" ? `<a class="tr" href="${esc(translate(it.u))}" target="_blank" rel="noopener noreferrer">Translate${LANG_NAME[it.lang] ? ` from ${esc(LANG_NAME[it.lang])}` : ""}</a>` : ""}</li>`).join("")}</ul>`;
+  }
+  function pressBlock(g) {
+    const items = pressItems(g);
+    if (!items.length) return "";
+    const tagged = [...new Set(items.flatMap((it) => it.tags))].map((t) => TAG_NAME[t] || t);
+    return `<details class="bs-press"><summary>Local press · ${items.length} headline${items.length === 1 ? "" : "s"}${tagged.length ? ` · <b>${esc(tagged.join(", "))}</b>` : ""}</summary>${pressList(items)}</details>`;
+  }
+  /** Evaluate: what the papers in each slip game's country said in the week before it. */
+  function pressCard(r) {
+    if (!D.press) return "";
+    const games = [...new Map(r.legs.map((x) => [x.g.id, x.g])).values()];
+    const rows = games.map((g) => [g, pressItems(g)]).filter(([, items]) => items.length);
+    const none = games.length - rows.length;
+    return `<div class="card bs-presscard"><h3>Local press on your games</h3>
+      <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))} UTC. Tags mark injuries, bans, the coach, the fans and a crisis. They do not change any chance: by the time a story is printed the prices have usually moved with it, so read them for what the numbers cannot see, such as a squad in revolt, not as a tip.</p>
+      ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${esc(name(g.competition))}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
+      ${rows.length && none ? `<p class="muted small">${none} other game${none === 1 ? "" : "s"} on the slip had no headline naming either team.</p>` : ""}</div>`;
+  }
   const sportName = (s) => D.sports[s] || s;
   const MARKETS = [["winner", "Winner"], ["double_chance", "Double chance"], ["handicap", "Handicap"], ["total", "Total"], ["btts", "Both teams to score"]];
   const marketName = Object.fromEntries(MARKETS);
@@ -986,7 +1015,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
     const out = [...(g.key_out?.home || []), ...(g.key_out?.away || [])];
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div></div></div>${groups}</article>`;
+      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div>${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {
@@ -1354,7 +1383,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }).join("")}</tbody></table></div>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
     const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-      ${formCard(r)}${live}${stats}${placedCard(r)}
+      ${formCard(r)}${pressCard(r)}${live}${stats}${placedCard(r)}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
         <div class="card"><h3>The engine's slip at your payout</h3>${engine}</div></div>
       ${robinCard(r)}

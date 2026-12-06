@@ -26,13 +26,14 @@ type Engine = {
   liveGame: (g: BoardGame, live: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => { g: BoardGame & { state?: string }; changes: Array<{ kind: string; text: string }> };
   valueBets: (games: BoardGame[], o?: { now?: number; min?: number; max?: number }) => Array<{ key: string; fair: number; edge: number; kelly: number; best: { book: string; price: number; net: number; maker?: number }; offers: Array<{ book: string; net: number }>; worth: string[] }>;
   VALUE_MIN: number;
+  valueStart: (games: BoardGame[], o?: { now?: number; n?: number }) => Array<{ key: string; edge: number }>;
   liveLeg: (x: Pick, live: Record<string, unknown> | undefined, markets: Record<string, unknown>, history: Board["history"]) => Pick & { before: BoardLeg; changes: Array<{ kind: string; text: string }> };
 };
 
 // The tests run the same text the page runs.
 const engine = new Function(`${BUILDER_SCRIPT}\nreturn SLIP_ENGINE;`)() as Engine;
 
-const rules = { min_leg: 0.6, min_price: 1.05, cap_mix: 4, cap_sport: 8, max_legs: 25, long_share: 0.8 };
+const rules = { min_leg: 0.6, min_price: 1.05, cap_mix: 4, cap_sport: 8, max_legs: 25, min_return: 1 };
 const history: Board["history"] = { "soccer/winner": [{ from: 0.7, to: 0.75, n: 400, priced: 0.72, won: 0.73 }, { from: 0.95, to: 1, n: 50, priced: 0.97, won: 0.98 }] };
 const NOW = Date.parse("2026-12-01T00:00Z");
 
@@ -84,9 +85,22 @@ describe("the slip engine in the page", () => {
     expect(engine.bestOf(cands, 5, 2, 4)).toBeNull();
   });
 
-  it("plays a slip of legs from its own list", () => {
+  it("will not play a long slip that returns under 1 at the best price on offer", () => {
     const legs = [game(), game(), game(), game()].map((g) => pick(g));
-    const r = engine.evaluate(legs, ctx(legs));
+    const r = engine.evaluate(legs, ctx(legs)) as Report & { returns: number; losing: boolean };
+    expect(r.returns).toBeCloseTo((0.72 * 1.35) ** 4, 10);
+    expect(r.losing).toBe(true);
+    expect(r.level).toBe("avoid");
+    expect(r.say.join(" ")).toContain("loses money");
+    const two = [game(), game()].map((g) => pick(g));
+    expect(engine.evaluate(two, ctx(two)).level).toBe("change");
+  });
+
+  it("plays a slip of legs from its own list when a book's price makes it return more than 1", () => {
+    const legs = [game(), game(), game(), game()].map((g) => { g.legs[0]!.x = { draftkings: 1.35, betmgm: 1.42 }; return pick(g); });
+    const r = engine.evaluate(legs, ctx(legs)) as Report & { returns: number; bestPrice: number };
+    expect(r.bestPrice).toBeCloseTo(1.42 ** 4, 10);
+    expect(r.returns).toBeGreaterThan(1);
     expect(r.level).toBe("play");
     expect(r.price).toBeCloseTo(1.35 ** 4, 10);
     expect(r.chance).toBeCloseTo(0.72 ** 4, 10);
@@ -555,6 +569,15 @@ describe("the Value tab", () => {
     const started = game({ kickoff: "2026-11-30T15:00Z" }, [{ p: 2.2, pf: 0.5 }]);
     expect(engine.valueBets([small, silly, estimated, noSharp, started], { now: NOW })).toEqual([]);
     expect(engine.VALUE_MIN).toBe(0.02);
+  });
+
+  it("starts a slip from the two best value bets, one per game", () => {
+    const a = game({}, [{ p: 2.16, pf: 0.5 }, { s: "away", p: 2.12, pf: 0.5 }]);
+    const b = game({}, [{ p: 2.06, pf: 0.5 }]);
+    const c = game({}, [{ p: 2.1, pf: 0.5 }]);
+    const top = engine.valueStart([a, b, c], { now: NOW });
+    expect(top.map((v) => v.key)).toEqual([engine.key(a, a.legs[0]!), engine.key(c, c.legs[0]!)]);
+    expect(engine.valueStart([game()], { now: NOW })).toEqual([]);
   });
 
   it("ranks the biggest edge first", () => {

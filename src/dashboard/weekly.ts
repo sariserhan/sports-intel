@@ -26,12 +26,21 @@ export type WeeklyRow = {
 };
 export type WeeklyTab = {
   title: string; games: number; unpriced: number; candidates: number;
-  slips: { ten: WeeklySlip | null; long: WeeklySlip | null; by_size: Record<string, number> }; rows: WeeklyRow[];
+  /**
+   * research/slip.py: the best single, double and treble by expected return, offered only at
+   * min_return or more; by_size keeps every size's best, offered or not. Pages built before
+   * 6 Dec 2026 had a 10x and a long slip (ten, long) instead.
+   */
+  slips: WeeklySlips; rows: WeeklyRow[];
+};
+export type WeeklySlips = {
+  best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
+  ten?: WeeklySlip | null; long?: WeeklySlip | null;
 };
 export type MarketVerdict = { name: string; usable: boolean; n: number; priced?: number; won?: number; gap?: number; why?: string | null };
 export type Weekly = {
-  built: string; window: [string, string]; target: number;
-  rules: { min_leg: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share: number };
+  built: string; window: [string, string]; target?: number;
+  rules: { min_leg: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share?: number; min_return?: number };
   markets: Record<string, MarketVerdict>; tabs: Record<string, WeeklyTab>;
   /** Every priced game with every leg, for the Build a slip tab (builder.ts). */
   board?: Board;
@@ -100,26 +109,23 @@ const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
   ? `<li><details class="why-leg"><summary>${legLine(leg)}<span class="why-hint" aria-hidden="true">Why</span></summary><div class="why-text">${whyText(leg)}</div></details></li>`
   : `<li>${legLine(leg)}</li>`);
 
-function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string, target: number) {
+function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string) {
   if (!slip) return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}</div><p class="muted">${e(emptyText)}</p></article>`;
   const [level, label] = risk(slip.chance_all_win);
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
   return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}">${e(label)}</span></div>
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
-    <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> (target ${times(target)}) · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
+    <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
     <button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button></article>`;
 }
 
-/** How the slip's chance falls as legs are added: the reason the long slip stops where it does. */
-function sizeStrip(bySize: Record<string, number>) {
-  const sizes = Object.entries(bySize).map(([n, chance]) => [Number(n), chance] as const).sort((a, b) => a[0] - b[0]);
-  if (sizes.length < 2) return "";
-  const top = Math.max(...sizes.map(([, chance]) => chance));
-  return `<div class="sizes" role="img" aria-label="Chance of a 10× slip by number of legs">${sizes.map(([n, chance]) =>
-    `<span class="size" tabindex="0" data-tip="${e(`${n} legs: ${exact(chance)} that all win`)}"><span class="size-bar" style="height:${Math.max((chance / top) * 100, 3).toFixed(0)}%"></span><span class="size-n">${n}</span></span>`).join("")}</div>
-    <div class="muted small">Chance every leg wins, by number of legs. Each leg pays the bookmakers' margin, so past a point more legs only lower the chance.</div>`;
+/** The best expected return at each size: why there is no 10× slip any more. */
+function returnStrip(bySize: WeeklySlips["by_size"], minReturn: number) {
+  const sizes = Object.entries(bySize).flatMap(([n, v]) => (typeof v === "object" ? [[Number(n), v] as const] : [])).sort((a, b) => a[0] - b[0]);
+  if (!sizes.length) return "";
+  return `<div class="muted small">Best return per 1 staked this week: ${sizes.map(([n, v]) => `${n === 1 ? "a single" : n === 2 ? "a double" : n === 3 ? "a treble" : `${n} legs`} <b>${v.expected_return.toFixed(3)}</b> (${exact(v.chance)} to win)`).join(" · ")}. Under ${minReturn.toFixed(2)} loses money over time by the engine's own chances, because every leg pays the margin; each leg added makes it worse.</div>`;
 }
 
 function formText(form?: string | null) {
@@ -162,13 +168,17 @@ function marketsCard(weekly: Weekly, sports: string[] | null) {
 const SPORTS_OF: Record<string, string[] | null> = { mix: null, soccer: ["soccer"], basketball: ["basketball"], hockey: ["hockey"], football: ["football"], baseball: ["baseball"] };
 
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
-  const { rules, target } = weekly;
+  const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
   const rule = `Every leg: its market passed the history test, it passed the side's checks, and its chance is at least ${whole(rules.min_leg)}${rules.min_price ? ` and it pays at least ${rules.min_price.toFixed(2)}` : ""}. One leg per game, at most ${cap} per competition.`;
-  const ten = slipCard(`${times(target)} slip`, `The slip of up to ${rules.max_legs} legs that pays at least ${times(target)} with the highest chance that every leg wins. ${rule}`, tab.slips.ten,
-    `No set of legs that passed every check pays ${times(target)} yet. More games get prices closer to kickoff.`, target);
-  const long = slipCard("Long slip", `As many legs as possible, up to ${rules.max_legs}, still paying at least ${times(target)} and keeping at least ${whole(rules.long_share)} of the ${times(target)} slip's chance. ${rule}`, tab.slips.long,
-    tab.slips.ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - rules.long_share)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.", target);
+  const minReturn = tab.slips.min_return ?? rules.min_return ?? 1;
+  const offered = tab.slips.best ?? [];
+  const sizeName = (n: number) => (n === 1 ? "Best single" : n === 2 ? "Best double" : n === 3 ? "Best treble" : `Best ${n}-leg slip`);
+  const cards = offered.length
+    ? offered.map((slip) => slipCard(sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "")).join("")
+    : `<article class="slip"><div class="slip-head"><h3>No slip worth placing at these prices</h3></div>
+      <p>Every chance here starts from the price it is compared with, less the bookmakers' margin, so a leg at its own bookmaker's price returns a little under 1 per 1 staked, and a slip multiplies that loss by each leg. The engine therefore offers no slip unless one returns at least ${minReturn.toFixed(2)}.</p>
+      <p><b>Bets worth making are on the Value tab</b>: a price at another book or exchange above Pinnacle's fair chance, as singles, with a stake.</p></article>`;
   const days = new Map<string, WeeklyRow[]>();
   const minPrice = rules.min_price ?? 0;
   const onList = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= rules.min_leg && leg.price >= minPrice;
@@ -178,7 +188,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
-    <div class="slips">${ten}${long}</div>${tab.slips.ten ? sizeStrip(tab.slips.by_size) : ""}
+    <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }
 
@@ -331,13 +341,16 @@ function lossReview(l: Losses) {
     ${rows ? `<details class="card"><summary><b>Every recent loss, with its reason</b></summary><div class="scroll"><table><thead><tr><th>Day</th><th>Pick</th><th class="n">Chance</th><th>Why it lost</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : ""}`;
 }
 
+/** A slip's kind in the record: the 10× and long slips before 6 Dec 2026, then by size. */
+const KIND_NAMES: Record<string, string> = { ten: "10× slip", long: "long slip", single: "single", double: "double", treble: "treble" };
+const kindName = (kind: string) => KIND_NAMES[kind] ?? kind;
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */
 function slipStat(review: Review) {
   if (!review.slips.length) return "";
   const t = review.distinct_slips ?? review.slips.reduce((a, s) => ({ settled: a.settled + s.settled, won: a.won + s.won, expected: a.expected + s.expected, profit: a.profit + s.profit }), { settled: 0, won: 0, expected: 0, profit: 0 });
-  const tip = `A 10× slip is priced to win about 1 time in 12, so a run of losses is the normal result: with ${t.settled} settled, ${t.expected.toFixed(1)} wins were expected. Judge the engine on its picks above, which settle far faster. The same slip shown on two pages counts once.`;
+  const tip = `The 10× slips shown until 6 Dec 2026 were priced to win about 1 time in 12, so a run of losses was the normal result: with ${t.settled} settled, ${t.expected.toFixed(1)} wins were expected. Judge the engine on its picks above, which settle far faster. The same slip shown on two pages counts once.`;
   return `<div class="stat"><div class="stat-value">${t.won} / ${t.settled}</div><div class="stat-label" tabindex="0" data-tip="${e(tip)}">slips won (expected ${t.expected.toFixed(1)})</div></div>`;
 }
 
@@ -351,9 +364,9 @@ export function renderReview(review: Review | null) {
     <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">the engine expected (${whole(all.expected / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${signedUnits(all.profit)}</div><div class="stat-label">profit at 1 per pick</div></div>
     ${slipStat(review)}</div>`;
-  const slipRows = review.slips.map((s) => [`${TAB_NAMES[s.tab] ?? s.tab}, ${s.kind === "ten" ? "10× slip" : "long slip"}`, s] as [string, Tally]);
+  const slipRows = review.slips.map((s) => [`${TAB_NAMES[s.tab] ?? s.tab}, ${kindName(s.kind)}`, s] as [string, Tally]);
   const recent = review.recent_slips.length ? `<h3>Recent slips</h3><ul class="legs record-slips">${[...review.recent_slips].reverse().map((s) => `<li><details class="why-leg"><summary><div class="leg-row"><div><span class="badge ${RESULT_TONE[s.result]}">${RESULT_MARK[s.result]} ${e(s.result === "won" ? "Won" : "Lost")}</span>
-      <b>${e((s.tabs ?? [s.tab]).map((t) => TAB_NAMES[t] ?? t).join(" and "))}, ${s.kind === "ten" ? "10× slip" : "long slip"}</b>${(s.tabs?.length ?? 1) > 1 ? ` <span class="muted small">(the same slip on ${s.tabs!.length} pages, counted once)</span>` : ""}<div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
+      <b>${e((s.tabs ?? [s.tab]).map((t) => TAB_NAMES[t] ?? t).join(" and "))}, ${kindName(s.kind)}</b>${(s.tabs?.length ?? 1) > 1 ? ` <span class="muted small">(the same slip on ${s.tabs!.length} pages, counted once)</span>` : ""}<div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
       <div class="leg-chance">${times(s.price)}</div></div><span class="why-hint" aria-hidden="true">Legs</span></summary>
       <ul class="check">${s.picks.map((leg) => `<li class="c-${leg.result === "won" ? "for" : leg.result === "lost" ? "against" : "info"}"><span class="mark" aria-hidden="true">${RESULT_MARK[leg.result]}</span><span>${e(leg.pick)} <span class="muted">${whole(leg.chance)} @ ${leg.price.toFixed(2)}</span></span></li>`).join("")}</ul></details></li>`).join("")}</ul>` : "";
   const legs = review.recent_legs.length ? `<h3>Picks settled in the last week</h3><div class="scroll"><table><thead><tr><th>Kickoff</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th><th>Result</th></tr></thead><tbody>
@@ -365,7 +378,7 @@ export function renderReview(review: Review | null) {
     ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]), "Every archived pick that passed every check, by sport.")}
     ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
     ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
-    ${tallyTable("Slips", slipRows, "Each day's 10× and long slips per page. A slip wins only if every leg wins; a void leg drops out at price 1.")}
+    ${tallyTable("Slips", slipRows, "Each day's slips per page: the 10× and long slips until 6 Dec 2026, then the best single, double and treble that returned at least 1. A slip wins only if every leg wins; a void leg drops out at price 1.")}
     ${recent}${legs}`;
 }
 

@@ -37,7 +37,6 @@ export const BUILDER_SCRIPT = readFileSync(new URL("./builder.client.js", import
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 /** JSON inside a script element: "<" is escaped so no team name can close the element. */
 const embed = (value: unknown) => JSON.stringify(value).replace(/[<\u2028\u2029]/g, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`);
-const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 
 /** The legend's line for BetMGM's price on a leg, saying when each competition was priced. Empty when none was. */
 function mgmLegend(books: BoardBooks | null) {
@@ -60,7 +59,6 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
   const codes = new Set(board.games.map((game) => game.competition));
   const data = {
     built: weekly.built, rules: weekly.rules, board,
-    ten: weekly.tabs.mix?.slips.ten?.picks.map(legKey) ?? [],
     names: Object.fromEntries([...codes].map((code) => [code, COMPETITIONS[code] ?? code])),
     sports: SPORT_NAMES,
     record: review?.legs.by_band ?? null,
@@ -103,7 +101,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
-        <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the engine's 10× slip</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
+        <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the best value bets</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
         </div>
       </aside>
     </div>

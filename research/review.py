@@ -24,6 +24,14 @@ BANDS=[(0.6,0.7),(0.7,0.8),(0.8,0.9),(0.9,1.0001)]
 
 def key(l): return f'{l["id"]}|{l["market"]}|{l["side"]}|{l["line"]}'
 
+SIZES={1:"single",2:"double",3:"treble"}
+
+def _offered(slips):
+    """(kind, slip) for each slip a page offered: since 6 Dec 2026 the "best" list, named by size;
+    before it the 10x ("ten") and long slips."""
+    if "best" in slips: return [(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips["best"]]
+    return [(k,slips[k]) for k in ("ten","long") if slips.get(k)]
+
 def archive(weekly_path,day=None,directory=ARCHIVE):
     """Write today's compact record unless it exists. Returns the path, or None if kept."""
     w=json.load(open(weekly_path)); day=day or w["built"][:10]
@@ -32,7 +40,7 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
     legs={}; press_held={}
     passes=lambda l:l["market_usable"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0)
     for tab in w["tabs"].values():
-        for s in (tab["slips"]["ten"],tab["slips"]["long"]):
+        for _,s in _offered(tab["slips"]):
             for l in (s or {}).get("picks",[]): legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
         for row in tab["rows"]:
             for l in row["legs"]:
@@ -42,8 +50,8 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
                 # whether holding them helped. They are never part of the picks' record.
                 elif passes(l) and all(h.startswith("local press") for h in l["held_because"]):
                     press_held[key(l)]={k:l.get(k) for k in LEG_KEYS}|{"held_because":l["held_because"]}
-    slips={t:{kind:({"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]} if s else None)
-              for kind,s in (("ten",tab["slips"]["ten"]),("long",tab["slips"]["long"]))} for t,tab in w["tabs"].items()}
+    slips={t:{kind:{"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]}
+              for kind,s in _offered(tab["slips"])} for t,tab in w["tabs"].items()}
     json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
                "press_held":sorted(press_held.values(),key=lambda l:(l["kickoff"],l["id"]))},
               open(path,"w"),indent=0,ensure_ascii=False)

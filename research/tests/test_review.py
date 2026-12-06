@@ -29,6 +29,13 @@ def test_a_leg_counts_once_from_its_first_day(tmp_path):
     out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT")})
     assert out["legs"]["all"]["settled"]==1 and out["legs"]["all"]["profit"]==0.8
 
+def test_new_pages_archive_their_best_slips_by_size(tmp_path):
+    w=weekly([leg(1),leg(2)]); s=w["tabs"]["mix"]["slips"]["ten"]
+    w["tabs"]["mix"]["slips"]={"best":[s],"by_size":{},"min_return":1.0}
+    p=tmp_path/"w.json"; p.write_text(json.dumps(w))
+    rec=json.load(open(review.archive(str(p),directory=str(tmp_path/"a"))))
+    assert list(rec["slips"]["mix"])==["double"]
+
 def test_unfinished_games_wait(tmp_path):
     w=tmp_path/"w.json"; w.write_text(json.dumps(weekly([leg(1)])))
     review.archive(str(w),directory=str(tmp_path/"a"))

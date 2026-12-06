@@ -91,10 +91,22 @@ def test_one_leg_per_game():
     s=slip.best_of(ls,2,2.0)
     assert sorted(l["id"] for l in s)==["1","2"]
 
-def test_long_slip_keeps_most_of_the_chance():
-    ls=[leg(i,0.97,1.04) for i in range(30)]+[leg(100+i,0.6,1.9) for i in range(5)]
-    out=slip.slips(ls,10.0)
-    assert out["ten"] and out["ten"]["combined_price"]>=10
-    if out["long"]:
-        assert out["long"]["legs"]>out["ten"]["legs"] and out["long"]["chance_all_win"]>=0.8*out["ten"]["chance_all_win"]
-        assert out["long"]["legs"]<=slip.MAX_LEGS
+def test_slips_offer_only_what_returns_at_least_one():
+    # Every leg returns under 1 (chance x price), as at the price the chance came from: nothing offered,
+    # but by_size still says how far short each size fell.
+    ls=[leg(i,0.6,1.6) for i in range(5)]
+    out=slip.slips(ls)
+    assert out["best"]==[] and out["by_size"][1]["expected_return"]==0.96 and out["by_size"][3]["expected_return"]<0.9
+
+def test_slips_take_the_best_return_one_leg_per_game():
+    ls=[leg(1,0.7,1.5),leg(1,0.7,1.6),leg(2,0.6,1.75),leg(3,0.5,1.6)]
+    out=slip.slips(ls)
+    assert [s["legs"] for s in out["best"]]==[1,2]
+    assert out["best"][0]["picks"][0]["price"]==1.6
+    assert sorted(l["id"] for l in out["best"][1]["picks"])==["1","2"]
+    assert max(out["by_size"])<=slip.MAX_LEGS
+
+def test_slips_respect_the_competition_cap():
+    ls=[leg(1,0.7,1.6,"a"),leg(2,0.7,1.6,"a"),leg(3,0.6,1.7,"b")]
+    s=slip.best_return(ls,2,cap=1)
+    assert sorted(l["competition"] for l in s)==["a","b"]

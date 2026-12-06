@@ -644,8 +644,12 @@ const SLIP_ENGINE = (() => {
     const started = legs.filter((x) => x.started);
     const hard = legs.filter((x) => x.problems.some((p) => p.hard));
     const soft = legs.filter((x) => x.problems.length && !x.problems.some((p) => p.hard));
-    const level = started.length || hard.length >= 2 || (ratio !== null && ratio < 0.5) || chance < 0.005 ? "avoid"
-      : hard.length || soft.length || crowded.length || (ratio !== null && ratio < 0.85) ? "change" : "play";
+    // What the slip returns at the best price on offer for each leg (a book or an exchange after its fee).
+    const bestPrice = prod(picks.map((x) => { const o = offersFor(x.l)[0]; return o ? Math.max(o.net, x.l.p) : x.l.p; }));
+    const returns = chance * bestPrice;
+    const losing = returns < MIN_RETURN;
+    const level = started.length || hard.length >= 2 || (ratio !== null && ratio < 0.5) || chance < 0.005 || (losing && n >= 4) ? "avoid"
+      : hard.length || soft.length || crowded.length || (ratio !== null && ratio < 0.85) || losing ? "change" : "play";
     const headline = started.length ? `${started.length === 1 ? "A game has" : `${started.length} games have`} already started`
       : { play: "The engine would play this slip as it is", change: "Playable, but the engine would change it", avoid: "The engine would not play this slip" }[level];
 
@@ -658,6 +662,8 @@ const SLIP_ENGINE = (() => {
     const estimates = picks.filter((x) => x.l.e);
     say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${estimates.length ? "about " : ""}${price.toFixed(2)}× and the engine gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
       + `On average a slip like this returns ${(chance * price).toFixed(2)} per 1 staked: the bookmakers' margin, paid on every leg, takes about ${pct(Math.max(0, 1 - fair * price))} before the engine's own adjustments.`);
+    if (losing) say.push(`Even at the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by the engine's own chances, so over time it loses money: every leg pays the bookmakers' margin, and ${n > 1 ? `${n} legs multiply it` : "nothing here beats it"}. ${n >= 4 ? "Slips this long are what lost every week until 6 Dec. " : ""}The Value tab lists prices above the fair chance; a single or a double of those returns more than 1.`);
+    else say.push(`At the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by the engine's chances: more than it costs, which is rare. Take those prices, not the first book's.`);
     if (estimates.length) say.push(`${estimates.length === 1 ? `${estimates[0].l.t} has` : `${estimates.length} legs have`} an estimated price, because ESPN does not price ${estimates.length === 1 ? "that bet" : "those bets"}: the chance is the engine's, tested on past results, but the payout moves with what your bookmaker actually offers. The engine's own slips use real prices only.`);
     if (started.length) say.push(`${started.map((x) => x.l.t).join(", ")} ${started.length === 1 ? "has" : "have"} kicked off since this page was built, so the slip cannot be placed as it is.`);
     if (hard.length || soft.length) {
@@ -678,7 +684,7 @@ const SLIP_ENGINE = (() => {
       const mostLikely = dist.indexOf(Math.max(...dist));
       say.push(`Most likely ${mostLikely} of the ${n} legs win. The chance of losing on exactly one leg is ${exact(dist[n - 1])}, about ${(dist[n - 1] / chance).toFixed(1)} times the chance of winning, which is why long slips feel close so often.`);
     }
-    return { n, price, chance, fair, expected: chance * price, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
+    return { n, price, chance, fair, expected: chance * price, bestPrice, returns, losing, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
   /** A goals leg (total, both teams to score) needs this chance to be shown on Favourites. */
@@ -760,6 +766,13 @@ const SLIP_ENGINE = (() => {
     return { k, n, bets: combos.length, allWin: pays.reduce((a, x) => a + x, 0), any: any / trials, profit: profit / trials, avg };
   }
 
+  /**
+   * The least a slip must return per 1 staked, by the engine's chances at the best price on offer,
+   * for Evaluate to call it playable (research/slip.py MIN_RETURN). Since 6 Dec 2026: the 10x slips
+   * before it returned 0.66-0.86 by the engine's own chances.
+   */
+  const MIN_RETURN = 1;
+
   /** The least edge, against Pinnacle's fair chance, that the Value tab lists: 2% back per $1 on average. */
   const VALUE_MIN = 0.02;
   /** Above this the "edge" is far likelier a mismatched game or line than a real price, so it is left out. */
@@ -775,26 +788,47 @@ const SLIP_ENGINE = (() => {
    * full Kelly share of a bankroll, (edge) / (price - 1); the page suggests a quarter of it.
    * Only games not started, legs with Pinnacle's price, and edges between VALUE_MIN and VALUE_MAX.
    */
+  /** Every price a leg can be bet at, best first: the books, then the exchanges after their taker fee. */
+  function offersFor(l) {
+    const offers = [];
+    const dk = (l.x && l.x.draftkings) || l.p;
+    for (const b of BETTABLE) {
+      const price = b === "draftkings" ? dk : l.x && l.x[b];
+      if (price > 1) offers.push({ book: b, price, net: price });
+    }
+    for (const [b, c] of Object.entries(l.ex || {})) {
+      if (!(c > 0 && c < 1) || !BOOKS[b]) continue;
+      const taker = exchangePrice(c, BOOKS[b].taker).net;
+      const maker = exchangePrice(c, BOOKS[b].maker).net;
+      offers.push({ book: b, price: 1 / c, net: taker, cents: c, maker });
+    }
+    return offers.sort((a, b) => b.net - a.net);
+  }
+
+  /**
+   * The best value bets to start a slip from: the top `n` by edge, from different games. Each one
+   * returns more than 1 per 1 staked at its best price, so together they do too; past two or three
+   * the edges are small beside the margin of a single bad leg, so the button loads two.
+   */
+  function valueStart(games, { now = Date.now(), n = 2 } = {}) {
+    const out = [];
+    const ids = new Set();
+    for (const v of valueBets(games, { now })) {
+      if (ids.has(v.g.id)) continue;
+      ids.add(v.g.id); out.push(v);
+      if (out.length === n) break;
+    }
+    return out;
+  }
+
   function valueBets(games, { now = Date.now(), min = VALUE_MIN, max = VALUE_MAX } = {}) {
     const out = [];
     for (const g of games) {
       if (Date.parse(g.kickoff) <= now) continue;
       for (const l of g.legs) {
         if (!(l.pf > 0 && l.pf < 1) || l.e) continue;
-        const offers = [];
-        const dk = (l.x && l.x.draftkings) || l.p;
-        for (const b of BETTABLE) {
-          const price = b === "draftkings" ? dk : l.x && l.x[b];
-          if (price > 1) offers.push({ book: b, price, net: price });
-        }
-        for (const [b, c] of Object.entries(l.ex || {})) {
-          if (!(c > 0 && c < 1) || !BOOKS[b]) continue;
-          const taker = exchangePrice(c, BOOKS[b].taker).net;
-          const maker = exchangePrice(c, BOOKS[b].maker).net;
-          offers.push({ book: b, price: 1 / c, net: taker, cents: c, maker });
-        }
+        const offers = offersFor(l);
         if (!offers.length) continue;
-        offers.sort((a, b) => b.net - a.net);
         const best = offers[0];
         const edge = best.net * l.pf - 1;
         if (edge < min || edge > max) continue;
@@ -805,7 +839,7 @@ const SLIP_ENGINE = (() => {
     return out.sort((a, b) => b.edge - a.edge);
   }
 
-  return { key, calKey, goals, valueBets, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
+  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -1478,7 +1512,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   $("bs-list").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-odd"); if (b && !b.disabled) toggle(b.dataset.key); });
   $("bs-legs").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-x"); if (b) toggle(b.dataset.key); });
   $("bs-clear").addEventListener("click", () => { setSlip([]); });
-  $("bs-ten").addEventListener("click", () => { setSlip(D.ten); note = D.ten.length ? "Loaded the engine's 10× slip across all sports. Change any leg, then evaluate." : "The engine has no 10× slip this week."; drawSlip(); });
+  $("bs-ten").addEventListener("click", () => {
+    const top = E.valueStart(D.board.games, { now: now() });
+    setSlip(top.map((v) => v.key));
+    note = top.length ? `Loaded the ${top.length === 1 ? "best value bet" : `${top.length} best value bets`} from different games: ${top.map((v) => `${v.l.t} +${(v.edge * 100).toFixed(1)}% at ${offerText(v.best)}`).join(", ")}. Best placed as singles; evaluate to see them as a slip.`
+      : "No value bet right now: no book or exchange pays above Pinnacle's fair chance. The midday refresh checks again.";
+    drawSlip();
+  });
   $("bs-eval").addEventListener("click", evaluate);
   $("bs-stale-btn").addEventListener("click", evaluate);
   $("bs-report").addEventListener("input", (ev) => {

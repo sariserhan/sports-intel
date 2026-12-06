@@ -14,20 +14,20 @@ const leg = (overrides: Partial<WeeklyLeg> = {}): WeeklyLeg => ({
 });
 const slip = (legs: WeeklyLeg[]): WeeklySlip => ({
   legs: legs.length, combined_price: legs.reduce((p, l) => p * l.price, 1), chance_all_win: legs.reduce((p, l) => p * l.chance, 1),
-  expected_return: 0.9, by_competition: {}, by_market: {}, picks: legs,
+  expected_return: 1.04, by_competition: {}, by_market: {}, picks: legs,
 });
 
 function weekly(overrides: Partial<Weekly> = {}): Weekly {
   const legs = [leg(), leg({ id: "2", sport: "basketball", competition: "nba", home: "Celtics", away: "Wizards", pick: "Celtics -7.5", market: "handicap", price: 1.9, chance: 0.62 })];
   return {
-    built: "2026-12-04T05:30+00:00", window: ["2026-12-04", "2026-12-10"], target: 10,
-    rules: { min_leg: 0.6, cap_mix: 4, cap_sport: 8, max_legs: 25, long_share: 0.8 },
+    built: "2026-12-04T05:30+00:00", window: ["2026-12-04", "2026-12-10"],
+    rules: { min_leg: 0.6, cap_mix: 4, cap_sport: 8, max_legs: 3, min_return: 1 },
     markets: { "soccer/winner": { name: "Winner", usable: true, n: 9000, priced: 0.7, won: 0.71, gap: 0.01 },
       "soccer/total": { name: "Total", usable: false, n: 9000, priced: 0.62, won: 0.58, gap: -0.04, why: "won 58.0% against 62.0% priced over 9000 legs" } },
     tabs: {
-      mix: { title: "All sports", games: 2, unpriced: 1, candidates: 2, slips: { ten: slip(legs), long: null, by_size: { "1": 0.5, "2": 0.55 } },
+      mix: { title: "All sports", games: 2, unpriced: 1, candidates: 2, slips: { best: [slip(legs)], by_size: { "1": { chance: 0.89, expected_return: 0.979 }, "2": { chance: 0.55, expected_return: 1.04 } }, min_return: 1 },
         rows: [{ id: "1", sport: "soccer", competition: "esp.1", kickoff: "2026-12-05T20:00Z", home: "Barcelona", away: "Celta Vigo", form: { home: "WWLWW", away: "LDLLD" }, legs: [leg(), leg({ pick: "Over 2.5 goals", market: "total", chance: 0.6, market_usable: false })] }] },
-      soccer: { title: "Football", games: 1, unpriced: 0, candidates: 1, slips: { ten: null, long: null, by_size: {} }, rows: [] },
+      soccer: { title: "Football", games: 1, unpriced: 0, candidates: 1, slips: { best: [], by_size: { "1": { chance: 0.89, expected_return: 0.979 } }, min_return: 1 }, rows: [] },
     },
     ...overrides,
   };
@@ -57,7 +57,8 @@ describe("weekly picks page", () => {
     expect(html).toContain("chance all 2 win");
     expect(html).toContain("55% of weeks");
     expect(html).toContain("Pays <b>2.09×</b>");
-    expect(html).toContain("returns 0.90 per 1 staked");
+    expect(html).toContain("returns 1.04 per 1 staked");
+    expect(html).toContain("Best double");
     expect(html).toContain("Basketball 1");
   });
 
@@ -68,8 +69,17 @@ describe("weekly picks page", () => {
     for (const k of keys[0]!) expect(k).toMatch(/^[^|]+\|[a-z_]+\|[a-z]+\|(null|-?[\d.]+)$/);
   });
 
-  it("explains an empty slip instead of drawing one", () => {
-    expect(renderWeekly(weekly())).toContain("No set of legs that passed every check pays 10×");
+  it("offers no slip that returns under 1, and sends the reader to the Value tab", () => {
+    const html = renderWeekly(weekly());
+    expect(html).toContain("No slip worth placing at these prices");
+    expect(html).toContain("Bets worth making are on the Value tab");
+    expect(html).toContain("a single <b>0.979</b>");
+  });
+
+  it("still reads a page built before 6 Dec, with its 10x slip and no best list", () => {
+    const old = weekly();
+    old.tabs.mix!.slips = { ten: slip([leg()]), long: null, by_size: { "1": 0.5 } };
+    expect(renderWeekly(old)).toContain("No slip worth placing");
   });
 
   it("marks legs from a market that failed the history test", () => {
@@ -98,7 +108,7 @@ describe("weekly picks page", () => {
     const dir = mkdtempSync(join(tmpdir(), "weekly-"));
     writeFileSync(join(dir, "good.json"), JSON.stringify(weekly()));
     writeFileSync(join(dir, "bad.json"), "{not json");
-    expect(loadWeekly(join(dir, "good.json"))?.target).toBe(10);
+    expect(loadWeekly(join(dir, "good.json"))?.window[0]).toBe("2026-12-04");
     expect(loadWeekly(join(dir, "bad.json"))).toBeNull();
     expect(loadWeekly(join(dir, "missing.json"))).toBeNull();
   });
@@ -115,7 +125,7 @@ describe("why a pick, and the track record", () => {
   const withWhy = () => {
     const w = weekly();
     const why = ["The bookmakers price Barcelona to win at 1.10.", "Barcelona are 1st and Celta Vigo 15th of 20."];
-    w.tabs.mix!.slips.ten!.picks[0] = { ...w.tabs.mix!.slips.ten!.picks[0]!, why };
+    w.tabs.mix!.slips.best![0]!.picks[0] = { ...w.tabs.mix!.slips.best![0]!.picks[0]!, why };
     w.tabs.mix!.rows[0]!.legs[0] = { ...w.tabs.mix!.rows[0]!.legs[0]!, why };
     return w;
   };

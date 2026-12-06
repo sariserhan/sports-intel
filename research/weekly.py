@@ -1,7 +1,8 @@
 """The weekly picks page: every priced market of every game in the window, the checks each leg
-passed or failed, and two slips per sport and one pair across all of them.
+passed or failed, and per sport and across all of them the single, double and treble with the
+highest expected return, shown only when it returns at least 1 per 1 staked (slip.py).
 
-usage: weekly.py [FROM TO] [--out PATH] [--target 10]   (default: today and the next 6 days, UTC)
+usage: weekly.py [FROM TO] [--out PATH]   (default: today and the next 6 days, UTC)
 
 Decision rules, in order, for a leg to go on a slip:
   1. Its game is priced and has not started.
@@ -93,7 +94,7 @@ def board(priced,every,cal):
              for s,m in sorted({(s,m) for s,m,_ in cal.cells})}
     return {"games":out,"history":history}
 
-def build(start,end,target=10.0):
+def build(start,end):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
     priced,unpriced=games(start,end)
@@ -122,9 +123,9 @@ def build(start,end,target=10.0):
             rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),"slips":slip.slips(cands,target,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
-    return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
-            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE},
+                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
+    return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],
+            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,
             "board":board(priced,board_legs,cal)}
 
@@ -132,7 +133,7 @@ def main():
     today=dt.datetime.now(dt.timezone.utc).date()
     dates=[a for a in sys.argv[1:3] if not a.startswith("--")]
     start,end=(dates[0],dates[1]) if len(dates)==2 else (today.isoformat(),(today+dt.timedelta(days=6)).isoformat())
-    out=build(start,end,arg("--target",10.0,float))
+    out=build(start,end)
     path=arg("--out",None)
     text=json.dumps(out,indent=1,ensure_ascii=False)
     if path: open(path,"w").write(text)

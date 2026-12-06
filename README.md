@@ -54,8 +54,10 @@ The holdout is sealed. `holdout:unseal` needs a frozen config hash, and each con
 ## Weekly picks
 
 The dashboard's Picks tab: every priced market (winner, double chance, handicap, total) of the
-week's games in football and the American sports, from ESPN's free endpoints, with a 10× slip and
-a long slip per sport and across all of them. No database is needed.
+week's games in football and the American sports, from ESPN's free endpoints, with the single,
+double and treble that return most per 1 staked, offered only when that is at least 1 (since 6 Dec
+2026; it replaced the 10× and long slips, which lost money by the engine's own chances). Bets worth
+making are on the Value tab. No database is needed.
 
 ```sh
 research/.venv/bin/python research/engine/collect.py     # football results and prices

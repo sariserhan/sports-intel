@@ -32,7 +32,10 @@ export type WeeklyTab = {
    * 6 Dec 2026, the 10x slip's chance per size). ten and long are the 10x option.
    */
   slips: WeeklySlips; rows: WeeklyRow[];
+  /** research/slip.py sure: the week's likeliest winners, one a game, and slips of the surest few. */
+  sure?: WeeklySure;
 };
+export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<string, WeeklySlip> };
 export type WeeklySlips = {
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
   /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
@@ -179,6 +182,23 @@ function marketsCard(weekly: Weekly, sports: string[] | null) {
 const SPORTS_OF: Record<string, string[] | null> = { mix: null, soccer: ["soccer"], basketball: ["basketball"], hockey: ["hockey"], football: ["football"], baseball: ["baseball"] };
 
 /**
+ * The surest winners of the week across every league: the owner's slip of near-certain favourites,
+ * built in the morning as soon as prices exist. Their chances multiply, so the card says what the
+ * slip's chance is at each size, and the record (research/review.py) scores them as "surest n".
+ */
+function sureCard(sure: WeeklySure | undefined, rule: string) {
+  if (!sure) return "";
+  const sizes = Object.entries(sure.slips).sort((a, b) => Number(a[0]) - Number(b[0]));
+  const head = `<h2 class="games-head">Surest winners ${info(`Every winner (never the draw) the engine gives ${whole(sure.min_chance)} or more this week, the likelier side of each game, surest first. ${rule} Each one still loses sometimes: a 85% pick loses about 1 time in 7, and a slip needs every leg to win.`)}</h2>`;
+  if (!sure.legs.length) return `${head}<p class="empty">No winner at ${whole(sure.min_chance)} or more has a price yet. More games get prices as the week goes on.</p>`;
+  const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
+    ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
+      <td class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+  const cards = sizes.map(([n, slip]) => slipCard(`Surest ${n}`, `The ${n} likeliest winners of the week, from different games. ${rule}`, slip, "")).join("");
+  return `${head}${cards ? `<div class="slips">${cards}</div>` : ""}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;
+}
+
+/**
  * The 10x and long slips, kept as an option beside the recommendation. They are shown with what they
  * return per 1 staked, which is under 1: a long shot that pays the margin on every leg.
  */
@@ -219,6 +239,8 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
+    ${sureCard(tab.sure, rule)}
+    <h2 class="games-head">Slips that return what they cost</h2>
     <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
     ${tenOption(tab, weekly, rule)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
@@ -375,7 +397,7 @@ function lossReview(l: Losses) {
 
 /** A slip's kind in the record: the 10× and long slips before 6 Dec 2026, then by size. */
 const KIND_NAMES: Record<string, string> = { ten: "10× slip", long: "long slip", single: "single", double: "double", treble: "treble" };
-const kindName = (kind: string) => KIND_NAMES[kind] ?? kind;
+const kindName = (kind: string) => KIND_NAMES[kind] ?? (kind.startsWith("surest ") ? `surest ${kind.slice(7)} winners` : kind);
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */

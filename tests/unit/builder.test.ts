@@ -292,6 +292,7 @@ describe("the Build a slip tab", () => {
     const html = renderBuilder(weekly(board));
     expect(html).toContain('id="bs-value">Start from the best value bets');
     expect(html).toContain('id="bs-ten">Load the 10× slip');
+    expect(html).toContain('id="bs-sure">Load the 5 surest winners');
     const json = /<script type="application\/json" id="bs-data">(.*)<\/script>/s.exec(html)![1]!;
     expect((JSON.parse(json) as { ten: string[] }).ten).toEqual([]);
   });

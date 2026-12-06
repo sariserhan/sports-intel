@@ -76,6 +76,18 @@ describe("weekly picks page", () => {
     expect(html).toContain("a single <b>0.979</b>");
   });
 
+  it("leads with the surest winners and a slip of them", () => {
+    const w = weekly();
+    w.tabs.mix!.sure = { min_chance: 0.7, legs: [leg()], slips: { "1": slip([leg()]) } };
+    const html = renderWeekly(w);
+    expect(html).toContain("Surest winners");
+    expect(html).toContain("Surest 1");
+    expect(html).toContain("All 1 surest winners");
+    expect(html.indexOf("Surest 1")).toBeLessThan(html.indexOf("Best double"));
+    w.tabs.mix!.sure = { min_chance: 0.7, legs: [], slips: {} };
+    expect(renderWeekly(w)).toContain("No winner at 70% or more has a price yet");
+  });
+
   it("keeps the 10x slip as an option, with its return under 1", () => {
     const w = weekly();
     w.tabs.mix!.slips.ten = { ...slip([leg(), leg({ id: "3" })]), expected_return: 0.78 };

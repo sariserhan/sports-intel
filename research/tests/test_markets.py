@@ -119,3 +119,15 @@ def test_slips_respect_the_competition_cap():
     ls=[leg(1,0.7,1.6,"a"),leg(2,0.7,1.6,"a"),leg(3,0.6,1.7,"b")]
     s=slip.best_return(ls,2,cap=1)
     assert sorted(l["competition"] for l in s)==["a","b"]
+
+def test_sure_takes_the_likeliest_winner_of_each_game_never_the_draw():
+    ls=[leg(1,0.88,1.12),leg(1,0.75,1.3)|{"market":"double_chance"},leg(2,0.71,1.36),leg(3,0.65,1.5),
+        leg(4,0.8,1.2)|{"side":"draw"},leg(5,0.9,1.08,"y"),leg(6,0.85,1.15,"y")]
+    out=slip.sure(ls,cap=None,sizes=(2,3))
+    assert [l["id"] for l in out["legs"]]==["5","1","6","2"]
+    assert out["slips"][2]["chance_all_win"]==round(0.9*0.88,4)
+    assert out["slips"][3]["legs"]==3
+
+def test_sure_respects_the_competition_cap():
+    ls=[leg(1,0.9,1.1,"a"),leg(2,0.89,1.1,"a"),leg(3,0.8,1.2,"b")]
+    assert [l["id"] for l in slip.sure(ls,cap=1)["legs"]]==["1","3"]

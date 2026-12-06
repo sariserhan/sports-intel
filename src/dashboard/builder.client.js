@@ -1512,6 +1512,11 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   $("bs-list").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-odd"); if (b && !b.disabled) toggle(b.dataset.key); });
   $("bs-legs").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-x"); if (b) toggle(b.dataset.key); });
   $("bs-clear").addEventListener("click", () => { setSlip([]); });
+  $("bs-sure").addEventListener("click", () => {
+    setSlip(D.sure || []);
+    note = slip.length ? `Loaded the ${slip.length} surest winners across every league this week. Swap any leg, then evaluate.` : "No winner at 70% or more has a price yet this week.";
+    drawSlip();
+  });
   $("bs-ten").addEventListener("click", () => {
     setSlip(D.ten || []);
     note = (D.ten || []).length ? "Loaded the engine's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then evaluate." : "The engine has no 10× slip this week.";

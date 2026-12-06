@@ -26,10 +26,11 @@ def key(l): return f'{l["id"]}|{l["market"]}|{l["side"]}|{l["line"]}'
 
 SIZES={1:"single",2:"double",3:"treble"}
 
-def _offered(slips):
+def _offered(slips,sure=None):
     """(kind, slip) for each slip a page offered: the "best" list (since 6 Dec 2026), named by size,
-    and the 10x ("ten") and long slips."""
+    the surest-winners slips ("surest 5"), and the 10x ("ten") and long slips."""
     out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
+    out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
 
 def archive(weekly_path,day=None,directory=ARCHIVE):
@@ -40,7 +41,7 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
     legs={}; press_held={}
     passes=lambda l:l["market_usable"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0)
     for tab in w["tabs"].values():
-        for _,s in _offered(tab["slips"]):
+        for _,s in _offered(tab["slips"],tab.get("sure")):
             for l in (s or {}).get("picks",[]): legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
         for row in tab["rows"]:
             for l in row["legs"]:
@@ -51,7 +52,7 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
                 elif passes(l) and all(h.startswith("local press") for h in l["held_because"]):
                     press_held[key(l)]={k:l.get(k) for k in LEG_KEYS}|{"held_because":l["held_because"]}
     slips={t:{kind:{"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]}
-              for kind,s in _offered(tab["slips"])} for t,tab in w["tabs"].items()}
+              for kind,s in _offered(tab["slips"],tab.get("sure"))} for t,tab in w["tabs"].items()}
     json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
                "press_held":sorted(press_held.values(),key=lambda l:(l["kickoff"],l["id"]))},
               open(path,"w"),indent=0,ensure_ascii=False)

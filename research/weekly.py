@@ -124,9 +124,9 @@ def build(start,end,target=10.0):
             rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"rows":rows}
+                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"sure":slip.sure(cands,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
-            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"min_return":slip.MIN_RETURN},
+            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,
             "board":board(priced,board_legs,cal)}
 

@@ -12,6 +12,9 @@ What a page offers (slips):
         every leg winning while paying the target (10x)
   long  the most legs, up to MAX_LEGS, that still reach the target with at least LONG_SHARE of
         the ten slip's chance
+  sure  the owner's slip (6 Dec 2026): the likeliest winners of the week across every league, one a
+        game, at SURE_MIN or more, in slips of the surest SURE_SIZES legs. Built in the morning run,
+        as early as the prices exist; nothing waits for kickoff.
 The 10x slips have 5 to 15 legs and 6-8% to win, and by the engine's own chances return about
 0.66-0.86 per 1 staked, because every leg pays the margin: 46 settled in the first week of
 December and none won (3.35 expected). The page shows them as a long shot, with that return.
@@ -24,6 +27,7 @@ import math
 from collections import Counter
 
 MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
+SURE_MIN=0.70; SURE_SIZES=(3,5,8); SURE_LIST=20
 
 def _game(l): return l.get("id") or id(l)
 
@@ -85,3 +89,17 @@ def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_re
     long_=max((s for s in tens.values() if chance(s)>=LONG_SHARE*chance(ten)),key=len)
     return out|{"ten":summarise(ten),"long":summarise(long_) if len(long_)>len(ten) else None,
                 "ten_sizes":{n:round(chance(s),4) for n,s in tens.items()}}
+
+def sure(legs,cap=None,min_chance=SURE_MIN,sizes=SURE_SIZES,top=SURE_LIST):
+    """The surest winners: winner legs (never the draw) at min_chance or more, the likeliest side of
+    each game, most likely first, at most cap a competition. {"legs": the top `top`, "slips":
+    {n: the surest n together}} with each slip's chance that every leg wins."""
+    best={}
+    for l in legs:
+        if l["market"]!="winner" or l.get("side")=="draw" or l["chance"]<min_chance: continue
+        if _game(l) not in best or l["chance"]>best[_game(l)]["chance"]: best[_game(l)]=l
+    ranked,per=[],Counter()
+    for l in sorted(best.values(),key=lambda l:(-l["chance"],l["kickoff"])):
+        if cap and per[l["competition"]]>=cap: continue
+        ranked.append(l); per[l["competition"]]+=1
+    return {"min_chance":min_chance,"legs":ranked[:top],"slips":{n:summarise(ranked[:n]) for n in sizes if len(ranked)>=n}}

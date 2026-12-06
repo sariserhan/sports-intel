@@ -64,6 +64,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     built: weekly.built, rules: weekly.rules, board,
     // The engine's 10x slip across all sports, kept as an option beside the value bets.
     ten: weekly.tabs.mix?.slips.ten?.picks.map(legKey) ?? [],
+    // The five surest winners across every league (slip.py sure), or as many as there are.
+    sure: (weekly.tabs.mix?.sure?.legs ?? []).slice(0, 5).map(legKey),
     names: Object.fromEntries([...codes].map((code) => [code, COMPETITIONS[code] ?? code])),
     sports: SPORT_NAMES,
     record: review?.legs.by_band ?? null,
@@ -106,7 +108,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
-        <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
+        <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-sure">Load the 5 surest winners</button><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
         </div>
       </aside>
     </div>

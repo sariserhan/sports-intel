@@ -28,19 +28,20 @@ export type WeeklyTab = {
   title: string; games: number; unpriced: number; candidates: number;
   /**
    * research/slip.py: the best single, double and treble by expected return, offered only at
-   * min_return or more; by_size keeps every size's best, offered or not. Pages built before
-   * 6 Dec 2026 had a 10x and a long slip (ten, long) instead.
+   * min_return or more; by_size keeps every size's best, offered or not (on pages built before
+   * 6 Dec 2026, the 10x slip's chance per size). ten and long are the 10x option.
    */
   slips: WeeklySlips; rows: WeeklyRow[];
 };
 export type WeeklySlips = {
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
-  ten?: WeeklySlip | null; long?: WeeklySlip | null;
+  /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
+  ten?: WeeklySlip | null; long?: WeeklySlip | null; ten_sizes?: Record<string, number>;
 };
 export type MarketVerdict = { name: string; usable: boolean; n: number; priced?: number; won?: number; gap?: number; why?: string | null };
 export type Weekly = {
   built: string; window: [string, string]; target?: number;
-  rules: { min_leg: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share?: number; min_return?: number };
+  rules: { min_leg: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share?: number; best_legs?: number; min_return?: number };
   markets: Record<string, MarketVerdict>; tabs: Record<string, WeeklyTab>;
   /** Every priced game with every leg, for the Build a slip tab (builder.ts). */
   board?: Board;
@@ -121,6 +122,16 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button></article>`;
 }
 
+/** How the 10x slip's chance falls as legs are added: the reason the long slip stops where it does. */
+function sizeStrip(bySize: Record<string, number>) {
+  const sizes = Object.entries(bySize).map(([n, chance]) => [Number(n), chance] as const).sort((a, b) => a[0] - b[0]);
+  if (sizes.length < 2) return "";
+  const top = Math.max(...sizes.map(([, chance]) => chance));
+  return `<div class="sizes" role="img" aria-label="Chance of a 10× slip by number of legs">${sizes.map(([n, chance]) =>
+    `<span class="size" tabindex="0" data-tip="${e(`${n} legs: ${exact(chance)} that all win`)}"><span class="size-bar" style="height:${Math.max((chance / top) * 100, 3).toFixed(0)}%"></span><span class="size-n">${n}</span></span>`).join("")}</div>
+    <div class="muted small">Chance every leg wins, by number of legs. Each leg pays the bookmakers' margin, so past a point more legs only lower the chance.</div>`;
+}
+
 /** The best expected return at each size: why there is no 10× slip any more. */
 function returnStrip(bySize: WeeklySlips["by_size"], minReturn: number) {
   const sizes = Object.entries(bySize).flatMap(([n, v]) => (typeof v === "object" ? [[Number(n), v] as const] : [])).sort((a, b) => a[0] - b[0]);
@@ -167,6 +178,26 @@ function marketsCard(weekly: Weekly, sports: string[] | null) {
 
 const SPORTS_OF: Record<string, string[] | null> = { mix: null, soccer: ["soccer"], basketball: ["basketball"], hockey: ["hockey"], football: ["football"], baseball: ["baseball"] };
 
+/**
+ * The 10x and long slips, kept as an option beside the recommendation. They are shown with what they
+ * return per 1 staked, which is under 1: a long shot that pays the margin on every leg.
+ */
+function tenOption(tab: WeeklyTab, weekly: Weekly, rule: string) {
+  const { rules } = weekly;
+  const target = weekly.target ?? 10;
+  const { ten = null, long = null } = tab.slips;
+  const sizes = tab.slips.ten_sizes ?? Object.fromEntries(Object.entries(tab.slips.by_size).filter(([, v]) => typeof v === "number")) as Record<string, number>;
+  const longShare = rules.long_share ?? 0.8;
+  const tenCard = slipCard(`${times(target)} slip`, `The slip of up to ${rules.max_legs} legs that pays at least ${times(target)} with the highest chance that every leg wins. ${rule}`, ten,
+    `No set of legs that passed every check pays ${times(target)} yet. More games get prices closer to kickoff.`);
+  const longCard = slipCard("Long slip", `As many legs as possible, up to ${rules.max_legs}, still paying at least ${times(target)} and keeping at least ${whole(longShare)} of the ${times(target)} slip's chance. ${rule}`, long,
+    ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - longShare)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.");
+  const ret = ten ? ` Returns ${ten.expected_return.toFixed(2)} per 1 staked.` : "";
+  return `<details class="card ten-option"${tab.slips.best ? "" : " open"}><summary><b>${times(target)} slips: the long shot</b> <span class="muted small">An option, not the engine's advice.${e(ret)}</span></summary>
+    <p class="muted small">A ${times(target)} slip wins about 1 week in 12 to 15 and pays the bookmakers' margin on every leg, so over time it returns less than it costs. Stake it as a long shot you can afford to lose, not as the engine's pick.</p>
+    <div class="slips">${tenCard}${longCard}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
+}
+
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
@@ -189,6 +220,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
     <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
+    ${tenOption(tab, weekly, rule)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }
 

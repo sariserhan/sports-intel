@@ -104,7 +104,16 @@ def test_slips_take_the_best_return_one_leg_per_game():
     assert [s["legs"] for s in out["best"]]==[1,2]
     assert out["best"][0]["picks"][0]["price"]==1.6
     assert sorted(l["id"] for l in out["best"][1]["picks"])==["1","2"]
-    assert max(out["by_size"])<=slip.MAX_LEGS
+    assert max(out["by_size"])<=slip.BEST_LEGS
+
+def test_the_ten_slip_is_kept_as_an_option():
+    # Every leg returns under 1 (0.95 x 1.04, 0.55 x 1.75): no best slip, but the 10x option is built.
+    ls=[leg(i,0.95,1.04) for i in range(30)]+[leg(100+i,0.55,1.75) for i in range(5)]
+    out=slip.slips(ls,target=10.0)
+    assert out["best"]==[] and out["ten"] and out["ten"]["combined_price"]>=10
+    assert out["ten"]["expected_return"]<1 and out["ten_sizes"]
+    if out["long"]:
+        assert out["long"]["legs"]>out["ten"]["legs"] and out["long"]["chance_all_win"]>=0.8*out["ten"]["chance_all_win"]
 
 def test_slips_respect_the_competition_cap():
     ls=[leg(1,0.7,1.6,"a"),leg(2,0.7,1.6,"a"),leg(3,0.6,1.7,"b")]

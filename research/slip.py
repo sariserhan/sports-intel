@@ -5,12 +5,16 @@ are ranked on log(chance) + λ·log(price), λ rises until the top n reach the t
 legs come from the same game. Legs are treated as independent, which holds roughly for different
 games and not for two markets of one game, which is why one game gives one leg at most.
 
-What a page offers (slips, since 6 Dec 2026): the single, double and treble with the highest
-expected return, kept only when that return is at least MIN_RETURN. Until then the pages built a
-10x slip and a longer one by the highest chance of reaching 10x: 5 to 15 legs, 6-8% to win, and by
-the engine's own chances each returned 0.66-0.86 per 1 staked, because every leg pays the margin.
-Fourteen of them settled in the first week and none won, as expected. best_of stays for
-Evaluate's comparison and the tests.
+What a page offers (slips):
+  best  since 6 Dec 2026, the recommendation: the single, double and treble (up to BEST_LEGS) with
+        the highest expected return, kept only when that return is at least MIN_RETURN
+  ten   an option the owner kept: the slip of any size up to MAX_LEGS with the highest chance of
+        every leg winning while paying the target (10x)
+  long  the most legs, up to MAX_LEGS, that still reach the target with at least LONG_SHARE of
+        the ten slip's chance
+The 10x slips have 5 to 15 legs and 6-8% to win, and by the engine's own chances return about
+0.66-0.86 per 1 staked, because every leg pays the margin: 46 settled in the first week of
+December and none won (3.35 expected). The page shows them as a long shot, with that return.
 
 What the numbers mean
   chance_all_win   product of the chances: how often a slip like this wins
@@ -19,7 +23,7 @@ What the numbers mean
 import math
 from collections import Counter
 
-MAX_LEGS=3; MIN_RETURN=1.0
+MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
 
 def _game(l): return l.get("id") or id(l)
 
@@ -66,10 +70,18 @@ def best_return(legs,n,cap=None):
         if len(chosen)==n: return chosen
     return None
 
-def slips(legs,cap=None,max_legs=MAX_LEGS,min_return=MIN_RETURN):
-    """{"best": slips of 1 to max_legs legs returning at least min_return, "by_size": {n: {chance,
-    expected_return}}} for one page. by_size keeps the sizes below min_return too, so the page can
-    say how far short the best one fell."""
-    found={n:s for n in range(1,max_legs+1) if (s:=best_return(legs,n,cap))}
+def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_return=MIN_RETURN):
+    """One page's slips:
+      best      slips of 1 to best_legs legs returning at least min_return
+      by_size   {n: {chance, expected_return}} for the best slip of each size, offered or not, so the
+                page can say how far short the best one fell
+      ten, long the 10x option (or None), and ten_sizes {n: chance} of the best target slip per size"""
+    found={n:s for n in range(1,best_legs+1) if (s:=best_return(legs,n,cap))}
     by_size={n:{"chance":round(chance(s),4),"expected_return":round(math.prod(ret(l) for l in s),3)} for n,s in found.items()}
-    return {"best":[summarise(s) for n,s in found.items() if by_size[n]["expected_return"]>=min_return],"by_size":by_size,"min_return":min_return}
+    out={"best":[summarise(s) for n,s in found.items() if by_size[n]["expected_return"]>=min_return],"by_size":by_size,"min_return":min_return}
+    tens={n:s for n in range(1,max_legs+1) if (s:=best_of(legs,n,target,cap))}
+    if not tens: return out|{"ten":None,"long":None,"ten_sizes":{}}
+    ten=max(tens.values(),key=chance)
+    long_=max((s for s in tens.values() if chance(s)>=LONG_SHARE*chance(ten)),key=len)
+    return out|{"ten":summarise(ten),"long":summarise(long_) if len(long_)>len(ten) else None,
+                "ten_sizes":{n:round(chance(s),4) for n,s in tens.items()}}

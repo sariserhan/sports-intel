@@ -47,6 +47,9 @@ function mgmLegend(books: BoardBooks | null) {
   return `<span class="legend-note"><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings, underlined when it pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
 }
 
+/** A leg's key in the board (builder.client.js E.key). */
+const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
+
 /**
  * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
@@ -59,6 +62,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
   const codes = new Set(board.games.map((game) => game.competition));
   const data = {
     built: weekly.built, rules: weekly.rules, board,
+    // The engine's 10x slip across all sports, kept as an option beside the value bets.
+    ten: weekly.tabs.mix?.slips.ten?.picks.map(legKey) ?? [],
     names: Object.fromEntries([...codes].map((code) => [code, COMPETITIONS[code] ?? code])),
     sports: SPORT_NAMES,
     record: review?.legs.by_band ?? null,
@@ -101,7 +106,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
-        <div class="bs-actions"><button type="button" class="bs-link" id="bs-ten">Start from the best value bets</button><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
+        <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
         </div>
       </aside>
     </div>
@@ -201,7 +206,7 @@ export const BUILDER_STYLE = `
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
 .bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
-.bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
+.bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-starts{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
 .bs-report{margin-top:22px;display:grid;gap:14px;scroll-margin-top:12px}.bs-report:empty{display:none}.bs-report .stats{margin:0}.bs-report .card h3{margin-top:0}.bs-report .grid2{align-items:start}
 .bs-verdict{border-radius:14px;padding:16px;border:1px solid var(--line)}.bs-verdict.good{background:var(--good-bg)}.bs-verdict.warning{background:var(--warning-bg)}.bs-verdict.critical{background:var(--critical-bg)}
 .bs-form .legs>li{padding:10px 0;border-top:1px solid var(--line)}.bs-form .legs>li:first-child{border-top:0}.bs-form-leg.worst{background:var(--critical-bg);border-radius:10px;padding:10px!important;border-top:0}.bs-form-leg .check{max-width:900px}.bs-tech{font-size:13px;margin-top:6px}.bs-tech{width:100%}.bs-tech th[scope=row]{font-weight:500;color:var(--text2);width:30%}.bs-tech td{min-width:120px;vertical-align:top}.bs-tech .wl i{font-size:12px;margin-right:3px}

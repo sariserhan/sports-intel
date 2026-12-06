@@ -27,10 +27,10 @@ def key(l): return f'{l["id"]}|{l["market"]}|{l["side"]}|{l["line"]}'
 SIZES={1:"single",2:"double",3:"treble"}
 
 def _offered(slips):
-    """(kind, slip) for each slip a page offered: since 6 Dec 2026 the "best" list, named by size;
-    before it the 10x ("ten") and long slips."""
-    if "best" in slips: return [(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips["best"]]
-    return [(k,slips[k]) for k in ("ten","long") if slips.get(k)]
+    """(kind, slip) for each slip a page offered: the "best" list (since 6 Dec 2026), named by size,
+    and the 10x ("ten") and long slips."""
+    out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
+    return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
 
 def archive(weekly_path,day=None,directory=ARCHIVE):
     """Write today's compact record unless it exists. Returns the path, or None if kept."""

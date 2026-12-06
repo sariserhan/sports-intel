@@ -1513,6 +1513,11 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   $("bs-legs").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-x"); if (b) toggle(b.dataset.key); });
   $("bs-clear").addEventListener("click", () => { setSlip([]); });
   $("bs-ten").addEventListener("click", () => {
+    setSlip(D.ten || []);
+    note = (D.ten || []).length ? "Loaded the engine's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then evaluate." : "The engine has no 10× slip this week.";
+    drawSlip();
+  });
+  $("bs-value").addEventListener("click", () => {
     const top = E.valueStart(D.board.games, { now: now() });
     setSlip(top.map((v) => v.key));
     note = top.length ? `Loaded the ${top.length === 1 ? "best value bet" : `${top.length} best value bets`} from different games: ${top.map((v) => `${v.l.t} +${(v.edge * 100).toFixed(1)}% at ${offerText(v.best)}`).join(", ")}. Best placed as singles; evaluate to see them as a slip.`

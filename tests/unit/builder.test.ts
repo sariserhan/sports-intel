@@ -287,6 +287,15 @@ describe("the Build a slip tab", () => {
     expect(data.names["esp.1"]).toBe("LaLiga");
   });
 
+  it("offers both starts: the best value bets and the engine's 10x slip", () => {
+    const board: Board = { games: [game({ competition: "esp.1" })], history };
+    const html = renderBuilder(weekly(board));
+    expect(html).toContain('id="bs-value">Start from the best value bets');
+    expect(html).toContain('id="bs-ten">Load the 10× slip');
+    const json = /<script type="application\/json" id="bs-data">(.*)<\/script>/s.exec(html)![1]!;
+    expect((JSON.parse(json) as { ten: string[] }).ten).toEqual([]);
+  });
+
   it("tells the page where to check live, only when there is a site to ask", () => {
     const data = (html: string) => JSON.parse(/id="bs-data">(.*)<\/script>/s.exec(html)![1]!) as { live: string | null; markets: object };
     const board = { games: [game()], history };

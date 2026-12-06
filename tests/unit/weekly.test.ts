@@ -76,6 +76,17 @@ describe("weekly picks page", () => {
     expect(html).toContain("a single <b>0.979</b>");
   });
 
+  it("keeps the 10x slip as an option, with its return under 1", () => {
+    const w = weekly();
+    w.tabs.mix!.slips.ten = { ...slip([leg(), leg({ id: "3" })]), expected_return: 0.78 };
+    w.tabs.mix!.slips.ten_sizes = { "1": 0.5, "2": 0.4 };
+    const html = renderWeekly(w);
+    expect(html).toContain("10× slips: the long shot");
+    expect(html).toContain("Returns 0.78 per 1 staked.");
+    expect(html).toContain('aria-label="Chance of a 10× slip by number of legs"');
+    expect(html.indexOf("Best double")).toBeLessThan(html.indexOf("10× slips: the long shot"));
+  });
+
   it("still reads a page built before 6 Dec, with its 10x slip and no best list", () => {
     const old = weekly();
     old.tabs.mix!.slips = { ten: slip([leg()]), long: null, by_size: { "1": 0.5 } };

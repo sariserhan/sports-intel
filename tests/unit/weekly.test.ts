@@ -57,9 +57,9 @@ describe("weekly picks page", () => {
 
   it("shows each side's record against sides like the opponent, without draws when there are none", () => {
     const html = similarText({ home: { w: 41, d: 4, l: 2, n: 47, share: 0.36 }, away: { w: 20, d: 0, l: 9, n: 29, share: 0.6 } }, "Galatasaray", "Rizespor");
-    expect(html).toContain("Galatasaray at home <b>won 41</b>, drew 4, lost 2");
-    expect(html).toContain("Rizespor away <b>won 20</b>, lost 9");
-    expect(html).toContain("taking 26-46% of the points, as Rizespor does now");
+    expect(html).toContain("Galatasaray at home since 2019, against sides as strong as Rizespor: <b>won 41</b>, drew 4, lost 2");
+    expect(html).toContain("Rizespor away since 2019, against sides as strong as Galatasaray: <b>won 20</b>, lost 9");
+    expect(html).toContain("Sides taking 26-46% of the points, as Rizespor does now");
     expect(similarText(undefined, "A", "B")).toBe("");
   });
 

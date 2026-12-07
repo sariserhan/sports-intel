@@ -14,6 +14,7 @@ import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, t
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import type { Press } from "./press.js";
+import { at, kick, LOCAL_SCRIPT } from "./localtime.js";
 import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst } from "./analyst.js";
 
 export { bettingSlips } from "./slips.js";
@@ -107,7 +108,7 @@ export function checkList(lines: readonly Check[]) {
   }).join("")}</ul>`;
 }
 
-const legHead = (leg: Leg, chance: string) => `<div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${isOutsider(leg) ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${crest(leg.match.logos?.home, 16)}${e(club(leg.match.home))} v ${crest(leg.match.logos?.away, 16)}${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${e(dayName(leg.match.day).slice(0, 3))} ${e(clock(leg.match.kickoff!))} UTC · ${e(league(leg.match.code))}</div></div>
+const legHead = (leg: Leg, chance: string) => `<div class="leg-row"><div><span class="pick">${e(pickLabel(leg))}</span>${isOutsider(leg) ? ` <span class="tag">outsider</span>` : ""}<div class="leg-match">${crest(leg.match.logos?.home, 16)}${e(club(leg.match.home))} v ${crest(leg.match.logos?.away, 16)}${e(club(leg.match.away))}</div>${forms(leg.match)}<div class="muted small">${leg.match.kickoff ? at(leg.match.kickoff, "dayclock") : e(dayName(leg.match.day).slice(0, 3))} · ${e(league(leg.match.code))}</div></div>
         <div class="leg-chance">${chance}</div></div>`;
 
 /** Picks the model would have made that the pre-match check stopped, with the reason. */
@@ -120,7 +121,7 @@ function heldCard(held: ReturnType<typeof heldBack>) {
 }
 
 function slipCard(slip: Slip) {
-  const head = `<div class="slip-head"><h3>${e(slip.title)}</h3>${info(slip.rule)}<span class="risk ${slip.risk}">${e({ low: "Lower risk", medium: "Medium risk", high: "High risk" }[slip.risk])}</span></div>`;
+  const head = `<div class="slip-head"><h3>${e(slip.title)}</h3>${info(slip.rule)}<span class="risk ${slip.risk}" tabindex="0" data-tip="${e({ low: "Set by the kind of slip: double chances, each leg covering two of the three results.", medium: "Set by the kind of slip: straight results, each leg one of three.", high: "Set by the kind of slip: five straight results in a row." }[slip.risk])}">${e({ low: "Lower risk", medium: "Medium risk", high: "High risk" }[slip.risk])}</span></div>`;
   if (slip.legs.length < 2) return `<article class="slip">${head}<p class="muted">Not enough upcoming matches fit this rule.</p></article>`;
   const chance = product(slip.legs.map((leg) => leg.model));
   const market = slip.legs.every((leg) => leg.market !== null) ? product(slip.legs.map((leg) => leg.market!)) : null;
@@ -171,7 +172,7 @@ const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"],
 export function formDots(team: string, form: readonly string[] | undefined) {
   if (!form?.length) return `<span class="muted small">no recent form</span>`;
   const words = form.map((result) => FORM[result]![2]).join(", ");
-  return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}">${form.map((result) => `<i class="${FORM[result]![0]}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
+  return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length} league games, oldest first: ${words}. The ringed one on the right is the latest.`)}">${form.map((result) => `<i class="${FORM[result]![0]}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
 }
 
 /** Hot or cold beside the form, in words as well as colour. */
@@ -191,8 +192,10 @@ function context(match: Match) {
 function predictions(data: Dashboard) {
   const { predictions: matches } = data;
   if (matches.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
-  const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(match.decision.selection)} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
-  const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome)}</span>` : `<span class="muted">–</span>`;
+  // "home", "draw" and "away" as the teams they stand for.
+  const side = (match: Match, x: string | null | undefined) => (x === "home" ? club(match.home) : x === "away" ? club(match.away) : x === "draw" ? "Draw" : x ?? "");
+  const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(side(match, match.decision.selection))} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
+  const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome === "draw" ? "draw" : `${side(match, match.outcome)} won`)}</span>` : `<span class="muted">–</span>`;
   const leagues = [...new Set(matches.map((match) => match.code))].sort();
   const days = Map.groupBy(matches, (match) => match.day);
   return `${leagueStrip(data)}<div class="toolbar">
@@ -201,8 +204,8 @@ function predictions(data: Dashboard) {
     </div>
     ${legend}
     <div id="predictions">
-    ${[...days].map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
-      ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
+    ${[...days].map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
+      ${group.map((match) => `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
         <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
@@ -244,10 +247,10 @@ const BET_STATES: Record<string, [Tone, string]> = {
 
 function betsTable(bets: Dashboard["bets"]) {
   if (bets.length === 0) return empty("No paper bets are recorded.");
-  return `<div class="scroll"><table><thead><tr><th>Kickoff (UTC)</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model · market</th><th>State</th><th class="n">Profit</th></tr></thead><tbody>
+  return `<div class="scroll"><table><thead><tr><th>Kickoff</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model · market</th><th>State</th><th class="n">Profit</th></tr></thead><tbody>
     ${bets.map((bet) => {
       const [tone, label] = BET_STATES[bet.state]!;
-      return `<tr><td class="nowrap">${e(utc(bet.kickoff).slice(5))}</td><td class="match">${e(club(bet.home))} <span class="muted">v</span> ${e(club(bet.away))}</td><td>${e(bet.selection)}</td><td class="n">${bet.odds.toFixed(2)}</td><td class="n">${whole(bet.model)} · ${whole(bet.market)}</td><td class="nowrap">${badge(tone, label)}${bet.score ? ` <b>${e(bet.score)}</b>` : ""}</td><td class="n">${bet.profit === null ? "" : e(money(bet.profit))}</td></tr>`;
+      return `<tr><td class="nowrap">${at(bet.kickoff, "full")}</td><td class="match">${e(club(bet.home))} <span class="muted">v</span> ${e(club(bet.away))}</td><td>${e(bet.selection)}</td><td class="n">${bet.odds.toFixed(2)}</td><td class="n">${whole(bet.model)} · ${whole(bet.market)}</td><td class="nowrap">${badge(tone, label)}${bet.score ? ` <b>${e(bet.score)}</b>` : ""}</td><td class="n">${bet.profit === null ? "" : e(money(bet.profit))}</td></tr>`;
     }).join("")}
   </tbody></table></div>`;
 }
@@ -391,7 +394,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
 .leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}
 .crest{display:inline-block;width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px;flex:none}.leg-match .crest{width:16px;height:16px;margin-right:4px;vertical-align:-3px}.filter .crest{width:16px;height:16px;margin-right:5px;vertical-align:-3px}.league-name{display:flex;align-items:center}.league-name .crest{width:20px;height:20px}
-.forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
+.forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form i:last-child{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--text2)}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--neutral-bg);color:var(--text2);white-space:nowrap}
 .foot{color:var(--text3);font-size:12px;margin:14px 0 0}
@@ -435,7 +438,7 @@ filters.forEach((button)=>button.addEventListener("click",()=>{const league=butt
   const KEY="days-open";let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
   const save=()=>{const today=new Date().toISOString().slice(0,10);for(const k of Object.keys(saved))if(k.slice(-10)<today)delete saved[k];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}};
   const where=(d)=>{const p=d.parentElement.closest("[id]");return (p?p.id:"")+"|"+(d.dataset.day||"")};
-  const UNITS=[[".val-row","value bet"],[".fav-pick","pick"],["tbody>tr:not([hidden]),.bs-game,.an-game:not([hidden])","game"]];
+  const UNITS=[[".val-row","value bet"],[".fav-pick","pick"],["[data-kick]:not([hidden])","game"],[".bs-game","game"],["table.matches>tbody>tr:not([hidden])","game"]];
   const label=(d)=>{for(const [sel,word] of UNITS){const n=d.querySelectorAll(sel).length;if(n)return n+" "+word+(n===1?"":"s")}return ""};
   const set=(d,open)=>{d.classList.toggle("shut",!open);const b=d.querySelector(":scope>h3>.day-toggle");if(b)b.setAttribute("aria-expanded",String(open))};
   const recount=()=>{for(const d of document.querySelectorAll(".day[data-fold]")){const n=d.querySelector(":scope>h3 .day-n");if(n&&n.textContent!==label(d))n.textContent=label(d)}};
@@ -482,12 +485,12 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
-      ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${e(utc(data.loadedAt))} UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
+      ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
     <p id="run-notice" class="notice" hidden></p>
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
@@ -501,5 +504,5 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
     <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly)}</section>
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
-  </main><div id="tip" role="status"></div><script>${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }

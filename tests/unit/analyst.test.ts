@@ -19,7 +19,7 @@ describe("the Analyst tab", () => {
     const html = renderAnalyst(analyst([game(), game({ id: "g2" })]), { g1: { h2h: [["2025-04-12", 0, 4, 0]], sim: { home: { w: 30, d: 3, l: 1, n: 34, share: 0.35 } } } });
     expect(html).toContain('<li><span class="h lost">SC Paderborn 07</span><span class="board"><span class="lose">0</span><span class="win">4</span></span><span class="w won">Bayern Munich</span><span class="when">Apr 2025</span></li>');
     expect(html.match(/Last meetings/g)).toHaveLength(1);
-    expect(html).toContain("Bayern Munich at home <b>won 30</b>, drew 3, lost 1");
+    expect(html).toContain("Bayern Munich at home since 2019, against sides as strong as SC Paderborn 07: <b>won 30</b>, drew 3, lost 1");
   });
 
   it("says when there is nothing yet", () => {

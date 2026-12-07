@@ -56,6 +56,7 @@ jobs:
       INTEL_DATABASE_URL: ${{ secrets.INTEL_DATABASE_URL }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
       INTEL_METER_WIRE: "1"
+      GH_TOKEN: ${{ github.token }}   # the page reads the daily runs with gh; without it the header says "Run history unknown"
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v5

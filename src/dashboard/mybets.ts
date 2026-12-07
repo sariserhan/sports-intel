@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { at } from "./localtime.js";
 
 /**
  * The My bets tab: bets the owner saved from Build a slip (BetMGM, Kalshi, Polymarket), each leg
@@ -69,14 +70,14 @@ function betCard(b: Bet) {
   const rows = b.legs.map((l) => {
     const [st, sl] = STATE[l.state];
     const close = l.clv !== null ? `${l.close_price!.toFixed(2)}<div class="muted small">${share(l.close_chance!)} chance</div>` : l.line_moved ? `<span class="muted small">line moved</span>` : `<span class="muted">–</span>`;
-    return `<tr><td class="bs-pick"><span class="pick">${e(l.pick)}</span><div class="muted small">${e(l.home)} v ${e(l.away)} · ${e(when(l.kickoff))}${l.score ? ` · ${l.score[0]}-${l.score[1]}` : ""}</div></td>
+    return `<tr><td class="bs-pick"><span class="pick">${e(l.pick)}</span><div class="muted small">${e(l.home)} v ${e(l.away)} · ${at(l.kickoff, "full")}${l.score ? ` · ${l.score[0]}-${l.score[1]}` : ""}</div></td>
       <td class="n" data-label="Your price">${e(l.shown)}<div class="muted small">${l.net.toFixed(2)}${b.exchange ? " after fee" : ""}</div></td>
       <td class="n" data-label="DraftKings then">${l.dk_price ? l.dk_price.toFixed(2) : "–"}</td>
       <td class="n" data-label="Close">${close}</td>
       <td class="n" data-label="CLV"><b class="${tone(l.clv)}">${l.clv === null ? "–" : signed(l.clv)}</b></td>
       <td data-label="Result"><span class="badge ${st}">${sl}</span></td></tr>`;
   }).join("");
-  return `<article class="card mb-bet"><div class="slip-head"><div><b>${e(b.name)}</b> <span class="muted small">· ${head} · placed ${e(when(b.placed_at))} UTC</span></div>
+  return `<article class="card mb-bet"><div class="slip-head"><div><b>${e(b.name)}</b> <span class="muted small">· ${head} · placed ${at(b.placed_at, "full")}</span></div>
     <div>${b.clv !== null ? `<span class="small">slip CLV <b class="${tone(b.clv)}">${signed(b.clv)}</b></span> ` : ""}<span class="badge ${t}">${label}</span></div></div>
     <div class="scroll"><table class="mb-legs"><thead><tr><th>Pick</th><th class="n">Your price</th><th class="n">DraftKings then</th><th class="n">Close</th><th class="n">CLV</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }

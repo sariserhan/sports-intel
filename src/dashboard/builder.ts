@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { at } from "./localtime.js";
 
 import { attachBooks, type BoardBooks, type Books } from "./books.js";
 import { attachExchanges, type Exchanges } from "./exchanges.js";
@@ -43,8 +44,7 @@ function mgmLegend(books: BoardBooks | null) {
   const times = Object.values(books?.at ?? {});
   if (!times.length) return "";
   const oldest = times.reduce((a, b) => (a < b ? a : b));
-  const when = new Date(oldest).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  return `<span class="legend-note"><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${e(when)} UTC; green when it pays more than DraftKings, underlined when it pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
+  return `<span class="legend-note"><b class="bs-odd-x up">MGM</b> BetMGM's price, checked from ${at(oldest, "dayclock")}; green when it pays more than DraftKings, underlined when it pays more than Pinnacle's fair price (the sharpest book). Check the app before betting.</span>`;
 }
 
 /** A leg's key in the board (builder.client.js E.key). */
@@ -93,7 +93,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
           <label class="bs-field"><span>Day</span><select id="bs-day"></select></label>
           <label class="bs-field"><span>Competition</span><select id="bs-comp"></select></label>
           <label class="bs-field bs-search"><span>Team</span><input id="bs-q" type="search" placeholder="Search a team or competition" autocomplete="off"></label>
-          <label class="toggle"><input type="checkbox" id="bs-only"> Only legs on the engine's list</label>
+          <label class="toggle"><input type="checkbox" id="bs-only"> Only legs that passed every check</label>
           <span class="muted small" id="bs-shown" role="status"></span>
         </div>
         <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>

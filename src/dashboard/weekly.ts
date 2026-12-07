@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import type { Board } from "./builder.js";
+import { at, kick } from "./localtime.js";
 
 /**
  * The weekly picks built by research/weekly.py: every priced market of the week's games across
@@ -113,7 +114,7 @@ const risk = (chance: number): readonly [string, string] => (chance >= 0.25 ? ["
 function legLine(leg: WeeklyLeg) {
   return `<div class="leg-row"><div><span class="pick">${e(leg.pick)}</span> <span class="mkt">${e(MARKET_NAMES[leg.market])}</span>
       <div class="leg-match">${e(leg.home)} v ${e(leg.away)}</div>
-      <div class="muted small">${e(dayName(day(leg.kickoff)).slice(0, 3))} ${e(clock(leg.kickoff))} UTC · ${e(competition(leg.competition))}</div></div>
+      <div class="muted small">${at(leg.kickoff, "dayclock")} · ${e(competition(leg.competition))}</div></div>
     <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small">@ ${leg.price.toFixed(2)}</span></div></div>`;
 }
 
@@ -131,7 +132,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
   if (!slip) return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}</div><p class="muted">${e(emptyText)}</p></article>`;
   const [level, label] = risk(slip.chance_all_win);
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
-  return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}">${e(label)}</span></div>
+  return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}" tabindex="0" data-tip="By the chance that every leg wins: lower at 25% or more, medium at 8-25%, high under 8%.">${e(label)}</span></div>
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
@@ -156,9 +157,11 @@ function returnStrip(bySize: WeeklySlips["by_size"], minReturn: number) {
   return `<div class="muted small">Best return per 1 staked this week: ${sizes.map(([n, v]) => `${n === 1 ? "a single" : n === 2 ? "a double" : n === 3 ? "a treble" : `${n} legs`} <b>${v.expected_return.toFixed(3)}</b> (${exact(v.chance)} to win)`).join(" · ")}. Under ${minReturn.toFixed(2)} loses money over time by the engine's own chances, because every leg pays the margin; each leg added makes it worse.</div>`;
 }
 
+/** The form letters read left to right, oldest to latest; the latest is underlined (see .wl in the style). */
+export const FORM_TIP = "Last five league games this season, oldest first: the underlined letter on the right is the latest.";
 function formText(form?: string | null) {
   if (!form) return `<span class="muted">–</span>`;
-  return `<span class="wl">${[...form].map((r) => `<i class="r${r}">${e(r)}</i>`).join("")}</span>`;
+  return `<span class="wl f5" title="${e(FORM_TIP)}">${[...form].map((r) => `<i class="r${r}">${e(r)}</i>`).join("")}</span>`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -176,12 +179,15 @@ export function meetingsText(h2h: Meeting[] | undefined, home: string, away: str
   };
   return `<div class="mt"><div class="mt-head">Last meetings</div><ul>${h2h.slice(0, 4).map(one).join("")}</ul></div>`;
 }
-/** "Record against sides like the opponent since 2019: Galatasaray at home won 41, drew 4, lost 2 · Rizespor away won 3, drew 5, lost 30". */
+/**
+ * Each side's record since 2019, home or away as in this game, against sides about as strong as
+ * today's opponent: "Galatasaray at home since 2019, against sides as strong as Rizespor: won 41, drew 4, lost 2".
+ */
 export function similarText(sim: Similar | undefined, home: string, away: string) {
   const one = (r: SimilarRecord | undefined, who: string, where: string, them: string) => r
-    ? `<span class="met" title="${e(`${who} ${where} since 2019 against sides taking ${Math.round(Math.max(0, r.share - 0.1) * 100)}-${Math.round(Math.min(1, r.share + 0.1) * 100)}% of the points, as ${them} does now`)}">${e(who)} ${where} <b>won ${e(r.w)}</b>${r.d ? `, drew ${e(r.d)}` : ""}, lost ${e(r.l)}</span>` : "";
+    ? `<div class="met" title="${e(`Sides taking ${Math.round(Math.max(0, r.share - 0.1) * 100)}-${Math.round(Math.min(1, r.share + 0.1) * 100)}% of the points, as ${them} does now`)}">${e(who)} ${where} since 2019, against sides as strong as ${e(them)}: <b>won ${e(r.w)}</b>${r.d ? `, drew ${e(r.d)}` : ""}, lost ${e(r.l)}</div>` : "";
   const parts = [one(sim?.home, home, "at home", away), one(sim?.away, away, "away", home)].filter(Boolean);
-  return parts.length ? `<div class="muted small meetings">Against sides like these since 2019: ${parts.join(" · ")}</div>` : "";
+  return parts.length ? `<div class="muted small meetings">${parts.join("")}</div>` : "";
 }
 /** The meetings and the records against similar sides, as shown under a game on every tab. */
 export function historyText(x: { h2h?: Meeting[]; sim?: Similar } | undefined, home: string, away: string) {
@@ -193,15 +199,15 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const usable = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= minLeg && leg.price >= minPrice;
   const status = best.held_because.length ? `<span class="badge warning" tabindex="0" data-tip="${e(best.held_because.join("; "))}">! Held back</span>`
     : !best.market_usable ? `<span class="badge neutral" tabindex="0" data-tip="${e(best.market_note ?? "Not tested")}">• Untested market</span>`
-    : best.chance < minLeg ? `<span class="badge neutral">• Below ${whole(minLeg)}</span>`
-    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good">✓ On the list</span>`;
+    : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: the engine only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
+    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good" tabindex="0" data-tip="Passed every check, so the engine can put it on a slip">✓ Can go on a slip</span>`;
   const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `${t}: ${n!.join(", ")}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
     ? `<button type="button" class="why-btn pick" aria-expanded="false" aria-controls="${e(whyId)}">${e(best.pick)} <span class="why-arrow" aria-hidden="true">▾</span></button>`
     : `<span class="pick">${e(best.pick)}</span>`;
   const notes = [keyOut.length ? `Out: ${keyOut.join(" · ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
-  return `<tr><td class="time">${e(clock(row.kickoff))}</td>
+  return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
@@ -282,7 +288,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   // All sports lists only games with a leg on the list; each sport's own tab lists every game.
   const rows = key === "mix" ? tab.rows.filter((row) => row.legs.some(onList)) : tab.rows;
   for (const row of rows) days.set(day(row.kickoff), [...(days.get(day(row.kickoff)) ?? []), row]);
-  const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
+  const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
     ${sureCard(tab.sure, rule, weekly.tested)}
@@ -298,7 +304,7 @@ export function renderWeekly(weekly: Weekly | null, review: Review | null = null
   const keys = ["mix", "soccer", "basketball", "hockey", "football", "baseball"].filter((key) => weekly.tabs[key]);
   const buttons = [...keys.map((key) => [key, weekly.tabs[key]!.title] as const), ["record", "Track record"] as const];
   return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${e(title)}</button>`).join("")}</div>
-    <div class="muted small built">Built ${e(weekly.built.slice(0, 16).replace("T", " "))} UTC</div>
+    <div class="muted small built">Built ${at(weekly.built, "full")}</div>
     ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly)}</section>`).join("")}
     <section class="sport-panel" data-sport="record" hidden>${renderReview(review)}</section>`;
 }
@@ -493,7 +499,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .mkt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--text2);margin:2px 4px 2px 0;white-space:nowrap}.chip.dim{opacity:.55}
 .sizes{display:flex;align-items:flex-end;gap:3px;height:70px;margin:18px 0 4px;max-width:640px}.size{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}.size-bar{display:block;width:100%;background:var(--series);border-radius:3px 3px 0 0}.size-n{font-size:10px;color:var(--text3);margin-top:2px}
-.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}
+.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}.wl.f5 i:last-child{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:2px}
 .card.markets{margin-top:22px}.card.markets summary{font-weight:600;display:flex;gap:8px;align-items:center;width:auto}
 .empty{color:var(--text3)}
 .why-leg{margin:0}.why-leg summary{list-style:none;display:block;width:auto;cursor:pointer;color:inherit;font-size:inherit;position:relative}.why-leg summary::-webkit-details-marker{display:none}

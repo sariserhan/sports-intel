@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
+import { at, kick } from "./localtime.js";
 import { COMPETITIONS, historyText, type Meeting, type Similar } from "./weekly.js";
 
 /**
@@ -117,12 +118,11 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const d = gap(g);
   const moved = g.confirmed ? g.confirmed.p.map((x, i) => x - g.early.p[i]!) : null;
   const shift = moved && Math.max(...moved.map(Math.abs)) >= 0.02
-    ? `<p class="small">Line-ups moved it: ${[["home", moved[0]!], ["draw", moved[1]!], ["away", moved[2]!]].map(([k, x]) => `${k} ${(x as number) >= 0 ? "+" : ""}${Math.round((x as number) * 100)}`).join(", ")} points.</p>` : "";
-  const time = g.kickoff.slice(11, 16);
-  return `<details class="an-game" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}">
-    <summary><span class="time">${e(time)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
+    ? `<p class="small">Line-ups moved it: ${[[`${g.home} win`, moved[0]!], ["draw", moved[1]!], [`${g.away} win`, moved[2]!]].map(([k, x]) => `${k} ${(x as number) >= 0 ? "+" : ""}${Math.round((x as number) * 100)}`).join(", ")} points.</p>` : "";
+  return `<details class="an-game" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}"${kick(g.kickoff)}>
+    <summary><span class="time">${at(g.kickoff)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
       ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? disagreeBadge(g) : ""}${missingKeys(g) ? `<span class="badge critical">Key player out: ${e(missingKeys(g))}</span>` : ""}</span>
-      <span class="an-pred">${threeWay(f.p, "Home", "Away")}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
+      <span class="an-pred">${threeWay(f.p, g.home, g.away)}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
     <div class="an-body">${historyText(hist, g.home, g.away)}
       <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}

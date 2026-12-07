@@ -17,7 +17,7 @@ const analyst = (games: AnalystGame[]): Analyst => ({ built: "2026-12-05T06:00Z"
 describe("the Analyst tab", () => {
   it("shows each game's last meetings from the weekly board, by game id", () => {
     const html = renderAnalyst(analyst([game(), game({ id: "g2" })]), { g1: { h2h: [["2025-04-12", 0, 4, 0]], sim: { home: { w: 30, d: 3, l: 1, n: 34, share: 0.35 } } } });
-    expect(html).toContain("Last meetings:<ul><li>SC Paderborn 07 0 vs <b>Bayern Munich 4</b> - Apr 2025</li></ul>");
+    expect(html).toContain('<li><span class="h lost">SC Paderborn 07</span><span class="board"><span class="lose">0</span><span class="win">4</span></span><span class="w won">Bayern Munich</span><span class="when">Apr 2025</span></li>');
     expect(html.match(/Last meetings/g)).toHaveLength(1);
     expect(html).toContain("Bayern Munich at home <b>won 30</b>, drew 3, lost 1");
   });

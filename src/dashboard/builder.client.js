@@ -877,16 +877,17 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     return null;
   }
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /** The two teams' last meetings (research/matchup.py), one a line, the side that hosted first, as on the Picks tab. */
+  /** The two teams' last meetings (research/matchup.py) as small score boards, as on the Picks tab. */
   function meetingsList(g) {
     const h2h = ((g.tech && g.tech.h2h) || []).slice(0, 4);
     if (!h2h.length) return "";
-    const side = (name, goals, won) => (won ? `<b>${esc(name)} ${esc(goals)}</b>` : `${esc(name)} ${esc(goals)}`);
+    const mark = (x, y) => (x > y ? "won" : x < y ? "lost" : "");
+    const box = (x, y) => (x > y ? "win" : x < y ? "lose" : "");
     const one = ([d, hosted, h, a, venue]) => {
       const [first, f, second, x] = hosted ? [g.home, h, g.away, a] : [g.away, a, g.home, h];
-      return `<li>${side(first, f, f > x)} vs ${side(second, x, x > f)} - ${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${venue ? ` at ${esc(venue)}` : ""}</li>`;
+      return `<li><span class="h ${mark(f, x)}">${esc(first)}</span><span class="board"><span class="${box(f, x)}">${esc(f)}</span><span class="${box(x, f)}">${esc(x)}</span></span><span class="w ${mark(x, f)}">${esc(second)}</span><span class="when">${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${venue ? ` · ${esc(venue)}` : ""}</span></li>`;
     };
-    return `<div class="muted small meetings">Last meetings:<ul>${h2h.map(one).join("")}</ul></div>`;
+    return `<div class="mt"><div class="mt-head">Last meetings</div><ul>${h2h.map(one).join("")}</ul></div>`;
   }
   function metLine(g) {
     return meetingsList(g) + simLine(g);

@@ -41,13 +41,13 @@ const dashboard = () => ({
 }) as unknown as Dashboard;
 
 describe("weekly picks page", () => {
-  it("shows each game's last meetings one a line, the side that hosted first, with the stadium", () => {
+  it("shows each game's last meetings as score boards, the host first, winner green and loser red, with the stadium", () => {
     const row = weekly().tabs.mix!.rows[0]!;
     const h2h: Array<[string, number, number, number, string?]> = [["2025-03-09", 0, 1, 1, "Abanca-Balaídos"], ["2024-10-20", 1, 3, 0, "Estadi Olímpic"], ["2024-02-17", 1, 3, 2], ["2023-11-01", 0, 2, 1], ["2023-05-01", 1, 0, 0]];
     const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, rows: [{ ...row, h2h }] } } }));
-    expect(html).toContain("<li>Celta Vigo 1 vs Barcelona 1 - Mar 2025 at Abanca-Balaídos</li>");
-    expect(html).toContain("<li><b>Barcelona 3</b> vs Celta Vigo 0 - Oct 2024 at Estadi Olímpic</li>");
-    expect(html).toContain("<li>Celta Vigo 1 vs <b>Barcelona 2</b> - Nov 2023</li>");
+    expect(html).toContain('<li><span class="h ">Celta Vigo</span><span class="board"><span class="">1</span><span class="">1</span></span><span class="w ">Barcelona</span><span class="when">Mar 2025 · Abanca-Balaídos</span></li>');
+    expect(html).toContain('<li><span class="h won">Barcelona</span><span class="board"><span class="win">3</span><span class="lose">0</span></span><span class="w lost">Celta Vigo</span><span class="when">Oct 2024 · Estadi Olímpic</span></li>');
+    expect(html).toContain('<span class="w won">Barcelona</span><span class="when">Nov 2023</span>');
     expect(html).not.toContain("May 2023");      // four at most
     expect(meetingsText(undefined, "A", "B")).toBe("");
   });
@@ -72,7 +72,7 @@ describe("weekly picks page", () => {
   it("shows the meetings on the surest winners too", () => {
     const sure = { min_chance: 0.7, legs: [leg({ h2h: [["2025-03-09", 1, 0, 2]] })], slips: {} };
     const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, sure } } }));
-    expect(html).toContain("<li>Barcelona 0 vs <b>Celta Vigo 2</b> - Mar 2025</li>");
+    expect(html).toContain('<li><span class="h lost">Barcelona</span><span class="board"><span class="lose">0</span><span class="win">2</span></span><span class="w won">Celta Vigo</span><span class="when">Mar 2025</span></li>');
   });
 
   it("says when nothing has been built", () => {

@@ -163,17 +163,18 @@ function formText(form?: string | null) {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /**
- * The last meetings, one a line, the side that hosted first, as
- * "Galatasaray 2 vs Fenerbahce 1 - Dec 2024 at RAMS Park"; the winner in bold.
+ * The last meetings, at most four, as small score boards: the side that hosted on the left,
+ * the score between, the month and the stadium under it. The winner is green, the loser red.
  */
 export function meetingsText(h2h: Meeting[] | undefined, home: string, away: string) {
   if (!h2h?.length) return "";
   const one = ([date, hosted, h, a, venue]: Meeting) => {
     const [first, f, second, g] = hosted ? [home, h, away, a] : [away, a, home, h];
-    const side = (name: string, goals: number, won: boolean) => won ? `<b>${e(name)} ${e(goals)}</b>` : `${e(name)} ${e(goals)}`;
-    return `<li>${side(first, f, f > g)} vs ${side(second, g, g > f)} - ${e(MONTHS[Number(date.slice(5, 7)) - 1] ?? "")} ${e(date.slice(0, 4))}${venue ? ` at ${e(venue)}` : ""}</li>`;
+    const mark = (x: number, y: number) => (x > y ? "won" : x < y ? "lost" : "");
+    const box = (x: number, y: number) => (x > y ? "win" : x < y ? "lose" : "");
+    return `<li><span class="h ${mark(f, g)}">${e(first)}</span><span class="board"><span class="${box(f, g)}">${e(f)}</span><span class="${box(g, f)}">${e(g)}</span></span><span class="w ${mark(g, f)}">${e(second)}</span><span class="when">${e(MONTHS[Number(date.slice(5, 7)) - 1] ?? "")} ${e(date.slice(0, 4))}${venue ? ` · ${e(venue)}` : ""}</span></li>`;
   };
-  return `<div class="muted small meetings">Last meetings:<ul>${h2h.slice(0, 4).map(one).join("")}</ul></div>`;
+  return `<div class="mt"><div class="mt-head">Last meetings</div><ul>${h2h.slice(0, 4).map(one).join("")}</ul></div>`;
 }
 /** "Record against sides like the opponent since 2019: Galatasaray at home won 41, drew 4, lost 2 · Rizespor away won 3, drew 5, lost 30". */
 export function similarText(sim: Similar | undefined, home: string, away: string) {
@@ -499,7 +500,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .why-leg summary .leg-row{padding-bottom:16px}.why-hint{position:absolute;right:0;bottom:0;font-size:12px;font-weight:600;color:var(--accent)}
 .why-leg[open] .why-hint::after{content:" ▴"}.why-leg:not([open]) .why-hint::after{content:" ▾"}
 .why-text{font-size:13px;line-height:1.55;color:var(--text2);background:var(--neutral-bg);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-width:860px}.why-text p{margin:0 0 8px}.why-text p:last-child{margin:0}
-.meetings{margin-top:3px}.meetings ul{list-style:none;margin:2px 0 0;padding:0}.meetings li{margin:1px 0}.meetings b{color:var(--text)}.meetings .met{white-space:nowrap}
+.meetings{margin-top:3px}.meetings .met{white-space:nowrap}.mt{margin:6px 0 2px;max-width:460px}.mt-head{font-size:13px;font-weight:600;color:var(--text2)}.mt ul{list-style:none;margin:2px 0 0;padding:0}.mt li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:2px 10px;padding:5px 0;border-top:1px dashed var(--line);font-size:14px}.mt li:first-child{border-top:0}.mt .h{text-align:right;font-weight:600;color:var(--text)}.mt .w{font-weight:600;color:var(--text)}.mt .won{color:var(--good)}.mt .lost{color:var(--critical)}.mt .board{display:inline-flex;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:7px;overflow:hidden}.mt .board span{padding:1px 9px;background:var(--neutral-bg);color:var(--text)}.mt .board span+span{border-left:1px solid var(--line)}.mt .board .win{background:var(--good);color:var(--raised)}.mt .board .lose{background:var(--critical);color:var(--raised)}.mt .when{grid-column:1/-1;text-align:center;color:var(--text3);font-size:12.5px}
 .why-btn{background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--accent)}.why-btn:hover{text-decoration:underline}
 .why-arrow{display:inline-block;transition:transform .15s}.why-btn[aria-expanded=true] .why-arrow{transform:rotate(180deg)}
 .why-row td{padding-top:0}

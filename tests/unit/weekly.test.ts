@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { type Dashboard } from "../../src/dashboard/data.js";
 import { renderDashboard, renderPicksPage } from "../../src/dashboard/page.js";
-import { competition, loadWeekly, meetingsText, oneIn, renderReview, renderWeekly, type Review, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
+import { competition, loadWeekly, meetingsText, oneIn, similarText, testedNote, renderReview, renderWeekly, type Review, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
 
 const leg = (overrides: Partial<WeeklyLeg> = {}): WeeklyLeg => ({
   id: "1", sport: "soccer", competition: "esp.1", kickoff: "2026-12-05T20:00Z", home: "Barcelona", away: "Celta Vigo",
@@ -48,6 +48,23 @@ describe("weekly picks page", () => {
     expect(html).toContain('<span class="met draw" title="Barcelona 1, Celta Vigo 1"><b>1-1</b> Mar 2025 at Celta Vigo</span>');
     expect(html).toContain('<span class="met win" title="Barcelona 3, Celta Vigo 0"><b>3-0</b> Oct 2024</span>');
     expect(meetingsText(undefined, "A", "B")).toBe("");
+  });
+
+  it("shows each side's record against sides like the opponent, without draws when there are none", () => {
+    const html = similarText({ home: { w: 41, d: 4, l: 2, n: 47, share: 0.36 }, away: { w: 20, d: 0, l: 9, n: 29, share: 0.6 } }, "Galatasaray", "Rizespor");
+    expect(html).toContain("Galatasaray at home <b>won 41</b>, drew 4, lost 2");
+    expect(html).toContain("Rizespor away <b>won 20</b>, lost 9");
+    expect(html).toContain("taking 26-46% of the points, as Rizespor does now");
+    expect(similarText(undefined, "A", "B")).toBe("");
+  });
+
+  it("says what the history lines were found to be worth, and which leagues the surest list leaves out", () => {
+    expect(testedNote(null)).toBe("");
+    expect(testedNote({ built: "2026-12-07", meetings: 9529, similar: 13329, flagged: [], leagues_less: [], leagues_more: [] })).toContain("tested on 9,529 past games");
+    const sure = { min_chance: 0.7, legs: [leg({ league: { n: 78, priced: 0.79, won: 0.885, verdict: "as priced" } })], slips: {}, left_out: ["womens-college-basketball"] };
+    const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, sure } } }));
+    expect(html).toContain("70%+ favourites: won 89% of 78, priced 79%");
+    expect(html).toContain("Left out:");
   });
 
   it("shows the meetings on the surest winners too", () => {

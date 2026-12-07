@@ -14,9 +14,14 @@ export type WeeklyLeg = {
   market: "winner" | "double_chance" | "handicap" | "total"; side: string; line: number | null; pick: string;
   price: number; priced_chance: number; chance: number; held_because: string[]; market_usable: boolean; market_note: string | null;
   why?: string[];
-  /** On the surest winners only: the game's last meetings, as on a row. */
-  h2h?: Meeting[];
+  /** On the surest winners only: the game's last meetings and records against sides like the opponent, as on a row. */
+  h2h?: Meeting[]; sim?: Similar;
+  /** On the surest winners only: how this league's 70%+ favourites did against their price (research/reliability.py). */
+  league?: { n: number; priced: number; won: number; verdict: string };
 };
+/** research/matchup.py Strength.similar: a side's record at this venue since 2019 against sides whose share of the points then was near the opponent's share now. */
+export type SimilarRecord = { w: number; d: number; l: number; n: number; share: number };
+export type Similar = { home?: SimilarRecord; away?: SimilarRecord };
 /** One past meeting (research/matchup.py): date, 1 if this game's home side hosted, home side's score, away side's score. */
 export type Meeting = [string, number, number, number];
 export type WeeklySlip = {
@@ -28,7 +33,7 @@ export type WeeklyRow = {
   form?: { home: string | null; away: string | null } | null; key_out?: { home: string[]; away: string[] } | null;
   can_go_to_extra_time?: boolean | null; legs: WeeklyLeg[];
   /** The two teams' last meetings, newest first, at most four. */
-  h2h?: Meeting[];
+  h2h?: Meeting[]; sim?: Similar;
 };
 export type WeeklyTab = {
   title: string; games: number; unpriced: number; candidates: number;
@@ -41,7 +46,9 @@ export type WeeklyTab = {
   /** research/slip.py sure: the week's likeliest winners, one a game, and slips of the surest few. */
   sure?: WeeklySure;
 };
-export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<string, WeeklySlip> };
+export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<string, WeeklySlip>; left_out?: string[] };
+/** What research/reliability.py found about the history lines and the leagues. */
+export type Tested = { built: string; meetings: number; similar: number; flagged: string[]; leagues_less: string[]; leagues_more: string[] };
 export type WeeklySlips = {
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
   /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
@@ -54,6 +61,7 @@ export type Weekly = {
   markets: Record<string, MarketVerdict>; tabs: Record<string, WeeklyTab>;
   /** Every priced game with every leg, for the Build a slip tab (builder.ts). */
   board?: Board;
+  tested?: Tested | null;
 };
 
 /** The saved weekly picks, or null when the builder has not run or wrote something unreadable. */
@@ -163,6 +171,17 @@ export function meetingsText(h2h: Meeting[] | undefined, home: string, away: str
   };
   return `<div class="muted small meetings">Last meetings (${e(home)} first): ${h2h.map(one).join(" · ")}</div>`;
 }
+/** "Record against sides like the opponent since 2019: Galatasaray at home won 41, drew 4, lost 2 · Rizespor away won 3, drew 5, lost 30". */
+export function similarText(sim: Similar | undefined, home: string, away: string) {
+  const one = (r: SimilarRecord | undefined, who: string, where: string, them: string) => r
+    ? `<span class="met" title="${e(`${who} ${where} since 2019 against sides taking ${Math.round(Math.max(0, r.share - 0.1) * 100)}-${Math.round(Math.min(1, r.share + 0.1) * 100)}% of the points, as ${them} does now`)}">${e(who)} ${where} <b>won ${e(r.w)}</b>${r.d ? `, drew ${e(r.d)}` : ""}, lost ${e(r.l)}</span>` : "";
+  const parts = [one(sim?.home, home, "at home", away), one(sim?.away, away, "away", home)].filter(Boolean);
+  return parts.length ? `<div class="muted small meetings">Against sides like these since 2019: ${parts.join(" · ")}</div>` : "";
+}
+/** The meetings and the records against similar sides, as shown under a game on every tab. */
+export function historyText(x: { h2h?: Meeting[]; sim?: Similar } | undefined, home: string, away: string) {
+  return meetingsText(x?.h2h, home, away) + similarText(x?.sim, home, away);
+}
 function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const [best, ...rest] = row.legs;
   if (!best) return "";
@@ -178,7 +197,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
     : `<span class="pick">${e(best.pick)}</span>`;
   const notes = [keyOut.length ? `Out: ${keyOut.join(", ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr><td class="time">${e(clock(row.kickoff))}</td>
-    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${meetingsText(row.h2h, row.home, row.away)}</td>
+    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
@@ -202,16 +221,22 @@ const SPORTS_OF: Record<string, string[] | null> = { mix: null, soccer: ["soccer
  * built in the morning as soon as prices exist. Their chances multiply, so the card says what the
  * slip's chance is at each size, and the record (research/review.py) scores them as "surest n".
  */
-function sureCard(sure: WeeklySure | undefined, rule: string) {
+/** One line on what the history lines are worth, from research/reliability.py. */
+export function testedNote(t: Tested | null | undefined) {
+  if (!t) return "";
+  return `<p class="muted small">The last meetings and the records against similar sides were tested on ${e(t.meetings.toLocaleString("en-US"))} past games with prices (${e(t.built)}): favourites won about as often as their price said whatever those lines showed${t.flagged.length ? `, but for one group that looks like luck (${e(t.flagged.join("; "))})` : ""}. Read them as background, not as a reason to pick.</p>`;
+}
+function sureCard(sure: WeeklySure | undefined, rule: string, tested?: Tested | null) {
   if (!sure) return "";
   const sizes = Object.entries(sure.slips).sort((a, b) => Number(a[0]) - Number(b[0]));
   const head = `<h2 class="games-head">Surest winners ${info(`Every winner (never the draw) the engine gives ${whole(sure.min_chance)} or more this week, the likelier side of each game, surest first. ${rule} Each one still loses sometimes: a 85% pick loses about 1 time in 7, and a slip needs every leg to win.`)}</h2>`;
   if (!sure.legs.length) return `${head}<p class="empty">No winner at ${whole(sure.min_chance)} or more has a price yet. More games get prices as the week goes on.</p>`;
   const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
     ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
-      <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${meetingsText(leg.h2h, leg.home, leg.away)}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${historyText(leg, leg.home, leg.away)}${leg.league ? `<div class="muted small">${e(competition(leg.competition))}'s 70%+ favourites: won ${whole(leg.league.won)} of ${e(leg.league.n)}, priced ${whole(leg.league.priced)}</div>` : ""}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
   const cards = sizes.map(([n, slip]) => slipCard(`Surest ${n}`, `The ${n} likeliest winners of the week, from different games. ${rule}`, slip, "")).join("");
-  return `${head}${cards ? `<div class="slips">${cards}</div>` : ""}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;
+  const out = sure.left_out?.length ? `<p class="muted small">Left out: ${e(sure.left_out.map(competition).join(", "))}, whose 70%+ favourites won significantly less often than priced in the last two seasons.</p>` : "";
+  return `${head}${out}${cards ? `<div class="slips">${cards}</div>` : ""}${testedNote(tested)}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;
 }
 
 /**
@@ -255,7 +280,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
-    ${sureCard(tab.sure, rule)}
+    ${sureCard(tab.sure, rule, weekly.tested)}
     <h2 class="games-head">Slips that return what they cost</h2>
     <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
     ${tenOption(tab, weekly, rule)}

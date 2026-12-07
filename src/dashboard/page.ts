@@ -10,7 +10,7 @@ import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
-import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Weekly } from "./weekly.js";
+import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import type { Press } from "./press.js";
@@ -440,9 +440,9 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
  * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
  * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
-/** Each board game's last meetings by game id, for tabs drawn from other files (the Analyst). */
-function meetingsById(weekly: Weekly | null): Record<string, Meeting[]> {
-  return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length).map((g) => [g.id, g.tech!.h2h!]));
+/** Each board game's last meetings and records against similar sides by game id, for tabs drawn from other files (the Analyst). */
+function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
+  return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
 export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {

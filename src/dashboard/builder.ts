@@ -4,7 +4,7 @@ import { attachBooks, type BoardBooks, type Books } from "./books.js";
 import { attachExchanges, type Exchanges } from "./exchanges.js";
 import { attachPress, type Press } from "./press.js";
 import { attachAnalyst, type Analyst } from "./analyst.js";
-import { COMPETITIONS, SPORT_NAMES, type Review, type Weekly } from "./weekly.js";
+import { COMPETITIONS, SPORT_NAMES, type Review, type Similar, type Weekly } from "./weekly.js";
 
 /**
  * The Build a slip tab: every priced game of the week with every leg, which the reader picks to
@@ -26,7 +26,7 @@ export type BoardGame = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   hold: { home: string[]; away: string[]; total: string[] }; open?: Record<string, number>; legs: BoardLeg[];
   /** The two teams' recent games, venue records and meetings (research/matchup.py), read on Evaluate. */
-  tech?: { home?: TechTeam; away?: TechTeam; h2h?: Array<[string, number, number, number]> };
+  tech?: { home?: TechTeam; away?: TechTeam; h2h?: Array<[string, number, number, number]>; sim?: Similar };
   [context: string]: unknown;
 };
 export type Board = { games: BoardGame[]; history: Record<string, Array<{ from: number; to: number; n: number; priced: number; won: number }>> };

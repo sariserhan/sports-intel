@@ -880,9 +880,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   /** The two teams' last meetings (research/matchup.py), the home side's score first, as on the Picks tab. */
   function metLine(g) {
     const h2h = (g.tech && g.tech.h2h) || [];
-    if (!h2h.length) return "";
+    if (!h2h.length) return simLine(g);
     const one = ([d, hosted, h, a]) => `<span class="met ${h > a ? "win" : h < a ? "loss" : "draw"}" title="${esc(`${g.home} ${h}, ${g.away} ${a}`)}"><b>${esc(h)}-${esc(a)}</b> ${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${hosted ? "" : ` at ${esc(g.away)}`}</span>`;
-    return `<div class="muted small meetings">Last meetings (${esc(g.home)} first): ${h2h.map(one).join(" · ")}</div>`;
+    return `<div class="muted small meetings">Last meetings (${esc(g.home)} first): ${h2h.map(one).join(" · ")}</div>${simLine(g)}`;
+  }
+  /** Each side's record at this venue since 2019 against sides like the opponent (research/matchup.py Strength). */
+  function simLine(g) {
+    const sim = (g.tech && g.tech.sim) || {};
+    const one = (r, who, where) => (r ? `<span class="met">${esc(who)} ${where} <b>won ${esc(r.w)}</b>${r.d ? `, drew ${esc(r.d)}` : ""}, lost ${esc(r.l)}</span>` : "");
+    const parts = [one(sim.home, g.home, "at home"), one(sim.away, g.away, "away")].filter(Boolean);
+    return parts.length ? `<div class="muted small meetings">Against sides like these since 2019: ${parts.join(" · ")}</div>` : "";
   }
   function anLine(g) {
     if (!g.an) return "";

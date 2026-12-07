@@ -37,6 +37,29 @@ NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","
        "double_chance_est":"Double chance (estimated)","btts_est":"Both teams to score (estimated)","total_est":"Total (estimated)"}
 GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time","tech")
 
+def load_reliability(path=os.path.join(ROOT,"reliability.json")):
+    """research/reliability.py's tests, or None before the first run."""
+    return json.load(open(path)) if os.path.exists(path) else None
+
+def league_record(rel,leg):
+    """How the leg's league's 70%+ favourites did against their price, from research/reliability.py."""
+    v=((rel or {}).get("leagues") or {}).get(f"{leg['sport']}/{leg['competition']}",{}).get("sure") or {}
+    return {k:v[k] for k in ("n","priced","won","verdict")} if v.get("n") else None
+
+GROUP_NAMES={("meetings","won_none"):"{who} favourites that won none of their last 3-4 meetings",("meetings","won_all"):"{who} favourites that won all of their last 3-4 meetings",
+             ("meetings","others"):"{who} favourites that won some of their last 3-4 meetings",("similar","better"):"{who} favourites whose record against similar sides beats their price by 10+ points",
+             ("similar","close"):"{who} favourites whose record against similar sides is near their price",("similar","worse"):"{who} favourites whose record against similar sides is 10+ points under their price"}
+
+def tested(rel):
+    """What research/reliability.py found about the page's history lines, for the page to say."""
+    if not rel: return None
+    groups=[(name,sport,g,v) for name in ("meetings","similar") for sport,gs in rel[name].items() for g,v in gs.items() if v.get("n")]
+    return {"built":rel["built"][:10],
+            "meetings":sum(v["n"] for n,_,_,v in groups if n=="meetings"),"similar":sum(v["n"] for n,_,_,v in groups if n=="similar"),
+            "flagged":[f"{GROUP_NAMES[n,g].format(who='football' if s=='soccer' else 'American')}: won {v['won']:.0%} of {v['n']}, priced {v['priced']:.0%}" for n,s,g,v in groups if v.get("verdict") in ("more","less")],
+            "leagues_less":sorted(k for k,v in rel["leagues"].items() if v["sure"].get("verdict")=="less"),
+            "leagues_more":sorted(k for k,v in rel["leagues"].items() if v["sure"].get("verdict")=="more")}
+
 def arg(name,default,cast=str): return cast(sys.argv[sys.argv.index(name)+1]) if name in sys.argv else default
 
 def games(start,end):
@@ -115,6 +138,12 @@ def build(start,end,target=10.0):
     # Each game's last meetings (matchup.py: date, home side hosted, home goals, away goals),
     # shown under the game on the Picks tab.
     met={g["id"]:(g.get("tech") or {}).get("h2h") for g in priced}
+    sim={g["id"]:(g.get("tech") or {}).get("sim") for g in priced}
+    rel=load_reliability()
+    # A league whose 70%+ favourites won significantly less often than priced, in both halves of
+    # the games tested, is left off the Surest winners (research/reliability.py).
+    unsure=lambda l:(league_record(rel,l) or {}).get("verdict")=="less"
+    history=lambda i:({"h2h":met[i]} if met.get(i) else {})|({"sim":sim[i]} if sim.get(i) else {})
     tabs={}
     for key,title,sports in TABS:
         mine=[g for g in priced if sports is None or g["sport"] in sports]
@@ -125,15 +154,16 @@ def build(start,end,target=10.0):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
             rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
-                        |({"h2h":met[g["id"]]} if met.get(g["id"]) else {})
+                        |history(g["id"])
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
-        sure=slip.sure(cands,CAP_MIX if key=="mix" else CAP_SPORT)
-        sure["legs"]=[l|({"h2h":met[l["id"]]} if met.get(l["id"]) else {}) for l in sure["legs"]]
+        sure=slip.sure([l for l in cands if not unsure(l)],CAP_MIX if key=="mix" else CAP_SPORT)
+        sure["left_out"]=sorted({l["competition"] for l in cands if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
+        sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
                    "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"sure":sure,"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
-            "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,
+            "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,"tested":tested(rel),
             "board":board(priced,board_legs,cal)}
 
 def main():

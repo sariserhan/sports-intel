@@ -119,6 +119,19 @@ football competition the collector reads and the NBA, WNBA, NHL, NFL, CFL, UFL a
 sports). Those older games feed the meetings only, never form, tables or the engines. The monthly
 refit adds the months that have ended since.
 
+Beside the meetings, each side's record at this venue since 2019 against sides like the opponent:
+sides taking within ten points of the opponent's current share of the points in their last 20
+league games (`matchup.Strength`). `research/reliability.py` tests both lines and every league
+against the prices on every finished priced game (7 Dec 2026: 8,800 football and 13,400 American
+games), checking each finding in the earlier and the later half of the games apart. Neither line
+told more than the price: favourites that had won none of their last 3-4 meetings were priced at
+46.5% and won 46.9%; those that had won all were priced at 63.8% and won 66.7%, within luck. The
+page says so under the Surest winners. No football league's favourites beat their price by more
+than luck once 29 leagues are tested at once (Spain's, Saudi Arabia's and Greece's 70%+ favourites
+won 6-9 points more often than priced, short of the bar); women's college basketball's 70%+
+favourites won 85.1% against 88.5% priced, so the Surest winners leave that league out, and each
+surest pick shows its league's 70%+ record. The monthly refit runs it again.
+
 On LeagueCred's admin page, Evaluate first checks every game on the slip live: LeagueCred's
 `POST /admin/sports-intel/live` reads ESPN's summary for each game (status, current prices, players
 out or doubtful), and the page re-scores each leg at today's price with the same margin removal and

@@ -10,7 +10,7 @@ import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
-import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Review, type Weekly } from "./weekly.js";
+import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import type { Press } from "./press.js";
@@ -440,10 +440,14 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
  * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
  * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
+/** Each board game's last meetings by game id, for tabs drawn from other files (the Analyst). */
+function meetingsById(weekly: Weekly | null): Record<string, Meeting[]> {
+  return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length).map((g) => [g.id, g.tech!.h2h!]));
+}
 export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
-    analyst: renderAnalyst(analyst),
+    analyst: renderAnalyst(analyst, meetingsById(weekly)),
     favs: renderFavourites(weekly),
     value: renderValue(weekly, valueRecord),
     build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst),
@@ -470,7 +474,7 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
     <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
-    <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst)}</section>
+    <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst, meetingsById(weekly))}</section>
     <section class="panel-body" id="favs" role="tabpanel">${renderFavourites(weekly)}</section>
     <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly)}</section>
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>

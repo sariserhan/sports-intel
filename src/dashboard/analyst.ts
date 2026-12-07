@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 
-import { COMPETITIONS } from "./weekly.js";
+import { COMPETITIONS, meetingsText, type Meeting } from "./weekly.js";
 
 /**
  * The Analyst tab: research/analyst/predict.py's forecasts from game data only (results, chances,
@@ -94,7 +94,7 @@ function styleTable(g: AnalystGame) {
   return rows ? `<div class="scroll"><table class="an-style"><thead><tr><th></th><th>${e(g.home)}</th><th>${e(g.away)}</th></tr></thead><tbody>${rows}</tbody></table></div>` : "";
 }
 
-function gameCard(g: AnalystGame) {
+function gameCard(g: AnalystGame, met?: Meeting[]) {
   const f = g.confirmed ?? g.early;
   const d = gap(g);
   const moved = g.confirmed ? g.confirmed.p.map((x, i) => x - g.early.p[i]!) : null;
@@ -105,7 +105,7 @@ function gameCard(g: AnalystGame) {
     <summary><span class="time">${e(time)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
       ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? `<span class="badge warning">Disagrees with the bookmakers</span>` : ""}${missingKeys(g).length ? `<span class="badge critical">Key player out: ${e(missingKeys(g).join(", "))}</span>` : ""}</span>
       <span class="an-pred">${threeWay(f.p, "Home", "Away")}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
-    <div class="an-body">
+    <div class="an-body">${meetingsText(met, g.home, g.away)}
       <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}
       ${shift}
@@ -126,7 +126,8 @@ function recordCard(a: Analyst) {
   return `<div class="card"><h3>Is it beating the bookmakers?</h3>${tested}${live}</div>`;
 }
 
-export function renderAnalyst(a: Analyst | null) {
+/** `meetings`: each game's last meetings by game id, from the weekly board (research/matchup.py). */
+export function renderAnalyst(a: Analyst | null, meetings: Record<string, Meeting[]> = {}) {
   if (!a || !Object.keys(a.games).length) return `<p class="empty">No Analyst forecasts yet. research/analyst/predict.py writes them on the daily run.</p>`;
   const games = Object.values(a.games).sort((x, y) => x.kickoff.localeCompare(y.kickoff));
   const leagues = [...new Set(games.map((g) => g.league))].sort((x, y) => (COMPETITIONS[x] ?? x).localeCompare(COMPETITIONS[y] ?? y));
@@ -136,7 +137,7 @@ export function renderAnalyst(a: Analyst | null) {
     ${recordCard(a)}
     <div class="bs-filters"><label class="bs-field"><span>Competition</span><select id="an-league"><option value="">All</option>${leagues.map((l) => `<option value="${e(l)}">${e(COMPETITIONS[l] ?? l)}</option>`).join("")}</select></label>
       <label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers</label><span class="muted small" id="an-shown" role="status"></span></div>
-    <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map(gameCard).join("")}</div>`).join("")}</div>`;
+    <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, meetings[g.id])).join("")}</div>`).join("")}</div>`;
 }
 
 export const ANALYST_SCRIPT = `

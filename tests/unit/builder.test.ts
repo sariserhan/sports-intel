@@ -309,6 +309,8 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('data-panel="build"');
     expect(page).toContain('id="bs-eval"');
     expect(BUILDER_SCRIPT).not.toMatch(/<\/script/i);
+    // Favourites, Value and Build a slip draw each game's last meetings from the board's tech.h2h.
+    expect(BUILDER_SCRIPT.match(/\$\{metLine\(/g)).toHaveLength(3);
   });
 });
 

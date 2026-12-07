@@ -876,6 +876,14 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
     return null;
   }
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  /** The two teams' last meetings (research/matchup.py), the home side's score first, as on the Picks tab. */
+  function metLine(g) {
+    const h2h = (g.tech && g.tech.h2h) || [];
+    if (!h2h.length) return "";
+    const one = ([d, hosted, h, a]) => `<span class="met ${h > a ? "win" : h < a ? "loss" : "draw"}" title="${esc(`${g.home} ${h}, ${g.away} ${a}`)}"><b>${esc(h)}-${esc(a)}</b> ${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${hosted ? "" : ` at ${esc(g.away)}`}</span>`;
+    return `<div class="muted small meetings">Last meetings (${esc(g.home)} first): ${h2h.map(one).join(" · ")}</div>`;
+  }
   function anLine(g) {
     if (!g.an) return "";
     return `<div class="muted small">Analyst${g.an.c ? " (line-ups confirmed)" : ""}: ${esc(g.home)} ${pct(g.an.p[0])} · draw ${pct(g.an.p[1])} · ${esc(g.away)} ${pct(g.an.p[2])}</div>`;
@@ -1072,7 +1080,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const form = g.form ? ` · <span class="wl">${[g.form.home, g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "–")).join(" v ")}</span>` : "";
     const out = [...(g.key_out?.home || []), ...(g.key_out?.away || [])];
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div>${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
+      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(", "))}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {
@@ -1103,7 +1111,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const share = valStake(v);
     const maker = v.best.cents && v.best.maker ? ` An order resting at ${Math.round(v.best.cents * 100)}¢ pays ${us(v.best.maker)} after the maker fee: ${((v.best.maker * v.fair - 1) * 100).toFixed(1)}% edge, if someone fills it.` : "";
     return `<article class="val-row${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(v.l.t)}</div>
-      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))} UTC</div>
+      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))} UTC</div>${metLine(v.g)}
       <div class="small">Worth <b>${exact(v.fair)}</b> (${esc(us(1 / v.fair))}) · best <span class="val-best">${esc(offerText(v.best))}</span></div></div>
       <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
       <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
@@ -1139,7 +1147,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
     const form = team && x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
-      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${form}</div>${badge}${why}</div>
+      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${form}</div>${metLine(x.g)}${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.e ? "about " : "DraftKings "}${esc(us(x.l.p))}</span></div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
       ${favBooks(x.l)}</li>`;

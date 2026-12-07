@@ -111,7 +111,8 @@ a host unbeaten at home, a total its recent games rarely reach, or a side that k
 against one that plays without it. The read is descriptive. Unlike the chances it has not been
 tested against results, and it never changes a chance or the engine's own slips.
 
-The last four meetings also show under every game on the Picks tab and on the surest winners,
+The last four meetings also show under every game on the Picks, Analyst, Favourites, Value and
+Build a slip tabs and on the surest winners,
 with the home side's score first. They come from the collectors' two seasons and from older scores
 back to January 2019 in `research/past/` (`research/past_results.py`: ESPN's free scoreboards, every
 football competition the collector reads and the NBA, WNBA, NHL, NFL, CFL, UFL and MLB; not college

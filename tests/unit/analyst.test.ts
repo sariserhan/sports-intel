@@ -15,6 +15,12 @@ const game = (o: Partial<AnalystGame> = {}): AnalystGame => ({
 const analyst = (games: AnalystGame[]): Analyst => ({ built: "2026-12-05T06:00Z", games: Object.fromEntries(games.map((g) => [g.id, g])), record: {}, tested: null });
 
 describe("the Analyst tab", () => {
+  it("shows each game's last meetings from the weekly board, by game id", () => {
+    const html = renderAnalyst(analyst([game(), game({ id: "g2" })]), { g1: [["2025-04-12", 0, 4, 0]] });
+    expect(html).toContain('Last meetings (Bayern Munich first): <span class="met win" title="Bayern Munich 4, SC Paderborn 07 0"><b>4-0</b> Apr 2025 at SC Paderborn 07</span>');
+    expect(html.match(/Last meetings/g)).toHaveLength(1);
+  });
+
   it("says when there is nothing yet", () => {
     expect(renderAnalyst(null)).toContain("No Analyst forecasts yet");
   });

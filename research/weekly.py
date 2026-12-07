@@ -112,6 +112,9 @@ def build(start,end,target=10.0):
         if "why" not in l: l["why"]=explain(l,by_game[l["id"]],cal)
         return l
     for l in candidates: why(l)
+    # Each game's last meetings (matchup.py: date, home side hosted, home goals, away goals),
+    # shown under the game on the Picks tab.
+    met={g["id"]:(g.get("tech") or {}).get("h2h") for g in priced}
     tabs={}
     for key,title,sports in TABS:
         mine=[g for g in priced if sports is None or g["sport"] in sports]
@@ -122,9 +125,12 @@ def build(start,end,target=10.0):
             gl=[l for l in every if l["id"]==g["id"] and l["chance"]>=LIST_FLOOR]
             if not gl: continue
             rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
+                        |({"h2h":met[g["id"]]} if met.get(g["id"]) else {})
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
+        sure=slip.sure(cands,CAP_MIX if key=="mix" else CAP_SPORT)
+        sure["legs"]=[l|({"h2h":met[l["id"]]} if met.get(l["id"]) else {}) for l in sure["legs"]]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"sure":slip.sure(cands,CAP_MIX if key=="mix" else CAP_SPORT),"rows":rows}
+                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"sure":sure,"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,

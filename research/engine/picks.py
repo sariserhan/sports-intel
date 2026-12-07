@@ -33,7 +33,7 @@ from engine import features,fair,MIN_GAMES
 from model import predict
 from collect import LEAGUES,UEFA,CUPS,OTHER_LEAGUES,NATIONS,season_of,odds as fetch_odds
 sys.path.insert(0,os.path.dirname(HERE))
-import matchup
+import matchup, past_results
 
 COLD,HOT=4,11
 def points(form): return sum(3 if r=="W" else 1 if r=="D" else 0 for r in form)
@@ -77,7 +77,7 @@ def build(start,end,floor=0.50):
     due=[m for m in matches if window(m) and m["state"]=="pre" and (m["league"] in LEAGUES+CUPS+OTHER_LEAGUES+NATIONS)]
     due.sort(key=lambda m:m["date"])
     with cf.ThreadPoolExecutor(8) as ex: prices=list(ex.map(fetch_odds,due))
-    hist=league_form(matches); tables={}; tech=matchup.Index(matches,stats)
+    hist=league_form(matches); tables={}; tech=matchup.Index(matches,stats,past=past_results.games("football"))
     picks,held,unpriced,priced=[],[],[],[]
     for m,o in zip(due,prices):
         kind="league" if m["league"] in LEAGUES else "uefa" if m["league"] in UEFA else "other_league" if m["league"] in OTHER_LEAGUES else "nations" if m["league"] in NATIONS else "cup"

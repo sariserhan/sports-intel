@@ -11,7 +11,8 @@ Keys are short because every priced game of the week carries one:
   n games used; gf, ga for and against per game; w, d, l results; cs clean sheets; fts failed to score;
   sf, sa shots and tf, ta shots on target per game, pos possession share, ns games with those stats;
   last [date, opponent, "h" or "a", for, against], newest first; v the same totals at this game's venue;
-  h2h [date, current home team hosted (1) or not (0), current home team's goals, current away team's goals]."""
+  h2h [date, current home team hosted (1) or not (0), current home team's goals, current away team's goals],
+  the last four meetings newest first, from the collectors' games and the older ones in research/past_results.py."""
 from collections import defaultdict
 
 LAST = 6
@@ -23,15 +24,31 @@ class Index:
     """Finished games by team, oldest first. Football team ids are ESPN's across every competition;
     an American sports id is only unique within its league, so those are keyed by league too."""
 
-    def __init__(self, matches, stats=None, by_league=False):
+    def __init__(self, matches, stats=None, by_league=False, past=()):
+        """`past` are older results (research/past_results.py): read for the meetings and nothing else,
+        so a team's form and venue record stay on the collectors' games."""
         self.stats = stats or {}
         self.by_league = by_league
         self.games = defaultdict(list)
+        self.met = defaultdict(dict)
         for m in sorted(matches, key=lambda m: m["date"]):
             if m.get("hs") is None or m.get("as") is None:
                 continue
             self.games[self._key(m, m["hid"])].append(m)
             self.games[self._key(m, m["aid"])].append(m)
+            self.met[self._pair(m)][m["id"]] = m
+        for m in past:
+            self.met[self._pair(m)].setdefault(m["id"], m)
+        self.met = {k: sorted(v.values(), key=lambda m: m["date"]) for k, v in self.met.items()}
+
+    def _pair(self, m):
+        pair = frozenset((m["hid"], m["aid"]))
+        return (m["league"], pair) if self.by_league else pair
+
+    def meetings(self, m, n=None):
+        """The two teams' last `n` games against each other before this one, any venue, newest last."""
+        met = [x for x in self.met.get(self._pair(m), ()) if x["date"] < m["date"]]
+        return met[-n:] if n else met
 
     def _key(self, m, team):
         return (m["league"], team) if self.by_league else team
@@ -96,7 +113,7 @@ def game(index, m):
     """The technical profile of one upcoming game: both teams and their recent meetings."""
     league, kickoff = m["league"], m["date"]
     home, away = team(index, league, m["hid"], kickoff, "h"), team(index, league, m["aid"], kickoff, "a")
-    met = [x for x in index.before(league, m["hid"], kickoff) if m["aid"] in (x["hid"], x["aid"])][-H2H:]
+    met = index.meetings(m, H2H)
     h2h = [[x["date"][:10], int(x["hid"] == m["hid"]), *((x["hs"], x["as"]) if x["hid"] == m["hid"] else (x["as"], x["hs"]))] for x in reversed(met)]
     if not home and not away:
         return None

@@ -53,11 +53,13 @@ jobs:
         run: python research/multi/us_engine.py
       - name: Measure how each market's legs won against their prices
         run: python research/calibrate.py
+      - name: Add last month's results to the older results kept for meetings
+        run: python research/past_results.py
       - name: Commit the new weights
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/engine/weights.json research/engine/REFITS.md research/multi/weights.json research/multi/REFITS.md research/calibration.json
+          git add research/engine/weights.json research/engine/REFITS.md research/multi/weights.json research/multi/REFITS.md research/calibration.json research/past
           git diff --cached --quiet && exit 0
           git commit -m "Refit the pick engines on results to $(date -u +%Y-%m-%d)"
           git pull --rebase origin "${GITHUB_REF_NAME}"

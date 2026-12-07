@@ -14,7 +14,11 @@ export type WeeklyLeg = {
   market: "winner" | "double_chance" | "handicap" | "total"; side: string; line: number | null; pick: string;
   price: number; priced_chance: number; chance: number; held_because: string[]; market_usable: boolean; market_note: string | null;
   why?: string[];
+  /** On the surest winners only: the game's last meetings, as on a row. */
+  h2h?: Meeting[];
 };
+/** One past meeting (research/matchup.py): date, 1 if this game's home side hosted, home side's score, away side's score. */
+export type Meeting = [string, number, number, number];
 export type WeeklySlip = {
   legs: number; combined_price: number; chance_all_win: number; expected_return: number;
   by_competition: Record<string, number>; by_market: Record<string, number>; picks: WeeklyLeg[];
@@ -23,6 +27,8 @@ export type WeeklyRow = {
   id: string; sport: string; competition: string; kind?: string; kickoff: string; home: string; away: string;
   form?: { home: string | null; away: string | null } | null; key_out?: { home: string[]; away: string[] } | null;
   can_go_to_extra_time?: boolean | null; legs: WeeklyLeg[];
+  /** The two teams' last meetings, newest first, at most four. */
+  h2h?: Meeting[];
 };
 export type WeeklyTab = {
   title: string; games: number; unpriced: number; candidates: number;
@@ -147,6 +153,16 @@ function formText(form?: string | null) {
   return `<span class="wl">${[...form].map((r) => `<i class="r${r}">${e(r)}</i>`).join("")}</span>`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Last meetings: 2-1 Mar 2025 · 0-0 Sep 2024 at Rizespor", this game's home side's score first. */
+export function meetingsText(h2h: Meeting[] | undefined, home: string, away: string) {
+  if (!h2h?.length) return "";
+  const one = ([date, hosted, h, a]: Meeting) => {
+    const res = h > a ? "win" : h < a ? "loss" : "draw";
+    return `<span class="met ${res}" title="${e(`${home} ${h}, ${away} ${a}`)}"><b>${e(h)}-${e(a)}</b> ${e(MONTHS[Number(date.slice(5, 7)) - 1] ?? "")} ${e(date.slice(0, 4))}${hosted ? "" : ` at ${e(away)}`}</span>`;
+  };
+  return `<div class="muted small meetings">Last meetings (${e(home)} first): ${h2h.map(one).join(" · ")}</div>`;
+}
 function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const [best, ...rest] = row.legs;
   if (!best) return "";
@@ -162,7 +178,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
     : `<span class="pick">${e(best.pick)}</span>`;
   const notes = [keyOut.length ? `Out: ${keyOut.join(", ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr><td class="time">${e(clock(row.kickoff))}</td>
-    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}</td>
+    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${meetingsText(row.h2h, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
@@ -193,7 +209,7 @@ function sureCard(sure: WeeklySure | undefined, rule: string) {
   if (!sure.legs.length) return `${head}<p class="empty">No winner at ${whole(sure.min_chance)} or more has a price yet. More games get prices as the week goes on.</p>`;
   const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
     ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
-      <td class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${meetingsText(leg.h2h, leg.home, leg.away)}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
   const cards = sizes.map(([n, slip]) => slipCard(`Surest ${n}`, `The ${n} likeliest winners of the week, from different games. ${rule}`, slip, "")).join("");
   return `${head}${cards ? `<div class="slips">${cards}</div>` : ""}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;
 }
@@ -454,6 +470,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .why-leg summary .leg-row{padding-bottom:16px}.why-hint{position:absolute;right:0;bottom:0;font-size:12px;font-weight:600;color:var(--accent)}
 .why-leg[open] .why-hint::after{content:" ▴"}.why-leg:not([open]) .why-hint::after{content:" ▾"}
 .why-text{font-size:13px;line-height:1.55;color:var(--text2);background:var(--neutral-bg);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-width:860px}.why-text p{margin:0 0 8px}.why-text p:last-child{margin:0}
+.meetings{margin-top:3px}.meetings .met{white-space:nowrap}.meetings .met.win b{color:var(--good)}.meetings .met.loss b{color:var(--critical)}
 .why-btn{background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--accent)}.why-btn:hover{text-decoration:underline}
 .why-arrow{display:inline-block;transition:transform .15s}.why-btn[aria-expanded=true] .why-arrow{transform:rotate(180deg)}
 .why-row td{padding-top:0}

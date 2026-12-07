@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { type Dashboard } from "../../src/dashboard/data.js";
 import { renderDashboard, renderPicksPage } from "../../src/dashboard/page.js";
-import { competition, loadWeekly, oneIn, renderReview, renderWeekly, type Review, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
+import { competition, loadWeekly, meetingsText, oneIn, renderReview, renderWeekly, type Review, type Weekly, type WeeklyLeg, type WeeklySlip } from "../../src/dashboard/weekly.js";
 
 const leg = (overrides: Partial<WeeklyLeg> = {}): WeeklyLeg => ({
   id: "1", sport: "soccer", competition: "esp.1", kickoff: "2026-12-05T20:00Z", home: "Barcelona", away: "Celta Vigo",
@@ -41,6 +41,21 @@ const dashboard = () => ({
 }) as unknown as Dashboard;
 
 describe("weekly picks page", () => {
+  it("shows each game's last meetings under it, the home side's score first", () => {
+    const row = weekly().tabs.mix!.rows[0]!;
+    const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, rows: [{ ...row, h2h: [["2025-03-09", 0, 1, 1], ["2024-10-20", 1, 3, 0]] }] } } }));
+    expect(html).toContain("Last meetings (Barcelona first)");
+    expect(html).toContain('<span class="met draw" title="Barcelona 1, Celta Vigo 1"><b>1-1</b> Mar 2025 at Celta Vigo</span>');
+    expect(html).toContain('<span class="met win" title="Barcelona 3, Celta Vigo 0"><b>3-0</b> Oct 2024</span>');
+    expect(meetingsText(undefined, "A", "B")).toBe("");
+  });
+
+  it("shows the meetings on the surest winners too", () => {
+    const sure = { min_chance: 0.7, legs: [leg({ h2h: [["2025-03-09", 1, 0, 2]] })], slips: {} };
+    const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, sure } } }));
+    expect(html).toContain('<span class="met loss" title="Barcelona 0, Celta Vigo 2"><b>0-2</b> Mar 2025</span>');
+  });
+
   it("says when nothing has been built", () => {
     expect(renderWeekly(null)).toContain("No weekly picks yet");
   });

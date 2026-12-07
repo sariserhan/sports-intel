@@ -111,6 +111,13 @@ a host unbeaten at home, a total its recent games rarely reach, or a side that k
 against one that plays without it. The read is descriptive. Unlike the chances it has not been
 tested against results, and it never changes a chance or the engine's own slips.
 
+The last four meetings also show under every game on the Picks tab and on the surest winners,
+with the home side's score first. They come from the collectors' two seasons and from older scores
+back to January 2019 in `research/past/` (`research/past_results.py`: ESPN's free scoreboards, every
+football competition the collector reads and the NBA, WNBA, NHL, NFL, CFL, UFL and MLB; not college
+sports). Those older games feed the meetings only, never form, tables or the engines. The monthly
+refit adds the months that have ended since.
+
 On LeagueCred's admin page, Evaluate first checks every game on the slip live: LeagueCred's
 `POST /admin/sports-intel/live` reads ESPN's summary for each game (status, current prices, players
 out or doubtful), and the page re-scores each leg at today's price with the same margin removal and

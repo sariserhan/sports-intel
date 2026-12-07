@@ -37,3 +37,17 @@ def test_american_sports_key_teams_by_league_and_leave_out_goal_counts():
 
 def test_a_game_with_no_history_on_either_side_has_no_profile():
     assert matchup.game(matchup.Index([]),GAMES[-1]) is None
+
+def test_older_results_add_meetings_but_not_form():
+    past=[m("p1","2024-03-01T15:00Z","B","A",1,0),m("p2","2023-09-01T15:00Z","A","B",3,1),m("p3","2023-01-01T15:00Z","A","B",0,0),
+          m("1","2026-11-01T15:00Z","A","B",2,0),m("x","2024-01-01T15:00Z","A","C",5,0)]
+    ix=matchup.Index(GAMES,STATS,past=past)
+    g=matchup.game(ix,GAMES[-1])
+    # Newest first, at most four, the collectors' copy of a game kept once.
+    assert g["h2h"]==[["2026-11-22",0,2,2],["2026-11-01",1,2,0],["2024-03-01",0,0,1],["2023-09-01",1,3,1]]
+    assert g["home"]["n"]==4   # form still reads only the collectors' games
+
+def test_meetings_of_american_teams_stay_within_their_league():
+    past=[m("p1","2024-01-01T00:00Z","1","2",100,90,league="nba"),m("p2","2024-01-02T00:00Z","1","2",4,1,league="nhl")]
+    games=[m("1","2026-11-01T00:00Z","1","3",110,100,league="nba"),m("3","2026-11-05T00:00Z","1","2",None,None,league="nba")]
+    assert matchup.game(matchup.Index(games,by_league=True,past=past),games[-1])["h2h"]==[["2024-01-01",1,100,90]]

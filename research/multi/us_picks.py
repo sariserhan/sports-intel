@@ -22,7 +22,7 @@ sys.path.insert(0,HERE)
 from us_engine import features,fair2,predict,SPORT
 from us_games import LEAGUES,summary,prices,absences
 sys.path.insert(0,os.path.dirname(HERE))
-import matchup
+import matchup, past_results
 
 KEY_SHARE=0.5; KEY_GAMES=10
 
@@ -47,7 +47,7 @@ def build(start,end,floor=0.50):
     feats={g["id"]:(f,c) for g,f,c in features(games) if window(g)}
     due=sorted((g for g in games if window(g) and g["state"]=="pre"),key=lambda g:g["date"])
     with cf.ThreadPoolExecutor(8) as ex: sums=list(ex.map(summary,due))
-    keys=key_players(games,used); tech=matchup.Index(games,by_league=True)
+    keys=key_players(games,used); tech=matchup.Index(games,by_league=True,past=past_results.games("us"))
     picks,held,unpriced,priced_games=[],[],[],[]
     for g,s in zip(due,sums):
         o=prices(s); f,c=feats.get(g["id"],(None,None))

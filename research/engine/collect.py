@@ -60,6 +60,7 @@ def month(args):
         out.append({"league":lg,"season":season_of(lg,e["date"]),"id":e["id"],"date":e["date"],"done":st["completed"],"state":st["state"],
           "hid":c["home"]["team"]["id"],"aid":c["away"]["team"]["id"],"home":c["home"]["team"]["displayName"],"away":c["away"]["team"]["displayName"],
           "stage":(e.get("season") or {}).get("slug"),"finish":st.get("shortDetail"),   # FT, AET or FT-Pens
+          "venue":(e["competitions"][0].get("venue") or {}).get("fullName"),
           "hs":int(c["home"].get("score") or 0) if st["completed"] else None,"as":int(c["away"].get("score") or 0) if st["completed"] else None})
     return out
 def decimal(ml):

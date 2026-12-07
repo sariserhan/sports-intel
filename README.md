@@ -113,7 +113,7 @@ tested against results, and it never changes a chance or the engine's own slips.
 
 The last four meetings also show under every game on the Picks, Analyst, Favourites, Value and
 Build a slip tabs and on the surest winners,
-with the home side's score first. They come from the collectors' two seasons and from older scores
+one a line, the side that hosted first, with the month and the stadium (from ESPN's scoreboards). They come from the collectors' two seasons and from older scores
 back to January 2019 in `research/past/` (`research/past_results.py`: ESPN's free scoreboards, every
 football competition the collector reads and the NBA, WNBA, NHL, NFL, CFL, UFL and MLB; not college
 sports). Those older games feed the meetings only, never form, tables or the engines. The monthly

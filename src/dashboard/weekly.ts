@@ -22,8 +22,8 @@ export type WeeklyLeg = {
 /** research/matchup.py Strength.similar: a side's record at this venue since 2019 against sides whose share of the points then was near the opponent's share now. */
 export type SimilarRecord = { w: number; d: number; l: number; n: number; share: number };
 export type Similar = { home?: SimilarRecord; away?: SimilarRecord };
-/** One past meeting (research/matchup.py): date, 1 if this game's home side hosted, home side's score, away side's score. */
-export type Meeting = [string, number, number, number];
+/** One past meeting (research/matchup.py): date, 1 if this game's home side hosted, home side's score, away side's score, the stadium when known. */
+export type Meeting = [string, number, number, number, string?];
 export type WeeklySlip = {
   legs: number; combined_price: number; chance_all_win: number; expected_return: number;
   by_competition: Record<string, number>; by_market: Record<string, number>; picks: WeeklyLeg[];
@@ -162,14 +162,18 @@ function formText(form?: string | null) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "Last meetings: 2-1 Mar 2025 · 0-0 Sep 2024 at Rizespor", this game's home side's score first. */
+/**
+ * The last meetings, one a line, the side that hosted first, as
+ * "Galatasaray 2 vs Fenerbahce 1 - Dec 2024 at RAMS Park"; the winner in bold.
+ */
 export function meetingsText(h2h: Meeting[] | undefined, home: string, away: string) {
   if (!h2h?.length) return "";
-  const one = ([date, hosted, h, a]: Meeting) => {
-    const res = h > a ? "win" : h < a ? "loss" : "draw";
-    return `<span class="met ${res}" title="${e(`${home} ${h}, ${away} ${a}`)}"><b>${e(h)}-${e(a)}</b> ${e(MONTHS[Number(date.slice(5, 7)) - 1] ?? "")} ${e(date.slice(0, 4))}${hosted ? "" : ` at ${e(away)}`}</span>`;
+  const one = ([date, hosted, h, a, venue]: Meeting) => {
+    const [first, f, second, g] = hosted ? [home, h, away, a] : [away, a, home, h];
+    const side = (name: string, goals: number, won: boolean) => won ? `<b>${e(name)} ${e(goals)}</b>` : `${e(name)} ${e(goals)}`;
+    return `<li>${side(first, f, f > g)} vs ${side(second, g, g > f)} - ${e(MONTHS[Number(date.slice(5, 7)) - 1] ?? "")} ${e(date.slice(0, 4))}${venue ? ` at ${e(venue)}` : ""}</li>`;
   };
-  return `<div class="muted small meetings">Last meetings (${e(home)} first): ${h2h.map(one).join(" · ")}</div>`;
+  return `<div class="muted small meetings">Last meetings:<ul>${h2h.slice(0, 4).map(one).join("")}</ul></div>`;
 }
 /** "Record against sides like the opponent since 2019: Galatasaray at home won 41, drew 4, lost 2 · Rizespor away won 3, drew 5, lost 30". */
 export function similarText(sim: Similar | undefined, home: string, away: string) {
@@ -495,7 +499,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .why-leg summary .leg-row{padding-bottom:16px}.why-hint{position:absolute;right:0;bottom:0;font-size:12px;font-weight:600;color:var(--accent)}
 .why-leg[open] .why-hint::after{content:" ▴"}.why-leg:not([open]) .why-hint::after{content:" ▾"}
 .why-text{font-size:13px;line-height:1.55;color:var(--text2);background:var(--neutral-bg);border-radius:10px;padding:10px 12px;margin:6px 0 2px;max-width:860px}.why-text p{margin:0 0 8px}.why-text p:last-child{margin:0}
-.meetings{margin-top:3px}.meetings .met{white-space:nowrap}.meetings .met.win b{color:var(--good)}.meetings .met.loss b{color:var(--critical)}
+.meetings{margin-top:3px}.meetings ul{list-style:none;margin:2px 0 0;padding:0}.meetings li{margin:1px 0}.meetings b{color:var(--text)}.meetings .met{white-space:nowrap}
 .why-btn{background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;font-size:13px;font-weight:700;color:var(--accent)}.why-btn:hover{text-decoration:underline}
 .why-arrow{display:inline-block;transition:transform .15s}.why-btn[aria-expanded=true] .why-arrow{transform:rotate(180deg)}
 .why-row td{padding-top:0}

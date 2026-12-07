@@ -19,6 +19,7 @@ from collect import get, LEAGUES, CUPS, OTHER_LEAGUES, NATIONS  # noqa: E402
 
 OUT = os.path.join(HERE, "past")
 FIRST = "201901"
+VERSION = 2            # 2: each game keeps its stadium
 SITE = "https://site.api.espn.com/apis/site/v2/sports"
 FOOTBALL = {lg: "soccer" for lg in LEAGUES + CUPS + OTHER_LEAGUES + NATIONS}
 # The college leagues are read day by day with hundreds of teams; they are left out.
@@ -42,7 +43,7 @@ def ended(today=None):
 
 
 def rows(events, league, us=False):
-    """Finished games from one scoreboard: [id, date, league, home id, away id, home score, away score]."""
+    """Finished games from one scoreboard: [id, date, league, home id, away id, home score, away score, stadium]."""
     out = []
     for e in events:
         st = e["status"]["type"]
@@ -55,7 +56,8 @@ def rows(events, league, us=False):
             hs, as_ = int(float(c["home"].get("score") or 0)), int(float(c["away"].get("score") or 0))
         except (TypeError, ValueError):
             continue
-        out.append([e["id"], e["date"][:16], league, c["home"]["team"]["id"], c["away"]["team"]["id"], hs, as_])
+        venue = (e["competitions"][0].get("venue") or {}).get("fullName")
+        out.append([e["id"], e["date"][:16], league, c["home"]["team"]["id"], c["away"]["team"]["id"], hs, as_, venue])
     return out
 
 
@@ -72,18 +74,32 @@ def path(kind):
 
 
 def load(kind):
-    """{"months": {league: [YYYYMM fetched]}, "games": [[id, date, league, hid, aid, hs, as], ...]}."""
+    """{"version": VERSION, "months": {league: [YYYYMM fetched]}, "games": [[id, date, league, hid, aid, hs, as, stadium], ...]}.
+    A file from an older version is read as empty, so every month is fetched again in the new shape."""
     try:
         with gzip.open(path(kind), "rt") as f:
-            return json.load(f)
+            data = json.load(f)
     except FileNotFoundError:
-        return {"months": {}, "games": []}
+        data = {}
+    if data.get("version") != VERSION:
+        return {"version": VERSION, "months": {}, "games": []}
+    # On disk each stadium is written once, in "venues", and a game holds its place there.
+    names = data.pop("venues", [])
+    data["games"] = [g[:7] + [names[g[7]] if g[7] is not None else None] for g in data["games"]]
+    return data
 
 
 def games(kind):
     """The stored games as dicts in the collectors' shape, for matchup.Index."""
-    return [{"id": i, "date": d, "league": lg, "hid": h, "aid": a, "hs": hs, "as": as_}
-            for i, d, lg, h, a, hs, as_ in load(kind)["games"]]
+    return [{"id": i, "date": d, "league": lg, "hid": h, "aid": a, "hs": hs, "as": as_, "venue": v}
+            for i, d, lg, h, a, hs, as_, v in load(kind)["games"]]
+
+
+def packed(data):
+    """The file's shape: each stadium once in "venues", a game holding its place there (or null)."""
+    names = sorted({g[7] for g in data["games"] if g[7]})
+    at = {n: i for i, n in enumerate(names)}
+    return data | {"venues": names, "games": [g[:7] + [at.get(g[7])] for g in data["games"]]}
 
 
 def update(kind, leagues, last=None):
@@ -103,7 +119,7 @@ def update(kind, leagues, last=None):
     data["games"].sort(key=lambda g: g[1])
     os.makedirs(OUT, exist_ok=True)
     with gzip.open(path(kind), "wt") as f:
-        json.dump(data, f, separators=(",", ":"))
+        json.dump(packed(data), f, separators=(",", ":"))
     print(f"{kind}: {len(todo) - missed} months fetched, {missed} did not load, {len(data['games'])} games stored")
 
 

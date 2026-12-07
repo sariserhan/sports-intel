@@ -877,12 +877,19 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     return null;
   }
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  /** The two teams' last meetings (research/matchup.py), the home side's score first, as on the Picks tab. */
+  /** The two teams' last meetings (research/matchup.py), one a line, the side that hosted first, as on the Picks tab. */
+  function meetingsList(g) {
+    const h2h = ((g.tech && g.tech.h2h) || []).slice(0, 4);
+    if (!h2h.length) return "";
+    const side = (name, goals, won) => (won ? `<b>${esc(name)} ${esc(goals)}</b>` : `${esc(name)} ${esc(goals)}`);
+    const one = ([d, hosted, h, a, venue]) => {
+      const [first, f, second, x] = hosted ? [g.home, h, g.away, a] : [g.away, a, g.home, h];
+      return `<li>${side(first, f, f > x)} vs ${side(second, x, x > f)} - ${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${venue ? ` at ${esc(venue)}` : ""}</li>`;
+    };
+    return `<div class="muted small meetings">Last meetings:<ul>${h2h.map(one).join("")}</ul></div>`;
+  }
   function metLine(g) {
-    const h2h = (g.tech && g.tech.h2h) || [];
-    if (!h2h.length) return simLine(g);
-    const one = ([d, hosted, h, a]) => `<span class="met ${h > a ? "win" : h < a ? "loss" : "draw"}" title="${esc(`${g.home} ${h}, ${g.away} ${a}`)}"><b>${esc(h)}-${esc(a)}</b> ${esc(MONTHS[Number(d.slice(5, 7)) - 1] || "")} ${esc(d.slice(0, 4))}${hosted ? "" : ` at ${esc(g.away)}`}</span>`;
-    return `<div class="muted small meetings">Last meetings (${esc(g.home)} first): ${h2h.map(one).join(" · ")}</div>${simLine(g)}`;
+    return meetingsList(g) + simLine(g);
   }
   /** Each side's record at this venue since 2019 against sides like the opponent (research/matchup.py Strength). */
   function simLine(g) {
@@ -1277,7 +1284,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       ] : []),
     ];
     const venue = (x, v) => (x.v ? `${x.v.w}-${soccer ? `${x.v.d}-` : ""}${x.v.l} ${v} <span class="muted small">(${n1(x.v.gf)}–${n1(x.v.ga)} a game)</span>` : "–");
-    const h2h = (t.h2h || []).length ? `<p class="small"><b>Last meetings</b> (${esc(g.home)} first): ${t.h2h.map(([d, hosted, h, a]) => `${h}-${a} <span class="muted">${esc(d.slice(0, 7))}${hosted ? "" : `, at ${esc(g.away)}`}</span>`).join(" · ")}</p>` : `<p class="muted small">No meetings between them on record.</p>`;
+    const h2h = (t.h2h || []).length ? meetingsList({ home: g.home, away: g.away, tech: t }) : `<p class="muted small">No meetings between them on record.</p>`;
     return `<div class="scroll"><table class="bs-tech"><thead><tr><th></th><th>${esc(g.home)}</th><th>${esc(g.away)}</th></tr></thead><tbody>
       ${rows.map(([label, f]) => `<tr><th scope="row">${esc(label)}</th><td>${cell(H, f)}</td><td>${cell(A, f)}</td></tr>`).join("")}
       <tr><th scope="row">At this venue</th><td>${cell(H, (x) => venue(x, "at home"))}</td><td>${cell(A, (x) => venue(x, "away"))}</td></tr></tbody></table></div>

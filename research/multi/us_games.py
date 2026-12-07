@@ -53,6 +53,7 @@ def scoreboard(args):
         done=st["completed"]
         out.append({"league":league,"sport":sport,"id":e["id"],"date":e["date"],"season":season.get("year"),
             "stage":season.get("slug"),"playoff":season.get("type")==3,"neutral":bool(comp.get("neutralSite")),
+            "venue":(comp.get("venue") or {}).get("fullName"),
             "state":st["state"],"done":done,"finish":st.get("shortDetail"),
             "hid":c["home"]["team"]["id"],"aid":c["away"]["team"]["id"],
             "home":c["home"]["team"].get("displayName"),"away":c["away"]["team"].get("displayName"),

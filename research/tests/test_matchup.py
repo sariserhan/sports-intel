@@ -51,3 +51,8 @@ def test_meetings_of_american_teams_stay_within_their_league():
     past=[m("p1","2024-01-01T00:00Z","1","2",100,90,league="nba"),m("p2","2024-01-02T00:00Z","1","2",4,1,league="nhl")]
     games=[m("1","2026-11-01T00:00Z","1","3",110,100,league="nba"),m("3","2026-11-05T00:00Z","1","2",None,None,league="nba")]
     assert matchup.game(matchup.Index(games,by_league=True,past=past),games[-1])["h2h"]==[["2024-01-01",1,100,90]]
+
+def test_a_meeting_names_its_stadium_from_either_copy_of_the_game():
+    past=[dict(m("1","2026-11-01T15:00Z","A","B",2,0),venue="RAMS Park"),dict(m("p","2024-01-01T15:00Z","B","A",1,1),venue="Ülker Stadyumu")]
+    g=matchup.game(matchup.Index(GAMES,STATS,past=past),GAMES[-1])
+    assert g["h2h"]==[["2026-11-22",0,2,2],["2026-11-01",1,2,0,"RAMS Park"],["2024-01-01",0,1,1,"Ülker Stadyumu"]]

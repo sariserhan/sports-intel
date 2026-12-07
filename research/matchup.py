@@ -11,7 +11,7 @@ Keys are short because every priced game of the week carries one:
   n games used; gf, ga for and against per game; w, d, l results; cs clean sheets; fts failed to score;
   sf, sa shots and tf, ta shots on target per game, pos possession share, ns games with those stats;
   last [date, opponent, "h" or "a", for, against], newest first; v the same totals at this game's venue;
-  h2h [date, current home team hosted (1) or not (0), current home team's goals, current away team's goals],
+  h2h [date, current home team hosted (1) or not (0), current home team's goals, current away team's goals, stadium when known],
   the last four meetings newest first, from the collectors' games and the older ones in research/past_results.py;
   sim {"home"|"away": {w, d, l, n, share}}: the side's record at this venue since 2019 against sides
   whose share of the points then was within ten points of the opponent's share now (share).
@@ -48,7 +48,9 @@ class Index:
             self.met[self._pair(m)][m["id"]] = m
         for m in past:
             if m.get("hs") is not None and m.get("as") is not None:
-                self.met[self._pair(m)].setdefault(m["id"], m)
+                have = self.met[self._pair(m)].setdefault(m["id"], m)
+                if have is not m and not have.get("venue") and m.get("venue"):
+                    self.met[self._pair(m)][m["id"]] = have | {"venue": m["venue"]}
         self.met = {k: sorted(v.values(), key=lambda m: m["date"]) for k, v in self.met.items()}
 
     def _pair(self, m):
@@ -175,7 +177,8 @@ def game(index, m, strength=None):
     league, kickoff = m["league"], m["date"]
     home, away = team(index, league, m["hid"], kickoff, "h"), team(index, league, m["aid"], kickoff, "a")
     met = index.meetings(m, H2H)
-    h2h = [[x["date"][:10], int(x["hid"] == m["hid"]), *((x["hs"], x["as"]) if x["hid"] == m["hid"] else (x["as"], x["hs"]))] for x in reversed(met)]
+    h2h = [[x["date"][:10], int(x["hid"] == m["hid"]), *((x["hs"], x["as"]) if x["hid"] == m["hid"] else (x["as"], x["hs"]))]
+           + ([x["venue"]] if x.get("venue") else []) for x in reversed(met)]
     if not home and not away:
         return None
     # Each side's record at this venue against sides like the opponent (Strength.similar).

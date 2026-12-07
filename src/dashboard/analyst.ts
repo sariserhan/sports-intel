@@ -49,10 +49,10 @@ export function loadAnalyst(path = ANALYST_PATH): Analyst | null {
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const DISAGREE = 0.08;
-/** Missing key players by team: "Barcelona: Pedri, Gavi · Celta Vigo: Aspas", or "" when none. */
+/** Missing key players by team, as HTML: each team's name in a light pill, then its players; "" when none. */
 const missingKeys = (g: AnalystGame) => ([[g.home, g.xi.home], [g.away, g.xi.away]] as Array<[string, Eleven]>)
   .map(([team, xi]) => [team, (xi.key ?? []).filter((k) => k.missing).map((k) => k.name)] as const)
-  .filter(([, names]) => names.length).map(([team, names]) => `${team}: ${names.join(", ")}`).join(" · ");
+  .filter(([, names]) => names.length).map(([team, names]) => `<span class="who">${e(team)}</span> ${e(names.join(", "))}`).join(" ");
 
 /** Where the Analyst and the bookmakers part most: the result, and each one's chance of it. */
 export function disagreement(g: AnalystGame) {
@@ -121,7 +121,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
     ? `<p class="small">Line-ups moved it: ${[[`${g.home} win`, moved[0]!], ["draw", moved[1]!], [`${g.away} win`, moved[2]!]].map(([k, x]) => `${k} ${(x as number) >= 0 ? "+" : ""}${Math.round((x as number) * 100)}`).join(", ")} points.</p>` : "";
   return `<details class="an-game" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}"${kick(g.kickoff)}>
     <summary><span class="time">${at(g.kickoff)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
-      ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? disagreeBadge(g) : ""}${missingKeys(g) ? `<span class="badge critical">Key player out: ${e(missingKeys(g))}</span>` : ""}</span>
+      ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? disagreeBadge(g) : ""}${missingKeys(g) ? `<span class="badge critical out">Key player out: ${missingKeys(g)}</span>` : ""}</span>
       <span class="an-pred">${threeWay(f.p, g.home, g.away)}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
     <div class="an-body">${historyText(hist, g.home, g.away)}
       <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
@@ -183,6 +183,7 @@ export const ANALYST_STYLE = `
 .an-teams{flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .an-game .badge{white-space:normal;max-width:100%;overflow-wrap:anywhere}.an-game>summary>*{min-width:0}
 .an-pred{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.badge.out{white-space:normal;flex-wrap:wrap}.badge .who{background:var(--surface);color:var(--text);border-radius:999px;padding:0 7px;font-weight:700}
 .an-3{display:inline-flex;gap:12px;flex-wrap:wrap}
 .an-body{padding:4px 0 12px;border-top:1px solid var(--line)}
 .an-xis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:10px 0}

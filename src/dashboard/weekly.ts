@@ -201,14 +201,15 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
     : !best.market_usable ? `<span class="badge neutral" tabindex="0" data-tip="${e(best.market_note ?? "Not tested")}">• Untested market</span>`
     : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: the engine only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
     : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good" tabindex="0" data-tip="Passed every check, so the engine can put it on a slip">✓ Can go on a slip</span>`;
-  const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `${t}: ${n!.join(", ")}`);
+  const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `<b class="who">${e(t)}</b>: ${e(n!.join(", "))}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
     ? `<button type="button" class="why-btn pick" aria-expanded="false" aria-controls="${e(whyId)}">${e(best.pick)} <span class="why-arrow" aria-hidden="true">▾</span></button>`
     : `<span class="pick">${e(best.pick)}</span>`;
+  // HTML: the team names stand out from their players.
   const notes = [keyOut.length ? `Out: ${keyOut.join(" · ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
-    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${historyText(row, row.home, row.away)}</td>
+    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
@@ -499,7 +500,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .mkt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--text2);margin:2px 4px 2px 0;white-space:nowrap}.chip.dim{opacity:.55}
 .sizes{display:flex;align-items:flex-end;gap:3px;height:70px;margin:18px 0 4px;max-width:640px}.size{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}.size-bar{display:block;width:100%;background:var(--series);border-radius:3px 3px 0 0}.size-n{font-size:10px;color:var(--text3);margin-top:2px}
-.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}.wl.f5 i:last-child{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:2px}
+.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}b.who{color:var(--text);font-weight:700}.wl.f5 i:last-child{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:2px}
 .card.markets{margin-top:22px}.card.markets summary{font-weight:600;display:flex;gap:8px;align-items:center;width:auto}
 .empty{color:var(--text3)}
 .why-leg{margin:0}.why-leg summary{list-style:none;display:block;width:auto;cursor:pointer;color:inherit;font-size:inherit;position:relative}.why-leg summary::-webkit-details-marker{display:none}

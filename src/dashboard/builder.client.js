@@ -1099,9 +1099,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       }).join("")}</div></div>`;
     }).join("");
     const form = g.form ? ` · ${formSpan(g.form.home)} v ${formSpan(g.form.away)}` : "";
-    const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `${t}: ${n.join(", ")}`);
+    const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `<b class="who">${esc(t)}</b>: ${esc(n.join(", "))}`);
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${esc(out.join(" · "))}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
+      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {

@@ -30,7 +30,7 @@ describe("the Analyst tab", () => {
     const html = renderAnalyst(analyst([game()]));
     // Which result and which way: the Analyst 70% on Bayern to win, the bookmakers 82%.
     expect(html).toContain(">Analyst 70% on Bayern Munich win, bookmakers 82%</span>");
-    expect(html).toContain("Key player out: Bayern Munich: Michael Olise");
+    expect(html).toContain(`Key player out: <span class="who">Bayern Munich</span> Michael Olise`);
     expect(html).toContain("presses hard");
     expect(html).toContain("sits off");
     expect(html).not.toContain("<script>");

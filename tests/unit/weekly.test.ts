@@ -50,7 +50,7 @@ describe("weekly picks page", () => {
     expect(html).toContain('<span class="w won">Barcelona</span><span class="when">Nov 2023</span>');
     expect(html).not.toContain("May 2023");      // four at most
     const out = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, rows: [{ ...row, key_out: { home: [], away: ["Iago Aspas", "Borja Iglesias"] } }] } } }));
-    expect(out).toContain("Out: Celta Vigo: Iago Aspas, Borja Iglesias");   // whose players they are
+    expect(out).toContain(`Out: <b class="who">Celta Vigo</b>: Iago Aspas, Borja Iglesias`);   // whose players they are
     expect(html).toMatch(/<div class="day" data-day="\d{4}-\d{2}-\d{2}"><h3>/);   // the page's script folds it by date
     expect(meetingsText(undefined, "A", "B")).toBe("");
   });

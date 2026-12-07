@@ -388,6 +388,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .day-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;border-bottom:1px solid var(--line)}.day-toggle:focus-visible{outline:2px solid var(--text2);outline-offset:2px;border-radius:4px}
 .day-arrow{width:0;height:0;border-left:6px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;transform:rotate(90deg);transition:transform .15s}.day.shut .day-arrow{transform:none}
 .day-n{margin-left:auto;color:var(--text3);font-size:12px;font-weight:400}.day.shut>:not(h3){display:none}.day.shut h3{margin-bottom:0}
+.day:not(.shut)>h3{position:sticky;top:var(--nav-h,44px);z-index:3;background:var(--page)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--text3);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.03em}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}tbody tr:last-child td{border-bottom:0}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .matches .time{font-variant-numeric:tabular-nums;color:var(--text2);width:48px}.match{min-width:200px}.team{font-weight:600}
 .extra{display:none}.wide .extra{display:table-cell}
@@ -448,7 +449,12 @@ filters.forEach((button)=>button.addEventListener("click",()=>{const league=butt
   const ready=()=>{for(const d of document.querySelectorAll(".day:not([data-fold])")){const h=d.querySelector(":scope>h3");if(!h)continue;d.dataset.fold="1";
     h.innerHTML='<button type="button" class="day-toggle" aria-expanded="true"><span class="day-arrow" aria-hidden="true"></span><span>'+h.innerHTML+'</span><span class="day-n"></span></button>';
     const k=where(d);set(d,k in saved?saved[k]:d===pick(d.parentElement))}recount()};
-  document.addEventListener("click",(ev)=>{const b=ev.target.closest&&ev.target.closest(".day-toggle");if(!b)return;const d=b.closest(".day");const open=d.classList.contains("shut");set(d,open);saved[where(d)]=open;save()});
+  // An open day's heading stays pinned under the tab bar while its games scroll by (CSS), so it can be shut from anywhere.
+  const nav=document.querySelector("nav");const navH=()=>(nav?nav.getBoundingClientRect().height:0);
+  const pin=()=>document.documentElement.style.setProperty("--nav-h",navH()+"px");pin();addEventListener("resize",pin);
+  document.addEventListener("click",(ev)=>{const b=ev.target.closest&&ev.target.closest(".day-toggle");if(!b)return;const d=b.closest(".day");const open=d.classList.contains("shut");set(d,open);saved[where(d)]=open;save();
+    // Shut from far down: bring its heading back under the tab bar instead of leaving the reader further down the page.
+    if(!open){const top=d.getBoundingClientRect().top;if(top<navH())scrollBy(0,top-navH())}});
   document.addEventListener("change",()=>setTimeout(recount));document.addEventListener("click",()=>setTimeout(recount));
   ready();new MutationObserver(ready).observe(document.body,{childList:true,subtree:true});
 })();

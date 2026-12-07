@@ -195,12 +195,12 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
     : !best.market_usable ? `<span class="badge neutral" tabindex="0" data-tip="${e(best.market_note ?? "Not tested")}">• Untested market</span>`
     : best.chance < minLeg ? `<span class="badge neutral">• Below ${whole(minLeg)}</span>`
     : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good">✓ On the list</span>`;
-  const keyOut = [...(row.key_out?.home ?? []), ...(row.key_out?.away ?? [])];
+  const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `${t}: ${n!.join(", ")}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
     ? `<button type="button" class="why-btn pick" aria-expanded="false" aria-controls="${e(whyId)}">${e(best.pick)} <span class="why-arrow" aria-hidden="true">▾</span></button>`
     : `<span class="pick">${e(best.pick)}</span>`;
-  const notes = [keyOut.length ? `Out: ${keyOut.join(", ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
+  const notes = [keyOut.length ? `Out: ${keyOut.join(" · ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr><td class="time">${e(clock(row.kickoff))}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${e(notes.join(" · "))}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>

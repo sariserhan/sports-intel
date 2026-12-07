@@ -48,7 +48,18 @@ export function loadAnalyst(path = ANALYST_PATH): Analyst | null {
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const DISAGREE = 0.08;
-const missingKeys = (g: AnalystGame) => [...(g.xi.home.key ?? []), ...(g.xi.away.key ?? [])].filter((k) => k.missing).map((k) => k.name);
+/** Missing key players by team: "Barcelona: Pedri, Gavi · Celta Vigo: Aspas", or "" when none. */
+const missingKeys = (g: AnalystGame) => ([[g.home, g.xi.home], [g.away, g.xi.away]] as Array<[string, Eleven]>)
+  .map(([team, xi]) => [team, (xi.key ?? []).filter((k) => k.missing).map((k) => k.name)] as const)
+  .filter(([, names]) => names.length).map(([team, names]) => `${team}: ${names.join(", ")}`).join(" · ");
+
+/** Where the Analyst and the bookmakers part most: the result, and each one's chance of it. */
+export function disagreement(g: AnalystGame) {
+  if (!g.market) return null;
+  const p = (g.confirmed ?? g.early).p;
+  const i = [0, 1, 2].reduce((a, b) => (Math.abs(p[b]! - g.market![b]!) > Math.abs(p[a]! - g.market![a]!) ? b : a), 0);
+  return { result: [`${g.home} win`, "a draw", `${g.away} win`][i]!, analyst: p[i]!, market: g.market[i]! };
+}
 
 /** Words for a style third: [low, middle, high]. Pressing is inverted: a low number presses hard. */
 const STYLE_WORDS: Array<[string, string, [string, string, string]]> = [
@@ -94,6 +105,13 @@ function styleTable(g: AnalystGame) {
   return rows ? `<div class="scroll"><table class="an-style"><thead><tr><th></th><th>${e(g.home)}</th><th>${e(g.away)}</th></tr></thead><tbody>${rows}</tbody></table></div>` : "";
 }
 
+/** The badge says which result and which way: "Analyst 52% on Barcelona win, bookmakers 41%". */
+function disagreeBadge(g: AnalystGame) {
+  const x = disagreement(g)!;
+  const tip = `The Analyst gives ${x.result} ${pct(x.analyst)}; the bookmakers, with their margin taken out, ${pct(x.market)}. Shown when the two differ by ${Math.round(DISAGREE * 100)} points or more on home, draw or away. It ${x.analyst > x.market ? "rates it higher" : "rates it lower"} than the market; the market is usually the better-informed side.`;
+  return `<span class="badge warning" tabindex="0" data-tip="${e(tip)}">Analyst ${pct(x.analyst)} on ${e(x.result)}, bookmakers ${pct(x.market)}</span>`;
+}
+
 function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const f = g.confirmed ?? g.early;
   const d = gap(g);
@@ -103,7 +121,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const time = g.kickoff.slice(11, 16);
   return `<details class="an-game" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}">
     <summary><span class="time">${e(time)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
-      ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? `<span class="badge warning">Disagrees with the bookmakers</span>` : ""}${missingKeys(g).length ? `<span class="badge critical">Key player out: ${e(missingKeys(g).join(", "))}</span>` : ""}</span>
+      ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? disagreeBadge(g) : ""}${missingKeys(g) ? `<span class="badge critical">Key player out: ${e(missingKeys(g))}</span>` : ""}</span>
       <span class="an-pred">${threeWay(f.p, "Home", "Away")}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
     <div class="an-body">${historyText(hist, g.home, g.away)}
       <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
@@ -136,7 +154,7 @@ export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?:
   return `<p class="intro"><span>The Analyst forecasts every football game from the game itself: results, chances created and allowed, how each side plays (pressing, possession, directness, crossing, tempo), its formation, and its expected eleven, with players sent off left out and each player's attacking threat counted. It never sees a price. When line-ups are confirmed, about an hour before kickoff, the forecast is redone with the real elevens. Built ${e(a.built.replace("T", " "))} UTC.</span></p>
     ${recordCard(a)}
     <div class="bs-filters"><label class="bs-field"><span>Competition</span><select id="an-league"><option value="">All</option>${leagues.map((l) => `<option value="${e(l)}">${e(COMPETITIONS[l] ?? l)}</option>`).join("")}</select></label>
-      <label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers</label><span class="muted small" id="an-shown" role="status"></span></div>
+      <label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers <span class="muted small">(by ${Math.round(DISAGREE * 100)}+ points on home, draw or away)</span></label><span class="muted small" id="an-shown" role="status"></span></div>
     <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, history[g.id])).join("")}</div>`).join("")}</div>`;
 }
 

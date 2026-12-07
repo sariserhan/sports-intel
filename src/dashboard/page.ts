@@ -201,7 +201,7 @@ function predictions(data: Dashboard) {
     </div>
     ${legend}
     <div id="predictions">
-    ${[...days].map(([day, group]) => `<div class="day"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
+    ${[...days].map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
       ${group.map((match) => `<tr data-league="${e(match.code)}"><td class="time">${match.kickoff ? e(clock(match.kickoff)) : ""}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
         <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
@@ -382,6 +382,9 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--text2);
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text2);margin:4px 0 0}.legend>span{white-space:nowrap}.legend>.legend-note{white-space:normal;flex-basis:100%}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{background:var(--draw)}i.away,.split-bar .away{background:var(--away)}
 .day h3{color:var(--text);font-size:15px;margin:22px 0 6px}
+.day-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:8px 0;border-bottom:1px solid var(--line)}.day-toggle:focus-visible{outline:2px solid var(--text2);outline-offset:2px;border-radius:4px}
+.day-arrow{width:0;height:0;border-left:6px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;transform:rotate(90deg);transition:transform .15s}.day.shut .day-arrow{transform:none}
+.day-n{margin-left:auto;color:var(--text3);font-size:12px;font-weight:400}.day.shut>:not(h3){display:none}.day.shut h3{margin-bottom:0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{text-align:left;color:var(--text3);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.03em}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:middle}tbody tr:last-child td{border-bottom:0}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .matches .time{font-variant-numeric:tabular-nums;color:var(--text2);width:48px}.match{min-width:200px}.team{font-weight:600}
 .extra{display:none}.wide .extra{display:table-cell}
@@ -427,6 +430,25 @@ const filters=[...document.querySelectorAll(".filter")];
 filters.forEach((button)=>button.addEventListener("click",()=>{const league=button.dataset.league;filters.forEach((other)=>other.setAttribute("aria-pressed",other===button));
   document.querySelectorAll("#predictions tr[data-league]").forEach((row)=>{row.hidden=league!=="all"&&row.dataset.league!==league});
   document.querySelectorAll("#predictions .day").forEach((day)=>{day.hidden=!day.querySelector("tr[data-league]:not([hidden])")})}));
+// Every list of games folds by date: the first day open, the rest shut, each choice kept on this device.
+(()=>{
+  const KEY="days-open";let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+  const save=()=>{const today=new Date().toISOString().slice(0,10);for(const k of Object.keys(saved))if(k.slice(-10)<today)delete saved[k];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}};
+  const where=(d)=>{const p=d.parentElement.closest("[id]");return (p?p.id:"")+"|"+(d.dataset.day||"")};
+  const UNITS=[[".val-row","value bet"],[".fav-pick","pick"],["tbody>tr:not([hidden]),.bs-game,.an-game:not([hidden])","game"]];
+  const label=(d)=>{for(const [sel,word] of UNITS){const n=d.querySelectorAll(sel).length;if(n)return n+" "+word+(n===1?"":"s")}return ""};
+  const set=(d,open)=>{d.classList.toggle("shut",!open);const b=d.querySelector(":scope>h3>.day-toggle");if(b)b.setAttribute("aria-expanded",String(open))};
+  const recount=()=>{for(const d of document.querySelectorAll(".day[data-fold]")){const n=d.querySelector(":scope>h3 .day-n");if(n&&n.textContent!==label(d))n.textContent=label(d)}};
+  // Open by default: today, or the next day with games; on a list of past days only, the latest.
+  const pick=(list)=>{const days=[...list.children].filter((x)=>x.classList.contains("day"));const today=new Date().toISOString().slice(0,10);
+    return days.find((x)=>(x.dataset.day||"")>=today)||days[days.length-1]};
+  const ready=()=>{for(const d of document.querySelectorAll(".day:not([data-fold])")){const h=d.querySelector(":scope>h3");if(!h)continue;d.dataset.fold="1";
+    h.innerHTML='<button type="button" class="day-toggle" aria-expanded="true"><span class="day-arrow" aria-hidden="true"></span><span>'+h.innerHTML+'</span><span class="day-n"></span></button>';
+    const k=where(d);set(d,k in saved?saved[k]:d===pick(d.parentElement))}recount()};
+  document.addEventListener("click",(ev)=>{const b=ev.target.closest&&ev.target.closest(".day-toggle");if(!b)return;const d=b.closest(".day");const open=d.classList.contains("shut");set(d,open);saved[where(d)]=open;save()});
+  document.addEventListener("change",()=>setTimeout(recount));document.addEventListener("click",()=>setTimeout(recount));
+  ready();new MutationObserver(ready).observe(document.body,{childList:true,subtree:true});
+})();
 const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;

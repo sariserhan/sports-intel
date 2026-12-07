@@ -1104,7 +1104,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     for (const g of games) by.set(dayOf(g.kickoff), [...(by.get(dayOf(g.kickoff)) || []), g]);
     const gone = D.board.games.filter(started).length;
     $("bs-shown").textContent = `${games.length} game${games.length === 1 ? "" : "s"}${gone ? ` · ${gone} already started, hidden` : ""}`;
-    $("bs-list").innerHTML = games.length ? [...by].map(([d, gs]) => `<div class="day"><h3>${esc(dayName(d))}</h3><div class="bs-games">${gs.map(gameCard).join("")}</div></div>`).join("")
+    $("bs-list").innerHTML = games.length ? [...by].map(([d, gs]) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3><div class="bs-games">${gs.map(gameCard).join("")}</div></div>`).join("")
       : `<p class="empty">No game matches these filters.</p>`;
   }
 
@@ -1120,17 +1120,19 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const valStake = (v) => Math.min(v.kelly / 4, 0.02);
   const BOOK_LABEL = { draftkings: "DraftKings", betmgm: "BetMGM", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet" };
   const offerText = (o) => (o.cents ? `${E.BOOKS[o.book].name} ${Math.round(o.cents * 100)}¢ (${us(o.net)} after fee)` : `${bookNames[o.book] || BOOK_LABEL[o.book] || o.book} ${us(o.price)}`);
+  /** The meetings under a Favourites or Value row, across the whole row: a narrow column squeezes the score boards. */
+  const wide = (html) => (html ? `<div class="fav-met">${html}</div>` : "");
   function valRow(v) {
     const on = slip.includes(v.key);
     const money = bankroll();
     const share = valStake(v);
     const maker = v.best.cents && v.best.maker ? ` An order resting at ${Math.round(v.best.cents * 100)}¢ pays ${us(v.best.maker)} after the maker fee: ${((v.best.maker * v.fair - 1) * 100).toFixed(1)}% edge, if someone fills it.` : "";
     return `<article class="val-row${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(v.l.t)}</div>
-      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))} UTC</div>${metLine(v.g)}
+      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))} UTC</div>
       <div class="small">Worth <b>${exact(v.fair)}</b> (${esc(us(1 / v.fair))}) · best <span class="val-best">${esc(offerText(v.best))}</span></div></div>
       <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
       <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
-      <div class="fav-books">${v.offers.map((o) => `<span class="chip${o.net * v.fair - 1 >= E.VALUE_MIN ? " up" : ""}">${esc(offerText(o))}</span>`).join("")}</div>
+      ${wide(metLine(v.g))}<div class="fav-books">${v.offers.map((o) => `<span class="chip${o.net * v.fair - 1 >= E.VALUE_MIN ? " up" : ""}">${esc(offerText(o))}</span>`).join("")}</div>
       <div class="val-stake">Stake: ${(share * 100).toFixed(1)}% of your bankroll${money ? ` = <b>$${(money * share).toFixed(2)}</b> of $${money.toFixed(0)}` : " (type your bankroll on My bets to see dollars)"}, a quarter of the Kelly share.${esc(maker)}</div></article>`;
   }
   function drawValue() {
@@ -1144,7 +1146,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const shown = all.filter((v) => valState.sport === "all" || v.g.sport === valState.sport);
     const sharp = D.board.games.filter((g) => !started(g) && g.legs.some((l) => l.pf)).length;
     $("val-shown").textContent = `${shown.length} value bet${shown.length === 1 ? "" : "s"} · ${sharp} game${sharp === 1 ? "" : "s"} still to play have Pinnacle's price to compare with`;
-    $("val-list").innerHTML = shown.length ? `<div class="val-list">${shown.map(valRow).join("")}</div>`
+    const days = new Map();
+    for (const v of shown) days.set(dayOf(v.g.kickoff), [...(days.get(dayOf(v.g.kickoff)) || []), v]);
+    $("val-list").innerHTML = shown.length ? [...days.keys()].sort().map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3><div class="val-list">${days.get(d).map(valRow).join("")}</div></div>`).join("")
       : `<p class="empty">No book pays ${Math.round(E.VALUE_MIN * 100)}% or more above Pinnacle's fair price right now. That is normal: value is rare and goes fast. The midday refresh checks again.</p>`;
   }
 
@@ -1162,10 +1166,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
     const form = team && x.g.form ? ` · <span class="wl">${[x.l.s === "home" ? x.g.form.home : x.g.form.away].map((f) => (f ? [...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("") : "")).join("")}</span>` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
-      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${form}</div>${metLine(x.g)}${badge}${why}</div>
+      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} UTC${form}</div>${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.e ? "about " : "DraftKings "}${esc(us(x.l.p))}</span></div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
-      ${favBooks(x.l)}</li>`;
+      ${wide(metLine(x.g))}${favBooks(x.l)}</li>`;
   }
   /** The other places to bet a favourite, one chip each, green where it pays more than DraftKings (after fees for exchanges). */
   function favBooks(l) {
@@ -1183,8 +1187,18 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       $("fav-sports").dataset.ready = "1";
     }
     const shown = all.filter((s) => favState.sport === "all" || s.sport === favState.sport);
-    $("fav-list").innerHTML = shown.length ? shown.map((s) => `<div class="fav-sport"><h3>${esc(sportName(s.sport))} <span class="muted small">· ${s.comps.length} competition${s.comps.length === 1 ? "" : "s"}</span></h3>
-      <div class="fav-grid">${s.comps.map((c) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(c.competition))}</b></div><ul class="fav-picks">${c.picks.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map((x) => favRow(byKey.get(x.key) || x)).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")
+    // By day, then sport, then competition: the same picks, folded under the date they are played.
+    const days = new Map();
+    for (const s of shown) for (const c of s.comps) for (const [part, xs] of [["picks", c.picks], ["goals", c.goals]]) for (const x of xs) {
+      const full = byKey.get(x.key) || x; const d = dayOf(full.g.kickoff);
+      if (!days.has(d)) days.set(d, new Map());
+      const sports = days.get(d); if (!sports.has(s.sport)) sports.set(s.sport, new Map());
+      const comps = sports.get(s.sport); if (!comps.has(c.competition)) comps.set(c.competition, { picks: [], goals: [] });
+      comps.get(c.competition)[part].push(full);
+    }
+    const order = [...days.keys()].sort();
+    $("fav-list").innerHTML = order.length ? order.map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3>${[...days.get(d)].map(([sport, comps]) => `<div class="fav-sport"><h4>${esc(sportName(sport))} <span class="muted small">· ${comps.size} competition${comps.size === 1 ? "" : "s"}</span></h4>
+      <div class="fav-grid">${[...comps].map(([comp, c]) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(comp))}</b></div>${c.picks.length ? `<ul class="fav-picks">${c.picks.map(favRow).join("")}</ul>` : ""}${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map(favRow).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")}</div>`).join("")
       : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
   }
 

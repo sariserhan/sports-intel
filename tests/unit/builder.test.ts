@@ -310,7 +310,15 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('id="bs-eval"');
     expect(BUILDER_SCRIPT).not.toMatch(/<\/script/i);
     // Favourites, Value and Build a slip draw each game's last meetings from the board's tech.h2h.
-    expect(BUILDER_SCRIPT.match(/\$\{metLine\(/g)).toHaveLength(3);
+    expect(BUILDER_SCRIPT.match(/\$\{(wide\()?metLine\(/g)).toHaveLength(3);
+  });
+
+  it("puts every list of games under a date heading that folds", () => {
+    // Build a slip, Favourites and Value each group by the day a game is played, and tag the group with it.
+    expect(BUILDER_SCRIPT.match(/<div class="day" data-day="\$\{esc\(d\)\}"><h3>/g)).toHaveLength(3);
+    const page = renderPicksPage(weekly({ games: [game()], history }));
+    expect(page).toContain(".day.shut>:not(h3){display:none}");
+    expect(page).toContain('localStorage.setItem(KEY');
   });
 });
 

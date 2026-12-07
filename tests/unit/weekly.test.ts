@@ -49,6 +49,7 @@ describe("weekly picks page", () => {
     expect(html).toContain('<li><span class="h won">Barcelona</span><span class="board"><span class="win">3</span><span class="lose">0</span></span><span class="w lost">Celta Vigo</span><span class="when">Oct 2024 · Estadi Olímpic</span></li>');
     expect(html).toContain('<span class="w won">Barcelona</span><span class="when">Nov 2023</span>');
     expect(html).not.toContain("May 2023");      // four at most
+    expect(html).toMatch(/<div class="day" data-day="\d{4}-\d{2}-\d{2}"><h3>/);   // the page's script folds it by date
     expect(meetingsText(undefined, "A", "B")).toBe("");
   });
 

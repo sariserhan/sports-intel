@@ -364,7 +364,6 @@ jobs:
 
       - name: Save the paper bettors' ledger
         if: always()
-        continue-on-error: true
         timeout-minutes: 5
         run: |
           git config user.name "github-actions[bot]"
@@ -372,8 +371,14 @@ jobs:
           git add research/bettors
           git diff --cached --quiet && exit 0
           git commit -m "Record the paper bettors of $(date -u +%Y-%m-%d)"
-          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # Another job may push in between: try three times, then say so loudly, because a lost
+          # ledger would let tomorrow's run forget today's bets.
+          for try in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((try * 10))
+          done
+          echo "::error::The paper bettors' ledger was not saved."
+          exit 1
       - name: Raise an alert
         if: failure()
         run: scripts/ci-alert.sh open

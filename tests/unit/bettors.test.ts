@@ -174,5 +174,11 @@ describe("the paper bettors", () => {
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("undefined");
     expect(renderBettors(null)).toContain("first bets in the next daily run");
+    // A long record shows only the latest settled bets, and says so.
+    const many = emptyLedger();
+    many.started = NOW.toISOString();
+    for (let i = 0; i < 40; i += 1) many.tickets.push({ id: `t${i}`, bettor: "nba-safe", placed: hours(-100 + i), legs: [], stake: 1, price: 1.2, chance: 0.8, status: "lost", payout: 0, settled: hours(-90 + i), why: "" });
+    const long = renderBettors(many);
+    expect(long).toContain("40, the latest 30 shown");
   });
 });

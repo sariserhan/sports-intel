@@ -30,13 +30,13 @@ export function moneyChart(series: Series[], label: string, start = START_BANKRO
   const ends = series.filter((s) => s.points.length).map((s) => ({ s, y: y(s.points[s.points.length - 1]![1]) })).sort((a, b) => a.y - b.y);
   for (let i = 1; i < ends.length; i += 1) if (ends[i]!.y - ends[i - 1]!.y < 13) ends[i]!.y = ends[i - 1]!.y + 13;
   const short = (d: string) => new Date(`${d}T12:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-  return `<figure class="bt-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${e(label)}">
+  return `<figure class="bt-chart"><div class="bt-scroll"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${e(label)}">
     <line class="grid strong dash" x1="${left}" x2="${w - right}" y1="${y(start)}" y2="${y(start)}"/><text class="tick" x="${left - 8}" y="${y(start) + 4}" text-anchor="end">$${start}</text>
     ${[hi, lo].filter((v, i, all) => Math.abs(y(v) - y(start)) >= 14 && (i === 0 || Math.abs(y(v) - y(all[0]!)) >= 14)).map((v) => `<text class="tick" x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${e(usd(v))}</text>`).join("")}
     <text class="tick" x="${left}" y="${h - 6}">${e(short(dates[0]!))}</text>${dates.length > 1 ? `<text class="tick" x="${w - right}" y="${h - 6}" text-anchor="end">${e(short(dates[dates.length - 1]!))}</text>` : ""}
     ${series.map((s) => `<g class="s${s.n}">${s.points.length > 1 ? `<path class="bt-line" d="${s.points.map(([d, v], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join(" ")}"/>` : ""}${s.points.map(([d, v]) => `<circle class="bt-dot" cx="${x(d).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/><circle class="hit" tabindex="0" cx="${x(d).toFixed(1)}" cy="${y(v).toFixed(1)}" r="10" data-tip="${e(`${s.name}, ${short(d)}: ${usd(v)}`)}"/>`).join("")}</g>`).join("")}
     ${ends.map(({ s, y: ly }) => `<text class="bt-end s${s.n}" x="${w - right + 8}" y="${(ly + 4).toFixed(1)}">${e(s.name)} ${e(usd(s.points[s.points.length - 1]![1]))}</text>`).join("")}
-  </svg></figure>`;
+  </svg></div></figure>`;
 }
 
 const RESULT: Record<Ticket["status"], [string, string]> = { open: ["neutral", "Open"], won: ["good", "Won"], lost: ["critical", "Lost"], void: ["neutral", "Void"] };
@@ -55,6 +55,9 @@ function ticketRow(t: Ticket) {
 
 const table = (rows: Ticket[]) => `<div class="scroll"><table class="bt-tickets"><thead><tr><th>Placed</th><th>Bet</th><th class="n">Price</th><th class="n">Chance</th><th class="n">Stake</th><th>Result</th><th class="n">Profit</th></tr></thead><tbody>${rows.map(ticketRow).join("")}</tbody></table></div>`;
 
+/** Settled bets shown per bettor, newest first; the record keeps them all and the stats count them all. */
+export const SHOWN = 30;
+
 const tile = (value: string, label: string, cls = "", tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value ${cls}">${value}</div><div class="stat-label">${e(label)}</div></div>`;
 
 function card(ledger: Ledger, b: Bettor, n: number) {
@@ -70,7 +73,7 @@ function card(ledger: Ledger, b: Bettor, n: number) {
     ${moneyChart([{ name: b.name, n, points: ledger.history[b.id] ?? [] }], `${b.name}'s money by day`)}
     ${notes.length ? `<h4>Its decisions</h4><ul class="bt-notes">${notes.map(([d, text]) => `<li><span class="muted small">${e(new Date(`${d}T12:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}</span> ${e(text)}</li>`).join("")}</ul>` : ""}
     <h4>Open bets ${open.length ? `<span class="muted small">${open.length}</span>` : ""}</h4>${open.length ? table(open) : `<p class="muted small">None right now.</p>`}
-    <h4>Settled bets ${done.length ? `<span class="muted small">${done.length}</span>` : ""}</h4>${done.length ? table(done) : `<p class="muted small">None yet.</p>`}
+    <h4>Settled bets ${done.length ? `<span class="muted small">${done.length}${done.length > SHOWN ? `, the latest ${SHOWN} shown` : ""}</span>` : ""}</h4>${done.length ? table(done.slice(0, SHOWN)) : `<p class="muted small">None yet.</p>`}
   </details>`;
 }
 
@@ -78,8 +81,8 @@ function panel(ledger: Ledger, group: Group) {
   const mine = BETTORS.filter((b) => b.group === group);
   const rows = mine.map((b, n) => ({ b, n, s: stats(ledger, b.id) })).sort((a, c) => c.s.total - a.s.total || a.n - c.n);
   const g = GROUPS.find((x) => x.key === group)!;
-  return `<div class="card"><h3>Leaderboard</h3><div class="scroll"><table class="bt-board"><thead><tr><th>#</th><th>Bettor</th><th class="n">Money</th><th class="n">Since start</th><th class="n">Return on staked</th><th class="n">Bets won</th><th class="n">Open</th></tr></thead><tbody>
-    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-key s${n}"></span><b>${e(b.name)}</b> <span class="muted small">${e(STYLES[b.style].title)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.total)}</b></td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td><td class="n">${s.won} of ${s.settled}</td><td class="n">${s.open}</td></tr>`).join("")}
+  return `<div class="card"><h3>Leaderboard</h3><div class="scroll"><table class="bt-board"><thead><tr><th>#</th><th>Bettor</th><th class="n">Money</th><th class="n">Since start</th><th class="n bt-opt">Return on staked</th><th class="n">Bets won</th><th class="n bt-opt">Open</th></tr></thead><tbody>
+    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-who"><span class="bt-key s${n}"></span><b>${e(b.name)}</b></span> <span class="muted small bt-style">${e(STYLES[b.style].title)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.total)}</b></td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n bt-opt">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td><td class="n">${s.won} of ${s.settled}</td><td class="n bt-opt">${s.open}</td></tr>`).join("")}
   </tbody></table></div>
   ${moneyChart(mine.map((b, n) => ({ name: b.name, n, points: ledger.history[b.id] ?? [] })), `${g.title} bettors' money by day`)}</div>
   ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
@@ -116,4 +119,6 @@ export const BETTORS_STYLE = `
 .bt-card h4{margin:16px 0 6px}.bt-legs{list-style:none;margin:0;padding:0}.bt-legs li{margin:2px 0}.bt-w{color:var(--good);font-weight:700}.bt-l{color:var(--critical);font-weight:700}
 .bt-notes{list-style:none;margin:0;padding:0;font-size:14px}.bt-notes li{margin:2px 0}
 .bt-tickets td{vertical-align:top}.bt-tickets summary{cursor:pointer;font-weight:600}
+.bt-who{white-space:nowrap}.bt-scroll{overflow-x:auto}
+@media (max-width:640px){.bt-chart svg{min-width:640px}.bt-board .bt-opt{display:none}.bt-style{display:block}.bt-card .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bt-card .stat{min-width:0;padding:8px 10px}.bt-card .stat-value{font-size:18px}.bt-sum{margin-left:0;width:100%}}
 `;

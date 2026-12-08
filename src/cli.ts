@@ -94,7 +94,7 @@ const USAGE = `Commands:
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
-  bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's prices (research/bettors/ledger.json)
+  bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's price, else the next book's (research/bettors/ledger.json)
   value:log [file]                   log today's value bets (a price above Pinnacle's fair chance) for research/value.py
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
@@ -125,7 +125,7 @@ async function main() {
     const r = runBettors(ledger, loadWeekly()?.board ?? null, loadBooks(), loadResults());
     saveLedger(ledger, args[0]);
     const open = ledger.tickets.filter((t) => t.status === "open").length;
-    console.info(`Paper bettors ${r.day}: ${r.settled} settled, ${r.placed} placed${r.bet ? "" : " (no bets: already bet today, or no board or BetMGM prices)"}; ${open} open.`);
+    console.info(`Paper bettors ${r.day}: ${r.settled} settled, ${r.placed} placed${r.bet ? "" : " (no bets: already bet today, or no board)"}; ${open} open.`);
     return;
   }
   if (command === "picks:preview") {

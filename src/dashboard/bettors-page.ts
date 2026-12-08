@@ -1,5 +1,5 @@
 import { at } from "./localtime.js";
-import { BETTORS, GROUPS, STYLES, START_BANKROLL, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+import { BETTORS, BOOK_LABELS, GROUPS, STYLES, START_BANKROLL, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
  * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
@@ -45,7 +45,7 @@ const legMark = (r: Ticket["legs"][number]["result"]) => (r === "won" ? `<span c
 function ticketRow(t: Ticket) {
   const [cls, label] = RESULT[t.status];
   const pl = t.status === "open" ? "" : signed((t.payout ?? 0) - t.stake);
-  const legs = t.legs.map((l) => `<li>${legMark(l.result)} <b>${e(l.t)}</b> <span class="muted small">${e(l.home)} v ${e(l.away)} · ${at(l.kickoff, "dayclock")} · ${l.price.toFixed(2)} · ${pc(l.chance)}${l.score ? ` · ${e(l.score)}` : ""}</span></li>`).join("");
+  const legs = t.legs.map((l) => `<li>${legMark(l.result)} <b>${e(l.t)}</b> <span class="muted small">${e(l.home)} v ${e(l.away)} · ${at(l.kickoff, "dayclock")} · ${l.price.toFixed(2)} at ${e(BOOK_LABELS[l.book ?? "betmgm"] ?? l.book)} · ${pc(l.chance)}${l.score ? ` · ${e(l.score)}` : ""}</span></li>`).join("");
   const many = t.legs.length > 3;
   return `<tr><td class="nowrap">${at(t.placed, "dayclock")}</td>
     <td>${many ? `<details><summary>${t.legs.length}-leg parlay <span class="muted small">${t.legs.filter((l) => l.result === "won").length} won so far</span></summary><ul class="bt-legs">${legs}</ul></details>` : `<ul class="bt-legs">${legs}</ul>`}<div class="muted small">${e(t.why)}</div></td>
@@ -53,7 +53,7 @@ function ticketRow(t: Ticket) {
     <td class="nowrap"><span class="badge ${cls}">${label}</span></td><td class="n ${tone((t.payout ?? 0) - t.stake)}">${pl}</td></tr>`;
 }
 
-const table = (rows: Ticket[]) => `<div class="scroll"><table class="bt-tickets"><thead><tr><th>Placed</th><th>Bet</th><th class="n">BetMGM price</th><th class="n">Chance</th><th class="n">Stake</th><th>Result</th><th class="n">Profit</th></tr></thead><tbody>${rows.map(ticketRow).join("")}</tbody></table></div>`;
+const table = (rows: Ticket[]) => `<div class="scroll"><table class="bt-tickets"><thead><tr><th>Placed</th><th>Bet</th><th class="n">Price</th><th class="n">Chance</th><th class="n">Stake</th><th>Result</th><th class="n">Profit</th></tr></thead><tbody>${rows.map(ticketRow).join("")}</tbody></table></div>`;
 
 const tile = (value: string, label: string, cls = "", tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value ${cls}">${value}</div><div class="stat-label">${e(label)}</div></div>`;
 
@@ -86,7 +86,7 @@ function panel(ledger: Ledger, group: Group) {
 }
 
 export function renderBettors(ledger: Ledger | null) {
-  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's prices only</b>: soccer in the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games BetMGM was priced for that day. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; one that cannot afford a $1 bet is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
+  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; one that cannot afford a $1 bet is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
   if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
   return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}
     <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors">${GROUPS.map((g, i) => {

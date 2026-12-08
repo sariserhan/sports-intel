@@ -79,11 +79,11 @@ describe("the paper bettors", () => {
     // Fewer games than its length: the longest parlay there is, and it says so.
     const few = decide("thirty", [], many.slice(0, 7))[0]!;
     expect(few.legs).toHaveLength(7);
-    expect(few.why).toContain("only 7 priced at BetMGM");
+    expect(few.why).toContain("only 7 in the window");
     expect(decide("ten", [], many.slice(0, 1))).toEqual([]);
   });
 
-  it("bets only at BetMGM's prices, skipping a held-back side, and never twice on one day", () => {
+  it("bets at BetMGM's price first, skipping a held-back side, and never twice on one day", () => {
     const b = board();
     b.games[0]!.hold.home = ["backed side cold"];
     const ledger = emptyLedger();
@@ -93,6 +93,7 @@ describe("the paper bettors", () => {
     const legs = ledger.tickets.flatMap((t) => t.legs);
     expect(legs.every((l) => l.price === Math.round(b.games.find((g) => g.id === l.id)!.legs.find((x) => x.s === l.s)!.p * 1.03 * 100) / 100)).toBe(true);
     expect(legs.some((l) => l.id === "g0" && l.s === "home")).toBe(false);
+    expect(legs.every((l) => l.book === "betmgm")).toBe(true);
     // Only soccer is priced, so the NBA, NFL and NHL bettors sit out and say why.
     expect(ledger.tickets.some((t) => t.bettor.startsWith("nba"))).toBe(false);
     expect(ledger.notes["nba-safe"]![0]![1]).toContain("sat out");
@@ -102,9 +103,27 @@ describe("the paper bettors", () => {
     for (const x of BETTORS) expect(money(ledger, x.id).total).toBe(500);
   });
 
-  it("does not bet without BetMGM prices, and keeps the day open for a later run", () => {
+  it("takes the next book's price where BetMGM has none, and the board's own price where no book has one", () => {
+    const b = board();
+    const priced = books(b);
+    // BetMGM has no price for g0; DraftKings, on the same call, has.
+    const ev = priced.soccer["en.1"]!.events[0]!;
+    ev.books = { draftkings: ev.books.betmgm! };
     const ledger = emptyLedger();
-    expect(runBettors(ledger, board(), null, new Map(), NOW).bet).toBe(false);
+    runBettors(ledger, b, priced, new Map(), NOW);
+    const legs = ledger.tickets.flatMap((t) => t.legs);
+    expect(legs.filter((l) => l.id === "g0").every((l) => l.book === "draftkings")).toBe(true);
+    expect(legs.filter((l) => l.id !== "g0").every((l) => l.book === "betmgm")).toBe(true);
+    // No books file at all: every leg at the board's price.
+    const bare = emptyLedger();
+    expect(runBettors(bare, board(), null, new Map(), NOW).placed).toBeGreaterThan(0);
+    expect(bare.tickets.flatMap((t) => t.legs).every((l) => l.book === "board")).toBe(true);
+    expect(renderBettors(bare)).toContain("at DraftKings");
+  });
+
+  it("does not bet without a board, and keeps the day open for a later run", () => {
+    const ledger = emptyLedger();
+    expect(runBettors(ledger, null, null, new Map(), NOW).bet).toBe(false);
     expect(ledger.days).toEqual([]);
     expect(ledger.started).toBeNull();
   });
@@ -149,7 +168,7 @@ describe("the paper bettors", () => {
     expect(html.match(/class="sport-tab bt-tab"/g)).toHaveLength(5);
     expect(html.match(/<details class="bt-card/g)).toHaveLength(22);
     expect(html).toContain("The Keeper");
-    expect(html).toContain("BetMGM's prices only");
+    expect(html).toContain("BetMGM's price where BetMGM has one");
     expect(html).toContain("Leaderboard");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("NaN");

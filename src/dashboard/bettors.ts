@@ -6,7 +6,7 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
 
 /**
  * The paper bettors on the Results tab: 22 imaginary bettors, each given $500 of paper money on
- * 8 Dec 2026, who bet once a day at BetMGM's prices only. Five groups (football, the NBA, the NFL,
+ * 8 Dec 2026, who bet once a day, at BetMGM's price where BetMGM has one (PRICE_ORDER). Five groups (football, the NBA, the NFL,
  * the NHL, and every sport the engine prices), each with a safe, a medium, an aggressive and a
  * 10-leg bettor, and a 30-leg bettor in football and the mix (the owner's choice: the American
  * leagues alone have too few games for one).
@@ -14,12 +14,12 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
  * The owner's brief: each bettor decides for itself what to bet and how much, may skip a day with
  * nothing worth playing, and aims to end with as much money as it can without going broke; one
  * that cannot afford a $1 bet is eliminated. Its chance of each leg is the engine's calibrated
- * chance (the board's `c`); its price is BetMGM's. Nearly every bet loses a few per cent on average
+ * chance (the board's `c`); its price is BetMGM's, or the next book's in PRICE_ORDER. Nearly every bet loses a few per cent on average
  * to the bookmaker's margin, so each plays its style with stakes small enough to outlast a bad run
  * (the owner chose this over waiting only for prices above the fair chance).
  *
  * Every decision is a fixed rule written below, run once a day by the daily collection after
- * BetMGM's prices are fetched, and kept in research/bettors/ledger.json, which the run commits so
+ * the books' prices are fetched, and kept in research/bettors/ledger.json, which the run commits so
  * the record outlives any cache. A rerun on the same day only settles: it never bets twice.
  */
 export const LEDGER_PATH = "research/bettors/ledger.json";
@@ -68,6 +68,7 @@ export const BETTORS: Bettor[] = GROUPS.flatMap(({ key }) => (Object.keys(STYLES
 export type BetLeg = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   m: string; s: string; l: number | null; t: string; price: number; chance: number;
+  /** Whose price it was bet at (PRICE_ORDER); missing on legs bet before 8 Dec 2026's fallback, all BetMGM. */ book?: string;
   result?: "won" | "lost" | "void" | null; score?: string;
 };
 export type Ticket = {
@@ -75,7 +76,7 @@ export type Ticket = {
   status: "open" | "won" | "lost" | "void"; payout: number | null; settled: string | null; why: string;
 };
 export type Ledger = {
-  version: 1; started: string | null; start: number; book: "betmgm";
+  version: 1; started: string | null; start: number; book: string;
   tickets: Ticket[];
   /** Each bettor's money (free cash plus stakes on open bets) after each run, by date. */
   history: Record<string, Array<[string, number]>>;
@@ -86,7 +87,7 @@ export type Ledger = {
 };
 export type Result = { hs: number; as: number; finish?: string | null; sport?: string };
 
-export const emptyLedger = (): Ledger => ({ version: 1, started: null, start: START_BANKROLL, book: "betmgm", tickets: [], history: {}, days: [], notes: {} });
+export const emptyLedger = (): Ledger => ({ version: 1, started: null, start: START_BANKROLL, book: "betmgm first", tickets: [], history: {}, days: [], notes: {} });
 
 export function loadLedger(path = LEDGER_PATH): Ledger | null {
   if (!existsSync(path)) return null;
@@ -186,7 +187,20 @@ export function money(ledger: Ledger, bettor: string) {
 }
 export const eliminated = (ledger: Ledger, bettor: string) => { const m = money(ledger, bettor); return m.cash < MIN_STAKE && m.open === 0; };
 
-/** One leg a bettor may back: BetMGM prices it, the engine has not held its side back, and it is still to play. */
+/**
+ * Whose price a bettor takes, in order: BetMGM, where the owner bets, and when BetMGM has none the
+ * other US books on the same call, then the board's own price (DraftKings through ESPN), which every
+ * board leg has. Pinnacle is left out: it is the sharp yardstick and takes no US bets. Kalshi and
+ * Polymarket are left out too: their fees are charged per contract, not built into the price.
+ */
+export const PRICE_ORDER = ["betmgm", "draftkings", "fanduel", "betrivers", "espnbet"] as const;
+export const BOOK_LABELS: Record<string, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", board: "DraftKings" };
+export function bestAvailable(leg: Pick<BoardLeg, "p" | "x">): { price: number; book: string } | null {
+  for (const b of PRICE_ORDER) { const p = leg.x?.[b]; if (p && p > 1.01) return { price: p, book: b }; }
+  return leg.p > 1.01 ? { price: leg.p, book: "board" } : null;
+}
+
+/** One leg a bettor may back: priced (BetMGM first), the engine has not held its side back, and it is still to play. */
 export type Candidate = BetLeg & { value: number; game: string };
 const backs = (leg: BoardLeg) => (leg.s === "home" || leg.s === "away" ? leg.s : "total");
 
@@ -198,9 +212,10 @@ export function candidates(board: Board, group: Group, now: Date, horizon: numbe
     const at = Date.parse(g.kickoff);
     if (!has(g) || !(at > t0 + LEAD_MS) || at > t0 + horizon) continue;
     for (const leg of g.legs) {
-      const price = leg.x?.betmgm;
-      if (!price || price <= 1.01 || leg.e || (g.hold?.[backs(leg)] ?? []).length) continue;
-      out.push({ id: g.id, sport: g.sport, competition: g.competition, kickoff: g.kickoff, home: g.home, away: g.away, m: leg.m, s: leg.s, l: leg.l, t: leg.t, price, chance: leg.c, value: leg.c * price, game: g.id });
+      const priced = bestAvailable(leg);
+      if (!priced || leg.e || (g.hold?.[backs(leg)] ?? []).length) continue;
+      const { price, book } = priced;
+      out.push({ id: g.id, sport: g.sport, competition: g.competition, kickoff: g.kickoff, home: g.home, away: g.away, m: leg.m, s: leg.s, l: leg.l, t: leg.t, price, book, chance: leg.c, value: leg.c * price, game: g.id });
     }
   }
   return out;
@@ -254,7 +269,7 @@ export function decide(style: Style, legs: Candidate[], long: Candidate[]): Prop
     const max = style === "ten" ? 10 : 30;
     // The likeliest legs first, the better price breaking a tie: a long parlay lives or dies by its weakest leg.
     const pool = bestPerGame(long.filter((c) => c.chance >= 0.65 && c.price >= 1.1), (c) => c.chance + c.value / 1000).slice(0, max);
-    if (pool.length >= 2) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} priced at BetMGM)` : ""}` });
+    if (pool.length >= 2) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} in the window)` : ""}` });
   }
   return out;
 }
@@ -277,9 +292,9 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
   const settled = settle(ledger, results, now);
   const day = now.toISOString().slice(0, 10);
   let placed = 0;
-  const bet = board && books && !ledger.days.includes(day);
+  const bet = board && !ledger.days.includes(day);
   if (bet) {
-    attachBooks(board, books);
+    if (books) attachBooks(board, books);
     ledger.started ??= now.toISOString();
     ledger.days.push(day);
     for (const b of BETTORS) {
@@ -301,7 +316,7 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
         made.push(`$${stake.toFixed(2)} on ${p.why}`);
         placed += 1;
       }
-      note(made.length ? `bet ${made.join("; ")}` : "sat out: nothing priced at BetMGM met its rules");
+      note(made.length ? `bet ${made.join("; ")}` : "sat out: nothing met its rules");
     }
   }
   for (const b of BETTORS) {

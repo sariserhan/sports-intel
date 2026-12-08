@@ -320,6 +320,11 @@ describe("the Build a slip tab", () => {
     expect(page).toContain(".day.shut>:not(h3){display:none}");
     expect(page).toContain('localStorage.setItem(KEY');
   });
+
+  it("reads an away side's form newest first, on a game and on a Favourites pick alike", () => {
+    expect(BUILDER_SCRIPT).toContain("${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}");
+    expect(BUILDER_SCRIPT).toContain('formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away, x.l.s === "away")');
+  });
 });
 
 type Tech = NonNullable<BoardGame["tech"]>;

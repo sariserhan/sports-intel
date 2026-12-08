@@ -905,7 +905,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   /** A side's last five league results, oldest first; the latest, on the right, is underlined. */
   const FORM_TIP = "Last five league games this season, oldest first: the underlined letter on the right is the latest.";
   const AWAY_FORM_TIP = "Last five league games this season, newest first: the underlined letter on the left is the latest.";
-  // The away side's form reads newest first, so both sides' latest games sit next to the "v".
+  // The away side's form reads newest first, so both sides' latest games sit next to the "v";
+  // a Favourites pick on the away side reads the same way, so a team's form always reads alike.
   const formSpan = (f, away) => {
     if (!f) return "–";
     const shown = away ? [...f].reverse() : [...f];
@@ -1177,7 +1178,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     const team = x.l.m === "winner" || x.l.m === "handicap";
     const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
-    const form = team && x.g.form && (x.l.s === "home" ? x.g.form.home : x.g.form.away) ? ` · ${formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away)}` : "";
+    const form = team && x.g.form && (x.l.s === "home" ? x.g.form.home : x.g.form.away) ? ` · ${formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away, x.l.s === "away")}` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
       <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}${form}</div>${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${x.l.e ? "about " : "DraftKings "}${esc(us(x.l.p))}</span></div>

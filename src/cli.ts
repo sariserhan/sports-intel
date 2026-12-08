@@ -12,6 +12,7 @@ import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
+import { emptyLedger, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
 import { runValueLog } from "./dashboard/value.js";
 import { loadPress } from "./dashboard/press.js";
 import { loadAnalyst } from "./dashboard/analyst.js";
@@ -93,6 +94,7 @@ const USAGE = `Commands:
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
+  bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's prices (research/bettors/ledger.json)
   value:log [file]                   log today's value bets (a price above Pinnacle's fair chance) for research/value.py
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
@@ -116,6 +118,14 @@ async function main() {
   if (command === "value:log") {
     const result = runValueLog(loadWeekly(), loadBooks(), loadExchanges(), args[0]);
     console.info(`Value bets: ${result.seen} found now, ${result.added} new, ${result.total} in the log.`);
+    return;
+  }
+  if (command === "bettors:run") {
+    const ledger = loadLedger(args[0]) ?? emptyLedger();
+    const r = runBettors(ledger, loadWeekly()?.board ?? null, loadBooks(), loadResults());
+    saveLedger(ledger, args[0]);
+    const open = ledger.tickets.filter((t) => t.status === "open").length;
+    console.info(`Paper bettors ${r.day}: ${r.settled} settled, ${r.placed} placed${r.bet ? "" : " (no bets: already bet today, or no board or BetMGM prices)"}; ${open} open.`);
     return;
   }
   if (command === "picks:preview") {

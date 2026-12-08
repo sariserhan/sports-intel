@@ -1,0 +1,119 @@
+import { at } from "./localtime.js";
+import { BETTORS, GROUPS, STYLES, START_BANKROLL, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+
+/**
+ * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
+ * a chart of every bettor's money, and a card per bettor with its record, its chart, its open bets
+ * and every bet it has made.
+ */
+const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
+const usd = (x: number) => `${x < 0 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
+const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "-" : ""}$${Math.abs(x).toFixed(2)}`;
+const pc = (x: number) => `${(x * 100).toFixed(x < 0.01 && x > 0 ? 2 : x < 0.1 ? 1 : 0)}%`;
+const tone = (x: number) => (x > 0 ? "bt-up" : x < 0 ? "bt-down" : "");
+const american = (p: number) => (p >= 2 ? `+${Math.round((p - 1) * 100)}` : `-${Math.round(100 / (p - 1))}`);
+
+type Series = { name: string; n: number; points: Array<[string, number]> };
+
+/** Money over time, one line per bettor, the $500 start dashed, each line labelled at its end. */
+export function moneyChart(series: Series[], label: string, start = START_BANKROLL) {
+  const dates = [...new Set(series.flatMap((s) => s.points.map(([d]) => d)))].sort();
+  if (!dates.length) return `<p class="muted small">The chart starts after the first day's bets.</p>`;
+  const values = [start, ...series.flatMap((s) => s.points.map(([, v]) => v))];
+  const [lo, hi] = [Math.min(...values), Math.max(...values)];
+  const pad = Math.max((hi - lo) * 0.08, 5);
+  const [min, max] = [lo - pad, hi + pad];
+  const [w, h, left, right, top, bottom] = [1000, 260, 64, 200, 14, 26];
+  const x = (d: string) => left + (dates.length === 1 ? (w - left - right) / 2 : (dates.indexOf(d) / (dates.length - 1)) * (w - left - right));
+  const y = (v: number) => top + ((max - v) / (max - min)) * (h - top - bottom);
+  // End labels pushed apart so two bettors on the same money stay readable.
+  const ends = series.filter((s) => s.points.length).map((s) => ({ s, y: y(s.points[s.points.length - 1]![1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i += 1) if (ends[i]!.y - ends[i - 1]!.y < 13) ends[i]!.y = ends[i - 1]!.y + 13;
+  const short = (d: string) => new Date(`${d}T12:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return `<figure class="bt-chart"><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${e(label)}">
+    <line class="grid strong dash" x1="${left}" x2="${w - right}" y1="${y(start)}" y2="${y(start)}"/><text class="tick" x="${left - 8}" y="${y(start) + 4}" text-anchor="end">$${start}</text>
+    ${[hi, lo].filter((v, i, all) => Math.abs(y(v) - y(start)) >= 14 && (i === 0 || Math.abs(y(v) - y(all[0]!)) >= 14)).map((v) => `<text class="tick" x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${e(usd(v))}</text>`).join("")}
+    <text class="tick" x="${left}" y="${h - 6}">${e(short(dates[0]!))}</text>${dates.length > 1 ? `<text class="tick" x="${w - right}" y="${h - 6}" text-anchor="end">${e(short(dates[dates.length - 1]!))}</text>` : ""}
+    ${series.map((s) => `<g class="s${s.n}">${s.points.length > 1 ? `<path class="bt-line" d="${s.points.map(([d, v], i) => `${i ? "L" : "M"}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join(" ")}"/>` : ""}${s.points.map(([d, v]) => `<circle class="bt-dot" cx="${x(d).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3"/><circle class="hit" tabindex="0" cx="${x(d).toFixed(1)}" cy="${y(v).toFixed(1)}" r="10" data-tip="${e(`${s.name}, ${short(d)}: ${usd(v)}`)}"/>`).join("")}</g>`).join("")}
+    ${ends.map(({ s, y: ly }) => `<text class="bt-end s${s.n}" x="${w - right + 8}" y="${(ly + 4).toFixed(1)}">${e(s.name)} ${e(usd(s.points[s.points.length - 1]![1]))}</text>`).join("")}
+  </svg></figure>`;
+}
+
+const RESULT: Record<Ticket["status"], [string, string]> = { open: ["neutral", "Open"], won: ["good", "Won"], lost: ["critical", "Lost"], void: ["neutral", "Void"] };
+const legMark = (r: Ticket["legs"][number]["result"]) => (r === "won" ? `<span class="bt-w" title="won">✓</span>` : r === "lost" ? `<span class="bt-l" title="lost">✕</span>` : r === "void" ? `<span class="muted" title="void">–</span>` : `<span class="muted" title="to play">•</span>`);
+
+function ticketRow(t: Ticket) {
+  const [cls, label] = RESULT[t.status];
+  const pl = t.status === "open" ? "" : signed((t.payout ?? 0) - t.stake);
+  const legs = t.legs.map((l) => `<li>${legMark(l.result)} <b>${e(l.t)}</b> <span class="muted small">${e(l.home)} v ${e(l.away)} · ${at(l.kickoff, "dayclock")} · ${l.price.toFixed(2)} · ${pc(l.chance)}${l.score ? ` · ${e(l.score)}` : ""}</span></li>`).join("");
+  const many = t.legs.length > 3;
+  return `<tr><td class="nowrap">${at(t.placed, "dayclock")}</td>
+    <td>${many ? `<details><summary>${t.legs.length}-leg parlay <span class="muted small">${t.legs.filter((l) => l.result === "won").length} won so far</span></summary><ul class="bt-legs">${legs}</ul></details>` : `<ul class="bt-legs">${legs}</ul>`}<div class="muted small">${e(t.why)}</div></td>
+    <td class="n">${t.price.toFixed(2)}<div class="muted small">${e(american(t.price))}</div></td><td class="n">${pc(t.chance)}</td><td class="n">${usd(t.stake)}</td>
+    <td class="nowrap"><span class="badge ${cls}">${label}</span></td><td class="n ${tone((t.payout ?? 0) - t.stake)}">${pl}</td></tr>`;
+}
+
+const table = (rows: Ticket[]) => `<div class="scroll"><table class="bt-tickets"><thead><tr><th>Placed</th><th>Bet</th><th class="n">BetMGM price</th><th class="n">Chance</th><th class="n">Stake</th><th>Result</th><th class="n">Profit</th></tr></thead><tbody>${rows.map(ticketRow).join("")}</tbody></table></div>`;
+
+const tile = (value: string, label: string, cls = "", tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value ${cls}">${value}</div><div class="stat-label">${e(label)}</div></div>`;
+
+function card(ledger: Ledger, b: Bettor, n: number) {
+  const s = stats(ledger, b.id);
+  const mine = ledger.tickets.filter((t) => t.bettor === b.id).sort((a, c) => c.placed.localeCompare(a.placed) || c.id.localeCompare(a.id));
+  const open = mine.filter((t) => t.status === "open");
+  const done = mine.filter((t) => t.status !== "open");
+  const notes = (ledger.notes[b.id] ?? []).slice(-7).reverse();
+  return `<details class="bt-card s${n}"><summary><span class="bt-key"></span><span class="bt-name">${e(b.name)}</span><span class="muted small">${e(STYLES[b.style].title)}</span>
+      <span class="bt-sum"><b>${usd(s.total)}</b> <span class="${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</span></summary>
+    <p class="small">${e(STYLES[b.style].plays)}</p>
+    <div class="stats">${tile(usd(s.total), "money now", "", `Free cash ${usd(s.cash)} plus ${usd(s.open)} riding on open bets.`)}${tile(signed(s.profit), "profit on settled bets", tone(s.profit))}${tile(s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`, "return on staked")}${tile(`${s.won} of ${s.settled}`, "bets won", "", `By the engine's chances it expected to win ${s.expected} of them.`)}${tile(String(s.open), "open bets")}${tile(usd(s.low), "lowest point", s.low < ledger.start ? "bt-down" : "")}${tile(usd(s.high), "highest point", s.high > ledger.start ? "bt-up" : "")}${tile(signed(s.best), "biggest win", s.best > 0 ? "bt-up" : "")}</div>
+    ${moneyChart([{ name: b.name, n, points: ledger.history[b.id] ?? [] }], `${b.name}'s money by day`)}
+    ${notes.length ? `<h4>Its decisions</h4><ul class="bt-notes">${notes.map(([d, text]) => `<li><span class="muted small">${e(new Date(`${d}T12:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}</span> ${e(text)}</li>`).join("")}</ul>` : ""}
+    <h4>Open bets ${open.length ? `<span class="muted small">${open.length}</span>` : ""}</h4>${open.length ? table(open) : `<p class="muted small">None right now.</p>`}
+    <h4>Settled bets ${done.length ? `<span class="muted small">${done.length}</span>` : ""}</h4>${done.length ? table(done) : `<p class="muted small">None yet.</p>`}
+  </details>`;
+}
+
+function panel(ledger: Ledger, group: Group) {
+  const mine = BETTORS.filter((b) => b.group === group);
+  const rows = mine.map((b, n) => ({ b, n, s: stats(ledger, b.id) })).sort((a, c) => c.s.total - a.s.total || a.n - c.n);
+  const g = GROUPS.find((x) => x.key === group)!;
+  return `<div class="card"><h3>Leaderboard</h3><div class="scroll"><table class="bt-board"><thead><tr><th>#</th><th>Bettor</th><th class="n">Money</th><th class="n">Since start</th><th class="n">Return on staked</th><th class="n">Bets won</th><th class="n">Open</th></tr></thead><tbody>
+    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-key s${n}"></span><b>${e(b.name)}</b> <span class="muted small">${e(STYLES[b.style].title)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.total)}</b></td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td><td class="n">${s.won} of ${s.settled}</td><td class="n">${s.open}</td></tr>`).join("")}
+  </tbody></table></div>
+  ${moneyChart(mine.map((b, n) => ({ name: b.name, n, points: ledger.history[b.id] ?? [] })), `${g.title} bettors' money by day`)}</div>
+  ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
+}
+
+export function renderBettors(ledger: Ledger | null) {
+  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's prices only</b>: soccer in the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games BetMGM was priced for that day. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; one that cannot afford a $1 bet is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
+  if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
+  return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}
+    <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors">${GROUPS.map((g, i) => {
+      const all = BETTORS.filter((b) => b.group === g.key).reduce((a, b) => a + stats(ledger, b.id).total, 0);
+      const start = BETTORS.filter((b) => b.group === g.key).length * ledger.start;
+      return `<button type="button" class="sport-tab bt-tab" data-group="${g.key}" aria-pressed="${i === 0}">${e(g.title)} <span class="bt-tab-n ${tone(all - start)}">${signed(all - start)}</span></button>`;
+    }).join("")}</div>
+    ${GROUPS.map((g, i) => `<section class="bt-panel" data-group="${g.key}"${i ? " hidden" : ""}>${panel(ledger, g.key)}</section>`).join("")}`;
+}
+
+/** Opens one group's panel; the choice is kept on the device. */
+export const BETTORS_SCRIPT = `
+{const tabs=[...document.querySelectorAll(".bt-tab")];const open=(id)=>{tabs.forEach((t)=>t.setAttribute("aria-pressed",String(t.dataset.group===id)));document.querySelectorAll(".bt-panel").forEach((p)=>{p.hidden=p.dataset.group!==id});try{localStorage.setItem("bettors",id)}catch{}};
+tabs.forEach((t)=>t.addEventListener("click",()=>open(t.dataset.group)));let was=null;try{was=localStorage.getItem("bettors")}catch{}if(was&&tabs.some((t)=>t.dataset.group===was))open(was);}
+`;
+
+export const BETTORS_STYLE = `
+.bt-tab-n{font-size:12px;font-weight:700;margin-left:4px}.bt-tab[aria-pressed=true] .bt-tab-n{color:inherit}
+.bt-panel .card{margin-bottom:14px}.bt-up{color:var(--good)}.bt-down{color:var(--critical)}
+.s0{--c:light-dark(#1f66bd,#6aa6ee)}.s1{--c:light-dark(#b4570b,#f0a35e)}.s2{--c:light-dark(#2a7d2a,#7fd67f)}.s3{--c:light-dark(#7a3fb5,#c3a0ee)}.s4{--c:light-dark(#b02a2a,#f09a9a)}
+.bt-key{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:baseline}
+.bt-chart svg{width:100%;height:auto;display:block}.bt-line{fill:none;stroke:var(--c);stroke-width:2.5;stroke-linejoin:round}.bt-dot{fill:var(--c)}.bt-end{fill:var(--c);font-size:12px;font-weight:700}.bt-chart .dash{stroke-dasharray:4 4}
+.bt-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 10px}
+.bt-card>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none}.bt-card>summary::-webkit-details-marker{display:none}
+.bt-card>summary::after{content:"▸";color:var(--text3);margin-left:6px}.bt-card[open]>summary::after{content:"▾"}
+.bt-name{font-weight:700;font-size:16px}.bt-sum{margin-left:auto;font-variant-numeric:tabular-nums}
+.bt-card h4{margin:16px 0 6px}.bt-legs{list-style:none;margin:0;padding:0}.bt-legs li{margin:2px 0}.bt-w{color:var(--good);font-weight:700}.bt-l{color:var(--critical);font-weight:700}
+.bt-notes{list-style:none;margin:0;padding:0;font-size:14px}.bt-notes li{margin:2px 0}
+.bt-tickets td{vertical-align:top}.bt-tickets summary{cursor:pointer;font-weight:600}
+`;

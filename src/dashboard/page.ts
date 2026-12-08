@@ -1,5 +1,4 @@
 import { MY_BETS_STYLE, renderMyBets, type MyBets } from "./mybets.js";
-import { BETS_FOR_TWO_PERCENT } from "../paper/report.js";
 import { LIMITS } from "../reports/budget.js";
 import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
 import { MIN_SAMPLE } from "../forward/report.js";
@@ -14,6 +13,8 @@ import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, t
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import type { Press } from "./press.js";
+import { BETTORS_SCRIPT, BETTORS_STYLE, renderBettors } from "./bettors-page.js";
+import type { Ledger } from "./bettors.js";
 import { at, kick, LOCAL_SCRIPT } from "./localtime.js";
 import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst } from "./analyst.js";
 
@@ -55,10 +56,9 @@ function runTone(run: Run): Tone {
 }
 
 function health(data: Dashboard) {
-  const { runs, ledger, paper, bets } = data;
+  const { runs, ledger, paper } = data;
   const scheduled = runs?.find((run) => run.event === "schedule");
   const paused = paper.pause?.status === "paused";
-  const settled = bets.filter((bet) => bet.profit !== null).length;
   const run = !runs ? badge("warning", "Run history unknown", "The gh command is unavailable.")
     : !scheduled ? badge("warning", "No scheduled run yet", "GitHub has not fired the schedule.")
     : (() => {
@@ -70,8 +70,8 @@ function health(data: Dashboard) {
       return badge(state === "failure" && recovered ? "warning" : runTone(scheduled), `Scheduled run ${day}: ${state}${state === "failure" && recovered ? ", later run fine" : ""}`, tip);
     })();
   const records = ledger.verified ? badge("good", "Records sealed", `${ledger.forecasts} forecasts, ${ledger.bets} bets and ${ledger.oddsRows.toLocaleString("en-US")} odds rows match the baseline.`) : badge("critical", "Records CHANGED", ledger.message);
-  const pause = paused && paper.pause ? badge("good", "Paper bets paused", `No new paper bets since ${utc(paper.pause.recorded_at)} UTC.`) : badge("critical", "Paper bets NOT PAUSED", "The study should be paused.");
-  return `<div class="health" aria-label="Current state">${run}${records}${pause}${badge("neutral", `${settled} of ${bets.length} bets settled`)}</div>`;
+  const pause = paused && paper.pause ? badge("good", "Old study paused", `The first paper study (16 bets in November, no longer shown) has placed nothing since ${utc(paper.pause.recorded_at)} UTC. The Results tab's bettors are separate.`) : badge("critical", "Old study NOT PAUSED", "The first paper study should be paused.");
+  return `<div class="health" aria-label="Current state">${run}${records}${pause}</div>`;
 }
 
 /** Home, draw and away as whole percentages, with the likeliest in bold. */
@@ -220,56 +220,7 @@ function predictions(data: Dashboard) {
     <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Market is the bookmakers' average with their margin removed.</p>`;
 }
 
-/** Cumulative simulated profit, in the order the matches were played. */
-export function profitChart(bets: Dashboard["bets"]) {
-  const settled = bets.filter((bet) => bet.profit !== null);
-  if (settled.length === 0) return empty("No bet has settled, so there is no profit line yet.");
-  let total = 0;
-  const points = settled.map((bet) => ({ bet, total: (total += bet.profit!) }));
-  const values = [0, ...points.map((point) => point.total)];
-  const [low, high] = [Math.min(...values), Math.max(...values)];
-  const span = high - low || 1;
-  const [width, height, left, right, top, bottom] = [760, 220, 56, 76, 16, 28];
-  const x = (index: number) => left + (points.length === 1 ? 0 : (index / (points.length - 1)) * (width - left - right));
-  const y = (value: number) => top + ((high - value) / span) * (height - top - bottom);
-  const last = points[points.length - 1]!;
-  return `<figure><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Cumulative simulated profit after ${points.length} bets: ${e(money(last.total))}">
-    <line class="grid strong" x1="${left}" x2="${width - right}" y1="${y(0)}" y2="${y(0)}"/>
-    <text class="tick" x="${left - 8}" y="${y(0) + 4}" text-anchor="end">$0</text>
-    ${high > 0 ? `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(high)}" y2="${y(high)}"/><text class="tick" x="${left - 8}" y="${y(high) + 4}" text-anchor="end">${e(money(high))}</text>` : ""}
-    ${low < 0 ? `<line class="grid" x1="${left}" x2="${width - right}" y1="${y(low)}" y2="${y(low)}"/><text class="tick" x="${left - 8}" y="${y(low) + 4}" text-anchor="end">${e(money(low))}</text>` : ""}
-    <text class="tick" x="${left}" y="${height - 8}">Bet 1</text><text class="tick" x="${width - right}" y="${height - 8}" text-anchor="end">Bet ${points.length}</text>
-    <path class="line" d="${points.map((point, index) => `${index ? "L" : "M"}${x(index).toFixed(1)} ${y(point.total).toFixed(1)}`).join(" ")}"/>
-    ${points.map((point, index) => `<circle class="dot" cx="${x(index).toFixed(1)}" cy="${y(point.total).toFixed(1)}" r="4"/><circle class="hit" tabindex="0" cx="${x(index).toFixed(1)}" cy="${y(point.total).toFixed(1)}" r="14" data-tip="${e(`${point.bet.home} v ${point.bet.away}: ${point.bet.selection}, ${money(point.bet.profit!)}. Total ${money(point.total)}`)}"/>`).join("")}
-    <text class="end" x="${x(points.length - 1) + 10}" y="${y(last.total) + 5}">${e(money(last.total))}</text>
-  </svg></figure>`;
-}
-
-const BET_STATES: Record<string, [Tone, string]> = {
-  won: ["good", "Won"], lost: ["critical", "Lost"], waiting: ["neutral", "Waiting"], unverified: ["warning", "Needs a second source"], disputed: ["critical", "Sources disagree"], result: ["neutral", "Ready to settle"],
-};
-
-function betsTable(bets: Dashboard["bets"]) {
-  if (bets.length === 0) return empty("No paper bets are recorded.");
-  return `<div class="scroll"><table><thead><tr><th>Kickoff</th><th>Match</th><th>Pick</th><th class="n">Odds</th><th class="n">Model · market</th><th>State</th><th class="n">Profit</th></tr></thead><tbody>
-    ${bets.map((bet) => {
-      const [tone, label] = BET_STATES[bet.state]!;
-      return `<tr><td class="nowrap">${at(bet.kickoff, "full")}</td><td class="match">${e(club(bet.home))} <span class="muted">v</span> ${e(club(bet.away))}</td><td>${e(bet.selection)}</td><td class="n">${bet.odds.toFixed(2)}</td><td class="n">${whole(bet.model)} · ${whole(bet.market)}</td><td class="nowrap">${badge(tone, label)}${bet.score ? ` <b>${e(bet.score)}</b>` : ""}</td><td class="n">${bet.profit === null ? "" : e(money(bet.profit))}</td></tr>`;
-    }).join("")}
-  </tbody></table></div>`;
-}
-
 const stat = (value: string, label: string, tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value">${e(value)}</div><div class="stat-label">${e(label)}</div></div>`;
-
-function betting({ paper, bets }: Dashboard) {
-  const result = paper.paper;
-  const staked = bets.reduce((total, bet) => total + bet.stake, 0);
-  const tiles = result
-    ? `<div class="stats">${stat(money(result.profit), "profit")}${stat(pct(result.roi), "return", paper.roiInterval ? `95% interval ${pct(paper.roiInterval.low)} to ${pct(paper.roiInterval.high)}` : undefined)}${stat(`${result.bets}`, "settled bets")}${stat(money(result.staked), "staked")}</div>
-       <p class="foot">About ${BETS_FOR_TWO_PERCENT.toLocaleString("en-US")} bets are needed to separate a 2% edge from zero, so this does not show an edge.</p>`
-    : `<div class="stats">${stat(`${bets.length}`, "simulated bets")}${stat(money(staked), "simulated stake")}${stat("0", "settled")}</div>`;
-  return `<h2>Simulated betting ${info("The paused paper study: bets recorded before 7 November, kept unchanged until they settle. No money is staked.")}</h2>${tiles}${profitChart(bets)}${betsTable(bets)}`;
-}
 
 /** Stated probability against how often it happened, one panel per forecaster. */
 export function calibrationPanel(who: string, buckets: Dashboard["forecasts"]["calibration"][number]["buckets"]) {
@@ -479,7 +430,7 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
     analyst: renderAnalyst(analyst, meetingsById(weekly)),
@@ -489,10 +440,10 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     mybets: renderMyBets(myBets),
     slips: slips(data),
     predictions: predictions(data) + renderUsPredictions(usPredictions),
-    results: `<div class="results"><div>${betting(data)}</div><div>${forecasting(data)}</div></div>`,
+    results: `${renderBettors(bettors)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -500,7 +451,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */

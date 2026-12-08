@@ -1,3 +1,4 @@
+import { loadLedger } from "./bettors.js";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 import type { Sql } from "postgres";
@@ -16,7 +17,7 @@ import { loadAnalyst } from "./analyst.js";
 /** Saves the rendered page for LeagueCred's admin view, which shows the newest. It touches nothing else.
  * The page is stored gzipped (migration 0019), so publishing, viewing and backing it up move a tenth of it. */
 export async function publishDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
-  const html = renderDashboard(await loadDashboard(sql, baselinePath, runsLoader), { snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst() });
+  const html = renderDashboard(await loadDashboard(sql, baselinePath, runsLoader), { snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), bettors: loadLedger() });
   const gz = gzipSync(html, { level: 9 });
   const [row] = await sql<{ built_at: Date }[]>`
     insert into dashboard_snapshots (html_gz) values (${gz}) returning built_at`;

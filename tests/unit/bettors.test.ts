@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+
+import { BETTORS, NAMES, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
+import { renderBettors } from "../../src/dashboard/bettors-page.js";
+import type { Books } from "../../src/dashboard/books.js";
+import type { Board, BoardGame } from "../../src/dashboard/builder.js";
+
+const NOW = new Date("2026-12-09T05:30:00Z");
+const hours = (h: number) => new Date(NOW.getTime() + h * 3_600_000).toISOString();
+
+/** A Premier League game with a home favourite, the draw and an away underdog, BetMGM prices from `books`. */
+function game(id: string, home: string, away: string, kickoff: string, c: [number, number, number], p: [number, number, number], o: Partial<BoardGame> = {}): BoardGame {
+  return {
+    id, sport: "soccer", competition: "eng.1", kickoff, home, away, hold: { home: [], away: [], total: [] },
+    legs: [
+      { m: "winner", s: "home", l: null, t: `${home} to win`, p: p[0], f: c[0], c: c[0], u: true },
+      { m: "winner", s: "draw", l: null, t: "Draw", p: p[1], f: c[1], c: c[1], u: true },
+      { m: "winner", s: "away", l: null, t: `${away} to win`, p: p[2], f: c[2], c: c[2], u: true },
+    ], ...o,
+  };
+}
+const TEAMS = ["Arsenal", "Chelsea", "Liverpool", "Everton", "Fulham", "Brentford", "Leeds United", "Burnley", "Wolves", "Spurs", "Brighton", "Bournemouth", "Newcastle", "Sunderland", "Aston Villa", "West Ham", "Crystal Palace", "Nottingham Forest", "Manchester City", "Manchester United"];
+function board(n = 10): Board {
+  const games = Array.from({ length: n }, (_, i) => game(`g${i}`, TEAMS[(2 * i) % 20]!, TEAMS[(2 * i + 1) % 20]!, hours(6 + i), [0.78, 0.14, 0.08], [1.25, 6.5, 11]));
+  return { games, history: {} };
+}
+/** BetMGM's prices for the board, as books.json carries them. */
+function books(b: Board, mgm = (p: number) => p): Books {
+  return {
+    fetched: NOW.toISOString(), sports: {}, credits: null, note: null,
+    soccer: { "en.1": { at: NOW.toISOString(), markets: ["h2h"], events: b.games.map((g) => ({ home: g.home, away: g.away, commence: g.kickoff, books: { betmgm: { at: NOW.toISOString(), h2h: { home: mgm(g.legs[0]!.p), draw: mgm(g.legs[1]!.p), away: mgm(g.legs[2]!.p) } } } })) } },
+  };
+}
+const cand = (game: string, chance: number, price: number, kickoff = hours(5)): Candidate => ({ id: game, game, sport: "soccer", competition: "eng.1", kickoff, home: "H", away: "A", m: "winner", s: "home", l: null, t: `${game} to win`, price, chance, value: chance * price });
+
+describe("the paper bettors", () => {
+  it("are 22: five styles in soccer and the mix, no 30-leg bettor in the NBA, NFL or NHL, each with a name", () => {
+    expect(BETTORS).toHaveLength(22);
+    expect(BETTORS.filter((b) => b.style === "thirty").map((b) => b.group)).toEqual(["soccer", "mix"]);
+    expect(new Set(BETTORS.map((b) => b.name)).size).toBe(22);
+    expect(NAMES.nba.thirty).toBeUndefined();
+  });
+
+  it("settles a leg as the engine does: football on 90 minutes, a push void", () => {
+    expect(settleLeg({ m: "winner", s: "home", l: null }, 2, 1)).toBe(1);
+    expect(settleLeg({ m: "winner", s: "home", l: null }, 1, 1, "AET")).toBe(0);
+    expect(settleLeg({ m: "winner", s: "draw", l: null }, 2, 1, "FT-Pens")).toBe(1);
+    expect(settleLeg({ m: "winner", s: "home", l: null }, 20, 20, null, "football")).toBeNull();
+    expect(settleLeg({ m: "total", s: "over", l: 5.5 }, 3, 3)).toBe(1);
+    expect(settleLeg({ m: "handicap", s: "away", l: 1.5 }, 2, 1)).toBe(1);
+    expect(settleLeg({ m: "handicap", s: "home", l: -1 }, 2, 1)).toBeNull();
+  });
+
+  it("sizes a stake from the bettor's money, smaller below $200, never over its free cash or the open ceiling", () => {
+    expect(stakeFor(0.05, 0.96, 500, 500, 0)).toBe(25);
+    expect(stakeFor(0.05, 1.1, 500, 500, 0)).toBe(37.5);
+    expect(stakeFor(0.05, 0.8, 500, 500, 0)).toBe(12.5);
+    expect(stakeFor(0.05, 0.96, 150, 150, 0)).toBe(3.5);
+    expect(stakeFor(0.05, 0.96, 500, 500, 95)).toBe(5);
+    expect(stakeFor(0.05, 0.96, 0.8, 0.8, 0)).toBe(0);
+  });
+
+  it("decides by style: safe singles on favourites, a medium double, an underdog and a short parlay, and long parlays capped at their length", () => {
+    const legs = [cand("a", 0.8, 1.22), cand("b", 0.76, 1.27), cand("c", 0.74, 1.3), cand("d", 0.62, 1.55), cand("e", 0.3, 3.1), cand("f", 0.55, 1.75)];
+    const safe = decide("safe", legs, []);
+    expect(safe.map((p) => p.legs.map((l) => l.id))).toEqual([["a"], ["b"]]);
+    const medium = decide("medium", legs, []);
+    expect(medium).toHaveLength(1);
+    const chance = medium[0]!.legs.reduce((a, l) => a * l.chance, 1);
+    expect(chance).toBeGreaterThanOrEqual(0.35);
+    expect(chance).toBeLessThanOrEqual(0.65);
+    const aggressive = decide("aggressive", legs, []);
+    expect(aggressive[0]!.legs.map((l) => l.id)).toEqual(["e"]);
+    expect(aggressive[1]!.legs.length).toBeGreaterThanOrEqual(3);
+    expect(aggressive[1]!.legs.some((l) => l.id === "e")).toBe(false);
+    const many = Array.from({ length: 40 }, (_, i) => cand(`m${i}`, 0.7 + (i % 10) / 100, 1.3, hours(i)));
+    expect(decide("ten", [], many)[0]!.legs).toHaveLength(10);
+    expect(decide("thirty", [], many)[0]!.legs).toHaveLength(30);
+    // Fewer games than its length: the longest parlay there is, and it says so.
+    const few = decide("thirty", [], many.slice(0, 7))[0]!;
+    expect(few.legs).toHaveLength(7);
+    expect(few.why).toContain("only 7 priced at BetMGM");
+    expect(decide("ten", [], many.slice(0, 1))).toEqual([]);
+  });
+
+  it("bets only at BetMGM's prices, skipping a held-back side, and never twice on one day", () => {
+    const b = board();
+    b.games[0]!.hold.home = ["backed side cold"];
+    const ledger = emptyLedger();
+    const r = runBettors(ledger, b, books(b, (p) => Math.round(p * 1.03 * 100) / 100), new Map(), NOW);
+    expect(r.bet).toBe(true);
+    expect(r.placed).toBeGreaterThan(0);
+    const legs = ledger.tickets.flatMap((t) => t.legs);
+    expect(legs.every((l) => l.price === Math.round(b.games.find((g) => g.id === l.id)!.legs.find((x) => x.s === l.s)!.p * 1.03 * 100) / 100)).toBe(true);
+    expect(legs.some((l) => l.id === "g0" && l.s === "home")).toBe(false);
+    // Only soccer is priced, so the NBA, NFL and NHL bettors sit out and say why.
+    expect(ledger.tickets.some((t) => t.bettor.startsWith("nba"))).toBe(false);
+    expect(ledger.notes["nba-safe"]![0]![1]).toContain("sat out");
+    const again = runBettors(ledger, b, books(b), new Map(), new Date(NOW.getTime() + 3_600_000));
+    expect(again.placed).toBe(0);
+    expect(ledger.days).toEqual(["2026-12-09"]);
+    for (const x of BETTORS) expect(money(ledger, x.id).total).toBe(500);
+  });
+
+  it("does not bet without BetMGM prices, and keeps the day open for a later run", () => {
+    const ledger = emptyLedger();
+    expect(runBettors(ledger, board(), null, new Map(), NOW).bet).toBe(false);
+    expect(ledger.days).toEqual([]);
+    expect(ledger.started).toBeNull();
+  });
+
+  it("settles a won parlay at its legs' prices, a void leg at 1.00, and a lost leg at once", () => {
+    const ledger: Ledger = { ...emptyLedger(), started: NOW.toISOString() };
+    const leg = (id: string, price: number) => ({ id, sport: "soccer", competition: "eng.1", kickoff: hours(-30), home: "H", away: "A", m: "winner", s: "home", l: null, t: "H to win", price, chance: 0.7 });
+    ledger.tickets.push(
+      { id: "t1", bettor: "soccer-medium", placed: hours(-40), legs: [leg("w1", 1.5), leg("v1", 1.4)], stake: 10, price: 2.1, chance: 0.49, status: "open", payout: null, settled: null, why: "" },
+      { id: "t2", bettor: "soccer-ten", placed: hours(-40), legs: [leg("l1", 1.3), leg("later", 1.3)], stake: 5, price: 1.69, chance: 0.49, status: "open", payout: null, settled: null, why: "" },
+    );
+    ledger.tickets[1]!.legs[1]!.kickoff = hours(48);
+    const results = new Map<string, Result>([["w1", { hs: 2, as: 0 }], ["v1", { hs: 1, as: 1, finish: "AET" }], ["l1", { hs: 0, as: 1 }]]);
+    // A draw after extra time loses a winner bet (it settles on 90 minutes); make v1 a postponed game instead.
+    results.delete("v1");
+    ledger.tickets[0]!.legs[1]!.kickoff = hours(-24 * 8);
+    expect(settle(ledger, results, NOW)).toBe(2);
+    expect(ledger.tickets[0]).toMatchObject({ status: "won", payout: 15 });
+    expect(ledger.tickets[0]!.legs[1]!.result).toBe("void");
+    expect(ledger.tickets[1]).toMatchObject({ status: "lost", payout: 0 });
+    expect(money(ledger, "soccer-medium").total).toBe(505);
+    expect(money(ledger, "soccer-ten").total).toBe(495);
+    expect(stats(ledger, "soccer-medium")).toMatchObject({ settled: 1, won: 1, profit: 5 });
+  });
+
+  it("eliminates a bettor that cannot afford a $1 bet, and it bets no more", () => {
+    const ledger: Ledger = { ...emptyLedger(), started: NOW.toISOString(), start: 500 };
+    ledger.tickets.push({ id: "x", bettor: "soccer-safe", placed: hours(-50), legs: [], stake: 499.5, price: 1.2, chance: 0.8, status: "lost", payout: 0, settled: hours(-20), why: "" });
+    expect(eliminated(ledger, "soccer-safe")).toBe(true);
+    const b = board();
+    runBettors(ledger, b, books(b), new Map(), NOW);
+    expect(ledger.tickets.filter((t) => t.bettor === "soccer-safe")).toHaveLength(1);
+    expect(renderBettors(ledger)).toContain("Eliminated");
+  });
+
+  it("shows a leaderboard, a chart and a card per bettor under each group, escaped", () => {
+    const b = board();
+    b.games[1]!.home = "<script>";
+    const ledger = emptyLedger();
+    runBettors(ledger, b, books(b), new Map(), NOW);
+    const html = renderBettors(ledger);
+    expect(html.match(/class="sport-tab bt-tab"/g)).toHaveLength(5);
+    expect(html.match(/<details class="bt-card/g)).toHaveLength(22);
+    expect(html).toContain("The Keeper");
+    expect(html).toContain("BetMGM's prices only");
+    expect(html).toContain("Leaderboard");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("undefined");
+    expect(renderBettors(null)).toContain("first bets in the next daily run");
+  });
+});

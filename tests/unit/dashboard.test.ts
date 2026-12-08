@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
-import { bettingSlips, crest, escapeHtml, formDots, lateness, profitChart, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
+import { bettingSlips, crest, escapeHtml, formDots, lateness, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 import { club, euros, heldBack, reasons } from "../../src/dashboard/slips.js";
 import { SQUAD_VALUES, squadValue } from "../../src/dashboard/squad-values.js";
@@ -221,7 +221,7 @@ describe("the page", () => {
   it("says plainly when nothing has settled, and invents no figures", () => {
     const page = renderDashboard(dashboard());
     expect(page).toContain("No match is settled yet");
-    expect(page).toContain("No bet has settled");
+    expect(page).toContain("The bettors place their first bets in the next daily run");
     expect(page).not.toContain("NaN");
     expect(page).not.toContain("undefined");
   });
@@ -236,10 +236,6 @@ describe("the page", () => {
   it("keeps the actual start time and only measures from the planned slot", () => {
     expect(lateness({ event: "schedule", startedAt: "2026-11-07T11:47:09Z" })).toBe("6h 30m after the 05:17 slot");
     expect(lateness({ event: "workflow_dispatch", startedAt: "2026-11-07T11:47:09Z" })).toBeNull();
-  });
-
-  it("adds up profit in the order matches were played", () => {
-    expect(profitChart([bet({ profit: 10, state: "won" }), bet({ profit: -10, state: "lost" }), bet()])).toContain("after 2 bets: $0.00");
   });
 
   it("leaves what Neon received out of the outbound bars", () => {

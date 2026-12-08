@@ -299,6 +299,16 @@ jobs:
         timeout-minutes: 5
         run: pnpm --silent intel exchanges:fetch
 
+      # The Results tab's paper bettors (src/dashboard/bettors.ts): settle their bets on the results
+      # collected above, then, once a day, let each place its own at BetMGM's prices just fetched.
+      # No network. Their ledger is committed after the report is published, so the record
+      # outlives any cache; a rerun the same day only settles.
+      - name: The paper bettors
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --silent intel bettors:run
+
       # The Value tab's track record: each price above Pinnacle's fair chance is logged when first
       # found (value_log.json, its own cache, saved by this run and the midday one), then scored
       # against the closing price and the result. ESPN summaries come through clv.py's cache.
@@ -352,6 +362,18 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+      - name: Save the paper bettors' ledger
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/bettors
+          git diff --cached --quiet && exit 0
+          git commit -m "Record the paper bettors of $(date -u +%Y-%m-%d)"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
       - name: Raise an alert
         if: failure()
         run: scripts/ci-alert.sh open

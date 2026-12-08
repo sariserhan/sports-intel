@@ -1,5 +1,5 @@
 import { at } from "./localtime.js";
-import { BETTORS, BOOK_LABELS, GROUPS, STYLES, START_BANKROLL, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+import { BETTORS, BOOK_LABELS, ENOUGH_BETS, GROUPS, STYLES, START_BANKROLL, booksUsed, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
  * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
@@ -66,10 +66,10 @@ function card(ledger: Ledger, b: Bettor, n: number) {
   const open = mine.filter((t) => t.status === "open");
   const done = mine.filter((t) => t.status !== "open");
   const notes = (ledger.notes[b.id] ?? []).slice(-7).reverse();
-  return `<details class="bt-card s${n}"><summary><span class="bt-key"></span><span class="bt-name">${e(b.name)}</span><span class="muted small">${e(STYLES[b.style].title)}</span>
+  return `<details class="bt-card s${n}"><summary><span class="bt-key"></span><span class="bt-name">${e(b.name)}</span>
       <span class="bt-sum"><b>${usd(s.total)}</b> <span class="${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</span></summary>
     <p class="small">${e(STYLES[b.style].plays)}</p>
-    <div class="stats">${tile(usd(s.total), "money now", "", `Free cash ${usd(s.cash)} plus ${usd(s.open)} riding on open bets.`)}${tile(signed(s.profit), "profit on settled bets", tone(s.profit))}${tile(s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`, "return on staked")}${tile(`${s.won} of ${s.settled}`, "bets won", "", `By the engine's chances it expected to win ${s.expected} of them.`)}${tile(String(s.open), "open bets")}${tile(usd(s.low), "lowest point", s.low < ledger.start ? "bt-down" : "")}${tile(usd(s.high), "highest point", s.high > ledger.start ? "bt-up" : "")}${tile(signed(s.best), "biggest win", s.best > 0 ? "bt-up" : "")}</div>
+    <div class="stats">${tile(usd(s.total), "money now", "", `Free cash ${usd(s.cash)} plus ${usd(s.open)} riding on open bets.`)}${tile(signed(s.profit), "profit on settled bets", tone(s.profit))}${tile(signed(s.expectedProfit), "expected profit", "", "What its settled bets should have made on average, by the engine's chances at the prices it took: stake × (chance × price − 1), added up. The gap to its real profit is luck until it has about " + ENOUGH_BETS + " settled bets.")}${tile(s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`, "return on staked")}${tile(`${s.won} of ${s.settled}`, "bets won", "", `By the engine's chances it expected to win ${s.expected} of them.`)}${tile(String(s.open), "open bets")}${tile(usd(s.low), "lowest point", s.low < ledger.start ? "bt-down" : "")}${tile(usd(s.high), "highest point", s.high > ledger.start ? "bt-up" : "")}${tile(signed(s.best), "biggest win", s.best > 0 ? "bt-up" : "")}</div>
     ${moneyChart([{ name: b.name, n, points: ledger.history[b.id] ?? [] }], `${b.name}'s money by day`)}
     ${notes.length ? `<h4>Its decisions</h4><ul class="bt-notes">${notes.map(([d, text]) => `<li><span class="muted small">${e(new Date(`${d}T12:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}</span> ${e(text)}</li>`).join("")}</ul>` : ""}
     <h4>Open bets ${open.length ? `<span class="muted small">${open.length}</span>` : ""}</h4>${open.length ? table(open) : `<p class="muted small">None right now.</p>`}
@@ -81,9 +81,16 @@ function panel(ledger: Ledger, group: Group) {
   const mine = BETTORS.filter((b) => b.group === group);
   const rows = mine.map((b, n) => ({ b, n, s: stats(ledger, b.id) })).sort((a, c) => c.s.total - a.s.total || a.n - c.n);
   const g = GROUPS.find((x) => x.key === group)!;
+  const settled = rows.reduce((a, r) => a + r.s.settled, 0);
+  const used = Object.entries(booksUsed(ledger, group)).sort((a, c) => c[1] - a[1]);
+  const legs = used.reduce((a, [, n]) => a + n, 0);
+  const luck = settled < ENOUGH_BETS * mine.length
+    ? `<p class="muted small bt-luck">${settled} bet${settled === 1 ? "" : "s"} settled so far. Each bettor needs about ${ENOUGH_BETS} before its place here says more about its rules than its luck: until then a bettor well up or down is most likely lucky or unlucky. Compare each one's profit with its expected profit on its card.</p>` : "";
+  const books = legs ? `<p class="muted small">Prices taken: ${used.map(([b, n]) => `${e(BOOK_LABELS[b] ?? b)} ${Math.round((n / legs) * 100)}% (${n} leg${n === 1 ? "" : "s"})`).join(" · ")}.</p>` : "";
   return `<div class="card"><h3>Leaderboard</h3><div class="scroll"><table class="bt-board"><thead><tr><th>#</th><th>Bettor</th><th class="n">Money</th><th class="n">Since start</th><th class="n bt-opt">Return on staked</th><th class="n">Bets won</th><th class="n bt-opt">Open</th></tr></thead><tbody>
-    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-who"><span class="bt-key s${n}"></span><b>${e(b.name)}</b></span> <span class="muted small bt-style">${e(STYLES[b.style].title)}</span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.total)}</b></td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n bt-opt">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td><td class="n">${s.won} of ${s.settled}</td><td class="n bt-opt">${s.open}</td></tr>`).join("")}
+    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-who"><span class="bt-key s${n}"></span><b>${e(b.name)}</b></span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.total)}</b></td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n bt-opt">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td><td class="n">${s.won} of ${s.settled}</td><td class="n bt-opt">${s.open}</td></tr>`).join("")}
   </tbody></table></div>
+  ${luck}${books}
   ${moneyChart(mine.map((b, n) => ({ name: b.name, n, points: ledger.history[b.id] ?? [] })), `${g.title} bettors' money by day`)}</div>
   ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
 }

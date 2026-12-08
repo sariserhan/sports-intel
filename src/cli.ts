@@ -12,7 +12,7 @@ import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
-import { emptyLedger, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
+import { booksUsed, emptyLedger, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
 import { runValueLog } from "./dashboard/value.js";
 import { loadPress } from "./dashboard/press.js";
 import { loadAnalyst } from "./dashboard/analyst.js";
@@ -125,7 +125,8 @@ async function main() {
     const r = runBettors(ledger, loadWeekly()?.board ?? null, loadBooks(), loadResults());
     saveLedger(ledger, args[0]);
     const open = ledger.tickets.filter((t) => t.status === "open").length;
-    console.info(`Paper bettors ${r.day}: ${r.settled} settled, ${r.placed} placed${r.bet ? "" : " (no bets: already bet today, or no board)"}; ${open} open.`);
+    const used = Object.entries(booksUsed(ledger)).map(([b, n]) => `${b} ${n}`).join(", ");
+    console.info(`Paper bettors ${r.day}: ${r.settled} settled, ${r.placed} placed${r.bet ? "" : " (no bets: already bet today, or no board)"}; ${open} open${used ? `; legs by book so far: ${used}` : ""}.`);
     return;
   }
   if (command === "picks:preview") {

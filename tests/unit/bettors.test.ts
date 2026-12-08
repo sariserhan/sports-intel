@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BETTORS, NAMES, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
+import { BETTORS, NAMES, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
 import { renderBettors } from "../../src/dashboard/bettors-page.js";
 import type { Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
@@ -119,6 +119,9 @@ describe("the paper bettors", () => {
     expect(runBettors(bare, board(), null, new Map(), NOW).placed).toBeGreaterThan(0);
     expect(bare.tickets.flatMap((t) => t.legs).every((l) => l.book === "board")).toBe(true);
     expect(renderBettors(bare)).toContain("at DraftKings");
+    expect(booksUsed(ledger, "soccer").draftkings).toBeGreaterThan(0);
+    expect(renderBettors(ledger)).toMatch(/Prices taken: BetMGM \d+%/);
+    expect(renderBettors(ledger)).toContain("0 bets settled so far");
   });
 
   it("does not bet without a board, and keeps the day open for a later run", () => {
@@ -146,7 +149,8 @@ describe("the paper bettors", () => {
     expect(ledger.tickets[1]).toMatchObject({ status: "lost", payout: 0 });
     expect(money(ledger, "soccer-medium").total).toBe(505);
     expect(money(ledger, "soccer-ten").total).toBe(495);
-    expect(stats(ledger, "soccer-medium")).toMatchObject({ settled: 1, won: 1, profit: 5 });
+    // Expected: 10 × (0.49 × 2.1 − 1) = 0.29.
+    expect(stats(ledger, "soccer-medium")).toMatchObject({ settled: 1, won: 1, profit: 5, expectedProfit: 0.29 });
   });
 
   it("eliminates a bettor that cannot afford a $1 bet, and it bets no more", () => {
@@ -167,7 +171,8 @@ describe("the paper bettors", () => {
     const html = renderBettors(ledger);
     expect(html.match(/class="sport-tab bt-tab"/g)).toHaveLength(5);
     expect(html.match(/<details class="bt-card/g)).toHaveLength(22);
-    expect(html).toContain("The Keeper");
+    expect(html).toContain("Soccer Safe");
+    expect(html).toContain("Mix 30-leg");
     expect(html).toContain("BetMGM's price where BetMGM has one");
     expect(html).toContain("Leaderboard");
     expect(html).not.toContain("<script>");

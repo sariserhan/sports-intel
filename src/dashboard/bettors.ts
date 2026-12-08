@@ -54,14 +54,13 @@ export const STYLES: Record<Style, { title: string; plays: string }> = {
   ten: { title: "10-leg parlay", plays: "One parlay at a time, of up to 10 of the likeliest legs in the next four days, 1% of its money. Fewer legs when fewer games are priced." },
   thirty: { title: "30-leg parlay", plays: "One parlay at a time, of up to 30 of the likeliest legs in the next four days, 0.5% of its money. Fewer legs when fewer games are priced." },
 };
-/** The bettors' names, by group and style. */
-export const NAMES: Record<Group, Partial<Record<Style, string>>> = {
-  soccer: { safe: "The Keeper", medium: "The Playmaker", aggressive: "The Striker", ten: "Ten Men", thirty: "Long Ball" },
-  nba: { safe: "Free Throw", medium: "Point Guard", aggressive: "Slam Dunk", ten: "Full Court" },
-  nfl: { safe: "Field Goal", medium: "Quarterback", aggressive: "Hail Mary", ten: "Long Drive" },
-  nhl: { safe: "The Goalie", medium: "The Centre", aggressive: "The Enforcer", ten: "Power Play" },
-  mix: { safe: "The Banker", medium: "The Juggler", aggressive: "The Daredevil", ten: "Ten Spot", thirty: "Moonshot" },
-};
+/** The bettors' names, by group and style: plain, so each says what it is (the owner's choice). */
+const SHORT: Record<Group, string> = { soccer: "Soccer", nba: "NBA", nfl: "NFL", nhl: "NHL", mix: "Mix" };
+const STYLE_SHORT: Record<Style, string> = { safe: "Safe", medium: "Medium", aggressive: "Aggressive", ten: "10-leg", thirty: "30-leg" };
+/** No 30-leg bettor in the NBA, NFL or NHL: alone they have too few games for one (the owner's choice). */
+const HAS_THIRTY: ReadonlySet<Group> = new Set(["soccer", "mix"]);
+export const NAMES: Record<Group, Partial<Record<Style, string>>> = Object.fromEntries((Object.keys(SHORT) as Group[]).map((g) =>
+  [g, Object.fromEntries((Object.keys(STYLE_SHORT) as Style[]).filter((st) => st !== "thirty" || HAS_THIRTY.has(g)).map((st) => [st, `${SHORT[g]} ${STYLE_SHORT[st]}`]))])) as Record<Group, Partial<Record<Style, string>>>;
 export type Bettor = { id: string; group: Group; style: Style; name: string };
 export const BETTORS: Bettor[] = GROUPS.flatMap(({ key }) => (Object.keys(STYLES) as Style[]).filter((style) => NAMES[key][style]).map((style) => ({ id: `${key}-${style}`, group: key, style, name: NAMES[key][style]! })));
 
@@ -329,6 +328,19 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
   return { settled, placed, day, bet: Boolean(bet) };
 }
 
+/** Below this many settled bets, a bettor's lead or lag on its expected profit is mostly luck. */
+export const ENOUGH_BETS = 100;
+
+/** How many legs were bet at each book's price, for one group or all: BetMGM's share is the point. */
+export function booksUsed(ledger: Ledger, group?: Group) {
+  const out: Record<string, number> = {};
+  for (const t of ledger.tickets) {
+    if (group && !t.bettor.startsWith(`${group}-`)) continue;
+    for (const l of t.legs) { const b = l.book ?? "betmgm"; out[b] = (out[b] ?? 0) + 1; }
+  }
+  return out;
+}
+
 export function saveLedger(ledger: Ledger, path = LEDGER_PATH) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(ledger, null, 1)}\n`);
@@ -348,6 +360,8 @@ export function stats(ledger: Ledger, bettor: string) {
     ...money(ledger, bettor), bets: mine.length, settled: done.length, won: won.length, open: mine.filter((t) => t.status === "open").length,
     staked: cents(staked), profit: cents(returned - staked), roi: staked ? (returned - staked) / staked : null,
     expected: Math.round(done.reduce((a, t) => a + t.chance, 0) * 10) / 10,
+    // What the settled bets should have made by the engine's chances at the prices taken: stake × (chance × price − 1).
+    expectedProfit: cents(done.reduce((a, t) => a + t.stake * (t.chance * t.price - 1), 0)),
     best: won.reduce((a, t) => Math.max(a, (t.payout ?? 0) - t.stake), 0), low, high,
     out: eliminated(ledger, bettor),
   };

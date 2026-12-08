@@ -48,6 +48,9 @@ export function loadAnalyst(path = ANALYST_PATH): Analyst | null {
 
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** Chances above 75% are shown in green, so a strong call stands out. */
+export const SURE_CHANCE = 0.75;
+const chance = (x: number) => (x > SURE_CHANCE ? `<span class="an-sure">${pct(x)}</span>` : pct(x));
 const DISAGREE = 0.08;
 /** Missing key players by team, as HTML: each team's name in a light pill, then its players; "" when none. */
 const missingKeys = (g: AnalystGame) => ([[g.home, g.xi.home], [g.away, g.xi.away]] as Array<[string, Eleven]>)
@@ -83,7 +86,7 @@ export function gap(g: AnalystGame) {
 }
 
 function threeWay(p: number[], home: string, away: string) {
-  return `<span class="an-3">${[[home, p[0]], ["Draw", p[1]], [away, p[2]]].map(([label, x]) => `<span><b>${pct(x as number)}</b> <span class="muted small">${e(label)}</span></span>`).join("")}</span>`;
+  return `<span class="an-3">${[[home, p[0]], ["Draw", p[1]], [away, p[2]]].map(([label, x]) => `<span><b>${chance(x as number)}</b> <span class="muted small">${e(label)}</span></span>`).join("")}</span>`;
 }
 
 function eleven(side: Eleven, team: string) {
@@ -127,7 +130,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
       <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}
       ${shift}
-      <p class="small">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${pct(f.over25)} · both teams score ${pct(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
+      <p class="small">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
       <div class="an-xis">${eleven(g.xi.home, g.home)}${eleven(g.xi.away, g.away)}</div>
       <h4>How they play</h4>${styleTable(g)}
     </div></details>`;
@@ -184,7 +187,7 @@ export const ANALYST_STYLE = `
 .an-game .badge{white-space:normal;max-width:100%;overflow-wrap:anywhere}.an-game>summary>*{min-width:0}
 .an-pred{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .badge.out{white-space:normal;flex-wrap:wrap}.badge .who{background:var(--surface);color:var(--text);border-radius:999px;padding:0 7px;font-weight:700}
-.an-3{display:inline-flex;gap:12px;flex-wrap:wrap}
+.an-3{display:inline-flex;gap:12px;flex-wrap:wrap}.an-sure{color:var(--good);font-weight:700}
 .an-body{padding:4px 0 12px;border-top:1px solid var(--line)}
 .an-xis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:10px 0}
 .an-xi h4{margin:0 0 6px;font-size:14px}.an-xi ol{margin:0;padding-left:20px;font-size:13px;line-height:1.5}

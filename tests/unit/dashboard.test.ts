@@ -152,8 +152,13 @@ describe("betting slips", () => {
 
   it("draws form as ticks, dashes and crosses, oldest first, and says it in words", () => {
     const dots = formDots("Arsenal FC", ["W", "D", "L"]);
-    expect(dots).toContain('<i class="w" aria-hidden="true">✓</i><i class="d" aria-hidden="true">–</i><i class="l" aria-hidden="true">✕</i>');
+    expect(dots).toContain('<i class="w" aria-hidden="true">✓</i><i class="d" aria-hidden="true">–</i><i class="l now" aria-hidden="true">✕</i>');
     expect(dots).toContain('aria-label="Arsenal, last 3, oldest first: won, drew, lost"');
+    // The away side reads newest first, so its latest game sits next to the "v".
+    const away = formDots("Arsenal FC", ["W", "D", "L"], true);
+    expect(away).toContain('<i class="l now" aria-hidden="true">✕</i><i class="d" aria-hidden="true">–</i><i class="w" aria-hidden="true">✓</i>');
+    expect(away).toContain('aria-label="Arsenal, last 3, newest first: lost, drew, won"');
+    expect(away).toContain("The ringed one on the left is the latest.");
     expect(formDots("Arsenal FC", [])).toContain("no recent form");
   });
 

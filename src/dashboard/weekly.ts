@@ -157,11 +157,14 @@ function returnStrip(bySize: WeeklySlips["by_size"], minReturn: number) {
   return `<div class="muted small">Best return per 1 staked this week: ${sizes.map(([n, v]) => `${n === 1 ? "a single" : n === 2 ? "a double" : n === 3 ? "a treble" : `${n} legs`} <b>${v.expected_return.toFixed(3)}</b> (${exact(v.chance)} to win)`).join(" · ")}. Under ${minReturn.toFixed(2)} loses money over time by the engine's own chances, because every leg pays the margin; each leg added makes it worse.</div>`;
 }
 
-/** The form letters read left to right, oldest to latest; the latest is underlined (see .wl in the style). */
+/** The form letters: the home side's oldest to latest, the away side's latest to oldest, so both latest games sit by the "v"; the latest is underlined (see .wl in the style). */
 export const FORM_TIP = "Last five league games this season, oldest first: the underlined letter on the right is the latest.";
-function formText(form?: string | null) {
+export const AWAY_FORM_TIP = "Last five league games this season, newest first: the underlined letter on the left is the latest.";
+function formText(form?: string | null, away = false) {
   if (!form) return `<span class="muted">–</span>`;
-  return `<span class="wl f5" title="${e(FORM_TIP)}">${[...form].map((r) => `<i class="r${r}">${e(r)}</i>`).join("")}</span>`;
+  const shown = away ? [...form].reverse() : [...form];
+  const now = away ? 0 : shown.length - 1;
+  return `<span class="wl f5" title="${e(away ? AWAY_FORM_TIP : FORM_TIP)}">${shown.map((r, i) => `<i class="r${r}${i === now ? " now" : ""}">${e(r)}</i>`).join("")}</span>`;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -209,7 +212,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   // HTML: the team names stand out from their players.
   const notes = [keyOut.length ? `Out: ${keyOut.join(" · ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
-    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
+    <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away, true)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
@@ -500,7 +503,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 .mkt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--text2);margin:2px 4px 2px 0;white-space:nowrap}.chip.dim{opacity:.55}
 .sizes{display:flex;align-items:flex-end;gap:3px;height:70px;margin:18px 0 4px;max-width:640px}.size{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}.size-bar{display:block;width:100%;background:var(--series);border-radius:3px 3px 0 0}.size-n{font-size:10px;color:var(--text3);margin-top:2px}
-.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}b.who{color:var(--text);font-weight:700}.wl.f5 i:last-child{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:2px}
+.weekly td.others{max-width:280px}.wl i{font-style:normal;font-size:11px;font-weight:700;margin-right:1px}.wl .rW{color:var(--win)}.wl .rL{color:var(--loss)}.wl .rD,.wl .rT{color:var(--drawn)}b.who{color:var(--text);font-weight:700}.wl.f5 i.now{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:2px}
 .card.markets{margin-top:22px}.card.markets summary{font-weight:600;display:flex;gap:8px;align-items:center;width:auto}
 .empty{color:var(--text3)}
 .why-leg{margin:0}.why-leg summary{list-style:none;display:block;width:auto;cursor:pointer;color:inherit;font-size:inherit;position:relative}.why-leg summary::-webkit-details-marker{display:none}

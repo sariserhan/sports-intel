@@ -168,17 +168,21 @@ export const crest = (url: string | null | undefined, size = 18) =>
 
 const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"], D: ["d", "–", "drew"], L: ["l", "✕", "lost"] };
 
-/** Last five league results, oldest first: green tick, grey dash, red cross. */
-export function formDots(team: string, form: readonly string[] | undefined) {
+/** Last five league results: green tick, grey dash, red cross. The home side's read oldest first,
+ * the away side's newest first, so both sides' latest games sit next to the "v". */
+export function formDots(team: string, form: readonly string[] | undefined, away = false) {
   if (!form?.length) return `<span class="muted small">no recent form</span>`;
-  const words = form.map((result) => FORM[result]![2]).join(", ");
-  return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, oldest first: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length} league games, oldest first: ${words}. The ringed one on the right is the latest.`)}">${form.map((result) => `<i class="${FORM[result]![0]}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
+  const shown = away ? [...form].reverse() : [...form];
+  const order = away ? "newest first" : "oldest first";
+  const now = away ? 0 : shown.length - 1;
+  const words = shown.map((result) => FORM[result]![2]).join(", ");
+  return `<span class="form" role="img" aria-label="${e(`${club(team)}, last ${form.length}, ${order}: ${words}`)}" tabindex="0" data-tip="${e(`${club(team)}, last ${form.length} league games, ${order}: ${words}. The ringed one on the ${away ? "left" : "right"} is the latest.`)}">${shown.map((result, i) => `<i class="${FORM[result]![0]}${i === now ? " now" : ""}" aria-hidden="true">${FORM[result]![1]}</i>`).join("")}</span>`;
 }
 
 /** Hot or cold beside the form, in words as well as colour. */
 const heat = (team: string, standing: Standing | null | undefined) =>
   standing?.heat ? ` <span class="heat ${standing.heat}" tabindex="0" data-tip="${e(`${club(team)}: ${standing.heat === "hot" ? "11 or more" : "4 or fewer"} points from the last 5`)}">${standing.heat}</span>` : "";
-const forms = (match: Match) => `<div class="forms">${formDots(match.home, match.table?.home?.form)}${heat(match.home, match.table?.home)}<span class="muted small">v</span>${formDots(match.away, match.table?.away?.form)}${heat(match.away, match.table?.away)}</div>`;
+const forms = (match: Match) => `<div class="forms">${formDots(match.home, match.table?.home?.form)}${heat(match.home, match.table?.home)}<span class="muted small">v</span>${formDots(match.away, match.table?.away?.form, true)}${heat(match.away, match.table?.away)}</div>`;
 
 /** League position and squad value for both sides, as context: the model uses neither directly. */
 function context(match: Match) {
@@ -395,7 +399,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
 .leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}
 .crest{display:inline-block;width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px;flex:none}.leg-match .crest{width:16px;height:16px;margin-right:4px;vertical-align:-3px}.filter .crest{width:16px;height:16px;margin-right:5px;vertical-align:-3px}.league-name{display:flex;align-items:center}.league-name .crest{width:20px;height:20px}
-.forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form i:last-child{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--text2)}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
+.forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form i.now{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--text2)}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
 .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--neutral-bg);color:var(--text2);white-space:nowrap}
 .foot{color:var(--text3);font-size:12px;margin:14px 0 0}

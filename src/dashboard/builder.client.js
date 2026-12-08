@@ -904,7 +904,14 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   }
   /** A side's last five league results, oldest first; the latest, on the right, is underlined. */
   const FORM_TIP = "Last five league games this season, oldest first: the underlined letter on the right is the latest.";
-  const formSpan = (f) => (f ? `<span class="wl f5" title="${FORM_TIP}">${[...f].map((r) => `<i class="r${esc(r)}">${esc(r)}</i>`).join("")}</span>` : "–");
+  const AWAY_FORM_TIP = "Last five league games this season, newest first: the underlined letter on the left is the latest.";
+  // The away side's form reads newest first, so both sides' latest games sit next to the "v".
+  const formSpan = (f, away) => {
+    if (!f) return "–";
+    const shown = away ? [...f].reverse() : [...f];
+    const now = away ? 0 : shown.length - 1;
+    return `<span class="wl f5" title="${away ? AWAY_FORM_TIP : FORM_TIP}">${shown.map((r, i) => `<i class="r${esc(r)}${i === now ? " now" : ""}">${esc(r)}</i>`).join("")}</span>`;
+  };
   function anLine(g) {
     if (!g.an) return "";
     return `<div class="muted small">Analyst${g.an.c ? " (line-ups confirmed)" : ""}: ${esc(g.home)} ${pct(g.an.p[0])} · draw ${pct(g.an.p[1])} · ${esc(g.away)} ${pct(g.an.p[2])}</div>`;
@@ -1098,7 +1105,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span><span class="bs-odd-p">${l.e ? "≈" : ""}${l.p.toFixed(2)}</span><span class="bs-odd-c">${pct(l.c)}</span>${mgmTag(l)}${exTag(l)}</button>`;
       }).join("")}</div></div>`;
     }).join("");
-    const form = g.form ? ` · ${formSpan(g.form.home)} v ${formSpan(g.form.away)}` : "";
+    const form = g.form ? ` · ${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}` : "";
     const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `<b class="who">${esc(t)}</b>: ${esc(n.join(", "))}`);
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
       <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;

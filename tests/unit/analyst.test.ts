@@ -36,6 +36,14 @@ describe("the Analyst tab", () => {
     expect(html).not.toContain("<script>");
   });
 
+  it("shows chances above 75% in green, and no others", () => {
+    const html = renderAnalyst(analyst([game({ early: f([0.76, 0.14, 0.1]), market: null })]));
+    expect(html).toContain('<b><span class="an-sure">76%</span></b>');
+    // Once in the folded summary and once in the opened forecast.
+    expect(html.match(/class="an-sure"/g)).toHaveLength(2);
+    expect(renderAnalyst(analyst([game({ early: f([0.75, 0.15, 0.1]), market: null })]))).not.toContain('class="an-sure"');
+  });
+
   it("measures disagreement on the confirmed forecast once there is one", () => {
     expect(gap(game())).toBeCloseTo(0.12);
     expect(gap(game({ confirmed: f([0.8, 0.12, 0.08]) }))).toBeCloseTo(0.02);

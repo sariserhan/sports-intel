@@ -148,6 +148,11 @@ describe("weekly picks page", () => {
     expect(html).toContain("chip dim");
   });
 
+  it("reads the away side's form newest first, so both latest games sit by the v", () => {
+    const html = renderWeekly(weekly());
+    expect(html).toContain('<i class="rW">W</i><i class="rW">W</i><i class="rL">L</i><i class="rW">W</i><i class="rW now">W</i></span> v <span class="wl f5" title="Last five league games this season, newest first: the underlined letter on the left is the latest."><i class="rD now">D</i><i class="rL">L</i><i class="rL">L</i><i class="rD">D</i><i class="rL">L</i>');
+  });
+
   it("escapes team names", () => {
     const html = renderWeekly(weekly({ tabs: { mix: { ...weekly().tabs.mix!, rows: [{ ...weekly().tabs.mix!.rows[0]!, home: "<img src=x onerror=alert(1)>" }] } } }));
     expect(html).not.toContain("<img src=x");

@@ -147,7 +147,7 @@ def test_confirmed_line_ups_redo_who_is_missing():
     rows=P.key_players(t,ratings,meta,{},set(),confirmed,confirmed=True)
     got={r["name"]:(r["missing"],r["doubt"]) for r in rows}
     assert got["Luis Diaz"]==(None,None)
-    assert got["Harry Kane"]==("not in the confirmed eleven",None)
+    assert got["Harry Kane"]==("not in the confirmed starting eleven (may come on)",None)
 
 def test_a_key_player_who_started_none_of_the_last_five_is_missing_before_line_ups():
     import features as F
@@ -156,4 +156,16 @@ def test_a_key_player_who_started_none_of_the_last_five_is_missing_before_line_u
     for _ in range(10): t.xis.append(set(regulars+["diaz"])); t.long.append(set(regulars+["diaz"]))
     for _ in range(5): t.xis.append(set(regulars+["sub"])); t.long.append(set(regulars+["sub"]))
     rows=P.key_players(t,{"diaz":(0.5,0.1,30)},{"diaz":["Luis Diaz","F"]},{},set(),set(regulars+["sub"]))
-    assert rows[0]["missing"]=="has not started any of the last 5 games" and rows[0]["doubt"] is None
+    assert rows[0]["missing"]=="has not played any of the last 5 games" and rows[0]["doubt"] is None
+
+def test_a_key_player_back_off_the_bench_is_doubtful_not_missing():
+    # Dybala started none of the last five, but came on in the latest: fit, just not starting yet.
+    import features as F
+    t=F.Team()
+    regulars=[f"p{i}" for i in range(10)]
+    days=[f"2026-11-{d:02d}T19:00Z" for d in range(10,25)]
+    for d in days[:10]: t.xis.append(set(regulars+["dybala"])); t.long.append(set(regulars+["dybala"])); t.dates.append(d)
+    for d in days[10:]: t.xis.append(set(regulars+["sub"])); t.long.append(set(regulars+["sub"])); t.dates.append(d)
+    t.played={"dybala":days[-1]}
+    rows=P.key_players(t,{"dybala":(0.5,0.1,30)},{"dybala":["Paulo Dybala","F"]},{},set(),set(regulars+["sub"]))
+    assert rows[0]["missing"] is None and rows[0]["doubt"]=="came on as a substitute lately, so may not start"

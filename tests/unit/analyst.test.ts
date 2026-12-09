@@ -44,6 +44,12 @@ describe("the Analyst tab", () => {
     expect(renderAnalyst(analyst([game({ early: f([0.75, 0.15, 0.1]), market: null })]))).not.toContain('class="an-sure"');
   });
 
+  it("says a key player is not starting, rather than out, once line-ups are confirmed", () => {
+    const html = renderAnalyst(analyst([game({ confirmed: f([0.7, 0.18, 0.12]) })]));
+    expect(html).toContain("Key player not starting: ");
+    expect(html).not.toContain("Key player out: ");
+  });
+
   it("measures disagreement on the confirmed forecast once there is one", () => {
     expect(gap(game())).toBeCloseTo(0.12);
     expect(gap(game({ confirmed: f([0.8, 0.12, 0.08]) }))).toBeCloseTo(0.02);

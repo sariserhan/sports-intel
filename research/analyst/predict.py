@@ -156,15 +156,18 @@ def key_players(team,ratings,meta,out,banned,expected,confirmed=False):
     # Before line-ups, left out of the guessed eleven is not the same as out: only a player who has
     # started none of the last ABSENT_GAMES is counted missing; one in and out of them is a doubt.
     lately=set().union(*list(team.xis)[-ABSENT_GAMES:]) if team.xis else set()
+    # Coming on as a substitute counts too: a player easing back from injury (Dybala off the bench) is fit.
+    since=list(team.dates)[-ABSENT_GAMES] if len(team.dates)>=ABSENT_GAMES else ""
+    played=lambda p:p in lately or (getattr(team,"played",{}).get(p,"")>=since and p in getattr(team,"played",{}))
     rows=[]
     ranked=[p for p in sorted(imp,key=lambda p:-imp[p]) if imp[p]>=KEY_IMPACT]
     # The four most important, and any other key player who is missing, at most six.
     gone=lambda p:p in out or p in banned or p not in expected
     for p in (ranked[:4]+[p for p in ranked[4:] if gone(p)])[:6]:
         why=("reported out: "+out[p]["t"][:90]+f" ({out[p]['p']})") if p in out else "sent off last game" if p in banned \
-            else "not in the confirmed eleven" if confirmed and p not in expected \
-            else f"has not started any of the last {ABSENT_GAMES} games" if not confirmed and p not in expected and p not in lately else None
-        doubt=None if why or confirmed else "in and out of the recent line-ups, so may not start" if p not in expected else "has not started the last two games" if p not in recent else None
+            else "not in the confirmed starting eleven (may come on)" if confirmed and p not in expected \
+            else f"has not played any of the last {ABSENT_GAMES} games" if not confirmed and p not in expected and not played(p) else None
+        doubt=None if why or confirmed else ("came on as a substitute lately, so may not start" if p not in lately else "in and out of the recent line-ups, so may not start") if p not in expected else "has not started the last two games" if p not in recent else None
         rows.append({"name":(meta.get(p) or ["?"])[0],"impact":round(imp[p],3),"missing":why,"doubt":doubt})
     return rows
 

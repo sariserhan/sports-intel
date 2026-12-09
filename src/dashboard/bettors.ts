@@ -248,6 +248,15 @@ type Proposal = { legs: Candidate[]; share: number; why: string };
 const pc = (x: number) => `${Math.round(x * 100)}%`;
 const strip = ({ value: _v, game: _g, ...leg }: Candidate): BetLeg => leg;
 
+/** What each style needs, said when a bettor sits out with games to choose from. */
+export const NEEDS: Record<Style, string> = {
+  safe: "a favourite of 72% or more at 1.15 or better",
+  medium: "2-3 legs of 60% or more that together make 35-65%",
+  aggressive: "an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%",
+  ten: "at least 2 legs of 65% or more at 1.10 or better",
+  thirty: "at least 2 legs of 65% or more at 1.10 or better",
+};
+
 /** What a bettor of this style would bet today from these legs, before stakes are sized. */
 export function decide(style: Style, legs: Candidate[], long: Candidate[]): Proposal[] {
   const out: Proposal[] = [];
@@ -303,19 +312,27 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
       const busy = new Set(openTickets.flatMap((t) => t.legs.map((l) => l.id)));
       if ((b.style === "ten" || b.style === "thirty") && openTickets.length) { note("waited: its parlay is still running"); continue; }
       const fresh = (c: Candidate) => !busy.has(c.game);
-      const proposals = decide(b.style, candidates(board, b.group, now, DAY_MS).filter(fresh), candidates(board, b.group, now, LONG_MS).filter(fresh));
+      const long = b.style === "ten" || b.style === "thirty";
+      const pool = candidates(board, b.group, now, long ? LONG_MS : DAY_MS).filter(fresh);
+      const proposals = decide(b.style, long ? [] : pool, long ? pool : []);
       const made: string[] = [];
+      let capped = false;
       for (const p of proposals) {
         const m = money(ledger, b.id);
         const price = cents(product(p.legs.map((c) => c.price)));
         const chance = product(p.legs.map((c) => c.chance));
         const stake = stakeFor(p.share, chance * price, m.cash, m.total, m.open);
-        if (!stake) continue;
+        if (!stake) { capped = true; continue; }
         ledger.tickets.push({ id: `${day}-${b.id}-${made.length + 1}`, bettor: b.id, placed: now.toISOString(), legs: p.legs.map(strip), stake, price, chance: Math.round(chance * 10000) / 10000, status: "open", payout: null, settled: null, why: p.why });
         made.push(`$${stake.toFixed(2)} on ${p.why}`);
         placed += 1;
       }
-      note(made.length ? `bet ${made.join("; ")}` : "sat out: nothing met its rules");
+      const games = new Set(pool.map((c) => c.game)).size;
+      const title = GROUPS.find((g) => g.key === b.group)!.title;
+      note(made.length ? `bet ${made.join("; ")}`
+        : capped ? `held back: its stakes in play already reach ${Math.round(MAX_OPEN_SHARE * 100)}% of its money`
+        : !games ? `sat out: no ${b.group === "mix" ? "" : `${title} `}games priced in the next ${long ? "four days" : "day"}`
+        : `sat out: ${games} game${games === 1 ? "" : "s"} priced, but none gave ${NEEDS[b.style]}`);
     }
   }
   for (const b of BETTORS) {

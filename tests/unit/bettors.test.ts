@@ -96,7 +96,8 @@ describe("the paper bettors", () => {
     expect(legs.every((l) => l.book === "betmgm")).toBe(true);
     // Only soccer is priced, so the NBA, NFL and NHL bettors sit out and say why.
     expect(ledger.tickets.some((t) => t.bettor.startsWith("nba"))).toBe(false);
-    expect(ledger.notes["nba-safe"]![0]![1]).toContain("sat out");
+    expect(ledger.notes["nba-safe"]![0]![1]).toBe("sat out: no NBA games priced in the next day");
+    expect(ledger.notes["nba-ten"]![0]![1]).toBe("sat out: no NBA games priced in the next four days");
     const again = runBettors(ledger, b, books(b), new Map(), new Date(NOW.getTime() + 3_600_000));
     expect(again.placed).toBe(0);
     expect(ledger.days).toEqual(["2026-12-09"]);
@@ -122,6 +123,15 @@ describe("the paper bettors", () => {
     expect(booksUsed(ledger, "soccer").draftkings).toBeGreaterThan(0);
     expect(renderBettors(ledger)).toMatch(/Prices taken: BetMGM \d+%/);
     expect(renderBettors(ledger)).toContain("0 bets settled so far");
+  });
+
+  it("says why it sat out when games were priced but none fit its style", () => {
+    // Every favourite at 1.10: under the safe bettor's 1.15, so it has games but nothing to bet.
+    const b = board();
+    for (const g of b.games) g.legs[0]!.p = 1.1;
+    const ledger = emptyLedger();
+    runBettors(ledger, b, null, new Map(), NOW);
+    expect(ledger.notes["soccer-safe"]![0]![1]).toBe("sat out: 10 games priced, but none gave a favourite of 72% or more at 1.15 or better");
   });
 
   it("does not bet without a board, and keeps the day open for a later run", () => {

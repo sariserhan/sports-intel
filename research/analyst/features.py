@@ -36,6 +36,8 @@ class Team:
     def __init__(self):
         self.elo=1500.0; self.n=0; self.ns=0; self.s={}; self.last=None; self.dates=deque(maxlen=12)
         self.shape=None; self.xi=None; self.keep=None; self.xis=deque(maxlen=10); self.formations=deque(maxlen=5); self.banned=set(); self.long=deque(maxlen=25)
+        # Each player's last game for the team, started or come on: a later injury headline still counts, an older one is past.
+        self.played={}
     def ew(self,key,value):
         if value is None: return
         old=self.s.get(key)
@@ -164,6 +166,8 @@ def walk(matches,tactics,state=None):
             f=(t.get("f") or {}).get(side)
             if f and shape(f): me.shape=shape(f); me.formations.append(f)
             xi={p[0] for p in (t.get("xi") or {}).get(side,[])}
+            for p in xi|set((t.get("sub") or {}).get(side,[])):
+                if m["date"]>me.played.get(p,""): me.played[p]=m["date"]
             if len(xi)>=11:
                 if me.xi: me.ew("keep_raw",len(xi&me.xi)/11); me.keep=me.s.get("keep_raw")
                 me.xi=xi; me.xis.append(xi); me.long.append(xi)

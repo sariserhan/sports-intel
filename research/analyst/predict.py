@@ -107,10 +107,11 @@ def surnames(meta,ids):
         if f and len(f[-1])>=4: keys.setdefault(f[-1],[]).append(pid)
     return {k:v[0] for k,v in keys.items() if len(v)==1}
 
-def reported_out(team_name,ids,meta,log,now,common):
+def reported_out(team_name,ids,meta,log,now,common,played=None):
     """Players of a team named in an injury or ban headline in the last INJURY_DAYS days, unless a
-    later headline naming him says he is back: player id -> the headline. A surname many players
-    share (common) counts only when the headline also names the club."""
+    later headline naming him says he is back, or he has played for the team since (played: player
+    id -> his last game's kickoff, started or come on): player id -> the headline. A surname many
+    players share (common) counts only when the headline also names the club."""
     keys=surnames(meta,ids)
     if not keys: return {}
     rx=re.compile(r"(?<![\w-])("+"|".join(map(re.escape,sorted(keys,key=len,reverse=True)))+r")(?![\w-])")
@@ -131,15 +132,18 @@ def reported_out(team_name,ids,meta,log,now,common):
         # penalty ... Wesley's injury" is Wesley's).
         mm=min(named,key=lambda mm:min(abs(mm.start()-h) for h in hurt))
         out[keys[mm.group(1)]]={"t":v["t"],"p":v["p"],"at":v["at"],"u":v["u"]}
-    return out
+    # A game played after the headline beats the headline: he was fit enough to play.
+    return {p:x for p,x in out.items() if (played or {}).get(p,"")[:16]<=x["at"]}
 
 KEY_IMPACT=0.12
+ABSENT_GAMES=5
 
-def key_players(team,ratings,meta,out,banned,expected):
+def key_players(team,ratings,meta,out,banned,expected,confirmed=False):
     """The usual eleven's most important players by impact (impact.py: chances made minus chances
     allowed with him on the pitch, goals a game above an average player; KEY_IMPACT or more, at most
     four), defenders and goalkeepers included, each with whether he is missing from the expected eleven (reported injured or banned, sent off, or
-    dropped out of the recent line-ups), and whether he is a doubt (in it, but not started the last two)."""
+    dropped out of the recent line-ups), and whether he is a doubt (in it, but not started the last two).
+    With confirmed set, expected is the confirmed eleven: a player in it is neither missing nor a doubt."""
     sh=F.share(team)
     usual=[p for p,_ in sorted(sh.items(),key=lambda kv:-kv[1])[:11]]
     # A regular of the last 25 games who has dropped out (a long injury) stays a key player, shown missing.
@@ -149,13 +153,18 @@ def key_players(team,ratings,meta,out,banned,expected):
     usual+=[p for p,n in starts.items() if n>=8 and p not in usual]
     imp={p:(ratings[p][0]-ratings[p][1]) for p in usual if p in ratings and ratings[p][2]>=10}
     recent=set().union(*list(team.xis)[-2:]) if team.xis else set()
+    # Before line-ups, left out of the guessed eleven is not the same as out: only a player who has
+    # started none of the last ABSENT_GAMES is counted missing; one in and out of them is a doubt.
+    lately=set().union(*list(team.xis)[-ABSENT_GAMES:]) if team.xis else set()
     rows=[]
     ranked=[p for p in sorted(imp,key=lambda p:-imp[p]) if imp[p]>=KEY_IMPACT]
     # The four most important, and any other key player who is missing, at most six.
     gone=lambda p:p in out or p in banned or p not in expected
     for p in (ranked[:4]+[p for p in ranked[4:] if gone(p)])[:6]:
-        why=("reported out: "+out[p]["t"][:90]+f" ({out[p]['p']})") if p in out else "sent off last game" if p in banned else "not in the recent line-ups" if p not in expected else None
-        doubt="has not started the last two games" if not why and p not in recent else None
+        why=("reported out: "+out[p]["t"][:90]+f" ({out[p]['p']})") if p in out else "sent off last game" if p in banned \
+            else "not in the confirmed eleven" if confirmed and p not in expected \
+            else f"has not started any of the last {ABSENT_GAMES} games" if not confirmed and p not in expected and p not in lately else None
+        doubt=None if why or confirmed else "in and out of the recent line-ups, so may not start" if p not in expected else "has not started the last two games" if p not in recent else None
         rows.append({"name":(meta.get(p) or ["?"])[0],"impact":round(imp[p],3),"missing":why,"doubt":doubt})
     return rows
 
@@ -235,7 +244,12 @@ def main():
         H,A=teams.get(m["hid"]),teams.get(m["aid"])
         if not H or not A or H.n<5 or A.n<5: continue
         sent={v:set(t.banned) for v,t in (("home",H),("away",A))}
-        out={v:reported_out(m[v],{p for xi in t.xis for p in xi},meta,press_log,now,common) for v,t in (("home",H),("away",A))}
+        out={v:reported_out(m[v],{p for xi in t.xis for p in xi},meta,press_log,now,common,t.played) for v,t in (("home",H),("away",A))}
+        # A player in this game's confirmed eleven is not out, whatever the papers said.
+        t=tactics.get(m["id"]) or {}
+        if t.get("c"):
+            for v in ("home","away"):
+                for p in (t.get("xi") or {}).get(v,[]): out[v].pop(p[0],None)
         # Reported injuries and bans leave the expected eleven like a red card does, for this forecast only.
         H.banned=sent["home"]|set(out["home"]); A.banned=sent["away"]|set(out["away"])
         h=F.snapshot(H,m["date"],players); a=F.snapshot(A,m["date"],players)
@@ -258,6 +272,8 @@ def main():
                 snap["xi_regulars"]=F.regulars(team,xi); snap["xi_att"]=F.xi_threat(players,xi)
                 xa,xd=I.side_strength(ratings,xi); snap["xi_imp"]=xa-xd; snap["imp_drop"]=(xa-xd)-snap["imp"]
                 exp=set(pred[v][0])
+                # The real eleven replaces the guess: who is missing is redone from it.
+                g["xi"][v]["key"]=key_players(team,ratings,meta,out[v],sent[v],set(xi),confirmed=True)
                 g["xi"][v]["confirmed"]={"formation":(t.get("f") or {}).get(v),"players":[[(meta.get(p[0]) or ["?"])[0],p[1]] for p in sorted(t["xi"][v],key=lambda p:p[2] or 99)],
                                           "in":names(meta,[p for p in xi if p not in exp]),"dropped":names(meta,[p for p in pred[v][0] if p not in set(xi)])}
             g["confirmed"]=forecast(confirmed,F.row(h,a))

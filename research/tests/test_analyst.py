@@ -75,6 +75,30 @@ def test_injury_headlines_take_a_player_out_until_he_is_back():
     out=P.reported_out("Bayern Munich",{"1","2","3"},meta,log,now,common={"silva"})
     assert list(out)==["1"] and out["1"]["p"]=="kicker"
 
+def test_a_player_who_has_played_since_the_headline_is_not_out():
+    import datetime as dt
+    now=dt.datetime(2026,12,9,6,0,tzinfo=dt.timezone.utc)
+    meta={"1":["Luis Diaz","F"],"2":["Michael Olise","F"]}
+    log={"a":{"t":"Bayern: Diaz verletzt, Ausfall droht","p":"kicker","at":"2026-12-03T10:00Z","u":"a"},
+         "b":{"t":"Olise injury blow after Saturday's game","p":"BBC","at":"2026-12-07T10:00Z","u":"b"}}
+    # Diaz started on 6 Dec, after his headline: back. Olise was hurt in that game: the headline is later, so still out.
+    played={"1":"2026-12-06T17:30Z","2":"2026-12-06T17:30Z"}
+    out=P.reported_out("Bayern Munich",{"1","2"},meta,log,now,common=set(),played=played)
+    assert list(out)==["2"]
+    assert list(P.reported_out("Bayern Munich",{"1","2"},meta,log,now,common=set()))==["1","2"]
+
+def test_a_team_remembers_each_players_last_game_starts_and_substitutes():
+    import features as F
+    xi=lambda ids:[[i,"M",n] for n,i in enumerate(ids)]
+    ms=[{"id":"m1","league":"ger.1","season":2026,"date":"2026-12-01T19:30Z","hid":"A","aid":"B","home":"A","away":"B","hs":1,"as":0},
+        {"id":"m2","league":"ger.1","season":2026,"date":"2026-12-06T17:30Z","hid":"B","aid":"A","home":"B","away":"A","hs":0,"as":2}]
+    a=[f"a{i}" for i in range(11)]; b=[f"b{i}" for i in range(11)]
+    tac={"m1":{"xi":{"home":xi(a),"away":xi(b)}},"m2":{"xi":{"home":xi(b),"away":xi(a[:10]+["a11"])},"sub":{"away":["a10"]}}}
+    state={}
+    list(F.walk(ms,tac,state))
+    played=state["teams"]["A"].played
+    assert played["a0"]=="2026-12-06T17:30Z" and played["a10"]=="2026-12-06T17:30Z" and played["a11"]=="2026-12-06T17:30Z"
+
 def test_the_injury_is_the_player_named_nearest_its_word():
     import datetime as dt
     now=dt.datetime(2026,12,5,6,0,tzinfo=dt.timezone.utc)
@@ -104,3 +128,32 @@ def test_competitions_and_the_table():
     c=t.context("t5")
     assert c["rank"]==0 and c["gap_top"]==0 and c["progress"]==0.1
     assert t.context("t0")["rank"]==1 and t.context("nobody") is None
+
+def test_confirmed_line_ups_redo_who_is_missing():
+    # Diaz has not started the last games, so the guessed eleven leaves him out; the confirmed one has him.
+    import features as F
+    t=F.Team()
+    regulars=[f"p{i}" for i in range(10)]
+    for _ in range(8): t.xis.append(set(regulars+["diaz"])); t.long.append(set(regulars+["diaz"]))
+    for _ in range(2): t.xis.append(set(regulars+["sub"])); t.long.append(set(regulars+["sub"]))
+    meta={"diaz":["Luis Diaz","F"],"p0":["Harry Kane","F"]}
+    ratings={"diaz":(0.5,0.1,30),"p0":(0.4,0.1,30)}
+    guessed=set(regulars+["sub"])
+    rows=P.key_players(t,ratings,meta,{},set(),guessed)
+    # Left out of the guess but started 3 of the last 5: a doubt, not out.
+    got={r["name"]:(r["missing"],r["doubt"]) for r in rows}
+    assert got["Luis Diaz"]==(None,"in and out of the recent line-ups, so may not start")
+    confirmed=set(regulars[1:]+["diaz","sub"])   # Diaz starts, Kane does not
+    rows=P.key_players(t,ratings,meta,{},set(),confirmed,confirmed=True)
+    got={r["name"]:(r["missing"],r["doubt"]) for r in rows}
+    assert got["Luis Diaz"]==(None,None)
+    assert got["Harry Kane"]==("not in the confirmed eleven",None)
+
+def test_a_key_player_who_started_none_of_the_last_five_is_missing_before_line_ups():
+    import features as F
+    t=F.Team()
+    regulars=[f"p{i}" for i in range(10)]
+    for _ in range(10): t.xis.append(set(regulars+["diaz"])); t.long.append(set(regulars+["diaz"]))
+    for _ in range(5): t.xis.append(set(regulars+["sub"])); t.long.append(set(regulars+["sub"]))
+    rows=P.key_players(t,{"diaz":(0.5,0.1,30)},{"diaz":["Luis Diaz","F"]},{},set(),set(regulars+["sub"]))
+    assert rows[0]["missing"]=="has not started any of the last 5 games" and rows[0]["doubt"] is None

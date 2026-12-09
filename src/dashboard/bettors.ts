@@ -77,7 +77,7 @@ export type Ticket = {
 export type Ledger = {
   version: 1; started: string | null; start: number; book: string;
   tickets: Ticket[];
-  /** Each bettor's money (free cash plus stakes on open bets) after each run, by date. */
+  /** Each bettor's balance (free cash: stakes on open bets already out of it) after each run, by date. */
   history: Record<string, Array<[string, number]>>;
   /** The dates the bettors have placed bets on, so a rerun the same day never bets again. */
   days: string[];
@@ -321,9 +321,10 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
   for (const b of BETTORS) {
     const h = (ledger.history[b.id] ??= []);
     if (!ledger.started) continue;
-    const total = money(ledger, b.id).total;
-    if (h.length && h[h.length - 1]![0] === day) h[h.length - 1]![1] = total;
-    else h.push([day, total]);
+    // The balance: a bet's stake leaves it when placed and a win's return comes back in (the owner's choice, 9 Dec 2026).
+    const balance = money(ledger, b.id).cash;
+    if (h.length && h[h.length - 1]![0] === day) h[h.length - 1]![1] = balance;
+    else h.push([day, balance]);
   }
   return { settled, placed, day, bet: Boolean(bet) };
 }
@@ -357,7 +358,7 @@ export function stats(ledger: Ledger, bettor: string) {
   const low = h.reduce((a, [, v]) => Math.min(a, v), ledger.start);
   const high = h.reduce((a, [, v]) => Math.max(a, v), ledger.start);
   return {
-    ...money(ledger, bettor), bets: mine.length, settled: done.length, won: won.length, open: mine.filter((t) => t.status === "open").length,
+    ...money(ledger, bettor), openStake: money(ledger, bettor).open, bets: mine.length, settled: done.length, won: won.length, open: mine.filter((t) => t.status === "open").length,
     staked: cents(staked), profit: cents(returned - staked), roi: staked ? (returned - staked) / staked : null,
     expected: Math.round(done.reduce((a, t) => a + t.chance, 0) * 10) / 10,
     // What the settled bets should have made by the engine's chances at the prices taken: stake × (chance × price − 1).

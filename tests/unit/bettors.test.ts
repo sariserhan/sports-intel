@@ -118,7 +118,7 @@ describe("the paper bettors", () => {
     const bare = emptyLedger();
     expect(runBettors(bare, board(), null, new Map(), NOW).placed).toBeGreaterThan(0);
     expect(bare.tickets.flatMap((t) => t.legs).every((l) => l.book === "board")).toBe(true);
-    expect(renderBettors(bare)).toContain("at DraftKings");
+    expect(renderBettors(bare)).toMatch(/<span class="muted small">DraftKings · \d+%<\/span>/);
     expect(booksUsed(ledger, "soccer").draftkings).toBeGreaterThan(0);
     expect(renderBettors(ledger)).toMatch(/Prices taken: BetMGM \d+%/);
     expect(renderBettors(ledger)).toContain("0 bets settled so far");
@@ -150,6 +150,9 @@ describe("the paper bettors", () => {
     expect(money(ledger, "soccer-medium").total).toBe(505);
     expect(money(ledger, "soccer-ten").total).toBe(495);
     // Expected: 10 × (0.49 × 2.1 − 1) = 0.29.
+    // The balance: the stake left it when placed ($490), the win's full return came back in ($15).
+    expect(money(ledger, "soccer-medium").cash).toBe(505);
+    expect(money(ledger, "soccer-ten").cash).toBe(495);
     expect(stats(ledger, "soccer-medium")).toMatchObject({ settled: 1, won: 1, profit: 5, expectedProfit: 0.29 });
   });
 
@@ -175,6 +178,13 @@ describe("the paper bettors", () => {
     expect(html).toContain("Mix 30-leg");
     expect(html).toContain("BetMGM's price where BetMGM has one");
     expect(html).toContain("Leaderboard");
+    // A placed bet is out of the balance at once and shows as in play, on the leaderboard and the card's header.
+    const safe = stats(ledger, "soccer-safe");
+    expect(safe.cash).toBeLessThan(500);
+    expect(safe.cash + safe.openStake).toBe(500);
+    expect(html).toContain("Balance <b>$" + safe.cash.toFixed(2) + "</b>");
+    expect(html).toMatch(/\d bets? in play · \$/);
+    expect(html).toContain("Pays if it wins");
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("undefined");

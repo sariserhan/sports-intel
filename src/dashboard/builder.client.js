@@ -1011,6 +1011,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   try { const b = localStorage.getItem("bs-book"); if (b && E.BOOKS[b]) book = b; } catch {}
   /** A price as BetMGM shows it; 1.00 has no American form, so it stays decimal. */
   const us = (p) => E.americanOf(p) || p.toFixed(2);
+  /**
+   * The price filled in for a leg at a sportsbook, so nothing has to be typed: BetMGM's from this
+   * morning where it had one, else DraftKings'. Exchanges stay blank: each leg there is a trade of
+   * its own, so only the legs actually traded get a price.
+   */
+  const autoPrice = (x, bk = book) => (E.BOOKS[bk].exchange ? "" : us(bk === "betmgm" ? mgm(x.l) || x.l.p : x.l.p));
 
   /**
    * Other books' prices on a leg (books.ts puts them on leg.x): BetMGM's, since that is where the
@@ -1263,7 +1269,38 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
     $("bs-eval").disabled = !picks.length;
     $("bs-clear").disabled = !picks.length;
+    drawStake();
   }
+
+  /**
+   * The side slip's stake (kept with what is typed, and the same box as the Placed it? card's), what
+   * it returns at BetMGM's prices (filled in as on that card), and its save button. A slip once
+   * saved shows Saved until a leg changes, so it is not saved twice by accident.
+   */
+  let savedSlip = "";
+  function drawStake() {
+    const picks = slip.map((k) => byKey.get(k));
+    const st = Number(String(typed.stake ?? "").replace(/[$,\s]/g, ""));
+    const at = picks.length ? picks.reduce((a, x) => a * (E.readPrice(entry(x.key, "betmgm").price)?.price || 0), 1) : 0;
+    $("bs-win").textContent = !(at > 1) ? "" : st > 0 ? `Returns $${(st * at).toFixed(2)} if it wins (${us(at)} at BetMGM)` : `${us(at)} at BetMGM`;
+    const done = picks.length > 0 && savedSlip === slip.join(",");
+    const button = $("bs-save");
+    button.disabled = !D.bets || !picks.length || done || picks.some((x) => started(x.g));
+    button.textContent = done ? "Saved" : "Save as placed at BetMGM";
+    button.title = D.bets ? "" : "Saving works on LeagueCred's admin page";
+  }
+  $("bs-stake").value = typed.stake || "";
+  $("bs-stake").addEventListener("input", () => {
+    typed.stake = $("bs-stake").value; saveTyped();
+    if ($("bs-stake-in")) $("bs-stake-in").value = typed.stake;
+    drawStake();
+  });
+  $("bs-save").addEventListener("click", async () => {
+    const keys = slip.join(",");
+    $("bs-save-msg").textContent = "";
+    if (await record("betmgm", slip.map((k) => byKey.get(k)), { slip: typed.slip.betmgm, stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
+    drawStake();
+  });
 
   function bars(dist) {
     const n = dist.length - 1; const top = Math.max(...dist);
@@ -1343,7 +1380,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const cents = (p) => `${(Math.round(p * 1000) / 10).toString()}¢`;
   const B = () => E.BOOKS[book];
   const rate = () => (typed.maker[book] ? B().maker : B().taker);
-  const entry = (k) => typed[book][k] || {};
+  /** What is typed for a leg at a book, with the filled-in price until one is typed (an emptied box stays empty). */
+  const entry = (k, bk = book) => {
+    const t = (typed[bk] ||= {})[k] || {};
+    const x = byKey.get(k);
+    return "price" in t || !x ? t : { ...t, price: autoPrice(x, bk) };
+  };
 
   /** One leg's typed price at the chosen book: its decimal after any fee, and the line comparing it. */
   function priced(x) {
@@ -1388,7 +1430,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const tabs = Object.entries(E.BOOKS).map(([k, b]) => `<button type="button" class="bs-book" data-book="${k}" aria-pressed="${k === book}">${esc(b.name)}</button>`).join("");
     const how = ex
       ? `${esc(B().name)} sells a contract that pays $1 if the leg wins. Type the price you paid in cents (72 or 72¢). The fee is estimated from ${esc(B().name)}'s fee formula; add what you spent and the fee from your fill to make it exact.`
-      : "Type each price as BetMGM shows it: +120 or -450 (1.40 works too).";
+      : "Each price is filled in from this morning: BetMGM's where it had one, DraftKings' where not. Change any that moved before you save, as BetMGM shows it: +120 or -450 (1.40 works too).";
     const rows = r.legs.map((x) => {
       const t = entry(x.key);
       const dk = ex ? `${cents(x.l.f)}<div class="muted small">fair · ${x.l.p.toFixed(2)}</div>` : `${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div>`;
@@ -1396,13 +1438,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
       return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
         <td class="n" data-label="DraftKings">${dk}</td>
-        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">this morning ${esc(us(mgm(x.l)))}</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">BetMGM this morning</div>` : !ex ? `<div class="muted small">DraftKings' price: BetMGM had none</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
         ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
     }).join("");
     const foot = ex
       ? `<label class="toggle"><input type="checkbox" id="bs-maker"${typed.maker[book] ? " checked" : ""}> My orders were my own resting prices (maker), not taking the price on offer</label>`
       : `<label class="bs-field"><span>BetMGM's slip price, if it differs</span><input id="bs-slip-in" autocomplete="off" spellcheck="false" placeholder="${esc(us(r.price))}" value="${esc(typed.slip[book] || "")}"></label>
-        <label class="bs-field"><span>Stake (optional)</span><input id="bs-stake-in" inputmode="decimal" autocomplete="off"></label>`;
+        <label class="bs-field"><span>Stake $ (optional)</span><input id="bs-stake-in" inputmode="decimal" autocomplete="off" value="${esc(typed.stake || "")}"></label>`;
     return `<h3>Placed it? Record where you bet</h3>
       <div class="bs-books" role="group" aria-label="Where you placed it">${tabs}</div>
       <p class="small">${how}</p>
@@ -1410,29 +1452,51 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       <p class="small" id="bs-sum">${esc(summary(r))}</p>
       <div class="bs-placed-foot">${foot}<button type="button" class="primary" id="bs-place"${D.bets ? "" : " disabled"}>Save as placed at ${esc(B().name)}</button></div>
       <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on LeagueCred's admin page; this preview has no site behind it."}</p>
-      <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My bets tab from the next morning's build, scored against the closing price once their games finish.</p>`;
+      <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My bets tab straight away; the next refresh scores each leg against the closing price and its result once its game finishes.</p>`;
   }
   const placedCard = (r) => `<div class="card bs-placed" id="bs-placed">${placedInner(r)}</div>`;
   const drawPlaced = () => { if (evaluated && $("bs-placed")) $("bs-placed").innerHTML = placedInner(evaluated); };
 
-  async function place() {
-    if (!evaluated || !D.bets) return;
-    const msg = $("bs-place-msg"); const button = $("bs-place");
-    const made = E.placedBet(book, evaluated.legs, typed[book], { slip: typed.slip[book], stake: $("bs-stake-in")?.value, maker: !!typed.maker[book] });
-    if (made.error) { msg.textContent = made.error; return; }
+  /**
+   * Saves a bet at a book, at each leg's typed or filled-in price, and keeps a copy in this browser
+   * (mb-saved) so My bets shows it before the next refresh reads it back and scores it.
+   */
+  async function record(bk, picks, opts, msg, button) {
+    if (!D.bets) return false;
+    const made = E.placedBet(bk, picks, Object.fromEntries(picks.map((x) => [x.key, entry(x.key, bk)])), opts);
+    if (made.error) { msg.textContent = made.error; return false; }
     button.disabled = true; msg.textContent = "Saving…";
     try {
       const response = await fetch(D.bets, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(made.bet) });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `the site answered ${response.status}`);
-      const n = made.bet.legs.length;
-      msg.textContent = `Saved at ${clock(new Date(body.placedAt || Date.now()).toISOString())}: ${n} leg${n === 1 ? "" : "s"} at ${B().name}${body.id ? ` (bet ${body.id})` : ""}. It shows on My bets from tomorrow's build.`;
+      const n = made.bet.legs.length; const at = new Date(body.placedAt || Date.now()).toISOString();
+      keepSaved(made.bet, at);
+      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.`;
       button.textContent = "Saved";
-      for (const x of made.bet.legs) delete typed[book][`${x.id}|${x.market}|${x.side}|${x.line}`];
-      delete typed.slip[book]; saveTyped();
+      for (const x of picks) delete typed[bk][x.key];
+      delete typed.slip[bk]; saveTyped();
+      return true;
     } catch (error) {
       msg.textContent = `Not saved: ${error.message || error}`; button.disabled = false;
+      return false;
     }
+  }
+  function place() {
+    if (!evaluated) return;
+    record(book, evaluated.legs, { slip: typed.slip[book], stake: typed.stake, maker: !!typed.maker[book] }, $("bs-place-msg"), $("bs-place"));
+  }
+  /** A saved bet, kept in this browser for My bets until a refresh has read it from the database. */
+  function keepSaved(bet, at) {
+    try {
+      const list = JSON.parse(localStorage.getItem("mb-saved") || "[]");
+      const exchange = !!E.BOOKS[bet.book].exchange;
+      list.unshift({ at, book: bet.book, name: E.BOOKS[bet.book].name, exchange, stake: bet.stake,
+        pays: exchange ? null : bet.slip_price || Number(bet.legs.reduce((a, l) => a * l.net, 1).toFixed(4)),
+        legs: bet.legs.map((l) => ({ pick: l.pick, home: l.home, away: l.away, kickoff: l.kickoff, shown: l.shown })) });
+      localStorage.setItem("mb-saved", JSON.stringify(list.slice(0, 30)));
+    } catch {}
+    document.dispatchEvent(new Event("mb-saved"));
   }
 
   /**
@@ -1590,7 +1654,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const cell = [...document.querySelectorAll("[data-cmp]")].find((c) => c.dataset.cmp === t.dataset.key);
       if (x && cell) cell.innerHTML = compare(x);
     } else if (t.id === "bs-slip-in") typed.slip[book] = t.value;
-    else if (t.id !== "bs-maker" && t.id !== "bs-stake-in") return;
+    else if (t.id === "bs-stake-in") { typed.stake = t.value; $("bs-stake").value = t.value; drawStake(); }
+    else if (t.id !== "bs-maker") return;
     if (t.id === "bs-maker") { typed.maker[book] = t.checked; document.querySelectorAll("[data-cmp]").forEach((c) => { const x = evaluated?.legs.find((y) => y.key === c.dataset.cmp); if (x) c.innerHTML = compare(x); }); }
     saveTyped();
     if (evaluated) $("bs-sum").textContent = summary(evaluated);
@@ -1639,6 +1704,32 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   drawList(); drawSlip(); drawFavs(); drawValue(); setOpen(startOpen && slip.length > 0 && !phone());
   pull();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });
+})();
+
+// My bets' bets saved from this browser since its build (builder.client.js keepSaved), shown before
+// the next refresh reads them from the database and scores them. A build after a save drops it here.
+if (typeof document === "object" && document.getElementById("mb-local")) (() => {
+  const box = document.getElementById("mb-local");
+  const built = Date.parse(box.dataset.built || "") || 0;
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
+  const usd = (x) => `$${x >= 100 ? Math.round(x) : x.toFixed(2)}`;
+  const when = (iso) => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const card = (b) => {
+    const head = b.exchange ? `${b.legs.length} trade${b.legs.length === 1 ? "" : "s"}`
+      : `${b.legs.length}-leg slip · pays ${b.pays.toFixed(2)}${b.stake ? ` · ${usd(b.stake)} in · returns ${usd(b.stake * b.pays)} if it wins` : ""}`;
+    const legs = b.legs.map((l) => `<li><span class="pick">${esc(l.pick)}</span> <span class="muted small">${esc(l.home)} v ${esc(l.away)} · ${esc(when(l.kickoff))} · at ${esc(l.shown)}</span></li>`).join("");
+    return `<article class="card mb-bet"><div class="slip-head"><div><b>${esc(b.name)}</b> <span class="muted small">· ${head} · saved ${esc(when(b.at))}</span></div><span class="badge neutral">Saved</span></div><ul class="mb-local-legs">${legs}</ul></article>`;
+  };
+  const draw = () => {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("mb-saved") || "[]"); } catch {}
+    list = Array.isArray(list) ? list.filter((b) => b && Array.isArray(b.legs) && Date.parse(b.at) > built && Date.now() - Date.parse(b.at) < 4 * 864e5) : [];
+    try { localStorage.setItem("mb-saved", JSON.stringify(list)); } catch {}
+    box.innerHTML = list.length ? `<h3>Just saved</h3><p class="muted small">Saved from this browser since this page was built. The next refresh reads ${list.length === 1 ? "it" : "them"} from the database, then follows each leg to its result, with the closing price, below.</p><div class="mb-list">${list.map(card).join("")}</div>` : "";
+  };
+  draw();
+  document.addEventListener("mb-saved", draw);
+  window.addEventListener("storage", (ev) => { if (ev.key === "mb-saved") draw(); });
 })();
 
 // My bets' stake guide (mybets.ts stakeGuide): the bankroll typed there, kept in this browser only,

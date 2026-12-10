@@ -67,6 +67,13 @@ function betCard(b: Bet) {
   const head = b.exchange
     ? `${b.legs.length} trade${b.legs.length === 1 ? "" : "s"}${cash}`
     : `${b.legs.length}-leg slip · pays ${b.pays ? `${b.pays.toFixed(2)} (${e(b.shown ?? american(b.pays))})` : "–"}${cash}`;
+  const lost = b.legs.filter((l) => l.state === "lost").length;
+  const toPlay = b.legs.filter((l) => l.state === "pending").length;
+  const n = b.legs.length;
+  const pct = (k: number) => `${((k / n) * 100).toFixed(1)}%`;
+  // How far the slip has got: legs won in green, lost in red, the rest still to play.
+  const progress = `<div class="mb-prog"><div class="mb-bar" role="img" aria-label="${won} of ${n} legs won, ${lost} lost, ${toPlay} to play"><i class="mb-w" style="width:${pct(won)}"></i><i class="mb-l" style="width:${pct(lost)}"></i></div>
+    <span class="small">${won} of ${n} leg${n === 1 ? "" : "s"} won${lost ? ` · ${lost} lost` : ""}${toPlay ? ` · ${toPlay} to play` : ""}${!b.exchange && b.stake && b.pays && b.result === null && !lost ? ` · returns <b>${usd(b.stake * b.pays)}</b> if ${toPlay === 1 ? "the last leg wins" : "the rest win"}` : ""}</span></div>`;
   const rows = b.legs.map((l) => {
     const [st, sl] = STATE[l.state];
     const close = l.clv !== null ? `${l.close_price!.toFixed(2)}<div class="muted small">${share(l.close_chance!)} chance</div>` : l.line_moved ? `<span class="muted small">line moved</span>` : `<span class="muted">–</span>`;
@@ -79,6 +86,7 @@ function betCard(b: Bet) {
   }).join("");
   return `<article class="card mb-bet"><div class="slip-head"><div><b>${e(b.name)}</b> <span class="muted small">· ${head} · placed ${at(b.placed_at, "full")}</span></div>
     <div>${b.clv !== null ? `<span class="small">slip CLV <b class="${tone(b.clv)}">${signed(b.clv)}</b></span> ` : ""}<span class="badge ${t}">${label}</span></div></div>
+    ${progress}
     <div class="scroll"><table class="mb-legs"><thead><tr><th>Pick</th><th class="n">Your price</th><th class="n">DraftKings then</th><th class="n">Close</th><th class="n">CLV</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div></article>`;
 }
 
@@ -120,7 +128,8 @@ export function stakeGuide() {
 export function renderMyBets(data: MyBets | null) {
   if (!data || !data.bets.length) {
     return `<p class="intro">Bets you record are tracked here: whether the prices you took beat the market's closing price, which is the clearest early sign of an edge, and how each leg finished.</p>
-      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Evaluate, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here from the next morning's build.</p>
+      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Evaluate, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here straight away, and the next refresh follows each leg to its result.</p>
+      <div id="mb-local" data-built=""></div>
       ${stakeGuide()}`;
   }
   const a = data.all;
@@ -134,10 +143,11 @@ export function renderMyBets(data: MyBets | null) {
     <td class="n ${tone(t.vs_dk)}">${signed(t.vs_dk)}</td><td class="n">${t.settled ? `${t.won} / ${t.expected.toFixed(1)}` : "–"}</td></tr>`).join("");
   return `<p class="intro">${e(headline(a))}</p>
     ${stats}
-    ${moneyCard(data.money ?? null)}
+    ${moneyCard(data.money ?? null, data.bets)}
     ${stakeGuide()}
     <div class="card"><h3>By where you bet</h3><p class="muted small">Against DraftKings then: how much more (or less) your price paid than DraftKings' at the moment you saved it, fees included. It is the quickest way to see which book pays you best.</p>
       <div class="scroll"><table><thead><tr><th>Book</th><th class="n">Legs</th><th class="n">Finished</th><th class="n">Average CLV</th><th class="n">Beat the close</th><th class="n">Against DraftKings then</th><th class="n">Won / expected</th></tr></thead><tbody>${books}</tbody></table></div></div>
+    <div id="mb-local" data-built="${e(data.built)}"></div>
     <h3>Your bets, newest first</h3>
     <div class="mb-list">${data.bets.map(betCard).join("")}</div>
     <details class="card"><summary><b>What closing line value means</b></summary><p class="small">The closing price is the market's last word before the game starts, after all the money and news are in, and it is very accurate. If you keep getting better prices than it, your bets are worth more than they cost, whatever the results say in the short run. CLV is your price × the closing chance (DraftKings' closing price with its margin removed) − 1. An exchange price is counted after its fee.</p>
@@ -146,7 +156,7 @@ export function renderMyBets(data: MyBets | null) {
 
 /** The running balance after each settled bet, as a line from $0. Each point has its own tooltip. */
 function balanceChart(path: MoneyTotals["path"]) {
-  if (path.length < 2) return "";
+  if (!path.length) return "";
   const W = 1000, H = 160, P = 8;
   const ys = [0, ...path.map((p) => p.balance)];
   const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
@@ -164,18 +174,24 @@ function balanceChart(path: MoneyTotals["path"]) {
     <figcaption class="muted small">Running balance after each settled bet, oldest first. The dashed line is $0.</figcaption></figure>`;
 }
 
-function moneyCard(m: MoneyTotals | null) {
+function moneyCard(m: MoneyTotals | null, bets: Bet[] = []) {
   if (!m) return `<div class="card"><h3>Money</h3><p class="muted small">Type a stake when you save a BetMGM slip (or what you spent on a Kalshi or Polymarket trade) and this shows what you put in, what came back, and whether you are up or down.</p></div>`;
   const luck = m.expected === null || !m.settled ? "" : m.profit >= m.expected
     ? `That is ${usd(m.profit - m.expected)} better than the closing prices expected (${plusUsd(m.expected)}): luck so far, until the closing line value says otherwise.`
     : `The closing prices expected ${plusUsd(m.expected)}, so ${usd(m.expected - m.profit)} of this is bad luck rather than bad prices.`;
+  const slips = { won: bets.filter((b) => !b.exchange && b.result === "won").length, lost: bets.filter((b) => !b.exchange && b.result === "lost").length };
+  const riding = bets.filter((b) => b.money && b.money.open > 0).length;
+  const best = Math.max(0, ...m.path.map((p) => p.profit));
   const verdict = !m.settled ? "None of these bets has settled yet." : `You are ${m.profit >= 0 ? "up" : "down"} <b class="${tone(m.profit)}">${usd(Math.abs(m.profit))}</b> on ${usd(m.settled)} settled. ${luck}`;
   return `<div class="card"><h3>Money</h3>
     <div class="stats">
       <div class="stat"><div class="stat-value">${usd(m.staked)}</div><div class="stat-label">staked · ${m.bets} bet${m.bets === 1 ? "" : "s"} with an amount</div></div>
       <div class="stat"><div class="stat-value ${tone(m.profit)}">${m.settled ? plusUsd(m.profit) : "–"}</div><div class="stat-label">profit on settled bets</div></div>
       <div class="stat"><div class="stat-value">${m.expected === null ? "–" : plusUsd(m.expected)}</div><div class="stat-label" tabindex="0" data-tip="Each bet's stake times its closing line value, added up: what the bets were worth at the market's final prices, win or lose.">expected at the close</div></div>
-      <div class="stat"><div class="stat-value">${usd(m.open)}</div><div class="stat-label">still riding</div></div></div>
+      <div class="stat"><div class="stat-value">${usd(m.open)}</div><div class="stat-label">still riding · ${riding} bet${riding === 1 ? "" : "s"}</div></div>
+      <div class="stat"><div class="stat-value">${slips.won} – ${slips.lost}</div><div class="stat-label">slips won – lost</div></div>
+      <div class="stat"><div class="stat-value ${tone(m.settled ? m.profit / m.settled : null)}">${m.settled ? signed(m.profit / m.settled) : "–"}</div><div class="stat-label" tabindex="0" data-tip="Profit on settled bets over what they staked.">return on settled stakes</div></div>
+      <div class="stat"><div class="stat-value">${best > 0 ? plusUsd(best) : "–"}</div><div class="stat-label">biggest win</div></div></div>
     <p class="small">${verdict}</p>${balanceChart(m.path)}</div>`;
 }
 
@@ -184,6 +200,8 @@ export const MY_BETS_STYLE = `
 .mb-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}.mb-zero{stroke:var(--text3);stroke-width:1;stroke-dasharray:4 4}
 .mb-dot{stroke:var(--accent);stroke-width:10;stroke-linecap:round;cursor:default}.mb-dot:hover,.mb-dot:focus{outline:none;stroke:var(--text);stroke-width:12}
 .mb-stake table,.mb-stake p{max-width:980px}.mb-bank{max-width:280px;margin:8px 0 10px}.mb-bank input{width:100%}
+.mb-prog{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}.mb-bar{flex:0 0 160px;height:8px;border-radius:99px;background:var(--line2);overflow:hidden;display:flex}.mb-bar i{display:block;height:100%}.mb-w{background:var(--win)}.mb-l{background:var(--loss)}
+.mb-local-legs{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
 .mb-list{display:grid;gap:10px;margin-bottom:14px}.mb-bet .slip-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}.mb-legs td{vertical-align:top}
 @media (max-width:640px){.mb-legs thead{display:none}.mb-legs tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.mb-legs td{border:0;padding:0}.mb-legs td.n{text-align:left}
 .mb-legs .bs-pick{grid-column:1/-1}.mb-legs td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}

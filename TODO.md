@@ -74,6 +74,7 @@
 
 ## Completed
 
+- [x] Saving a bet (10 Dec): prices fill themselves in (BetMGM's from the morning, DraftKings' where BetMGM had none); the side slip has a stake, what it returns and a Save button; My bets shows a saved bet at once, with each slip's progress, the slips' record, return and biggest win. The open slip takes room beside Build a slip at 901px and wider instead of covering it, and only on that tab. LeagueCred's insert no longer asks for the row back, which its insert-only login may not read.
 - [x] Live Evaluate (1 Dec): LeagueCred's /admin/sports-intel/live reads each slip game's status, prices and absences from ESPN; the page re-scores the legs and lists the changes. Football has no key-player list, so its absences are not checked.
 - [x] Build a slip tab (1 Dec): every priced leg of the week to pick from, and an Evaluate button that gives the engine's opinion of the slip in the browser.
 

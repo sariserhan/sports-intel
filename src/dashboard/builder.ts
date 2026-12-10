@@ -107,7 +107,10 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <p class="muted small bs-note" id="bs-note" role="status"></p>
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
+        <div class="bs-stake"><label class="bs-field"><span>Stake $</span><input id="bs-stake" inputmode="decimal" autocomplete="off" placeholder="10" aria-label="Stake on this slip, in dollars"></label><span class="small" id="bs-win" role="status"></span></div>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
+        <button type="button" class="bs-save" id="bs-save" disabled>Save as placed at BetMGM</button>
+        <p class="small bs-save-msg" id="bs-save-msg" role="status"></p>
         <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-sure">Load the 5 surest winners</button><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
         </div>
       </aside>
@@ -202,11 +205,17 @@ export const BUILDER_STYLE = `
 .slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:hover{background:var(--accent);color:#fff}
 .bs-leg.started{opacity:.6;border-left-color:var(--critical)}.bs-leg .badge{margin-top:4px}
 .bs-leg-odds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bs-leg-odds span{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--raised);border:1px solid var(--line);color:var(--text2);font-variant-numeric:tabular-nums}.bs-leg-odds span.up{color:var(--good);background:var(--good-bg);border-color:transparent}
-@media (min-width:1200px){body.slip-open main{padding-right:392px}}
+/* The open slip takes room beside Build a slip, never covering it, and only on that tab. */
+main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){main{transition:none}}
+@media (min-width:901px) and (max-width:1199px){.bs-slip{width:320px}body.slip-open main:has(#build:not([hidden])){padding-right:348px}}
+@media (min-width:1200px){body.slip-open main:has(#build:not([hidden])){padding-right:392px}}
+.bs-odd{max-width:100%}.bs-odd-t{overflow-wrap:anywhere}.bs-game-head{flex-wrap:wrap}.bs-game-head>*{min-width:0}.bs-leg>div{min-width:0;overflow-wrap:anywhere}
 .bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
+.bs-stake{display:flex;gap:10px;align-items:flex-end}.bs-stake .bs-field{flex:0 0 96px}.bs-stake input{width:100%}.bs-stake #bs-win{padding-bottom:6px;font-variant-numeric:tabular-nums}
+.bs-save{width:100%;padding:8px;font-weight:700}.bs-save:disabled{opacity:.55;cursor:not-allowed}.bs-save-msg{margin:0}.bs-save-msg:empty{display:none}
 .bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
 .bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-starts{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
 .bs-report{margin-top:22px;display:grid;gap:14px;scroll-margin-top:12px}.bs-report:empty{display:none}.bs-report .stats{margin:0}.bs-report .card h3{margin-top:0}.bs-report .grid2{align-items:start}

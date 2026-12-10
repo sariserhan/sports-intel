@@ -68,6 +68,37 @@ describe("an exchange bet's trades", () => {
     expect(renderMyBets(data())).toContain("How much to stake");
   });
 
+  it("shows how far a slip has got, and what it returns if the rest win", () => {
+    const slip = { ...data().bets[0]!, book: "betmgm", name: "BetMGM", exchange: false, stake: 10, pays: 4.5, shown: "+350",
+      legs: [leg({ shown: "-200", net: 1.5 }), leg({ shown: "+200", net: 3, state: "pending", clv: null, score: null })] };
+    const html = renderMyBets(data({ bets: [slip] as MyBets["bets"] }));
+    expect(html).toContain('aria-label="1 of 2 legs won, 0 lost, 1 to play"');
+    expect(html).toContain("1 of 2 legs won · 1 to play · returns <b>$45</b> if the last leg wins");
+    const lost = renderMyBets(data({ bets: [{ ...slip, legs: [leg({ state: "lost" }), slip.legs[1]!] }] as MyBets["bets"] }));
+    expect(lost).toContain("0 of 2 legs won · 1 lost · 1 to play</span>");
+  });
+
+  it("adds the slips' record, the return on settled stakes and the biggest win", () => {
+    const money = { bets: 2, staked: 20, settled: 20, profit: 15, open: 0, expected: null, path: [
+      { at: "2026-12-01T18:00:00.000Z", id: "1", name: "BetMGM", profit: 25, balance: 25 }, { at: "2026-12-02T18:00:00.000Z", id: "2", name: "BetMGM", profit: -10, balance: 15 }] };
+    const won = { ...data().bets[0]!, exchange: false, result: "won" as const };
+    const html = renderMyBets(data({ money, bets: [won, { ...won, result: "lost" as const }] }));
+    expect(html).toContain("1 – 1</div><div class=\"stat-label\">slips won – lost");
+    expect(html).toContain("+75.0%");
+    expect(html).toContain("+$25</div><div class=\"stat-label\">biggest win");
+  });
+
+  it("charts the balance from the first settled bet", () => {
+    const money = { bets: 1, staked: 10, settled: 10, profit: 5, open: 0, expected: null, path: [{ at: "2026-12-01T18:00:00.000Z", id: "1", name: "BetMGM", profit: 5, balance: 5 }] };
+    expect(renderMyBets(data({ money }))).toContain("<polyline");
+  });
+
+  it("leaves room for the bets saved since the build, which the page fills from this browser", () => {
+    expect(renderMyBets(data())).toContain('<div id="mb-local" data-built="2026-12-03T05:10Z"></div>');
+    expect(renderMyBets(null)).toContain('<div id="mb-local" data-built=""></div>');
+    expect(renderMyBets(null)).toContain("It shows here straight away");
+  });
+
   it("asks for a stake when no bet has an amount", () => {
     expect(renderMyBets(data())).toContain("Type a stake when you save");
   });

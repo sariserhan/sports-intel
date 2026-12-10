@@ -310,7 +310,7 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('id="bs-eval"');
     expect(BUILDER_SCRIPT).not.toMatch(/<\/script/i);
     // Placed it? fills each sportsbook price in (BetMGM's, else DraftKings'), and the side slip has a stake and a save button.
-    expect(BUILDER_SCRIPT).toContain('us(bk === "betmgm" ? mgm(x.l) || x.l.p : x.l.p)');
+    expect(BUILDER_SCRIPT).toContain('(bk === "betmgm" && mgm(x.l)) || (x.l.e ? null : x.l.p)');
     expect(BUILDER_SCRIPT).toContain('return "price" in t || !x ? t : { ...t, price: autoPrice(x, bk) };');
     expect(BUILDER_SCRIPT).toContain('localStorage.setItem("mb-saved"');
     // Favourites, Value and Build a slip draw each game's last meetings from the board's tech.h2h.
@@ -452,6 +452,9 @@ describe("prices typed on the page", () => {
     const picks = [pick(a), pick(b)];
     expect(placed.placedBet("betmgm", picks, { [picks[0]!.key]: { price: "-450" } }).error).toMatch(/Type BetMGM's price for Home \d+ to win/);
     const typed = { [picks[0]!.key]: { price: "-450" }, [picks[1]!.key]: { price: "+105" } };
+    // A thousands comma is a thousand, a decimal comma a fraction, and the stake box reads them alike.
+    expect(placed.placedBet("betmgm", picks, typed, { stake: "1,000" }).bet!.stake).toBe(1000);
+    expect(placed.placedBet("betmgm", picks, typed, { stake: "$2,5" }).bet!.stake).toBe(2.5);
     const made = placed.placedBet("betmgm", picks, typed, { slip: "+170", stake: "10" });
     expect(made.bet).toMatchObject({ book: "betmgm", slip_american: "+170", slip_price: 2.7, stake: 10 });
     expect(made.bet!.legs[1]).toMatchObject({ id: b.id, sport: "basketball", league: "nba", market: "winner", side: "home", line: null, shown: "+105", price: 2.05, net: 2.05, dk: { price: 1.5, chance: 0.64, estimated: false } });

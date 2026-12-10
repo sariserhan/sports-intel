@@ -82,7 +82,9 @@ const SLIP_ENGINE = (() => {
 
   /** A dollar amount as typed: a number, null when blank, false when it is not an amount. */
   const money = (text) => {
-    const t = String(text ?? "").trim().replace(/^\$/, "").replace(",", ".");
+    // 1,000 is a thousand; 2,5 is two and a half.
+    const raw = String(text ?? "").trim().replace(/^\$/, "");
+    const t = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw) ? raw.replace(/,/g, "") : raw.replace(",", ".");
     if (!t) return null;
     const v = Number(t);
     return Number.isFinite(v) && v >= 0 && v < 1e6 ? v : false;
@@ -839,7 +841,7 @@ const SLIP_ENGINE = (() => {
     return out.sort((a, b) => b.edge - a.edge);
   }
 
-  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, worth, slipCost, favourites, roundRobin, BOOKS };
+  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, money, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -1013,10 +1015,14 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const us = (p) => E.americanOf(p) || p.toFixed(2);
   /**
    * The price filled in for a leg at a sportsbook, so nothing has to be typed: BetMGM's from this
-   * morning where it had one, else DraftKings'. Exchanges stay blank: each leg there is a trade of
+   * morning where it had one, else DraftKings' (not an estimated one). Exchanges stay blank: each leg there is a trade of
    * its own, so only the legs actually traded get a price.
    */
-  const autoPrice = (x, bk = book) => (E.BOOKS[bk].exchange ? "" : us(bk === "betmgm" ? mgm(x.l) || x.l.p : x.l.p));
+  // An estimated (≈) price is no book's price, so a leg with only that is left to type.
+  const autoPrice = (x, bk = book) => {
+    const p = E.BOOKS[bk].exchange ? null : (bk === "betmgm" && mgm(x.l)) || (x.l.e ? null : x.l.p);
+    return p ? us(p) : "";
+  };
 
   /**
    * Other books' prices on a leg (books.ts puts them on leg.x): BetMGM's, since that is where the
@@ -1280,7 +1286,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   let savedSlip = "";
   function drawStake() {
     const picks = slip.map((k) => byKey.get(k));
-    const st = Number(String(typed.stake ?? "").replace(/[$,\s]/g, ""));
+    const st = E.money(typed.stake) || 0;
     const at = picks.length ? picks.reduce((a, x) => a * (E.readPrice(entry(x.key, "betmgm").price)?.price || 0), 1) : 0;
     $("bs-win").textContent = !(at > 1) ? "" : st > 0 ? `Returns $${(st * at).toFixed(2)} if it wins (${us(at)} at BetMGM)` : `${us(at)} at BetMGM`;
     const done = picks.length > 0 && savedSlip === slip.join(",");
@@ -1299,6 +1305,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const keys = slip.join(",");
     $("bs-save-msg").textContent = "";
     if (await record("betmgm", slip.map((k) => byKey.get(k)), { slip: typed.slip.betmgm, stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
+    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += " BetMGM had no price for it this morning: press Evaluate and type it under Placed it?.";
     drawStake();
   });
 

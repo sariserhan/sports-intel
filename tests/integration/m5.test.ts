@@ -206,6 +206,8 @@ describe("the published dashboard", () => {
         const leg = { id: "401", sport: "basketball", league: "nba", market: "winner", side: "home", line: null, shown: "-450", price: 1.2222, net: 1.2222 };
         await viewer`insert into placed_bets (book, slip_american, slip_price, legs) values ('betmgm', '-450', 1.2222, ${viewer.json([leg])})`;
         await expect(viewer`select * from placed_bets`).rejects.toThrow(/permission denied/);
+        // Returning a column reads it, so LeagueCred's insert must not ask for the new row back.
+        await expect(viewer`insert into placed_bets (book, legs) values ('betmgm', ${viewer.json([leg])}) returning id`).rejects.toThrow(/permission denied/);
         await expect(viewer`update placed_bets set book = 'other'`).rejects.toThrow(/permission denied/);
         await expect(viewer`insert into placed_bets (book, slip_american, legs) values ('betmgm', '1.4', ${viewer.json([leg])})`).rejects.toThrow(/check constraint/);
         // An exchange trade has no slip price.

@@ -1426,7 +1426,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `the site answered ${response.status}`);
       const n = made.bet.legs.length;
-      msg.textContent = `Saved at ${clock(new Date(body.placedAt || Date.now()).toISOString())}: ${n} leg${n === 1 ? "" : "s"} at ${B().name} (bet ${body.id}). It shows on My bets from tomorrow's build.`;
+      msg.textContent = `Saved at ${clock(new Date(body.placedAt || Date.now()).toISOString())}: ${n} leg${n === 1 ? "" : "s"} at ${B().name}${body.id ? ` (bet ${body.id})` : ""}. It shows on My bets from tomorrow's build.`;
       button.textContent = "Saved";
       for (const x of made.bet.legs) delete typed[book][`${x.id}|${x.market}|${x.side}|${x.line}`];
       delete typed.slip[book]; saveTyped();

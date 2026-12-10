@@ -48,11 +48,11 @@ export const GROUPS: ReadonlyArray<{ key: Group; title: string; has: (g: Pick<Bo
   { key: "mix", title: "Mix of all", has: () => true },
 ];
 export const STYLES: Record<Style, { title: string; plays: string }> = {
-  safe: { title: "Safe", plays: "Up to two single bets a day on strong favourites (a 72% chance or more), 5% of its money each, more when the price is good." },
-  medium: { title: "Medium risk", plays: "One double or treble a day of likely legs, together about a 35-65% chance, about 3% of its money." },
-  aggressive: { title: "Aggressive", plays: "Each day at most one underdog single at odds of 2.5 to 8, and one 3-5 leg parlay with an 8-30% chance, about 1-1.5% of its money each." },
-  ten: { title: "10-leg parlay", plays: "One parlay at a time, of up to 10 of the likeliest legs in the next four days, 1% of its money. Fewer legs when fewer games are priced." },
-  thirty: { title: "30-leg parlay", plays: "One parlay at a time, of up to 30 of the likeliest legs in the next four days, 0.5% of its money. Fewer legs when fewer games are priced." },
+  safe: { title: "Safe", plays: "Up to two single bets a day on strong favourites in any market (a 72% chance or more), 5% of its money each, more when the price is good." },
+  medium: { title: "Medium risk", plays: "One double or treble a day, together about a 35-65% chance, from the legs in any market that return most per dollar, about 3% of its money." },
+  aggressive: { title: "Aggressive", plays: "Each day at most one underdog single at odds of 2.5 to 8, and one 3-5 leg parlay with an 8-30% chance from the legs in any market that return most per dollar, about 1-1.5% of its money each." },
+  ten: { title: "10-leg parlay", plays: "One parlay at a time, of up to 10 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 1% of its money. Fewer legs when fewer games are priced." },
+  thirty: { title: "30-leg parlay", plays: "One parlay at a time, of up to 30 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 0.5% of its money. Fewer legs when fewer games are priced." },
 };
 /** The bettors' names, by group and style: plain, so each says what it is (the owner's choice). */
 const SHORT: Record<Group, string> = { soccer: "Soccer", nba: "NBA", nfl: "NFL", nhl: "NHL", mix: "Mix" };
@@ -227,6 +227,15 @@ function bestPerGame(legs: Candidate[], score: (c: Candidate) => number) {
   return [...by.values()].sort((a, b) => score(b) - score(a) || a.kickoff.localeCompare(b.kickoff) || a.id.localeCompare(b.id));
 }
 
+/**
+ * The legs a bettor may combine: any market (winner, double chance, handicap, total), at least a
+ * 45% chance, so a coin-flip handicap or total can sit beside a favourite; a game's legs all stay in
+ * the pool, and the best-returning `size` of them are kept (bestCombo takes one per game).
+ */
+const LEG_MIN = 0.45;
+const byValue = (legs: Candidate[], minValue: number, size: number) =>
+  legs.filter((c) => c.chance >= LEG_MIN && c.value >= minValue).sort((a, b) => b.value - a.value || a.kickoff.localeCompare(b.kickoff) || a.id.localeCompare(b.id)).slice(0, size);
+
 /** The combination of `min`-`max` legs from distinct games whose chance falls in [lo, hi] with the best value. */
 function bestCombo(pool: Candidate[], min: number, max: number, lo: number, hi: number) {
   let best: Candidate[] | null = null;
@@ -238,7 +247,7 @@ function bestCombo(pool: Candidate[], min: number, max: number, lo: number, hi: 
       if (chance >= lo && chance <= hi && value > bestValue) { best = [...pick]; bestValue = value; }
     }
     if (pick.length === max) return;
-    for (let i = start; i < pool.length; i += 1) walk(i + 1, [...pick, pool[i]!]);
+    for (let i = start; i < pool.length; i += 1) if (!pick.some((c) => c.game === pool[i]!.game)) walk(i + 1, [...pick, pool[i]!]);
   };
   walk(0, []);
   return best as Candidate[] | null;
@@ -251,10 +260,10 @@ const strip = ({ value: _v, game: _g, ...leg }: Candidate): BetLeg => leg;
 /** What each style needs, said when a bettor sits out with games to choose from. */
 export const NEEDS: Record<Style, string> = {
   safe: "a favourite of 72% or more at 1.15 or better",
-  medium: "2-3 legs of 60% or more that together make 35-65%",
+  medium: "2-3 legs of 45% or more that together make 35-65%",
   aggressive: "an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%",
-  ten: "at least 2 legs of 65% or more at 1.10 or better",
-  thirty: "at least 2 legs of 65% or more at 1.10 or better",
+  ten: "at least 2 games with a leg of 65% or more at 1.10 or better",
+  thirty: "at least 2 games with a leg of 65% or more at 1.10 or better",
 };
 
 /** What a bettor of this style would bet today from these legs, before stakes are sized. */
@@ -264,19 +273,22 @@ export function decide(style: Style, legs: Candidate[], long: Candidate[]): Prop
     const pool = bestPerGame(legs.filter((c) => c.chance >= 0.72 && c.price >= 1.15 && c.value >= 0.95), (c) => c.value);
     for (const c of pool.slice(0, 2)) out.push({ legs: [c], share: 0.05, why: `a ${pc(c.chance)} favourite at ${c.price.toFixed(2)}` });
   } else if (style === "medium") {
-    const pool = bestPerGame(legs.filter((c) => c.chance >= 0.6 && c.value >= 0.92), (c) => c.value).slice(0, 10);
+    const pool = byValue(legs, 0.92, 20);
     const combo = bestCombo(pool, 2, 3, 0.35, 0.65);
     if (combo && product(combo.map((c) => c.value)) >= 0.88) out.push({ legs: combo, share: 0.03, why: `${combo.length} likely legs, together ${pc(product(combo.map((c) => c.chance)))}` });
   } else if (style === "aggressive") {
     const dog = bestPerGame(legs.filter((c) => c.price >= 2.5 && c.price <= 8 && c.value >= 0.92), (c) => c.value)[0];
     if (dog) out.push({ legs: [dog], share: 0.015, why: `an underdog at ${dog.price.toFixed(2)}, ${pc(dog.chance)} to win` });
-    const pool = bestPerGame(legs.filter((c) => c.chance >= 0.5 && c.value >= 0.9 && c.game !== dog?.game), (c) => c.value).slice(0, 10);
+    const pool = byValue(legs.filter((c) => c.game !== dog?.game), 0.9, 20);
     const combo = bestCombo(pool, 3, 5, 0.08, 0.3);
     if (combo && product(combo.map((c) => c.value)) >= 0.8) out.push({ legs: combo, share: 0.01, why: `a ${combo.length}-leg parlay, ${pc(product(combo.map((c) => c.chance)))} to come in` });
   } else {
     const max = style === "ten" ? 10 : 30;
-    // The likeliest legs first, the better price breaking a tie: a long parlay lives or dies by its weakest leg.
-    const pool = bestPerGame(long.filter((c) => c.chance >= 0.65 && c.price >= 1.1), (c) => c.chance + c.value / 1000).slice(0, max);
+    // The games are those with the likeliest legs, as before: a parlay returns its legs' returns multiplied, and every leg
+    // returns under a dollar, so more legs only lose more. In each, the leg in any market that returns most per dollar:
+    // a 95-cent handicap beats a 93-cent favourite, though it comes in less often (the owner's choice, 10 Dec).
+    const games = bestPerGame(long.filter((c) => c.chance >= 0.65 && c.price >= 1.1), (c) => c.chance + c.value / 1000).slice(0, max);
+    const pool = games.map((g) => bestPerGame(long.filter((c) => c.game === g.game && c.chance >= LEG_MIN && c.price >= 1.1), (c) => c.value)[0] ?? g);
     if (pool.length >= 2) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} in the window)` : ""}` });
   }
   return out;

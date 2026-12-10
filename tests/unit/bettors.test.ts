@@ -83,6 +83,21 @@ describe("the paper bettors", () => {
     expect(decide("ten", [], many.slice(0, 1))).toEqual([]);
   });
 
+  it("takes the leg in any market that returns most per dollar, never two legs of one game", () => {
+    const leg = (game: string, m: string, s: string, chance: number, price: number, at = 5): Candidate => ({ ...cand(game, chance, price, hours(at)), m, s, l: m === "winner" ? null : 4.5 });
+    // Each game: a favourite returning 93.6 cents on the dollar, and a handicap or total returning 95.5.
+    const long = Array.from({ length: 12 }, (_, i) => [leg(`g${i}`, "winner", "home", 0.8, 1.17, i), leg(`g${i}`, i % 2 ? "total" : "handicap", i % 2 ? "over" : "away", 0.5, 1.91, i)]).flat();
+    const ten = decide("ten", [], long)[0]!.legs;
+    expect(ten).toHaveLength(10);
+    expect(new Set(ten.map((l) => l.id)).size).toBe(10);
+    expect(new Set(ten.map((l) => l.m))).toEqual(new Set(["handicap", "total"]));
+    // A medium double mixes them: a 50% total beside an 80% favourite makes 40%; two coin flips make only 25%.
+    const medium = decide("medium", long, [])[0]!.legs;
+    expect(new Set(medium.map((l) => l.id)).size).toBe(medium.length);
+    expect(medium.some((l) => l.m === "winner")).toBe(true);
+    expect(medium.some((l) => l.m !== "winner")).toBe(true);
+  });
+
   it("bets at BetMGM's price first, skipping a held-back side, and never twice on one day", () => {
     const b = board();
     b.games[0]!.hold.home = ["backed side cold"];

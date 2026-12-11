@@ -860,6 +860,21 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   const name = (code) => D.names[code] || code;
+  /**
+   * A competition's flag: its country's, from the code's prefix (ger.2 is Germany), England's and
+   * Scotland's own, Europe's for UEFA's, Canada's for the CFL and the USA's for the other American
+   * leagues, which have no prefix. None for a code not listed.
+   */
+  const FLAGS = { arg: "AR", aus: "AU", aut: "AT", bel: "BE", bra: "BR", chi: "CL", den: "DK", esp: "ES", fra: "FR", ger: "DE", gre: "GR", ita: "IT", jpn: "JP", ksa: "SA", ned: "NL", nor: "NO", por: "PT", rsa: "ZA", swe: "SE", tur: "TR", usa: "US", uefa: "EU", cfl: "CA" };
+  const SUBDIVISION = { eng: "gbeng", sco: "gbsct" };
+  function flagOf(code) {
+    const pre = String(code).split(".")[0];
+    if (SUBDIVISION[pre]) return String.fromCodePoint(0x1f3f4, ...[...SUBDIVISION[pre]].map((c) => 0xe0000 + c.charCodeAt(0)), 0xe007f);
+    const iso = FLAGS[pre] || (String(code).includes(".") ? "" : "US");
+    return iso ? String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "";
+  }
+  /** A competition as HTML: its flag, then its name. */
+  const league = (code) => { const f = flagOf(code); return `${f ? `<span class="flag" aria-hidden="true">${f}</span> ` : ""}${esc(name(code))}`; };
   const TAG_NAME = { injury: "Injury", ban: "Ban", coach: "Coach", fans: "Fan unrest", crisis: "Crisis" };
   const LANG_NAME = { it: "Italian", es: "Spanish", de: "German", fr: "French", nl: "Dutch", pt: "Portuguese", tr: "Turkish", no: "Norwegian", sv: "Swedish", da: "Danish", el: "Greek" };
   /** The Analyst's chance for a leg from its home/draw/away and expected goals, or null where it has none. */
@@ -944,7 +959,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const none = games.length - rows.length;
     return `<div class="card bs-presscard"><h3>Local press on your games</h3>
       <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))}. Tags mark injuries, bans, the coach, fan unrest and a crisis. In football, fan unrest, a coach under threat or a crisis holds the side it names back from the engine's slips, like a cold run (shown with the leg's other hold-backs); injuries and bans are shown only. No headline changes a chance, and the hold is untested: the track record scores the legs it holds, so it can be dropped if they win as often as their price says.</p>
-      ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${esc(name(g.competition))}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
+      ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${league(g.competition)}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
       ${rows.length && none ? `<p class="muted small">${none} other game${none === 1 ? "" : "s"} on the slip had no headline naming either team.</p>` : ""}</div>`;
   }
   const sportName = (s) => D.sports[s] || s;
@@ -1154,7 +1169,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const form = g.form ? ` · ${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}` : "";
     const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `<b class="who">${esc(t)}</b>: ${esc(n.join(", "))}`);
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${esc(name(g.competition))}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
+      <div class="muted small">${esc(sportName(g.sport))} · ${league(g.competition)}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {
@@ -1187,7 +1202,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const share = valStake(v);
     const maker = v.best.cents && v.best.maker ? ` An order resting at ${Math.round(v.best.cents * 100)}¢ pays ${us(v.best.maker)} after the maker fee: ${((v.best.maker * v.fair - 1) * 100).toFixed(1)}% edge, if someone fills it.` : "";
     return `<article class="val-row${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(v.l.t)}</div>
-      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${esc(name(v.g.competition))} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))}</div>
+      <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${league(v.g.competition)} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))}</div>
       <div class="small">Worth <b>${exact(v.fair)}</b> (${esc(us(1 / v.fair))}) · best <span class="val-best">${esc(offerText(v.best))}</span></div></div>
       <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
       <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
@@ -1223,9 +1238,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     const team = x.l.m === "winner" || x.l.m === "handicap";
     const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
+    // The league too, though the card above names it: a row read alone (or copied) still says where it is played.
     const form = team && x.g.form && (x.l.s === "home" ? x.g.form.home : x.g.form.away) ? ` · ${formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away, x.l.s === "away")}` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
-      <div class="muted small">${where} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}${form}</div>${badge}${why}</div>
+      <div class="muted small">${where} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}${form}</div>${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${esc(bestQuote(x.l) ? quoteText(bestQuote(x.l)) : noneText())}</span></div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
       ${wide(metLine(x.g))}${favBooks(x.l)}</li>`;
@@ -1257,7 +1273,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }
     const order = [...days.keys()].sort();
     $("fav-list").innerHTML = order.length ? order.map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3>${[...days.get(d)].map(([sport, comps]) => `<div class="fav-sport"><h4>${esc(sportName(sport))} <span class="muted small">· ${comps.size} competition${comps.size === 1 ? "" : "s"}</span></h4>
-      <div class="fav-grid">${[...comps].map(([comp, c]) => `<article class="fav-comp"><div class="fav-comp-head"><b>${esc(name(comp))}</b></div>${c.picks.length ? `<ul class="fav-picks">${c.picks.map(favRow).join("")}</ul>` : ""}${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map(favRow).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")}</div>`).join("")
+      <div class="fav-grid">${[...comps].map(([comp, c]) => `<article class="fav-comp"><div class="fav-comp-head"><b>${league(comp)}</b></div>${c.picks.length ? `<ul class="fav-picks">${c.picks.map(favRow).join("")}</ul>` : ""}${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map(favRow).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")}</div>`).join("")
       : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
   }
 
@@ -1277,7 +1293,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     $("bs-tab-p").textContent = picks.length && price ? `pays ${times(price)}` : "";
     $("bs-tab").setAttribute("aria-label", picks.length ? `Open your slip: ${picks.length} leg${picks.length === 1 ? "" : "s"}${price ? `, pays ${times(price)} at ${bookName(one.book)}` : ""}` : "Open your slip, empty");
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
-    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${started(x.g) ? "started" : status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${esc(name(x.g.competition))}</div>${started(x.g) ? `<span class="badge critical">✕ Started: remove it</span>` : legOdds(x.l)}</div>
+    $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${started(x.g) ? "started" : status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${league(x.g.competition)}</div>${started(x.g) ? `<span class="badge critical">✕ Started: remove it</span>` : legOdds(x.l)}</div>
       <div class="bs-leg-n"><b>${bestQuote(x.l) ? quoteNum(bestQuote(x.l)) : "–"}</b><span class="muted small">${pct(x.l.c)} chance</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
       || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length && price ? `${one.est ? "≈" : ""}${times(price)}` : "–";
@@ -1402,7 +1418,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       const points = [...x.tech.against.map((p) => `<li class="c-against"><span class="mark" aria-hidden="true">${p.w > 1 ? "✕" : "!"}</span><span>${esc(p.text)}</span></li>`),
         ...x.tech.support.map((p) => `<li class="c-for"><span class="mark" aria-hidden="true">✓</span><span>${esc(p.text)}</span></li>`)].join("");
       return `<li class="bs-form-leg${i === 0 && x.tech.risk > 0 ? " worst" : ""}"><div class="leg-row"><div><span class="badge ${t}">${label}</span>${i === 0 && x.tech.risk > 0 ? ` <b class="small">Most likely to break</b>` : ""}
-        <div><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</span></div></div>
+        <div><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</span></div></div>
         <div class="leg-chance">${pct(x.l.c)}<span class="muted small">engine</span></div></div>
         ${(() => { const a = anChance(x.g, x.l); if (a == null) return ""; const gap = a - x.l.c; return `<p class="small${gap <= -0.1 ? " an-low" : ""}">Analyst ${pct(a)}${x.g.an.c ? " with the confirmed line-ups" : ""}${gap <= -0.1 ? `: ${Math.round(-gap * 100)} points below the engine, a reason to look again` : gap >= 0.1 ? `: ${Math.round(gap * 100)} points above the engine` : ""}.</p>`; })()}
         ${x.tech.note && !x.tech.none ? `<p class="muted small">${esc(x.tech.note)}</p>` : ""}${x.tech.none ? `<p class="muted small">Neither team has recent games on record here, so there is no form to read.</p>` : `${points ? `<ul class="check">${points}</ul>` : `<p class="muted small">Nothing in the recent games argues either way.</p>`}
@@ -1567,13 +1583,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       <div class="stat"><div class="stat-value">${passing} / ${r.n}</div><div class="stat-label">legs on the engine's list</div></div>
       <div class="stat"><div class="stat-value">${pct(r.margin)}</div><div class="stat-label" tabindex="0" data-tip="How much of a fair payout the bookmakers keep across all the legs together. It grows with every leg added.">bookmakers' margin on the slip</div></div></div>`;
     const engine = r.engine ? `<p class="muted small">${r.engine.picks.length} legs · pays ${times(r.engine.price)} · ${exact(r.engine.chance)} chance${r.ratio !== null ? ` · ${r.ratio >= 0.97 ? "level with yours" : `${(r.engine.chance / r.chance).toFixed(1)}× your chance`}` : ""}</p>
-      <ul class="legs">${r.engine.picks.map((x) => `<li><div class="leg-row"><div><span class="pick">${esc(x.l.t)}</span> <span class="mkt">${esc(marketName[x.l.m])}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${esc(name(x.g.competition))}</div></div><div class="leg-chance">${pct(x.l.c)}<span class="muted small">@ ${x.l.p.toFixed(2)}</span></div></div></li>`).join("")}</ul>
+      <ul class="legs">${r.engine.picks.map((x) => `<li><div class="leg-row"><div><span class="pick">${esc(x.l.t)}</span> <span class="mkt">${esc(marketName[x.l.m])}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${league(x.g.competition)}</div></div><div class="leg-chance">${pct(x.l.c)}<span class="muted small">@ ${x.l.p.toFixed(2)}</span></div></div></li>`).join("")}</ul>
       <button type="button" class="primary" id="bs-use-engine">Use the engine's slip</button>`
       : `<p class="muted">No slip of up to ${rules.max_legs} legs from the engine's list pays ${times(r.price)}.</p>`;
     const swaps = r.legs.filter((x) => x.swap);
     const rows = r.legs.map((x, i) => {
       const b = x.band;
-      return `<tr><td class="n muted bs-num">${i + 1}</td><td class="bs-pick"><button type="button" class="why-btn pick" aria-expanded="false" aria-controls="bs-why-${i}">${esc(x.l.t)} <span class="why-arrow" aria-hidden="true">▾</span></button><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(name(x.g.competition))}</div></td>
+      return `<tr><td class="n muted bs-num">${i + 1}</td><td class="bs-pick"><button type="button" class="why-btn pick" aria-expanded="false" aria-controls="bs-why-${i}">${esc(x.l.t)} <span class="why-arrow" aria-hidden="true">▾</span></button><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${league(x.g.competition)}</div></td>
         <td class="nowrap small" data-label="Kickoff">${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</td><td class="n" data-label="Price">${bestQuote(x.l) ? `${quoteNum(bestQuote(x.l))}<div class="muted small">${esc(quoteText(bestQuote(x.l)))}</div>` : `–<div class="muted small">${esc(noneText())}</div>`}</td>
         <td class="n" data-label="Chance"><b>${pct(x.l.c)}</b>${Math.round(x.l.f * 100) !== Math.round(x.l.c * 100) ? `<div class="muted small">priced ${pct(x.l.f)}</div>` : ""}</td>
         <td class="n small" data-label="History">${b ? `<span tabindex="0" data-tip="${esc(`${b.n} settled legs priced ${pct(b.from)}–${pct(b.to)} in this sport and market: priced ${exact(b.priced)} on average, won ${exact(b.won)}`)}">${exact(b.won)} of ${b.n.toLocaleString("en-GB")}</span>` : `<span class="muted">–</span>`}</td>

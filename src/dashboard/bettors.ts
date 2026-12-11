@@ -405,15 +405,30 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
         : `sat out: ${games} game${games === 1 ? "" : "s"} priced, but none gave ${needs(b.style, settings.minPayout)}`);
     }
   }
+  recordBalances(ledger, day);
+  return { settled, placed, day, bet: Boolean(bet) };
+}
+
+/** Each bettor's balance on `day`, replacing that day's if a run already wrote one. */
+function recordBalances(ledger: Ledger, day: string) {
+  if (!ledger.started) return;
   for (const b of BETTORS) {
     const h = (ledger.history[b.id] ??= []);
-    if (!ledger.started) continue;
     // The balance: a bet's stake leaves it when placed and a win's return comes back in (the owner's choice, 9 Dec 2026).
     const balance = money(ledger, b.id).cash;
     if (h.length && h[h.length - 1]![0] === day) h[h.length - 1]![1] = balance;
     else h.push([day, balance]);
   }
-  return { settled, placed, day, bet: Boolean(bet) };
+}
+
+/**
+ * The midday refreshes' part: settle what has finished and update today's balances, placing nothing.
+ * Only the daily run bets, so a refresh can never bet twice or bet on midday prices.
+ */
+export function settleBettors(ledger: Ledger, results: Map<string, Result>, now = new Date()) {
+  const settled = settle(ledger, results, now);
+  recordBalances(ledger, now.toISOString().slice(0, 10));
+  return settled;
 }
 
 /** Below this many settled bets, a bettor's lead or lag on its expected profit is mostly luck. */

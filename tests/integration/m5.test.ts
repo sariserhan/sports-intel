@@ -183,6 +183,19 @@ describe("the published dashboard", () => {
     await expect(sql`insert into dashboard_snapshots (html, html_gz) values ('x', ${Buffer.from("y")})`).rejects.toThrow(/one_page/);
   });
 
+  it("deletes copies older than 14 days when it publishes, and nothing newer", async () => {
+    await world();
+    await sql`insert into dashboard_snapshots (html, built_at) values ('<p>old</p>', now() - interval '15 days'), ('<p>recent</p>', now() - interval '13 days')`;
+    const published = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    expect(published.pruned).toBe(1);
+    const left = await sql<{ html: string | null }[]>`select html from dashboard_snapshots order by built_at`;
+    expect(left.map((row) => row.html)).toEqual(["<p>recent</p>", null]);
+    // Still append-only otherwise: no recent copy deleted, none edited, the table never truncated.
+    await expect(sql`delete from dashboard_snapshots where html = '<p>recent</p>'`).rejects.toThrow(/append-only: DELETE rejected/);
+    await expect(sql`update dashboard_snapshots set html = 'x' where html = '<p>recent</p>'`).rejects.toThrow(/append-only: UPDATE rejected/);
+    await expect(sql`truncate dashboard_snapshots`).rejects.toThrow(/append-only/);
+  });
+
   it("activates that login without printing its password, and proves what it can read", async () => {
     const directory = await mkdtemp(join(tmpdir(), "viewer-"));
     try {

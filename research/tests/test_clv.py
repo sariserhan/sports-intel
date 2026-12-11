@@ -44,6 +44,8 @@ def test_the_my_bets_data_has_each_legs_state_and_totals_per_book(tmp_path,monke
     assert b["name"]=="Kalshi" and b["exchange"] and b["pays"] is None and b["result"] is None
     assert [l["state"] for l in b["legs"]]==["won","pending"]
     assert abs(b["legs"][0]["clv"]-(1.6*b["legs"][0]["close_chance"]-1))<1e-12
+    # The page looks a pending leg up by its game id for live scores.
+    assert b["legs"][0]["id"]=="1" and b["legs"][0]["market"]=="winner"
     k=d["books"]["kalshi"]
     assert k["legs"]==2 and k["scored"]==1 and k["settled"]==1 and k["won"]==1
     assert abs(k["vs_dk"]-((1.6/1.6-1)+(1.75/1.8-1))/2)<1e-12

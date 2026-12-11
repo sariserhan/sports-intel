@@ -12,7 +12,7 @@ import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
-import { booksUsed, emptyLedger, exportBettorSettings, loadBettorSettings, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
+import { booksUsed, emptyLedger, exportBettorSettings, loadBettorSettings, loadLedger, loadResults, runBettors, saveLedger, settleBettors } from "./dashboard/bettors.js";
 import { runValueLog } from "./dashboard/value.js";
 import { loadPress } from "./dashboard/press.js";
 import { loadAnalyst } from "./dashboard/analyst.js";
@@ -95,6 +95,7 @@ const USAGE = `Commands:
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
   bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's price, else the next book's (research/bettors/ledger.json)
+  bettors:settle [file]              settle the paper bettors' finished bets without placing any (the midday refreshes)
   bettors:settings [file]      the owner's newest stake and payout rules for the paper bettors (research/out/bettor_settings.json)
   value:log [file]                   log today's value bets (a price above Pinnacle's fair chance) for research/value.py
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
@@ -119,6 +120,14 @@ async function main() {
   if (command === "value:log") {
     const result = runValueLog(loadWeekly(), loadBooks(), loadExchanges(), args[0]);
     console.info(`Value bets: ${result.seen} found now, ${result.added} new, ${result.total} in the log.`);
+    return;
+  }
+  if (command === "bettors:settle") {
+    const ledger = loadLedger(args[0]);
+    if (!ledger) { console.info("No paper bettors' ledger yet; nothing to settle."); return; }
+    const settled = settleBettors(ledger, loadResults());
+    saveLedger(ledger, args[0]);
+    console.info(`Paper bettors: ${settled} bet${settled === 1 ? "" : "s"} settled, none placed (only the daily run bets).`);
     return;
   }
   if (command === "bettors:run") {

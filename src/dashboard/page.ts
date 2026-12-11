@@ -15,6 +15,7 @@ import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type 
 import { renderFootballRecord, type FootballPredictions, type FootballRow } from "./football-predictions.js";
 import type { Press } from "./press.js";
 import { BETTORS_SCRIPT, BETTORS_STYLE, renderBettors } from "./bettors-page.js";
+import { ESPN_CODE, LIVE_SCORES_SCRIPT, LIVE_SCORES_STYLE, liveAttrs } from "./live-scores.js";
 import type { Ledger } from "./bettors.js";
 import { at, kick, LOCAL_SCRIPT } from "./localtime.js";
 import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst } from "./analyst.js";
@@ -221,12 +222,12 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
         <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
-        <td>${bet(match)}</td><td class="nowrap">${result(match)}</td></tr>` })),
+        <td>${bet(match)}</td><td class="nowrap" data-kind="result"${match.outcome ? "" : liveAttrs("soccer", ESPN_CODE[match.code] ?? "", null, match.kickoff, [match.home, match.away])}>${result(match)}</td></tr>` })),
     ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${e(otherName(r.league))}</div></td>
         <td>${r.analyst ? split(asSides(r.analyst), "Analyst") : `<span class="muted">none</span>`}${who("Analyst", ANALYST_TIP)}</td>
         <td>${r.market ? triple(asSides(r.market), "Market, DraftKings without its margin") : `<span class="muted">no price</span>`}</td>
         <td class="extra"></td><td class="extra"></td><td class="extra n"></td><td class="extra n"></td>
-        <td><span class="muted" tabindex="0" data-tip="Not in the study: it covers the frozen model's ten leagues only">–</span></td><td class="nowrap">${otherResult(r)}</td></tr>` })),
+        <td><span class="muted" tabindex="0" data-tip="Not in the study: it covers the frozen model's ten leagues only">–</span></td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs("soccer", r.league, r.id, r.kickoff) : ""}>${otherResult(r)}</td></tr>` })),
   ];
   // The frozen model's leagues first, with their crests; then every other competition by name.
   const ours = [...new Set(matches.map((match) => match.code))].sort();
@@ -458,7 +459,7 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
     analyst: renderAnalyst(analyst, meetingsById(weekly)),
@@ -471,7 +472,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     results: `${renderBettors(bettors, settingsAction)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -480,7 +481,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */

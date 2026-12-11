@@ -1,3 +1,4 @@
+import { legAttrs, liveAttrs } from "./live-scores.js";
 import { at } from "./localtime.js";
 import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, START_BANKROLL, booksUsed, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
@@ -48,8 +49,8 @@ const day = (iso: string) => at(iso, "dayclock");
 
 function legRow(l: Ticket["legs"][number]) {
   const [cls, mark] = LEG[l.result ?? ""] ?? ["todo", "•"];
-  return `<li class="bt-leg ${cls}"><span class="bt-mark" aria-label="${l.result ?? "to play"}">${mark}</span>
-    <span class="bt-leg-main"><b>${e(l.t)}</b><span class="muted small">${e(l.home)} v ${e(l.away)} · ${day(l.kickoff)}${l.score ? ` · <b>${e(l.score)}</b>` : ""}</span></span>
+  return `<li class="bt-leg ${cls}"${legAttrs(l.m, l.s, l.l, l.result)}${l.result ? "" : liveAttrs(l.sport, l.competition, l.id, l.kickoff)}><span class="bt-mark" aria-label="${l.result ?? "to play"}">${mark}</span>
+    <span class="bt-leg-main"><b>${e(l.t)}</b><span class="muted small">${e(l.home)} v ${e(l.away)} · ${day(l.kickoff)}${l.score ? ` · <b>${e(l.score)}</b>` : "<span data-live-out></span>"}</span></span>
     <span class="bt-leg-odds"><b>${l.price.toFixed(2)}</b><span class="muted small">${e(BOOK_LABELS[l.book ?? "betmgm"] ?? l.book)} · ${pc(l.chance)}</span></span></li>`;
 }
 
@@ -64,8 +65,8 @@ function betCard(t: Ticket) {
   const legs = `<ol class="bt-leg-list">${t.legs.map(legRow).join("")}</ol>`;
   const progress = t.legs.length > 1 ? `<div class="bt-progress" role="img" aria-label="${won} of ${t.legs.length} legs won"><span class="w" style="width:${(won / t.legs.length) * 100}%"></span><span class="l" style="width:${(lost / t.legs.length) * 100}%"></span></div>
     <p class="muted small">${won} of ${t.legs.length} legs won${lost ? `, ${lost} lost` : ""}${left ? `, ${left} to play` : ""}</p>` : "";
-  return `<article class="bt-bet ${t.status}">
-    <header><b>${kind(t.legs.length)}</b><span class="muted small">placed ${day(t.placed)}</span><span class="badge ${cls}">${label}</span></header>
+  return `<article class="bt-bet ${t.status}"${t.status === "open" ? " data-ticket" : ""}>
+    <header><b>${kind(t.legs.length)}</b><span class="muted small">placed ${day(t.placed)}</span><span class="badge ${cls}"${t.status === "open" ? " data-ticket-out" : ""}>${label}</span></header>
     <div class="bt-nums">
       <div><span>Stake</span><b>${usd(t.stake)}</b></div>
       <div><span>Price</span><b>${t.price.toFixed(2)}</b><i>${e(american(t.price))}</i></div>

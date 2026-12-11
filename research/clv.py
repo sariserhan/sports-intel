@@ -204,7 +204,7 @@ def bets_data(bets,close):
             # The result comes from the score even when there is no closing price to judge the price by.
             won=settle(l,c["hs"],c["as"],c["finish"],l["sport"]) if c else None
             state="pending" if not c else "void" if won is None else "won" if won else "lost"
-            leg={k:l.get(k) for k in ("pick","home","away","league","sport","kickoff","shown","market","side","line")}
+            leg={k:l.get(k) for k in ("id","pick","home","away","league","sport","kickoff","shown","market","side","line")}
             leg|={"net":l["price"],"dk_price":l.get("dk_price"),"dk_chance":(l.get("dk") or {}).get("chance"),"state":state,
                   "clv":r.get("clv"),"close_price":r.get("close_price"),"close_chance":r.get("close_chance"),"line_moved":r.get("why")=="line moved",
                   "score":[c["hs"],c["as"]] if c else None,"won":won,

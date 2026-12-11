@@ -4,7 +4,9 @@ name: Midday refresh
 # afternoon kickoffs, so Build a slip, Favourites and Evaluate's drift warning start from midday
 # numbers instead of the morning's. It collects nothing into the database and spends no odds
 # credits: the other books' prices are reused from the morning (books:fetch only spends what is
-# spare, and the morning usually took it). Neon pays only the page's publish, about 7 MB.
+# spare, and the morning usually took it). Neon pays only the page's publish, about 0.7 MB gzipped.
+# It also settles the paper bettors' finished bets from the fresh results, placing none, and
+# commits their ledger, so Results is at most a few hours behind instead of a day.
 on:
   schedule:
     # Five times a day, about an hour before the main European kickoffs, when line-ups come out:
@@ -17,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # the paper bettors' ledger, settled here; nothing else is committed
   actions: read
 
 # The same queue as the daily collection, so the two never run at once.
@@ -191,6 +193,29 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python research/value.py
+
+      # The results collected above settle the paper bettors' finished bets; only the daily run bets.
+      - name: Settle the paper bettors
+        id: settle
+        continue-on-error: true
+        timeout-minutes: 5
+        run: pnpm --silent intel bettors:settle
+      - name: Save the paper bettors' ledger
+        if: steps.settle.outcome == 'success'
+        timeout-minutes: 5
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/bettors
+          git diff --cached --quiet && exit 0
+          git commit -m "Settle the paper bettors at $(date -u +%H:%M) on $(date -u +%Y-%m-%d)"
+          # Another job may push in between: try three times, then say so loudly.
+          for try in 1 2 3; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep $((try * 10))
+          done
+          echo "::error::The paper bettors' ledger was not saved."
+          exit 1
 
       - name: Publish the page
         run: pnpm --silent intel dashboard:publish

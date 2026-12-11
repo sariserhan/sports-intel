@@ -1,0 +1,94 @@
+/**
+ * Live scores on the saved page. The page is built a few times a day, so a game that ends between
+ * builds shows no result until the next one. While the page is open, this checks every 15 minutes
+ * (and at once on opening) for each game on it that has kicked off and has no result yet: LeagueCred's
+ * /admin/sports-intel/scores reads ESPN's public scoreboards, one per league and day, and the page
+ * fills in the score and settles each open leg and slip by the same rules as the daily run.
+ *
+ * Nothing is stored: what it shows is marked "just in" until the next run records the result. Only
+ * the elements the server marks with data-live are touched:
+ *   data-live="sport|league|espn id|kickoff"   the game (an empty id matches by the teams in data-teams)
+ *   data-kind="result"                          a Predictions Result cell, replaced with the score
+ *   data-leg="market|side|line"                 an open leg, settled; [data-live-out] gets the score
+ *   [data-leg-out]                              a leg's result badge, if it has one
+ *   data-ticket / [data-ticket-out]             a slip and its badge, from its legs' data-state
+ */
+
+const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
+
+/** The frozen model's openfootball codes as ESPN's. */
+export const ESPN_CODE: Record<string, string> = {
+  "en.1": "eng.1", "es.1": "esp.1", "it.1": "ita.1", "de.1": "ger.1", "fr.1": "fra.1",
+  "tr.1": "tur.1", "nl.1": "ned.1", "pt.1": "por.1", "gr.1": "gre.1", "sco.1": "sco.1",
+};
+/** ESPN's sport for an American league code. */
+export const US_SPORT: Record<string, string> = {
+  nba: "basketball", wnba: "basketball", "mens-college-basketball": "basketball", "womens-college-basketball": "basketball",
+  nhl: "hockey", nfl: "football", "college-football": "football", cfl: "football", ufl: "football", mlb: "baseball",
+};
+
+/** A leg's market, side and line for settling, and its result so far. */
+export const legAttrs = (m: string, s: string, l: number | null | undefined, result?: string | null) =>
+  ` data-leg="${e(`${m}|${s}|${l ?? ""}`)}"${result ? ` data-state="${e(result)}"` : ""}`;
+
+/** The data-live attributes for a game still waiting for its result; empty when there is nothing to look up. */
+export function liveAttrs(sport: string, league: string, id: string | null, kickoff: Date | string | null | undefined, teams?: [string, string]) {
+  if (!kickoff || !league || !sport) return "";
+  const at = new Date(kickoff);
+  if (Number.isNaN(at.getTime()) || (!id && !teams)) return "";
+  return ` data-live="${e(`${sport}|${league}|${id ?? ""}|${at.toISOString()}`)}"${teams ? ` data-teams="${e(teams.join("|"))}"` : ""}`;
+}
+
+export const LIVE_SCORES_STYLE = `
+.lv{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface2,#eef);color:var(--text2)}
+.lv.on{background:var(--critical);color:#fff}.lv-new{font-size:11px;color:var(--text3)}
+`;
+
+// Settlement mirrors settleLeg in bettors.ts (tested together in tests/unit/live-scores.test.ts).
+export const LIVE_SCORES_SCRIPT = String.raw`
+{const main=document.querySelector("main[data-scores]");const action=main&&main.dataset.scores;
+if(action){
+const EVERY=15*60e3,LOOK_BACK=48*3600e3;let last=0,busy=false;
+const ET=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+const etDay=(t)=>ET.format(new Date(t)).replace(/-/g,"");
+const esc=(v)=>String(v??"").replace(/[&<>"']/g,(m)=>"&#"+m.charCodeAt(0)+";");
+const SAME={saint:"st",state:"st",la:"los angeles",hamburger:"hamburg",koln:"cologne",internazionale:"inter",rennais:"rennes"};
+const DROP=new Set(["fc","cf","afc","sc","the","of","university","u","club","de"]);
+const tokens=(n)=>new Set(n.normalize("NFKD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9 ]+/g," ").split(/\s+/).filter(Boolean).flatMap((w)=>(SAME[w]??w).split(" ")).filter((w)=>!DROP.has(w)));
+const same=(a,b)=>{const x=tokens(a),y=tokens(b);if(!x.size||!y.size)return 0;let n=0;for(const w of x)if(y.has(w))n++;return n/Math.min(x.size,y.size)};
+/*settle*/function settleLeg(m,s,l,hs,as,finish,sport){const level90=finish==="AET"||finish==="FT-Pens";
+  if(m==="winner"){if(s==="draw")return level90||hs===as?1:0;if(level90)return 0;if(hs===as)return sport==="football"?null:0;return (hs>as)===(s==="home")?1:0}
+  if(m==="double_chance"){if(level90||hs===as)return 1;return (hs>as)===(s==="home")?1:0}
+  if(m==="handicap"){const d=(s==="home"?hs-as:as-hs)+(l??0);return d===0?null:d>0?1:0}
+  if(m==="total"){if(level90)return null;const d=hs+as-(l??0);return d===0?null:(d>0)===(s==="over")?1:0}
+  if(m==="btts")return (hs>0&&as>0)===(s==="yes")?1:0;
+  return void 0}/*end*/
+const waiting=()=>[...document.querySelectorAll("[data-live]")].filter((el)=>!el.dataset.final).map((el)=>{const [sport,league,id,kick]=el.dataset.live.split("|");return {el,sport,league,id,at:Date.parse(kick)}});
+const started=(list)=>list.filter((g)=>g.at<=Date.now()+5*60e3&&g.at>=Date.now()-LOOK_BACK);
+const find=(g,events)=>{if(g.id)return events.find((x)=>x.id===g.id)||null;const t=(g.el.dataset.teams||"").split("|");if(t.length!==2)return null;
+  const hits=events.filter((x)=>Math.abs(Date.parse(x.kickoff)-g.at)<=3*3600e3&&Math.min(same(t[0],x.home),same(t[1],x.away))>=0.6);return hits.length===1?hits[0]:null};
+const BADGE={won:["good","✓ Won"],lost:["critical","✕ Lost"],void:["neutral","Void"],live:["warning","In play"]};
+const NOTE="From ESPN just now: the next run records it.";
+function show(g,ev){const score=ev.hs+"-"+ev.as,tag=ev.done?(ev.detail||"FT"):(ev.detail||"live"),el=g.el;
+  if(el.dataset.kind==="result"){el.innerHTML="<b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>"+(ev.done?" <span class=\"lv-new\" title=\""+NOTE+"\">just in</span>":"");if(ev.done)el.dataset.final="1";return}
+  const out=el.querySelector("[data-live-out]");if(out)out.innerHTML=" · <b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>";
+  let st="live";
+  if(ev.done){const [m,s,l]=(el.dataset.leg||"").split("|");const r=settleLeg(m,s,l===""?null:Number(l),ev.hs,ev.as,ev.detail,g.sport);if(r===void 0)return;st=r===null?"void":r?"won":"lost";el.dataset.final="1"}
+  el.dataset.state=st;
+  if(el.classList.contains("bt-leg")&&st!=="live"){el.classList.remove("todo");el.classList.add(st);const mark=el.querySelector(".bt-mark");if(mark)mark.textContent=st==="won"?"✓":st==="lost"?"✕":"–"}
+  const badge=el.querySelector("[data-leg-out]");if(badge){badge.className="badge "+BADGE[st][0];badge.textContent=BADGE[st][1];badge.title=st==="live"?"":NOTE}}
+function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){const legs=[...t.querySelectorAll("[data-leg]")];if(!legs.some((l)=>l.dataset.final||l.dataset.state==="live"))continue;
+  const states=legs.map((l)=>l.dataset.state||"");const out=t.querySelector("[data-ticket-out]");if(!out)continue;
+  if(states.includes("lost")){out.className="badge critical";out.textContent="✕ Lost · just in";out.title=NOTE}
+  else if(states.every((s)=>s==="won"||s==="void")){out.className="badge good";out.textContent="✓ Won · just in";out.title=NOTE}
+  else if(states.includes("live")){out.className="badge warning";out.textContent="In play"}}}
+async function check(){const list=started(waiting());if(!list.length||busy)return;busy=true;last=Date.now();
+  const boards=new Map();for(const g of list){const date=etDay(g.at);boards.set(g.sport+"/"+g.league+"/"+date,{sport:g.sport,league:g.league,date})}
+  try{const r=await fetch(action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({boards:[...boards.values()].slice(0,30)})});
+    if(!r.ok)return;const data=await r.json();
+    for(const g of list){const events=data.boards&&data.boards[g.sport+"/"+g.league+"/"+etDay(g.at)];if(!events)continue;const ev=find(g,events);if(ev&&ev.hs!==null&&ev.state!=="pre")show(g,ev)}
+    tickets()}catch{}finally{busy=false}}
+setTimeout(check,1500);
+setInterval(()=>{if(!document.hidden)check()},EVERY);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-last>=EVERY)check()});}}
+`;

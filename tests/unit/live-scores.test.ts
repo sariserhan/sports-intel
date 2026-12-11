@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { settleLeg, type Ticket } from "../../src/dashboard/bettors.js";
+import { renderBettors } from "../../src/dashboard/bettors-page.js";
+import { emptyLedger } from "../../src/dashboard/bettors.js";
+import { ESPN_CODE, LIVE_SCORES_SCRIPT, legAttrs, liveAttrs } from "../../src/dashboard/live-scores.js";
+
+/** The page's own settle function, lifted out of the script. */
+function pageSettle() {
+  const body = /\/\*settle\*\/(function settleLeg[\s\S]*?)\/\*end\*\//.exec(LIVE_SCORES_SCRIPT)![1]!;
+  return new Function(`${body}; return settleLeg;`)() as (m: string, s: string, l: number | null, hs: number, as: number, finish: string | null, sport: string) => 1 | 0 | null | undefined;
+}
+
+describe("live scores on the page", () => {
+  it("is a script that parses", () => {
+    expect(() => new Function(LIVE_SCORES_SCRIPT)).not.toThrow();
+  });
+
+  it("settles a leg exactly as the daily run does", () => {
+    const page = pageSettle();
+    const legs: Array<[string, string, number | null]> = [
+      ["winner", "home", null], ["winner", "draw", null], ["winner", "away", null],
+      ["double_chance", "home", null], ["double_chance", "away", null],
+      ["handicap", "home", -1.5], ["handicap", "away", 1.5], ["handicap", "home", -1], ["handicap", "away", 0],
+      ["total", "over", 2.5], ["total", "under", 2.5], ["total", "over", 3], ["total", "under", 45.5],
+    ];
+    const scores: Array<[number, number]> = [[0, 0], [1, 0], [0, 1], [2, 1], [1, 2], [3, 3], [4, 0], [24, 21], [21, 24], [20, 20]];
+    let n = 0;
+    for (const [m, s, l] of legs) for (const [hs, as] of scores) for (const finish of ["FT", "AET", "FT-Pens", "Final/OT"]) for (const sport of ["soccer", "football", "basketball"]) {
+      expect(page(m, s, l, hs, as, finish, sport), `${m} ${s} ${l} ${hs}-${as} ${finish} ${sport}`).toBe(settleLeg({ m, s, l }, hs, as, finish, sport));
+      n += 1;
+    }
+    expect(n).toBeGreaterThan(1000);
+    // Both teams to score, which only saved bets have; a market it does not know is left alone.
+    expect(page("btts", "yes", null, 1, 1, "FT", "soccer")).toBe(1);
+    expect(page("btts", "no", null, 1, 0, "FT", "soccer")).toBe(1);
+    expect(page("corners", "over", 9.5, 1, 0, "FT", "soccer")).toBeUndefined();
+  });
+
+  it("marks a game to look up, and only one it can find", () => {
+    expect(liveAttrs("soccer", "eng.1", "740123", "2026-12-11T15:00:00Z")).toBe(' data-live="soccer|eng.1|740123|2026-12-11T15:00:00.000Z"');
+    expect(liveAttrs("soccer", ESPN_CODE["de.1"]!, null, new Date("2026-12-12T14:30:00Z"), ["1. FC Köln", "SC Freiburg"])).toBe(' data-live="soccer|ger.1||2026-12-12T14:30:00.000Z" data-teams="1. FC Köln|SC Freiburg"');
+    for (const missing of [liveAttrs("", "nba", "1", "2026-12-11T00:00Z"), liveAttrs("soccer", "", "1", "2026-12-11T00:00Z"), liveAttrs("soccer", "eng.1", "1", null), liveAttrs("soccer", "eng.1", null, "2026-12-11T00:00Z"), liveAttrs("soccer", "eng.1", "1", "soon")])
+      expect(missing).toBe("");
+    expect(legAttrs("handicap", "away", 1.5)).toBe(' data-leg="handicap|away|1.5"');
+    expect(legAttrs("winner", "home", null, "won")).toBe(' data-leg="winner|home|" data-state="won"');
+  });
+
+  it("marks the bettors' open slips and their legs still to play, and nothing settled", () => {
+    const ledger = emptyLedger();
+    ledger.started = "2026-12-10T05:30:00Z";
+    const leg = (id: string, result?: "won" | "lost") => ({ id, sport: "soccer", competition: "eng.1", kickoff: "2026-12-11T15:00Z", home: "Arsenal", away: "Everton", m: "winner", s: "home", l: null, t: "Arsenal to win", price: 1.5, chance: 0.6, ...(result ? { result, score: "2-0" } : {}) });
+    const ticket = (id: string, status: Ticket["status"], legs: Ticket["legs"]): Ticket => ({ id, bettor: "soccer-medium", placed: "2026-12-10T05:30:00Z", legs, stake: 10, price: 2.25, chance: 0.36, status, payout: status === "won" ? 22.5 : status === "lost" ? 0 : null, settled: null, why: "test" });
+    ledger.tickets = [ticket("a", "open", [leg("1", "won"), leg("2")]), ticket("b", "won", [leg("3", "won"), leg("4", "won")])];
+    const html = renderBettors(ledger);
+    expect(html.match(/data-ticket(?!-)/g)).toHaveLength(1);
+    expect(html.match(/data-ticket-out/g)).toHaveLength(1);
+    expect(html.match(/data-live="/g)).toHaveLength(1);
+    expect(html).toContain('data-live="soccer|eng.1|2|2026-12-11T15:00:00.000Z"');
+    expect(html).toContain('data-leg="winner|home|" data-state="won"');
+  });
+});

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { COMPETITIONS } from "./weekly.js";
 import { at, kick } from "./localtime.js";
+import { liveAttrs, US_SPORT } from "./live-scores.js";
 
 /**
  * Basketball and American football on the Predictions tab: research/multi/us_predictions.py keeps
@@ -85,7 +86,7 @@ export function renderUsPredictions(us: UsPredictions | null) {
     <div class="toolbar"><div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, i) => `<button type="button" class="us-filter" data-league="${e(code)}" aria-pressed="${i === 0}">${e(code === "all" ? "All" : name(code))}</button>`).join("")}</div></div>
     <div id="us-predictions">${[...days].map(([day, rows]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Elo</th><th>Market</th><th>Engine</th><th>Result</th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${e(name(r.league))}${r.late ? ` · <span tabindex="0" data-tip="${e(lateTip)}">worked out after</span>` : ""}</div></td>
-        <td>${pair(r.elo, "Elo", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Engine", r)}</td><td class="nowrap">${result(r)}</td></tr>`).join("")}
+        <td>${pair(r.elo, "Elo", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Engine", r)}</td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
     </tbody></table></div></div>`).join("")}</div>
     <p class="foot">Home · away in percent, likeliest in bold. Kept as of the last run before kickoff and never changed after.</p>`;
 }

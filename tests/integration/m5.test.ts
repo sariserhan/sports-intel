@@ -183,9 +183,9 @@ describe("the published dashboard", () => {
     await expect(sql`insert into dashboard_snapshots (html, html_gz) values ('x', ${Buffer.from("y")})`).rejects.toThrow(/one_page/);
   });
 
-  it("deletes copies older than 14 days when it publishes, and nothing newer", async () => {
+  it("deletes copies older than 2 days when it publishes, and nothing newer", async () => {
     await world();
-    await sql`insert into dashboard_snapshots (html, built_at) values ('<p>old</p>', now() - interval '15 days'), ('<p>recent</p>', now() - interval '13 days')`;
+    await sql`insert into dashboard_snapshots (html, built_at) values ('<p>old</p>', now() - interval '3 days'), ('<p>recent</p>', now() - interval '1 day')`;
     const published = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
     expect(published.pruned).toBe(1);
     const left = await sql<{ html: string | null }[]>`select html from dashboard_snapshots order by built_at`;

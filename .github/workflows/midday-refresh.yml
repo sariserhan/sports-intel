@@ -157,6 +157,18 @@ jobs:
           python research/analyst/tactics.py
           python research/analyst/predict.py --reuse
 
+      # The football forecast log the daily run saved; refreshed here for the page, saved only by the daily run.
+      - name: Restore the football forecasts
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/football_forecasts.json
+          key: football-forecasts-${{ github.run_id }}
+          restore-keys: football-forecasts-
+      - name: Every other football competition's forecasts
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python research/multi/football_predictions.py
+
       - name: Other books, the loss review and My bets
         continue-on-error: true
         timeout-minutes: 10

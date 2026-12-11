@@ -1,4 +1,4 @@
-"""Basketball and American football forecasts for the Predictions tab: three chances per game, kept
+"""Basketball, ice hockey and American football forecasts for the Predictions tab: three chances per game, kept
 from before kickoff and scored once the game is played.
 
 usage: us_predictions.py [--board research/out/weekly.json] [--log research/out/us_forecasts.json]
@@ -23,8 +23,8 @@ HERE=os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0,HERE)
 from us_engine import features,fair2,SPORT
 
-LEAGUES=["nba","mens-college-basketball","nfl","college-football"]
-BACKFILL={"nba","nfl","college-football"}
+LEAGUES=["nba","mens-college-basketball","nhl","nfl","college-football"]
+BACKFILL={"nba","nhl","nfl","college-football"}
 SHOW_PAST_DAYS=7; KEEP_DAYS=60
 
 def elo_chance(f):

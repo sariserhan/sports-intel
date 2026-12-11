@@ -95,7 +95,9 @@ export function arrangePredictions(forecasts: readonly Forecast[], rows: readonl
 async function loadPredictions(sql: Sql, rows: readonly MatchRow[]) {
   const forecasts = await sql<Forecast[]>`
     select p.fixture_natural_key as key, f.competition_code as code, f.home_raw as home, f.away_raw as away, f.kickoff_utc as kickoff, coalesce(f.kickoff_local_date::text, p.target_date::text) as day,
-      p.model_id as model, p.market, p.probabilities, x.outcome, f.ft_home, f.ft_away,
+      p.model_id as model, p.market, p.probabilities, x.outcome,
+      -- The settlement's score: the fixture list can lag behind the result that settled it.
+      coalesce(x.ft_home, f.ft_home) as ft_home, coalesce(x.ft_away, f.ft_away) as ft_away,
       case when p.model_id = 'lightgbm' and p.market = '1x2' then p.features end as features
     from prediction_records p
     join lateral (select * from fixture_snapshots s where s.source_id = p.fixture_source_id and s.natural_key = p.fixture_natural_key order by known_at desc limit 1) f on true

@@ -271,6 +271,22 @@ jobs:
           fi
           python research/analyst/predict.py
 
+      # Every other football competition on the Predictions tab, UEFA's cups among them: each board
+      # game's Market and Engine as of the last run before kickoff (football_forecasts.json, its own
+      # cache so the log outlives a run), beside the Analyst's log, scored once played. No network.
+      - name: Restore the football forecasts
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: research/out/football_forecasts.json
+          key: football-forecasts-${{ github.run_id }}
+          restore-keys: football-forecasts-
+      - name: Log the football forecasts
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python research/multi/football_predictions.py
+
       # BetMGM, DraftKings and FanDuel prices beside each leg on Build a slip. Soccer's come from the
       # price files Collect stored; the American sports spend only credits the soccer prices and
       # scores leave spare. Its own cache, so yesterday's sports stay shown and a rerun spends nothing twice.

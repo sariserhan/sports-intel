@@ -110,7 +110,7 @@ describe("openfootball ingestion", () => {
     const { deps } = github([FIRST, SECOND]);
     await runIngest(sql, new OpenfootballAdapter(FIRST.sha), deps);
     await runIngest(sql, new OpenfootballAdapter(SECOND.sha), deps);
-    expect(await verifyReplay(sql, new OpenfootballAdapter(SECOND.sha))).toEqual({ observations: 2, rows: 3, mismatched: 0 });
+    expect(await verifyReplay(sql, new OpenfootballAdapter(SECOND.sha))).toEqual({ observations: 2, rows: 3, mismatched: 0, emptied: 0 });
   });
 
   it("produces identical hashes in two independent databases", async () => {

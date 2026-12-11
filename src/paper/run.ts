@@ -42,9 +42,17 @@ export async function decidePaperBets(sql: Sql, now = new Date()) {
   const counts = { paused: false, considered: open.length, bets: 0, noEdge: 0, insufficientBooks: 0, noPrice: 0 };
   for (const match of open) {
     const quotes = await sql<{ bookmaker: string; selection: Selection; price: string; observed_at: Date }[]>`
-      select distinct on (bookmaker, selection) bookmaker, selection, decimal_odds as price, observed_at from odds_snapshots
-      where provider_event_id = ${match.event} and market = '1x2' and observed_at >= ${study.registered_at} and observed_at < ${match.commence} and observed_at <= ${now}
-      order by bookmaker, selection, observed_at desc`;
+      -- A price is stored only when it changes (migrations 0023, 0024): each book's quote is its price as of
+      -- the newest run in the window that lists the book, which is what the full snapshots gave.
+      select distinct on (r.bookmaker, q.selection) r.bookmaker, q.selection, q.price, r.observed_at
+      from (select unnest(bookmakers) as bookmaker, fixture_natural_key, observed_at from odds_event_runs
+        where provider_event_id = ${match.event} and market = '1x2' and observed_at >= ${study.registered_at} and observed_at < ${match.commence} and observed_at <= ${now}) r
+      cross join lateral (
+        select distinct on (o.selection) o.selection, o.decimal_odds as price from odds_snapshots o
+        where o.fixture_natural_key = r.fixture_natural_key and o.market = '1x2' and o.bookmaker = r.bookmaker and o.observed_at <= r.observed_at
+        order by o.selection, o.observed_at desc
+      ) q
+      order by r.bookmaker, q.selection, r.observed_at desc`;
     if (quotes.length === 0) {
       counts.noPrice += 1;
       continue;

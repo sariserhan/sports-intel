@@ -376,6 +376,9 @@ jobs:
           pnpm --silent intel transfer:report >> "$GITHUB_STEP_SUMMARY" || true
           # LeagueCred's admin page shows this copy. A failure here must not fail collection.
           pnpm --silent intel dashboard:publish || echo "::warning::The dashboard snapshot was not saved."
+          # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
+          # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
+          pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
 
       - uses: actions/upload-artifact@v6
         if: always()

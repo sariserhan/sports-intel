@@ -167,7 +167,7 @@ describe("GDELT collection", () => {
     await runIngest(sql, adapter, gdeltFiles({ "20261101000000": ["Premier League story"], "20261101001500": ["Premier League story"] }));
     const rows = await sql<{ known_at: Date }[]>`select known_at from news_evidence`;
     expect(rows.map((row) => row.known_at.toISOString())).toEqual(["2026-11-01T00:00:00.000Z"]);
-    expect(await verifyReplay(sql, adapter)).toEqual({ observations: 2, rows: 1, mismatched: 0 });
+    expect(await verifyReplay(sql, adapter)).toEqual({ observations: 2, rows: 1, mismatched: 0, emptied: 0 });
   });
 });
 

@@ -19,6 +19,9 @@ export function artifactBody(row: { body: Uint8Array; body_encoding?: string | n
   return row.body_encoding === "gzip" ? new Uint8Array(gunzipSync(row.body)) : row.body;
 }
 
+/** Files unused for 14 days are emptied (migration 0024), except the Odds API's, which the paper audit replays. */
+export const KEPT_SOURCES: ReadonlySet<string> = new Set(["the-odds-api-free", "the-odds-api-scores"]);
+
 export class ShapeChangedError extends Error {}
 
 export type RunCounts = {
@@ -164,12 +167,13 @@ async function processArtifact(
 
 async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClient | null, planned: PlannedArtifact, runId: string, counts: RunCounts) {
   if (planned.upstreamContentId) {
-    const [known] = await sql<{ id: string; body: Uint8Array; body_encoding: string | null }[]>`
+    const [known] = await sql<{ id: string; body: Uint8Array | null; body_encoding: string | null }[]>`
       select id, body, body_encoding from source_artifacts
       where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and upstream_content_id = ${planned.upstreamContentId} limit 1`;
-    if (known) {
+    // An emptied file (migration 0024) is fetched again below and filled back in.
+    if (known?.body) {
       counts.reusedContent += 1;
-      return { id: known.id, body: artifactBody(known) };
+      return { id: known.id, body: artifactBody({ body: known.body, body_encoding: known.body_encoding }) };
     }
   }
 
@@ -200,10 +204,15 @@ async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClien
     body_encoding: gzipped ? "gzip" : null,
     first_run_id: runId,
   } as never)} on conflict (source_id, logical_path, sha256) do nothing`;
-  const [artifact] = await sql<{ id: string; body: Uint8Array; body_encoding: string | null }[]>`
+  const [artifact] = await sql<{ id: string; body: Uint8Array | null; body_encoding: string | null }[]>`
     select id, body, body_encoding from source_artifacts where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and sha256 = ${hash}`;
   if (!artifact) throw new Error("Could not store the artifact.");
-  return { id: artifact.id, body: artifactBody(artifact) };
+  if (!artifact.body) {
+    // The same file was stored before and emptied; it is in use again, so its bytes go back (checked against sha256).
+    await sql`update source_artifacts set body = ${Buffer.from(body)}, body_encoding = null, body_emptied_at = null where id = ${artifact.id}`;
+    return { id: artifact.id, body };
+  }
+  return { id: artifact.id, body: artifactBody({ body: artifact.body, body_encoding: artifact.body_encoding }) };
 }
 
 type InsertContext = {
@@ -421,15 +430,21 @@ async function insertIdentities(context: InsertContext, clubs: ClubIdentity[], p
 /** Re-parses every stored artifact and checks the rows match what is on record. */
 export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
   const sourceId = adapter.source.sourceId;
-  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; observed_at: Date; body: Uint8Array; body_encoding: string | null; id: string }[]>`
+  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; observed_at: Date; body: Uint8Array | null; body_encoding: string | null; id: string }[]>`
     select a.logical_path, o.ref, o.url, o.source_published_at, o.observed_at, a.body, a.body_encoding, o.id from artifact_observations o
     join source_artifacts a on a.id = o.artifact_id where a.source_id = ${sourceId}
     order by a.logical_path, o.source_published_at nulls first`;
 
   let rows = 0;
   let mismatched = 0;
+  let emptied = 0;
   for (const observation of observations) {
-    const parsed = adapter.parse(artifactBody(observation), {
+    // A file emptied after 14 days unused (migration 0024) cannot be replayed; it is counted, not hidden.
+    if (!observation.body) {
+      emptied += 1;
+      continue;
+    }
+    const parsed = adapter.parse(artifactBody({ body: observation.body, body_encoding: observation.body_encoding }), {
       logicalPath: observation.logical_path, url: observation.url, ref: observation.ref,
       publishedAt: observation.source_published_at, upstreamContentId: null,
     }, observation.observed_at);
@@ -443,5 +458,5 @@ export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
     rows += stored.length;
     mismatched += stored.filter((row) => !hashes.has(row.content_hash)).length;
   }
-  return { observations: observations.length, rows, mismatched };
+  return { observations: observations.length, rows, mismatched, emptied };
 }

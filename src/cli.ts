@@ -24,6 +24,7 @@ import { meterDatabase, meteredBytes } from "./db/meter.js";
 import { resolveAccess } from "./db/target.js";
 import { migrate } from "./db/migrate.js";
 import { runIngest, verifyReplay } from "./ingest/pipeline.js";
+import { pruneStorage } from "./db/prune.js";
 import { buildCoverage, renderCoverage } from "./reports/coverage.js";
 import { sourceHealth } from "./reports/status.js";
 import { assertUse, type Purpose } from "./registry/sources.js";
@@ -112,6 +113,7 @@ const USAGE = `Commands:
   audit:history                check seasons and compare Bundesliga history
   resolve:teams                map provider team names to LeagueCred teams
   replay:verify                re-parse stored bytes and compare with stored rows
+  storage:prune                empty downloaded files unused for 14 days (not the Odds API's) and compact
   status                       freshness, last run, spend; exits 1 if stale
   report [path]                write the coverage report
   gate <source> <purpose>      check a use; exits 1 if refused`;
@@ -250,6 +252,9 @@ async function main() {
       case "dashboard":
         await serveDashboard(sql, "research/baselines/m5-ledger.json", args[0] ? Number(args[0]) : undefined);
         break;
+      case "storage:prune":
+        console.info(await pruneStorage(sql));
+        break;
       case "dashboard:publish":
         console.info(await publishDashboard(sql, "research/baselines/m5-ledger.json"));
         break;
@@ -356,7 +361,7 @@ async function main() {
       case "replay:verify": {
         for (const adapter of [new OpenfootballAdapter("master"), new OpenLigaDbAdapter([]), new LeagueCredContractAdapter(""), new GdeltGkgAdapter(), new WikipediaResultsAdapter(), new FootballTxtAdapter([])]) {
           const result = await verifyReplay(sql, adapter);
-          console.info(adapter.source.sourceId, result);
+          console.info(adapter.source.sourceId, result, result.emptied ? `(${result.emptied} files emptied after 14 days unused, not replayed)` : "");
           if (result.mismatched > 0) process.exitCode = 1;
         }
         break;

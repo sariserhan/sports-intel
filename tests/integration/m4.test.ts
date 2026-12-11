@@ -8,6 +8,7 @@ import { verifyBackup } from "../../src/reports/backup.js";
 import { getSource } from "../../src/registry/sources.js";
 import { syncRegistry } from "../../src/registry/sync.js";
 import { runIngest } from "../../src/ingest/pipeline.js";
+import { pruneStorage } from "../../src/db/prune.js";
 import { CreditCeilingError, MONTHLY_CREDIT_CEILING, OddsApiAdapter, creditsUsedThisMonth } from "../../src/sources/odds/theoddsapi.js";
 import { createIntelDatabase, databaseUrl, seedArtifact } from "./harness.js";
 
@@ -138,6 +139,43 @@ describe("LeagueCred's results in forward data", () => {
     await fixture("k", "2026-11-01");
     await leaguecredResult("espn-web", 2, 1, new Date("2026-11-05T00:00:00Z"));
     expect((await buildForwardData(sql, new Date("2026-11-04T00:00:00Z"))).join.leaguecredAdded).toBe(0);
+  });
+});
+
+describe("emptying old downloaded files (migration 0024)", () => {
+  const EMPTY_JSON_SHA = "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a";
+  async function file(source: string, fetchedDaysAgo: number, observedDaysAgo: number) {
+    const [run] = await sql<{ id: string }[]>`insert into ingest_runs (source_id, job, parser_version) values (${source}, 'test', 't') returning id`;
+    const [artifact] = await sql<{ id: string }[]>`
+      insert into source_artifacts (source_id, logical_path, sha256, byte_size, body, first_run_id, first_fetched_at)
+      values (${source}, ${`t/${run!.id}`}, ${EMPTY_JSON_SHA}, 2, '\\x7b7d', ${run!.id}, now() - make_interval(days => ${fetchedDaysAgo})) returning id`;
+    await sql`insert into artifact_observations (artifact_id, run_id, ref, url, observed_at) values (${artifact!.id}, ${run!.id}, 'r', 'u', now() - make_interval(days => ${observedDaysAgo}))`;
+    return artifact!.id;
+  }
+  const body = async (id: string) => (await sql<{ body: Uint8Array | null }[]>`select body from source_artifacts where id = ${id}`)[0]!.body;
+
+  it("empties only unaudited files nobody fetched for 14 days, keeps their records, and refills only the same bytes", async () => {
+    const old = await file("gdelt", 20, 20);
+    const reused = await file("openligadb", 20, 2);
+    const recent = await file("leaguecred-contract", 3, 3);
+    const odds = await file("the-odds-api-free", 30, 30);
+    const result = await pruneStorage(sql);
+    expect(result.emptied).toBe(1);
+    expect(await body(old)).toBeNull();
+    for (const id of [reused, recent, odds]) expect(await body(id)).not.toBeNull();
+    const [record] = await sql<{ sha256: string; byte_size: number; body_emptied_at: Date | null }[]>`select sha256, byte_size, body_emptied_at from source_artifacts where id = ${old}`;
+    expect(record).toMatchObject({ sha256: EMPTY_JSON_SHA, byte_size: 2 });
+    expect(record!.body_emptied_at).not.toBeNull();
+
+    // The rule holds in the database too, whoever asks.
+    for (const id of [reused, recent, odds]) {
+      await expect(sql`update source_artifacts set body = null, body_encoding = null, body_emptied_at = now() where id = ${id}`).rejects.toThrow(/append-only: UPDATE rejected/);
+    }
+    await expect(sql`update source_artifacts set body = '\\x5b5d', body_emptied_at = null where id = ${old}`).rejects.toThrow(/append-only/);
+    await expect(sql`update source_artifacts set logical_path = 'x' where id = ${reused}`).rejects.toThrow(/append-only/);
+    await expect(sql`delete from source_artifacts where id = ${old}`).rejects.toThrow(/append-only/);
+    await sql`update source_artifacts set body = '\\x7b7d', body_emptied_at = null where id = ${old}`;
+    expect(Buffer.from((await body(old))!).toString()).toBe("{}");
   });
 });
 

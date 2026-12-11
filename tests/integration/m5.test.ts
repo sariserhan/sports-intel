@@ -61,6 +61,11 @@ async function world(options: { probabilities?: Record<string, number>; prices?:
       } as never)}`;
     }
   }
+  // Which books quoted the game at that run (migration 0023), written by the pipeline with every answer.
+  await sql`insert into odds_event_runs ${sql({
+    source_id: "the-odds-api-free", observation_id: odds.observationId, fixture_natural_key: "oddsapi|e", provider_event_id: "e", market: "1x2",
+    bookmakers: sql.array(["betmgm", "pinnacle", "unibet"]), known_at: new Date(),
+  } as never)}`;
   return prediction!.id;
 }
 

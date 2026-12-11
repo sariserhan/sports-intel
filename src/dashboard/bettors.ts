@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import type { Sql } from "postgres";
+
 import { attachBooks, type Books } from "./books.js";
 import type { Board, BoardGame, BoardLeg } from "./builder.js";
 
@@ -26,9 +28,42 @@ export const LEDGER_PATH = "research/bettors/ledger.json";
 export const START_BANKROLL = 500;
 /**
  * The smallest bet a bettor may place (the owner's choice, 11 Dec 2026: $1 was too small to be a
- * real bet). A smaller stake is raised to it; below it, with nothing open, a bettor is out.
+ * real bet). A smaller stake is raised to it; below it, with nothing open, a bettor is out. The
+ * default: the owner may change it on the Results tab (BettorSettings).
  */
 export const MIN_STAKE = 10;
+/** Every ticket pays at least this many times its stake, whatever its legs (the owner's rule, 11 Dec 2026). The default, as MIN_STAKE. */
+export const MIN_PAYOUT = 1.8;
+
+/**
+ * The two rules the owner may change on the Results tab. LeagueCred's admin page adds a row to
+ * Sports Intel's bettor_settings (migration 0021); the daily run exports the newest to
+ * SETTINGS_PATH before the bettors bet, and each run records the rules it used in the ledger.
+ */
+export type BettorSettings = { minStake: number; minPayout: number; setAt?: string | null };
+export const DEFAULT_SETTINGS: BettorSettings = { minStake: MIN_STAKE, minPayout: MIN_PAYOUT, setAt: null };
+export const SETTINGS_PATH = "research/out/bettor_settings.json";
+/** The limits a value must keep, the same as the table's checks. */
+export const SETTING_LIMITS = { minStake: [1, 100], minPayout: [1.01, 100] } as const;
+const within = (v: unknown, [lo, hi]: readonly [number, number]) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+export function loadBettorSettings(path = SETTINGS_PATH): BettorSettings {
+  if (!existsSync(path)) return DEFAULT_SETTINGS;
+  try {
+    const s = JSON.parse(readFileSync(path, "utf8")) as Partial<BettorSettings>;
+    return within(s.minStake, SETTING_LIMITS.minStake) && within(s.minPayout, SETTING_LIMITS.minPayout) ? { minStake: s.minStake!, minPayout: s.minPayout!, setAt: s.setAt ?? null } : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+/** The newest row of bettor_settings, written for bettors:run; the defaults when there is none. */
+export async function exportBettorSettings(sql: Sql, path = SETTINGS_PATH) {
+  const [row] = await sql<{ min_stake: number; min_payout: number; set_at: Date }[]>`
+    select min_stake::float8 as min_stake, min_payout::float8 as min_payout, set_at from bettor_settings order by set_at desc, id desc limit 1`;
+  const settings: BettorSettings = row ? { minStake: row.min_stake, minPayout: row.min_payout, setAt: new Date(row.set_at).toISOString() } : DEFAULT_SETTINGS;
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(settings)}\n`);
+  return `Bettor settings: at least $${settings.minStake} a bet, paying at least ${settings.minPayout.toFixed(2)}${row ? ` (set ${settings.setAt})` : " (the defaults)"}, written to ${path}`;
+}
 /** A game must be at least this far off to be bet, so a late run never bets on a game under way. */
 const LEAD_MS = 10 * 60_000;
 /** The safe, medium and aggressive bettors bet on the next day's games; the long parlays on the next four. */
@@ -51,8 +86,8 @@ export const GROUPS: ReadonlyArray<{ key: Group; title: string; has: (g: Pick<Bo
   { key: "mix", title: "Mix of all", has: () => true },
 ];
 export const STYLES: Record<Style, { title: string; plays: string }> = {
-  safe: { title: "Safe", plays: "Up to two single bets a day on strong favourites in any market (a 72% chance or more), 5% of its money each, more when the price is good." },
-  medium: { title: "Medium risk", plays: "One double or treble a day, together about a 35-65% chance, from the legs in any market that return most per dollar, about 3% of its money." },
+  safe: { title: "Safe", plays: "Up to two slips a day of strong favourites in any market (a 72% chance or more each), the likeliest slip that pays the minimum payout or more, 5% of its money each, more when the price is good." },
+  medium: { title: "Medium risk", plays: "One slip of 1-3 legs a day, together about a 35-65% chance and paying the minimum payout or more, from the legs in any market that return most per dollar, about 3% of its money." },
   aggressive: { title: "Aggressive", plays: "Each day at most one underdog single at odds of 2.5 to 8, and one 3-5 leg parlay with an 8-30% chance from the legs in any market that return most per dollar, about 1-1.5% of its money each." },
   ten: { title: "10-leg parlay", plays: "One parlay at a time, of up to 10 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 1% of its money. Fewer legs when fewer games are priced." },
   thirty: { title: "30-leg parlay", plays: "One parlay at a time, of up to 30 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 0.5% of its money. Fewer legs when fewer games are priced." },
@@ -86,6 +121,8 @@ export type Ledger = {
   days: string[];
   /** What each bettor decided on each day, in a few words, for the page. */
   notes: Record<string, Array<[string, string]>>;
+  /** The owner's rules the last run used (absent before 11 Dec 2026: the defaults). */
+  settings?: BettorSettings;
 };
 export type Result = { hs: number; as: number; finish?: string | null; sport?: string };
 
@@ -187,7 +224,7 @@ export function money(ledger: Ledger, bettor: string) {
   }
   return { cash: cents(cash), open: cents(open), total: cents(cash + open) };
 }
-export const eliminated = (ledger: Ledger, bettor: string) => { const m = money(ledger, bettor); return m.cash < MIN_STAKE && m.open === 0; };
+export const eliminated = (ledger: Ledger, bettor: string) => { const m = money(ledger, bettor); return m.cash < (ledger.settings ?? DEFAULT_SETTINGS).minStake && m.open === 0; };
 
 /**
  * Whose price a bettor takes, in order: BetMGM, where the owner bets, and when BetMGM has none the
@@ -239,15 +276,21 @@ const LEG_MIN = 0.45;
 const byValue = (legs: Candidate[], minValue: number, size: number) =>
   legs.filter((c) => c.chance >= LEG_MIN && c.value >= minValue).sort((a, b) => b.value - a.value || a.kickoff.localeCompare(b.kickoff) || a.id.localeCompare(b.id)).slice(0, size);
 
-/** The combination of `min`-`max` legs from distinct games whose chance falls in [lo, hi] with the best value. */
-function bestCombo(pool: Candidate[], min: number, max: number, lo: number, hi: number) {
+const pays = (legs: Candidate[]) => product(legs.map((c) => c.price));
+
+/**
+ * The combination of `min`-`max` legs from distinct games whose chance falls in [lo, hi] and that
+ * pays `minPayout` or more, best by `score` (its expected return unless said otherwise).
+ */
+function bestCombo(pool: Candidate[], min: number, max: number, lo: number, hi: number, minPayout: number, score = (chance: number, value: number) => value) {
   let best: Candidate[] | null = null;
-  let bestValue = -1;
+  let bestScore = -Infinity;
   const walk = (start: number, pick: Candidate[]) => {
     if (pick.length >= min) {
       const chance = product(pick.map((c) => c.chance));
-      const value = chance * product(pick.map((c) => c.price));
-      if (chance >= lo && chance <= hi && value > bestValue) { best = [...pick]; bestValue = value; }
+      const value = chance * pays(pick);
+      const s = score(chance, value);
+      if (chance >= lo && chance <= hi && pays(pick) >= minPayout && s > bestScore) { best = [...pick]; bestScore = s; }
     }
     if (pick.length === max) return;
     for (let i = start; i < pool.length; i += 1) if (!pick.some((c) => c.game === pool[i]!.game)) walk(i + 1, [...pick, pool[i]!]);
@@ -261,29 +304,37 @@ const pc = (x: number) => `${Math.round(x * 100)}%`;
 const strip = ({ value: _v, game: _g, ...leg }: Candidate): BetLeg => leg;
 
 /** What each style needs, said when a bettor sits out with games to choose from. */
-export const NEEDS: Record<Style, string> = {
-  safe: "a favourite of 72% or more at 1.15 or better",
-  medium: "2-3 legs of 45% or more that together make 35-65%",
-  aggressive: "an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%",
-  ten: "at least 2 games with a leg of 65% or more at 1.10 or better",
-  thirty: "at least 2 games with a leg of 65% or more at 1.10 or better",
+export const needs = (style: Style, minPayout = MIN_PAYOUT) => {
+  const at = `pay ${minPayout.toFixed(2)} or more`;
+  return {
+    safe: `favourites of 72% or more that together ${at}`,
+    medium: `1-3 legs of 45% or more that together make 35-65% and ${at}`,
+    aggressive: `an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%, that ${at}`,
+    ten: `at least 2 games with a leg of 65% or more at 1.10 or better, that together ${at}`,
+    thirty: `at least 2 games with a leg of 65% or more at 1.10 or better, that together ${at}`,
+  }[style];
 };
 
 /** What a bettor of this style would bet today from these legs, before stakes are sized. */
-export function decide(style: Style, legs: Candidate[], long: Candidate[]): Proposal[] {
+export function decide(style: Style, legs: Candidate[], long: Candidate[], minPayout = MIN_PAYOUT): Proposal[] {
   const out: Proposal[] = [];
   if (style === "safe") {
-    const pool = bestPerGame(legs.filter((c) => c.chance >= 0.72 && c.price >= 1.15 && c.value >= 0.95), (c) => c.value);
-    for (const c of pool.slice(0, 2)) out.push({ legs: [c], share: 0.05, why: `a ${pc(c.chance)} favourite at ${c.price.toFixed(2)}` });
+    // A 72% favourite pays about 1.35, so Safe joins them: the likeliest slip of strong favourites that pays enough,
+    // then the likeliest from the other games, the better return breaking a tie.
+    const likeliest = (chance: number, value: number) => chance + value / 1000;
+    const pool = bestPerGame(legs.filter((c) => c.chance >= 0.72 && c.price >= 1.15 && c.value >= 0.95), (c) => c.chance + c.value / 1000).slice(0, 12);
+    const first = bestCombo(pool, 1, 4, 0, 1, minPayout, likeliest);
+    const second = first && bestCombo(pool.filter((c) => !first.some((f) => f.game === c.game)), 1, 4, 0, 1, minPayout, likeliest);
+    for (const combo of [first, second]) if (combo) out.push({ legs: combo, share: 0.05, why: `${combo.length === 1 ? "a strong favourite" : `${combo.length} strong favourites`}, together ${pc(product(combo.map((c) => c.chance)))} at ${pays(combo).toFixed(2)}` });
   } else if (style === "medium") {
     const pool = byValue(legs, 0.92, 20);
-    const combo = bestCombo(pool, 2, 3, 0.35, 0.65);
-    if (combo && product(combo.map((c) => c.value)) >= 0.88) out.push({ legs: combo, share: 0.03, why: `${combo.length} likely legs, together ${pc(product(combo.map((c) => c.chance)))}` });
+    const combo = bestCombo(pool, 1, 3, 0.35, 0.65, minPayout);
+    if (combo && product(combo.map((c) => c.value)) >= 0.88) out.push({ legs: combo, share: 0.03, why: `${combo.length === 1 ? "a likely leg" : `${combo.length} likely legs`}, together ${pc(product(combo.map((c) => c.chance)))} at ${pays(combo).toFixed(2)}` });
   } else if (style === "aggressive") {
     const dog = bestPerGame(legs.filter((c) => c.price >= 2.5 && c.price <= 8 && c.value >= 0.92), (c) => c.value)[0];
     if (dog) out.push({ legs: [dog], share: 0.015, why: `an underdog at ${dog.price.toFixed(2)}, ${pc(dog.chance)} to win` });
     const pool = byValue(legs.filter((c) => c.game !== dog?.game), 0.9, 20);
-    const combo = bestCombo(pool, 3, 5, 0.08, 0.3);
+    const combo = bestCombo(pool, 3, 5, 0.08, 0.3, minPayout);
     if (combo && product(combo.map((c) => c.value)) >= 0.8) out.push({ legs: combo, share: 0.01, why: `a ${combo.length}-leg parlay, ${pc(product(combo.map((c) => c.chance)))} to come in` });
   } else {
     const max = style === "ten" ? 10 : 30;
@@ -292,27 +343,30 @@ export function decide(style: Style, legs: Candidate[], long: Candidate[]): Prop
     // a 95-cent handicap beats a 93-cent favourite, though it comes in less often (the owner's choice, 10 Dec).
     const games = bestPerGame(long.filter((c) => c.chance >= 0.65 && c.price >= 1.1), (c) => c.chance + c.value / 1000).slice(0, max);
     const pool = games.map((g) => bestPerGame(long.filter((c) => c.game === g.game && c.chance >= LEG_MIN && c.price >= 1.1), (c) => c.value)[0] ?? g);
-    if (pool.length >= 2) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} in the window)` : ""}` });
+    if (pool.length >= 2 && pays(pool) >= minPayout) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} in the window)` : ""}` });
   }
-  return out;
+  // The owner's rule holds for every style: nothing that pays under minPayout.
+  return out.filter((p) => pays(p.legs) >= minPayout);
 }
 
 /**
  * Stake for one proposal: its share of the bettor's money, scaled up to 1.5x for a better price
  * and down to 0.5x for a worse one, halved below $200, rounded down to 50 cents, raised to
- * MIN_STAKE when smaller, never more than its free cash or the open-bets ceiling allows: a bettor
- * that cannot put MIN_STAKE down within them sits the bet out.
+ * `minStake` when smaller, never more than its free cash or the open-bets ceiling allows: a bettor
+ * that cannot put `minStake` down within them sits the bet out.
  */
-export function stakeFor(share: number, value: number, cash: number, total: number, open: number) {
+export function stakeFor(share: number, value: number, cash: number, total: number, open: number, minStake = MIN_STAKE) {
   const scale = Math.min(1.5, Math.max(0.5, 1 + 8 * (value - 0.96)));
   const careful = total < CAREFUL_BELOW ? 0.5 : 1;
   const room = Math.max(0, total * MAX_OPEN_SHARE - open);
-  const stake = Math.floor(Math.min(Math.max(total * share * scale * careful, MIN_STAKE), cash, room) * 2) / 2;
-  return stake >= MIN_STAKE ? stake : 0;
+  const stake = Math.floor(Math.min(Math.max(total * share * scale * careful, minStake), cash, room) * 2) / 2;
+  return stake >= minStake ? stake : 0;
 }
 
 /** Today's run: settle what has finished, then (once a day) let each bettor still in place its bets. */
-export function runBettors(ledger: Ledger, board: Board | null, books: Books | null, results: Map<string, Result>, now = new Date()) {
+export function runBettors(ledger: Ledger, board: Board | null, books: Books | null, results: Map<string, Result>, now = new Date(), settings: BettorSettings = DEFAULT_SETTINGS) {
+  // The rules in force from this run on, kept in the ledger so the page shows them and elimination uses them.
+  ledger.settings = { minStake: settings.minStake, minPayout: settings.minPayout, setAt: settings.setAt ?? null };
   const settled = settle(ledger, results, now);
   const day = now.toISOString().slice(0, 10);
   let placed = 0;
@@ -330,14 +384,14 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
       const fresh = (c: Candidate) => !busy.has(c.game);
       const long = b.style === "ten" || b.style === "thirty";
       const pool = candidates(board, b.group, now, long ? LONG_MS : DAY_MS).filter(fresh);
-      const proposals = decide(b.style, long ? [] : pool, long ? pool : []);
+      const proposals = decide(b.style, long ? [] : pool, long ? pool : [], settings.minPayout);
       const made: string[] = [];
       let capped = false;
       for (const p of proposals) {
         const m = money(ledger, b.id);
         const price = cents(product(p.legs.map((c) => c.price)));
         const chance = product(p.legs.map((c) => c.chance));
-        const stake = stakeFor(p.share, chance * price, m.cash, m.total, m.open);
+        const stake = stakeFor(p.share, chance * price, m.cash, m.total, m.open, settings.minStake);
         if (!stake) { capped = true; continue; }
         ledger.tickets.push({ id: `${day}-${b.id}-${made.length + 1}`, bettor: b.id, placed: now.toISOString(), legs: p.legs.map(strip), stake, price, chance: Math.round(chance * 10000) / 10000, status: "open", payout: null, settled: null, why: p.why });
         made.push(`$${stake.toFixed(2)} on ${p.why}`);
@@ -348,7 +402,7 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
       note(made.length ? `bet ${made.join("; ")}`
         : capped ? `held back: its stakes in play already reach ${Math.round(MAX_OPEN_SHARE * 100)}% of its money`
         : !games ? `sat out: no ${b.group === "mix" ? "" : `${title} `}games priced in the next ${long ? "four days" : "day"}`
-        : `sat out: ${games} game${games === 1 ? "" : "s"} priced, but none gave ${NEEDS[b.style]}`);
+        : `sat out: ${games} game${games === 1 ? "" : "s"} priced, but none gave ${needs(b.style, settings.minPayout)}`);
     }
   }
   for (const b of BETTORS) {

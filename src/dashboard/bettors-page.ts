@@ -1,5 +1,5 @@
 import { at } from "./localtime.js";
-import { BETTORS, BOOK_LABELS, ENOUGH_BETS, GROUPS, MIN_STAKE, STYLES, START_BANKROLL, booksUsed, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, START_BANKROLL, booksUsed, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
  * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
@@ -121,10 +121,30 @@ function panel(ledger: Ledger, group: Group) {
   ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
 }
 
-export function renderBettors(ledger: Ledger | null) {
-  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; each bet is at least $${MIN_STAKE}, and one that cannot afford that is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
-  if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
-  return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}
+/**
+ * The owner's two rules for every bettor, as the last run used them, with a form to change them.
+ * It posts to LeagueCred's admin route (`action`), which adds a row to bettor_settings; the next
+ * daily run reads the newest. Without a route (the local page) the form only shows the rules.
+ */
+function rulesCard(ledger: Ledger | null, action: string | null) {
+  const now = ledger?.settings ?? DEFAULT_SETTINGS;
+  const [sLo, sHi] = SETTING_LIMITS.minStake;
+  const [pLo, pHi] = SETTING_LIMITS.minPayout;
+  return `<form class="card bt-rules" id="bt-rules"${action ? ` data-action="${e(action)}"` : ""}>
+    <h3>Rules for every bettor</h3>
+    <div class="bt-rules-row">
+      <label>Minimum stake $<input type="number" name="minStake" min="${sLo}" max="${sHi}" step="0.5" inputmode="decimal" value="${now.minStake}" required></label>
+      <label>Minimum payout ×<input type="number" name="minPayout" min="${pLo}" max="${pHi}" step="0.01" inputmode="decimal" value="${now.minPayout.toFixed(2)}" required></label>
+      <button type="submit" class="primary"${action ? "" : " disabled"}>Save</button>
+    </div>
+    <p class="muted small" id="bt-rules-msg" role="status">${action ? "" : "Changing the rules works on LeagueCred's admin page. "}In force: at least $${now.minStake} a bet, each slip paying at least ${now.minPayout.toFixed(2)} times its stake${now.setAt ? `, set ${e(at(now.setAt, "full"))}` : " (the defaults)"}. A change applies from the next daily run; bets already placed stay as they are.</p>
+  </form>`;
+}
+
+export function renderBettors(ledger: Ledger | null, settingsAction: string | null = null) {
+  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; each bet is at least the minimum stake and pays at least the minimum payout below, and one that cannot afford the minimum stake is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
+  if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}${rulesCard(ledger, settingsAction)}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
+  return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}${rulesCard(ledger, settingsAction)}
     <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors">${GROUPS.map((g, i) => {
       const all = BETTORS.filter((b) => b.group === g.key).reduce((a, b) => a + stats(ledger, b.id).total, 0);
       const start = BETTORS.filter((b) => b.group === g.key).length * ledger.start;
@@ -137,9 +157,15 @@ export function renderBettors(ledger: Ledger | null) {
 export const BETTORS_SCRIPT = `
 {const tabs=[...document.querySelectorAll(".bt-tab")];const open=(id)=>{tabs.forEach((t)=>t.setAttribute("aria-pressed",String(t.dataset.group===id)));document.querySelectorAll(".bt-panel").forEach((p)=>{p.hidden=p.dataset.group!==id});try{localStorage.setItem("bettors",id)}catch{}};
 tabs.forEach((t)=>t.addEventListener("click",()=>open(t.dataset.group)));let was=null;try{was=localStorage.getItem("bettors")}catch{}if(was&&tabs.some((t)=>t.dataset.group===was))open(was);}
+{const f=document.getElementById("bt-rules");if(f&&f.dataset.action)f.addEventListener("submit",async(ev)=>{ev.preventDefault();const msg=document.getElementById("bt-rules-msg");const b=f.querySelector("button");
+  const body={minStake:Number(f.minStake.value),minPayout:Number(f.minPayout.value)};b.disabled=true;msg.textContent="Saving…";
+  try{const r=await fetch(f.dataset.action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+    msg.textContent=r.ok?"Saved: at least $"+body.minStake+" a bet, each slip paying at least "+body.minPayout.toFixed(2)+" times its stake, from the next daily run. This page shows it after that run.":"Not saved: "+(j.error||"the server said no ("+r.status+").");}
+  catch{msg.textContent="Not saved: no connection. Try again.";}b.disabled=false;});}
 `;
 
 export const BETTORS_STYLE = `
+.bt-rules{margin:12px 0 16px}.bt-rules h3{margin:0 0 8px}.bt-rules-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.bt-rules label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--text2)}.bt-rules input{width:130px;padding:7px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--text);font-size:15px}.bt-rules p{margin:8px 0 0}
 .bt-tab-n{font-size:12px;font-weight:700;margin-left:4px}.bt-tab[aria-pressed=true] .bt-tab-n{color:inherit}
 .bt-panel .card{margin-bottom:14px}.bt-up{color:var(--good)}.bt-down{color:var(--critical)}
 .s0{--c:light-dark(#1f66bd,#6aa6ee)}.s1{--c:light-dark(#b4570b,#f0a35e)}.s2{--c:light-dark(#2a7d2a,#7fd67f)}.s3{--c:light-dark(#7a3fb5,#c3a0ee)}.s4{--c:light-dark(#b02a2a,#f09a9a)}

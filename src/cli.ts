@@ -12,7 +12,7 @@ import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
-import { booksUsed, emptyLedger, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
+import { booksUsed, emptyLedger, exportBettorSettings, loadBettorSettings, loadLedger, loadResults, runBettors, saveLedger } from "./dashboard/bettors.js";
 import { runValueLog } from "./dashboard/value.js";
 import { loadPress } from "./dashboard/press.js";
 import { loadAnalyst } from "./dashboard/analyst.js";
@@ -95,6 +95,7 @@ const USAGE = `Commands:
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
   bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's price, else the next book's (research/bettors/ledger.json)
+  bettors:settings [file]      the owner's newest stake and payout rules for the paper bettors (research/out/bettor_settings.json)
   value:log [file]                   log today's value bets (a price above Pinnacle's fair chance) for research/value.py
   picks:preview [in] [out] [review]  render Picks, Build a slip and My bets from research/out, no database
   viewer:activate <file>       set LeagueCred's read login password; writes its URL to <file>, never the screen
@@ -122,7 +123,7 @@ async function main() {
   }
   if (command === "bettors:run") {
     const ledger = loadLedger(args[0]) ?? emptyLedger();
-    const r = runBettors(ledger, loadWeekly()?.board ?? null, loadBooks(), loadResults());
+    const r = runBettors(ledger, loadWeekly()?.board ?? null, loadBooks(), loadResults(), new Date(), loadBettorSettings());
     saveLedger(ledger, args[0]);
     const open = ledger.tickets.filter((t) => t.status === "open").length;
     const used = Object.entries(booksUsed(ledger)).map(([b, n]) => `${b} ${n}`).join(", ");
@@ -289,6 +290,9 @@ async function main() {
         break;
       case "bets:export":
         console.info(await exportPlacedBets(sql, args[0]));
+        break;
+      case "bettors:settings":
+        console.info(await exportBettorSettings(sql, args[0]));
         break;
       case "exchanges:fetch": {
         const ex = await fetchExchanges(sql, { board: loadWeekly()?.board ?? null, path: args[0] });

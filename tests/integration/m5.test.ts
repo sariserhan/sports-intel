@@ -15,6 +15,7 @@ import { renderDashboard } from "../../src/dashboard/page.js";
 import { pageOf, publishDashboard } from "../../src/dashboard/publish.js";
 import { activateViewer } from "../../src/dashboard/viewer.js";
 import { exportPlacedBets } from "../../src/dashboard/bets.js";
+import { exportBettorSettings, loadBettorSettings } from "../../src/dashboard/bettors.js";
 import { recordForward } from "../../src/forward/record.js";
 import { meterDatabase, meteredBytes } from "../../src/db/meter.js";
 import { budgetBreaches, monthlyBudget, recordWire, renderTransfer, transferBreakdown } from "../../src/reports/budget.js";
@@ -226,16 +227,46 @@ describe("the published dashboard", () => {
     }
   });
 
+  it("lets LeagueCred's login set the paper bettors' rules, never read or change them, and the daily run takes the newest", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "viewer-"));
+    const file = join(directory, "viewer.url");
+    const out = join(directory, "settings.json");
+    try {
+      expect(await exportBettorSettings(sql, out)).toContain("(the defaults)");
+      expect(JSON.parse(await readFile(out, "utf8"))).toEqual({ minStake: 10, minPayout: 1.8, setAt: null });
+      await activateViewer(sql, databaseUrl(database.name), file);
+      const viewer = connect((await readFile(file, "utf8")).trim());
+      try {
+        await viewer`insert into bettor_settings (min_stake, min_payout) values (20, 2)`;
+        await viewer`insert into bettor_settings (min_stake, min_payout) values (15, 2.25)`;
+        await expect(viewer`select * from bettor_settings`).rejects.toThrow(/permission denied/);
+        await expect(viewer`insert into bettor_settings (min_stake, min_payout) values (10, 2) returning id`).rejects.toThrow(/permission denied/);
+        await expect(viewer`update bettor_settings set min_stake = 1`).rejects.toThrow(/permission denied/);
+        await expect(viewer`insert into bettor_settings (min_stake, min_payout) values (0.5, 2)`).rejects.toThrow(/check constraint/);
+        await expect(viewer`insert into bettor_settings (min_stake, min_payout) values (10, 1)`).rejects.toThrow(/check constraint/);
+      } finally {
+        await viewer.end();
+      }
+      await expect(sql`update bettor_settings set min_stake = 5`).rejects.toThrow();
+      expect(await exportBettorSettings(sql, out)).toMatch(/at least \$15 a bet, paying at least 2\.25 \(set /);
+      expect(loadBettorSettings(out)).toMatchObject({ minStake: 15, minPayout: 2.25 });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("gives LeagueCred's login that table and nothing else", async () => {
     const tables = await sql<{ name: string; allowed: boolean }[]>`
       select c.relname as name, has_table_privilege('leaguecred_viewer', c.oid, 'select, insert, update, delete') as allowed
       from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p')`;
     expect(tables.length).toBeGreaterThan(20);
-    expect(tables.filter((table) => table.allowed).map((table) => table.name).sort()).toEqual(["dashboard_snapshots", "placed_bets"]);
+    expect(tables.filter((table) => table.allowed).map((table) => table.name).sort()).toEqual(["bettor_settings", "dashboard_snapshots", "placed_bets"]);
     expect((await sql`select has_table_privilege('leaguecred_viewer', 'dashboard_snapshots', 'insert, update, delete') as allowed`)[0]!.allowed).toBe(false);
     // A placed bet may be added from the admin page, and never read, changed or deleted from there.
     expect((await sql`select has_table_privilege('leaguecred_viewer', 'placed_bets', 'insert') as allowed`)[0]!.allowed).toBe(true);
     expect((await sql`select has_table_privilege('leaguecred_viewer', 'placed_bets', 'select, update, delete') as allowed`)[0]!.allowed).toBe(false);
+    expect((await sql`select has_table_privilege('leaguecred_viewer', 'bettor_settings', 'insert') as allowed`)[0]!.allowed).toBe(true);
+    expect((await sql`select has_table_privilege('leaguecred_viewer', 'bettor_settings', 'select, update, delete') as allowed`)[0]!.allowed).toBe(false);
     // A security definer function runs with its owner's rights, so one left open would read past the grants.
     const open = await sql<{ name: string }[]>`
       select p.proname as name from pg_proc p join pg_namespace n on n.oid = p.pronamespace

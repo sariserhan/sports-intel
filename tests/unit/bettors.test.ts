@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { BETTORS, NAMES, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
+import { BETTORS, DEFAULT_SETTINGS, NAMES, loadBettorSettings, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
 import { renderBettors } from "../../src/dashboard/bettors-page.js";
 import type { Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
@@ -68,7 +72,11 @@ describe("the paper bettors", () => {
   it("decides by style: safe singles on favourites, a medium double, an underdog and a short parlay, and long parlays capped at their length", () => {
     const legs = [cand("a", 0.8, 1.22), cand("b", 0.76, 1.27), cand("c", 0.74, 1.3), cand("d", 0.62, 1.55), cand("e", 0.3, 3.1), cand("f", 0.55, 1.75)];
     const safe = decide("safe", legs, []);
-    expect(safe.map((p) => p.legs.map((l) => l.id))).toEqual([["a"], ["b"]]);
+    // Every slip must pay 1.80 times its stake: no favourite does alone, so the three likeliest together (2.01).
+    expect(safe.map((p) => p.legs.map((l) => l.id))).toEqual([["a", "b", "c"]]);
+    // With the owner's minimum payout at 1.20, singles on the two strongest favourites again.
+    expect(decide("safe", legs, [], 1.2).map((p) => p.legs.map((l) => l.id))).toEqual([["a"], ["b"]]);
+    for (const style of ["safe", "medium", "aggressive"] as const) for (const p of decide(style, legs, [])) expect(p.legs.reduce((a, l) => a * l.price, 1)).toBeGreaterThanOrEqual(1.8);
     const medium = decide("medium", legs, []);
     expect(medium).toHaveLength(1);
     const chance = medium[0]!.legs.reduce((a, l) => a * l.chance, 1);
@@ -96,8 +104,10 @@ describe("the paper bettors", () => {
     expect(ten).toHaveLength(10);
     expect(new Set(ten.map((l) => l.id)).size).toBe(10);
     expect(new Set(ten.map((l) => l.m))).toEqual(new Set(["handicap", "total"]));
-    // A medium double mixes them: a 50% total beside an 80% favourite makes 40%; two coin flips make only 25%.
-    const medium = decide("medium", long, [])[0]!.legs;
+    // A coin flip at 1.91 pays the 1.80 minimum alone, and returns most per dollar.
+    expect(decide("medium", long, [])[0]!.legs).toMatchObject([{ m: expect.not.stringMatching(/^winner$/) }]);
+    // At a 2.20 minimum it needs a double, and mixes them: a 50% total beside an 80% favourite makes 40%; two coin flips make only 25%.
+    const medium = decide("medium", long, [], 2.2)[0]!.legs;
     expect(new Set(medium.map((l) => l.id)).size).toBe(medium.length);
     expect(medium.some((l) => l.m === "winner")).toBe(true);
     expect(medium.some((l) => l.m !== "winner")).toBe(true);
@@ -151,7 +161,41 @@ describe("the paper bettors", () => {
     for (const g of b.games) g.legs[0]!.p = 1.1;
     const ledger = emptyLedger();
     runBettors(ledger, b, null, new Map(), NOW);
-    expect(ledger.notes["soccer-safe"]![0]![1]).toBe("sat out: 10 games priced, but none gave a favourite of 72% or more at 1.15 or better");
+    expect(ledger.notes["soccer-safe"]![0]![1]).toBe("sat out: 10 games priced, but none gave favourites of 72% or more that together pay 1.80 or more");
+  });
+
+  it("uses the owner's rules: the file's stake and payout, records them, and shows them in a form", () => {
+    const dir = mkdtempSync(join(tmpdir(), "bettor-settings-"));
+    try {
+      const file = join(dir, "s.json");
+      expect(loadBettorSettings(file)).toEqual(DEFAULT_SETTINGS);
+      writeFileSync(file, JSON.stringify({ minStake: 25, minPayout: 2.5, setAt: "2026-12-11T10:00:00Z" }));
+      expect(loadBettorSettings(file)).toEqual({ minStake: 25, minPayout: 2.5, setAt: "2026-12-11T10:00:00Z" });
+      for (const bad of ["{", JSON.stringify({ minStake: 0, minPayout: 2 }), JSON.stringify({ minStake: 10, minPayout: 1 }), JSON.stringify({ minStake: 10 })]) {
+        writeFileSync(file, bad);
+        expect(loadBettorSettings(file)).toEqual(DEFAULT_SETTINGS);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const ledger = emptyLedger();
+    runBettors(ledger, board(), null, new Map(), NOW, { minStake: 25, minPayout: 2.5, setAt: "2026-12-11T10:00:00Z" });
+    expect(ledger.settings).toEqual({ minStake: 25, minPayout: 2.5, setAt: "2026-12-11T10:00:00Z" });
+    expect(ledger.tickets.length).toBeGreaterThan(0);
+    for (const bet of ledger.tickets) {
+      expect(bet.stake).toBeGreaterThanOrEqual(25);
+      expect(bet.price).toBeGreaterThanOrEqual(2.5);
+    }
+    const html = renderBettors(ledger, "/admin/sports-intel/settings");
+    expect(html).toContain('data-action="/admin/sports-intel/settings"');
+    expect(html).toMatch(/name="minStake"[^>]*value="25"/);
+    expect(html).toMatch(/name="minPayout"[^>]*value="2.50"/);
+    expect(html).toContain("each slip paying at least 2.50 times its stake");
+    // The local page has nowhere to save: the form shows the rules with its button off.
+    expect(renderBettors(null)).toMatch(/<button type="submit" class="primary" disabled>/);
+    expect(renderBettors(null)).toContain("(the defaults)");
+    expect(stakeFor(0.005, 0.96, 500, 500, 0, 25)).toBe(25);
+    expect(stakeFor(0.05, 0.96, 20, 500, 0, 25)).toBe(0);
   });
 
   it("does not bet without a board, and keeps the day open for a later run", () => {

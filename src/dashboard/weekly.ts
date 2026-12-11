@@ -115,7 +115,7 @@ function legLine(leg: WeeklyLeg) {
   return `<div class="leg-row"><div><span class="pick">${e(leg.pick)}</span> <span class="mkt">${e(MARKET_NAMES[leg.market])}</span>
       <div class="leg-match">${e(leg.home)} v ${e(leg.away)}</div>
       <div class="muted small">${at(leg.kickoff, "dayclock")} · ${e(competition(leg.competition))}</div></div>
-    <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small">@ ${leg.price.toFixed(2)}</span></div></div>`;
+    <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small px" data-k="${e(legKey(leg))}" data-pre="@ ">@ ${leg.price.toFixed(2)}</span></div></div>`;
 }
 
 /** The engine's reasons as paragraphs, or nothing when the builder wrote none. */
@@ -134,7 +134,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
   return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}" tabindex="0" data-tip="By the chance that every leg wins: lower at 25% or more, medium at 8-25%, high under 8%.">${e(label)}</span></div>
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
-    <div class="hero-sub">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
+    <div class="hero-sub"><span class="px-slip" data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
     <button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button></article>`;
@@ -214,7 +214,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away, true)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
-    <td class="n"><b>${whole(best.chance)}</b></td><td class="n">${best.price.toFixed(2)}</td>
+    <td class="n"><b>${whole(best.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(best))}">${best.price.toFixed(2)}</span></td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
     <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>${best.why?.length ? `<tr class="why-row" id="${e(whyId)}" hidden><td colspan="7"><div class="why-text">${whyText(best)}</div></td></tr>` : ""}`;
 }
@@ -248,7 +248,7 @@ function sureCard(sure: WeeklySure | undefined, rule: string, tested?: Tested | 
   if (!sure.legs.length) return `${head}<p class="empty">No winner at ${whole(sure.min_chance)} or more has a price yet. More games get prices as the week goes on.</p>`;
   const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
     ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
-      <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${historyText(leg, leg.home, leg.away)}${leg.league ? `<div class="muted small">${e(competition(leg.competition))}'s 70%+ favourites: won ${whole(leg.league.won)} of ${e(leg.league.n)}, priced ${whole(leg.league.priced)}</div>` : ""}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n">${leg.price.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>`;
+      <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${historyText(leg, leg.home, leg.away)}${leg.league ? `<div class="muted small">${e(competition(leg.competition))}'s 70%+ favourites: won ${whole(leg.league.won)} of ${e(leg.league.n)}, priced ${whole(leg.league.priced)}</div>` : ""}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(leg))}">${leg.price.toFixed(2)}</span></td></tr>`).join("")}</tbody></table></div>`;
   const cards = sizes.map(([n, slip]) => slipCard(`Surest ${n}`, `The ${n} likeliest winners of the week, from different games. ${rule}`, slip, "")).join("");
   const out = sure.left_out?.length ? `<p class="muted small">Left out: ${e(sure.left_out.map(competition).join(", "))}, whose 70%+ favourites won significantly less often than priced in the last two seasons.</p>` : "";
   return `${head}${out}${cards ? `<div class="slips">${cards}</div>` : ""}${testedNote(tested)}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;

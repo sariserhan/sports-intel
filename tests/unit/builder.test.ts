@@ -24,7 +24,7 @@ type Engine = {
   problems: (g: BoardGame, l: BoardLeg, rules: Weekly["rules"]) => Array<{ kind: string; hard: boolean; text: string }>;
   scoreLeg: (sport: string, l: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => BoardLeg;
   liveGame: (g: BoardGame, live: Record<string, unknown>, markets: Record<string, unknown>, history: Board["history"]) => { g: BoardGame & { state?: string }; changes: Array<{ kind: string; text: string }> };
-  valueBets: (games: BoardGame[], o?: { now?: number; min?: number; max?: number }) => Array<{ key: string; fair: number; edge: number; kelly: number; best: { book: string; price: number; net: number; maker?: number }; offers: Array<{ book: string; net: number }>; worth: string[] }>;
+  valueBets: (games: BoardGame[], o?: { now?: number; min?: number; max?: number; books?: string[] | null }) => Array<{ key: string; fair: number; edge: number; kelly: number; best: { book: string; price: number; net: number; maker?: number }; offers: Array<{ book: string; net: number }>; worth: string[] }>;
   VALUE_MIN: number;
   valueStart: (games: BoardGame[], o?: { now?: number; n?: number }) => Array<{ key: string; edge: number }>;
   liveLeg: (x: Pick, live: Record<string, unknown> | undefined, markets: Record<string, unknown>, history: Board["history"]) => Pick & { before: BoardLeg; changes: Array<{ kind: string; text: string }> };
@@ -582,6 +582,14 @@ describe("the Value tab", () => {
     expect(v!.kelly).toBeCloseTo(0.05 / 1.1, 6);
     expect(v!.worth).toEqual(["betmgm"]);
     expect(v!.offers.map((o) => o.book)).not.toContain("pinnacle");
+  });
+
+  it("looks only at the books chosen under the tabs", () => {
+    const g = game({}, [{ p: 1.95, pf: 0.5, x: { draftkings: 1.95, betmgm: 2.1, fanduel: 2.08 }, ex: { kalshi: 0.45 } }]);
+    const [v] = engine.valueBets([g], { now: NOW, books: ["fanduel", "draftkings"] });
+    expect(v!.best.book).toBe("fanduel");
+    expect(v!.offers.map((o) => o.book)).toEqual(["fanduel", "draftkings"]);
+    expect(engine.valueBets([g], { now: NOW, books: ["draftkings"] })).toEqual([]);
   });
 
   it("scores an exchange after its taker fee, and shows the fee a resting order would pay", () => {

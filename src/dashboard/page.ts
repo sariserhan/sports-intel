@@ -312,6 +312,8 @@ button{font:inherit;cursor:pointer;color:var(--text)}.primary{padding:7px 14px;b
 .health{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
 .badge{display:inline-flex;gap:5px;align-items:center;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}.good{color:var(--good);background:var(--good-bg)}.warning{color:var(--warning);background:var(--warning-bg)}.critical{color:var(--critical);background:var(--critical-bg)}.neutral{color:var(--text2);background:var(--neutral-bg)}
 nav{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:4;background:var(--page)}
+.px-books{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}main:has(#picks:not([hidden])) .px-books,main:has(#favs:not([hidden])) .px-books,main:has(#value:not([hidden])) .px-books,main:has(#build:not([hidden])) .px-books{display:flex}
+.px-books .muted{margin-right:4px}.px-book{padding:4px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:13px;font-weight:600;color:var(--text2)}.px-book[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:600;color:var(--text2);white-space:nowrap}nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
 .panel-body{padding-top:18px}
 .intro{color:var(--text2);margin:0 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -450,6 +452,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     <p id="run-notice" class="notice" hidden></p>
     ${health(data)}
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
+    <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
   </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
@@ -459,6 +462,7 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
     <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
+    <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
     <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst, meetingsById(weekly))}</section>
     <section class="panel-body" id="favs" role="tabpanel">${renderFavourites(weekly)}</section>

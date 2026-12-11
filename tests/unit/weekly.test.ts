@@ -95,6 +95,9 @@ describe("weekly picks page", () => {
     expect(html).toContain("55% of weeks");
     expect(html).toContain("Pays <b>2.09×</b>");
     expect(html).toContain("returns 1.04 per 1 staked");
+    // The page's "Prices from" row redraws these from the chosen books (builder.client.js drawPicks).
+    expect(html).toMatch(/class="px-slip" data-ks="[^"]+" data-cs="[^"]+"/);
+    expect(html).toMatch(/class="muted small px" data-k="[^"|]+\|[a-z_]+\|/);
     expect(html).toContain("Best double");
     expect(html).toContain("Basketball 1");
   });

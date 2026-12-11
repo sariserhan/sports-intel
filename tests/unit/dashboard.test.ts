@@ -216,6 +216,7 @@ describe("the page", () => {
   it("escapes everything that came from a source", () => {
     expect(escapeHtml(`<script>"'&`)).not.toMatch(/[<>"']/);
     expect(renderDashboard(dashboard({ bets: [bet({ home: "<script>alert(1)</script>" })] }))).not.toContain("<script>alert");
+    expect(renderDashboard(dashboard({}))).toContain('id="px-books" role="group" aria-label="Prices from"');
   });
 
   it("says plainly when nothing has settled, and invents no figures", () => {

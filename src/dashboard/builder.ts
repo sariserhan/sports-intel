@@ -105,7 +105,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span><button type="button" class="slip-close" id="bs-collapse" aria-label="Collapse the slip" title="Collapse">⟩</button></div>
         <ol class="bs-legs" id="bs-legs"></ol>
         <p class="muted small bs-note" id="bs-note" role="status"></p>
-        <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
+        <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b><span class="muted small" id="bs-price-at"></span></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <div class="bs-stake"><label class="bs-field"><span>Stake $</span><input id="bs-stake" inputmode="decimal" autocomplete="off" placeholder="10" aria-label="Stake on this slip, in dollars"></label><span class="small" id="bs-win" role="status"></span></div>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>

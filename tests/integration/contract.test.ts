@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { runIngest } from "../../src/ingest/pipeline.js";
+import { artifactBody, runIngest, verifyReplay } from "../../src/ingest/pipeline.js";
 import { reconcile } from "../../src/reports/reconcile.js";
 import { resolveTeams } from "../../src/resolve/teams.js";
 import { ContractSafetyError, LeagueCredContractAdapter, LeagueCredExportAdapter, parseContractSnapshot, readContract } from "../../src/sources/leaguecred/contract.js";
@@ -108,6 +109,19 @@ describe("contract ingestion", () => {
 
     const rows = await intel.sql<{ rights_source_id: string }[]>`select rights_source_id from fixture_snapshots order by rights_source_id`;
     expect(rows.map((row) => row.rights_source_id)).toEqual(["espn-web", "leaguecred-seed"]);
+  });
+
+  it("stores the contract file gzipped, and reads and replays it as fetched (migration 0023)", async () => {
+    const adapter = new LeagueCredContractAdapter(leaguecred.readerUrl);
+    await runIngest(intel.sql, adapter);
+    const [file] = await intel.sql<{ body: Uint8Array; body_encoding: string | null; byte_size: number; sha256: string }[]>`
+      select body, body_encoding, byte_size, sha256 from source_artifacts where source_id = 'leaguecred-contract'`;
+    expect(file!.body_encoding).toBe("gzip");
+    const fetched = artifactBody(file!);
+    expect(fetched.byteLength).toBe(file!.byte_size);
+    expect(createHash("sha256").update(fetched).digest("hex")).toBe(file!.sha256);
+    expect(file!.body.byteLength).toBeLessThan(file!.byte_size);
+    expect(await verifyReplay(intel.sql, adapter)).toMatchObject({ mismatched: 0 });
   });
 
   it("keeps ESPN-origin and seed results out of research and ML", async () => {

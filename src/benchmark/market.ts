@@ -155,11 +155,22 @@ export async function loadBenchmark(sql: Sql) {
       from current_odds_links l join prediction_records p on p.fixture_natural_key = l.fixture_natural_key and p.evaluation_kind = 'forward_shadow' and p.market = '1x2'
       where l.state = 'matched' group by 1, 2
     ), moments as (
-      select c.event, max(o.observed_at) filter (where o.observed_at < c.kickoff) as latest, max(o.observed_at) filter (where o.observed_at <= c.forecast and o.observed_at < c.kickoff) as aligned
-      from chosen c join odds_snapshots o on o.provider_event_id = c.event and o.market = '1x2' group by 1
+      select c.event, max(r.observed_at) filter (where r.observed_at < c.kickoff) as latest, max(r.observed_at) filter (where r.observed_at <= c.forecast and r.observed_at < c.kickoff) as aligned
+      from chosen c join odds_event_runs r on r.provider_event_id = c.event and r.market = '1x2' group by 1
+    ), wanted as (
+      select event, latest as at from moments where latest is not null
+      union select event, aligned from moments where aligned is not null
     )
-    select o.provider_event_id as event, o.bookmaker, o.selection, o.decimal_odds as price, o.observed_at, o.quoted_at
-    from odds_snapshots o join moments m on m.event = o.provider_event_id and o.market = '1x2' and (o.observed_at = m.latest or o.observed_at = m.aligned)`;
+    -- A price is stored only when it changes (migration 0023): a book's price at a run is its newest
+    -- stored one at or before it, for the books that run lists as quoting the game.
+    select w.event, q.bookmaker, q.selection, q.price, w.at as observed_at, q.quoted_at
+    from wanted w join odds_event_runs r on r.provider_event_id = w.event and r.market = '1x2' and r.observed_at = w.at
+    cross join lateral (
+      select distinct on (o.bookmaker, o.selection) o.bookmaker, o.selection, o.decimal_odds as price, o.quoted_at
+      from odds_snapshots o
+      where o.fixture_natural_key = r.fixture_natural_key and o.market = '1x2' and o.bookmaker = any(r.bookmakers) and o.observed_at <= w.at
+      order by o.bookmaker, o.selection, o.observed_at desc
+    ) q`;
   const quotesByEvent = Map.groupBy(quotes.map((row) => ({ event: row.event, bookmaker: row.bookmaker, selection: row.selection, price: Number(row.price), observedAt: row.observed_at, quotedAt: row.quoted_at })), (row) => row.event);
 
   const claims = await sql<{ key: string; known_at: Date }[]>`

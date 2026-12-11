@@ -159,9 +159,26 @@ describe("the odds credit ceiling", () => {
     const result = await runIngest(sql, new OddsApiAdapter("TOPSECRET"), { fetch: fake, sleep: async () => {} });
     expect(result.status).toBe("succeeded");
     expect(await creditsUsedThisMonth(sql, new Date())).toBe(10);
-    expect(result.counts.oddsAdded).toBe(15);
+    // Five competitions answer with the same game: its three prices are stored once, and each answer is listed as a run.
+    expect(result.counts.oddsAdded).toBe(3);
+    expect(await sql`select 1 from odds_event_runs`).toHaveLength(5);
     expect(JSON.stringify(await sql`select url from request_ledger`)).not.toContain("TOPSECRET");
     expect(JSON.stringify(await sql`select url, ref from artifact_observations`)).not.toContain("TOPSECRET");
+  });
+
+  it("stores a price only when it changes, and lists which books quoted each game at each run (migration 0023)", async () => {
+    const answer = (books: Array<[string, number, number, number]>) => JSON.stringify([{ id: "e", commence_time: "2026-11-07T15:00:00Z", home_team: "A", away_team: "B",
+      bookmakers: books.map(([key, home, away, draw]) => ({ key, last_update: "2026-11-06T10:00:00Z", markets: [{ key: "h2h", outcomes: [{ name: "A", price: home }, { name: "B", price: away }, { name: "Draw", price: draw }] }] })) }]);
+    let body = answer([["betmgm", 2, 3, 3.2], ["draftkings", 2.1, 3, 3.1]]);
+    let used = 0;
+    const fake = (async () => { used += 2; return new Response(body, { headers: { "x-requests-used": String(used), "x-requests-remaining": String(500 - used), "x-requests-last": "2" } }); }) as unknown as typeof fetch;
+    expect((await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} })).counts.oddsAdded).toBe(6);
+    // Next run: BetMGM moves the home price only, DraftKings stops quoting.
+    body = answer([["betmgm", 2.05, 3, 3.2]]);
+    expect((await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} })).counts.oddsAdded).toBe(1);
+    const runs = await sql<{ bookmakers: string[] }[]>`select bookmakers from odds_event_runs order by observed_at, id`;
+    expect(runs.at(0)!.bookmakers).toEqual(["betmgm", "draftkings"]);
+    expect(runs.at(-1)!.bookmakers).toEqual(["betmgm"]);
   });
 
   it("cannot enable a keyed source that is not on a free plan", async () => {

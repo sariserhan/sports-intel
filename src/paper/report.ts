@@ -54,7 +54,7 @@ export async function paperReport(sql: Sql) {
       count(*) filter (where l.state = 'unmatched') as unmatched,
       count(*) filter (where exists (select 1 from odds_snapshots o where o.provider_event_id = l.provider_event_id and o.bookmaker like 'betmgm%')) as betmgm,
       round(avg((select count(distinct bookmaker) from odds_snapshots o where o.provider_event_id = l.provider_event_id)), 1) as books,
-      max((select max(observed_at) from odds_snapshots o where o.provider_event_id = l.provider_event_id)) as latest
+      max((select max(observed_at) from odds_event_runs r where r.provider_event_id = l.provider_event_id)) as latest
     from current_odds_links l group by 1 order by 1`;
   const [provider] = await sql<{ requests: string; failures: string; last: Date | null }[]>`
     select count(*) as requests, count(*) filter (where outcome <> 'ok') as failures, max(requested_at) as last from request_ledger where source_id = 'the-odds-api-free'`;

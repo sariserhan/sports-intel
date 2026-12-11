@@ -1,3 +1,5 @@
+import { gunzipSync, gzipSync } from "node:zlib";
+
 import type { Sql, TransactionSql } from "postgres";
 
 import { contentHash, sha256 } from "../canonical.js";
@@ -8,6 +10,14 @@ import type { CanonicalObservation, ClubIdentity, FixtureObservation, NewsObserv
 /** Below this, the shape probably changed and the file must not be trusted. */
 const MIN_UNDERSTOOD_FRACTION = 0.95;
 const INSERT_BATCH = 500;
+/** Sources whose large JSON files are stored gzipped (migration 0023): Postgres's own squeeze gets
+ * LeagueCred's 2.9 MB contract file to 0.93 MB, gzip to 0.54 MB. The audited odds files stay as fetched. */
+export const GZIPPED_SOURCES: ReadonlySet<string> = new Set(["leaguecred-contract", "openligadb"]);
+
+/** A stored file as it was fetched, whichever way body holds it. */
+export function artifactBody(row: { body: Uint8Array; body_encoding?: string | null }): Uint8Array {
+  return row.body_encoding === "gzip" ? new Uint8Array(gunzipSync(row.body)) : row.body;
+}
 
 export class ShapeChangedError extends Error {}
 
@@ -154,12 +164,12 @@ async function processArtifact(
 
 async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClient | null, planned: PlannedArtifact, runId: string, counts: RunCounts) {
   if (planned.upstreamContentId) {
-    const [known] = await sql<{ id: string; body: Uint8Array }[]>`
-      select id, body from source_artifacts
+    const [known] = await sql<{ id: string; body: Uint8Array; body_encoding: string | null }[]>`
+      select id, body, body_encoding from source_artifacts
       where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and upstream_content_id = ${planned.upstreamContentId} limit 1`;
     if (known) {
       counts.reusedContent += 1;
-      return known;
+      return { id: known.id, body: artifactBody(known) };
     }
   }
 
@@ -178,6 +188,7 @@ async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClien
   }
 
   const hash = sha256(body);
+  const gzipped = GZIPPED_SOURCES.has(sourceId);
   await sql`insert into source_artifacts ${sql({
     source_id: sourceId,
     logical_path: planned.logicalPath,
@@ -185,13 +196,14 @@ async function obtainArtifact(sql: Sql, sourceId: string, http: GuardedHttpClien
     upstream_content_id: planned.upstreamContentId,
     byte_size: body.byteLength,
     content_type: contentType,
-    body: Buffer.from(body),
+    body: gzipped ? gzipSync(body, { level: 9 }) : Buffer.from(body),
+    body_encoding: gzipped ? "gzip" : null,
     first_run_id: runId,
   } as never)} on conflict (source_id, logical_path, sha256) do nothing`;
-  const [artifact] = await sql<{ id: string; body: Uint8Array }[]>`
-    select id, body from source_artifacts where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and sha256 = ${hash}`;
+  const [artifact] = await sql<{ id: string; body: Uint8Array; body_encoding: string | null }[]>`
+    select id, body, body_encoding from source_artifacts where source_id = ${sourceId} and logical_path = ${planned.logicalPath} and sha256 = ${hash}`;
   if (!artifact) throw new Error("Could not store the artifact.");
-  return artifact;
+  return { id: artifact.id, body: artifactBody(artifact) };
 }
 
 type InsertContext = {
@@ -327,20 +339,57 @@ async function insertNews(context: InsertContext, rows: NewsObservation[]) {
   return added;
 }
 
+/** Stores a price only when it differs from the newest one stored for the same game, book, market,
+ * selection and line (or the game's kickoff or names moved), and records in odds_event_runs which books
+ * quoted each game at this run, so a book that stopped quoting is never read as unchanged (migration 0023). */
 async function insertOdds(context: InsertContext, rows: OddsObservation[]) {
   const { tx, sourceId, knownAt } = context;
-  const fresh = rows.map((row) => ({
-    source_id: sourceId, rights_source_id: row.rightsSourceId, artifact_id: context.artifactId, observation_id: context.observationId,
-    fixture_natural_key: row.fixtureKey, provider_event_id: row.providerEventId, bookmaker: row.bookmaker, market: row.market, selection: row.selection,
-    decimal_odds: row.decimalOdds, line: row.line, quoted_at: row.quotedAt, known_at: knownAt, home_raw: row.homeRaw, away_raw: row.awayRaw,
-    commence_time: row.commenceTime, competition_code: row.competitionCode,
-    content_hash: contentHash({ key: row.fixtureKey, bookmaker: row.bookmaker, selection: row.selection, price: row.decimalOdds, quoted: row.quotedAt }),
-  }));
+  if (rows.length === 0) return 0;
+  const slot = (row: { key: string; bookmaker: string; market: string; selection: string; line: number | string | null }) =>
+    `${row.key}|${row.bookmaker}|${row.market}|${row.selection}|${row.line === null ? "" : Number(row.line)}`;
+  const keys = [...new Set(rows.map((row) => row.fixtureKey))];
+  const previous = new Map<string, string>();
+  for (let start = 0; start < keys.length; start += INSERT_BATCH) {
+    const stored = await tx<{ key: string; bookmaker: string; market: string; selection: string; line: string | null; price: string; commence: Date | null; home: string | null; away: string | null }[]>`
+      select distinct on (fixture_natural_key, bookmaker, market, selection, line) fixture_natural_key as key, bookmaker, market, selection, line,
+        decimal_odds as price, commence_time as commence, home_raw as home, away_raw as away
+      from odds_snapshots where source_id = ${sourceId} and fixture_natural_key in ${tx(keys.slice(start, start + INSERT_BATCH))}
+      order by fixture_natural_key, bookmaker, market, selection, line, known_at desc, observed_at desc`;
+    for (const row of stored) previous.set(slot(row), stateOf(Number(row.price), row.commence, row.home, row.away));
+  }
+
+  const fresh = [];
+  for (const row of rows) {
+    const key = slot({ key: row.fixtureKey, bookmaker: row.bookmaker, market: row.market, selection: row.selection, line: row.line });
+    const state = stateOf(Math.round(row.decimalOdds * 10_000) / 10_000, row.commenceTime, row.homeRaw, row.awayRaw);
+    if (previous.get(key) === state) continue;
+    previous.set(key, state);
+    fresh.push({
+      source_id: sourceId, rights_source_id: row.rightsSourceId, artifact_id: context.artifactId, observation_id: context.observationId,
+      fixture_natural_key: row.fixtureKey, provider_event_id: row.providerEventId, bookmaker: row.bookmaker, market: row.market, selection: row.selection,
+      decimal_odds: row.decimalOdds, line: row.line, quoted_at: row.quotedAt, known_at: knownAt, home_raw: row.homeRaw, away_raw: row.awayRaw,
+      commence_time: row.commenceTime, competition_code: row.competitionCode,
+      content_hash: contentHash({ key: row.fixtureKey, bookmaker: row.bookmaker, selection: row.selection, price: row.decimalOdds, quoted: row.quotedAt }),
+    });
+  }
   let added = 0;
   for (let start = 0; start < fresh.length; start += INSERT_BATCH) {
     added += (await tx`insert into odds_snapshots ${tx(fresh.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`).count;
   }
+
+  const quoted = Map.groupBy(rows, (row) => `${row.fixtureKey}|${row.market}`);
+  const runs = [...quoted.values()].map((group) => ({
+    source_id: sourceId, observation_id: context.observationId, fixture_natural_key: group[0]!.fixtureKey, provider_event_id: group[0]!.providerEventId ?? null,
+    market: group[0]!.market, bookmakers: tx.array([...new Set(group.map((row) => row.bookmaker))].sort()), known_at: knownAt,
+  }));
+  for (let start = 0; start < runs.length; start += INSERT_BATCH) {
+    await tx`insert into odds_event_runs ${tx(runs.slice(start, start + INSERT_BATCH) as never)} on conflict do nothing`;
+  }
   return added;
+}
+
+function stateOf(price: number, commence: Date | string | null | undefined, home: string | null | undefined, away: string | null | undefined) {
+  return `${price.toFixed(4)}|${commence ? new Date(commence).getTime() : ""}|${home ?? ""}|${away ?? ""}`;
 }
 
 async function insertIdentities(context: InsertContext, clubs: ClubIdentity[], players: PlayerIdentity[]) {
@@ -372,15 +421,15 @@ async function insertIdentities(context: InsertContext, clubs: ClubIdentity[], p
 /** Re-parses every stored artifact and checks the rows match what is on record. */
 export async function verifyReplay(sql: Sql, adapter: SourceAdapter) {
   const sourceId = adapter.source.sourceId;
-  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; observed_at: Date; body: Uint8Array; id: string }[]>`
-    select a.logical_path, o.ref, o.url, o.source_published_at, o.observed_at, a.body, o.id from artifact_observations o
+  const observations = await sql<{ logical_path: string; ref: string; url: string; source_published_at: Date | null; observed_at: Date; body: Uint8Array; body_encoding: string | null; id: string }[]>`
+    select a.logical_path, o.ref, o.url, o.source_published_at, o.observed_at, a.body, a.body_encoding, o.id from artifact_observations o
     join source_artifacts a on a.id = o.artifact_id where a.source_id = ${sourceId}
     order by a.logical_path, o.source_published_at nulls first`;
 
   let rows = 0;
   let mismatched = 0;
   for (const observation of observations) {
-    const parsed = adapter.parse(observation.body, {
+    const parsed = adapter.parse(artifactBody(observation), {
       logicalPath: observation.logical_path, url: observation.url, ref: observation.ref,
       publishedAt: observation.source_published_at, upstreamContentId: null,
     }, observation.observed_at);

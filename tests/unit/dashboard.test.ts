@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { arrangePredictions, type Dashboard } from "../../src/dashboard/data.js";
+import { data as football } from "./football-fixture.js";
 import { bettingSlips, crest, escapeHtml, formDots, lateness, renderDashboard, transferBars, triple } from "../../src/dashboard/page.js";
 import { dashboardHandler, isLocalRequest } from "../../src/dashboard/server.js";
 import { club, euros, heldBack, reasons } from "../../src/dashboard/slips.js";
@@ -402,4 +403,21 @@ describe("the pre-match check", () => {
     expect(html).not.toContain("javascript:");
     expect(html).toContain('href="https://example.com/n"');
   });
+});
+
+describe("the Predictions tab with every other competition", () => {
+  it("sits in the same table, day by day, with the Analyst as its Model, its score, and its record below", () => {
+    const html = renderDashboard(dashboard({ loadedAt: new Date("2026-12-09T12:00:00Z") }), { footballPredictions: football });
+    const tab = html.slice(html.indexOf('id="predictions" role="tabpanel"'));
+    expect(tab).toContain('data-league="uefa.champions"');
+    expect(tab).toContain(">Champions League</button>");
+    expect(tab).toContain("<th>Model</th>");
+    expect(tab).toMatch(/<b>60<\/b> · 20 · 20[\s\S]*?>Analyst<\/div>/);
+    expect(tab).toContain("<b>2-1</b>");
+    expect(tab).toContain("Liverpool won");
+    expect(tab).toContain('data-day="2026-12-08"');
+    expect(tab).toContain("Every other competition: how the forecasts have done");
+    expect(tab).toContain("<b>0.511</b>");
+  });
+
 });

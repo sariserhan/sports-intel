@@ -9,10 +9,10 @@ import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
-import { renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
+import { COMPETITIONS, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
-import { FOOTBALL_PREDICTIONS_SCRIPT, FOOTBALL_PREDICTIONS_STYLE, renderFootballPredictions, type FootballPredictions } from "./football-predictions.js";
+import { renderFootballRecord, type FootballPredictions, type FootballRow } from "./football-predictions.js";
 import type { Press } from "./press.js";
 import { BETTORS_SCRIPT, BETTORS_STYLE, renderBettors } from "./bettors-page.js";
 import type { Ledger } from "./bettors.js";
@@ -194,31 +194,56 @@ function context(match: Match) {
   return `<span tabindex="0" data-tip="${e(tip)}">${e(side(match.home, table.home))} v ${e(side(match.away, table.away))}</span>`;
 }
 
-function predictions(data: Dashboard) {
+/**
+ * Every football forecast, day by day: the frozen LightGBM model's for its ten leagues (crested,
+ * with the study's bet and the extra models) and the Analyst's for every other competition, UEFA's
+ * cups among them (football-predictions.ts). One "Model" column shows whichever forecast the game
+ * has, named under it; the LightGBM record and the study read only their own rows.
+ */
+function predictions(data: Dashboard, football: FootballPredictions | null = null) {
   const { predictions: matches } = data;
-  if (matches.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
+  const others = football?.games ?? [];
+  if (matches.length === 0 && others.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
   // "home", "draw" and "away" as the teams they stand for.
   const side = (match: Match, x: string | null | undefined) => (x === "home" ? club(match.home) : x === "away" ? club(match.away) : x === "draw" ? "Draw" : x ?? "");
   const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(side(match, match.decision.selection))} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
   const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome === "draw" ? "draw" : `${side(match, match.outcome)} won`)}</span>` : `<span class="muted">–</span>`;
-  const leagues = [...new Set(matches.map((match) => match.code))].sort();
-  const days = Map.groupBy(matches, (match) => match.day);
+  const who = (text: string, tip: string) => `<div class="muted small model-who" tabindex="0" data-tip="${e(tip)}">${text}</div>`;
+  const LGBM_TIP = "The frozen LightGBM model, for its ten leagues: its study and record read only these.";
+  const ANALYST_TIP = "The Analyst: the price-free forecast from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
+  const asSides = (p: [number, number, number]) => ({ home: p[0], draw: p[1], away: p[2] });
+  const otherName = (code: string) => COMPETITIONS[code] ?? code;
+  const otherResult = (r: FootballRow) => r.won === undefined ? `<span class="muted">–</span>` : `<b>${r.hs}-${r.as_}</b> <span class="muted small">${e(r.won === 1 ? "draw" : `${r.won === 0 ? r.home : r.away} won`)}</span>`;
+  type Row = { day: string; at: number; html: string };
+  const rows: Row[] = [
+    ...matches.map((match) => ({ day: match.day, at: match.kickoff?.getTime() ?? 0, html: `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
+        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}${who("LightGBM", LGBM_TIP)}</td>
+        <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
+        <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
+        <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
+        <td>${bet(match)}</td><td class="nowrap">${result(match)}</td></tr>` })),
+    ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${e(otherName(r.league))}</div></td>
+        <td>${r.analyst ? split(asSides(r.analyst), "Analyst") : `<span class="muted">none</span>`}${who("Analyst", ANALYST_TIP)}</td>
+        <td>${r.market ? triple(asSides(r.market), "Market, DraftKings without its margin") : `<span class="muted">no price</span>`}</td>
+        <td class="extra"></td><td class="extra"></td><td class="extra n"></td><td class="extra n"></td>
+        <td><span class="muted" tabindex="0" data-tip="Not in the study: it covers the frozen model's ten leagues only">–</span></td><td class="nowrap">${otherResult(r)}</td></tr>` })),
+  ];
+  // The frozen model's leagues first, with their crests; then every other competition by name.
+  const ours = [...new Set(matches.map((match) => match.code))].sort();
+  const theirs = [...new Set(others.map((r) => r.league))].sort((a, b) => otherName(a).localeCompare(otherName(b)));
+  const days = [...Map.groupBy(rows, (row) => row.day)].sort((a, b) => a[0].localeCompare(b[0]));
   return `${leagueStrip(data)}<div class="toolbar">
-      <div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="League">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${e(otherName(code))}</button>`).join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
     ${legend}
     <div id="predictions">
-    ${[...days].map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>LightGBM</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
-      ${group.map((match) => `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
-        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}</td>
-        <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
-        <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
-        <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
-        <td>${bet(match)}</td><td class="nowrap">${result(match)}</td></tr>`).join("")}
+    ${days.map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>Model</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
+      ${group.sort((a, b) => a.at - b.at).map((row) => row.html).join("")}
     </tbody></table></div></div>`).join("")}
     </div>
-    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Market is the bookmakers' average with their margin removed.</p>`;
+    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Model is the frozen LightGBM model for its ten leagues (with crests) and the Analyst for every other competition; More models shows the ten leagues' others. Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
+    ${renderFootballRecord(football)}`;
 }
 
 const stat = (value: string, label: string, tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value">${e(value)}</div><div class="stat-label">${e(label)}</div></div>`;
@@ -442,11 +467,11 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst),
     mybets: renderMyBets(myBets),
     slips: slips(data),
-    predictions: predictions(data) + renderFootballPredictions(footballPredictions) + renderUsPredictions(usPredictions),
+    predictions: predictions(data, footballPredictions) + renderUsPredictions(usPredictions),
     results: `${renderBettors(bettors)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${FOOTBALL_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -455,7 +480,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${FOOTBALL_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */

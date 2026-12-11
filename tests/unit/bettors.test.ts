@@ -51,12 +51,17 @@ describe("the paper bettors", () => {
     expect(settleLeg({ m: "handicap", s: "home", l: -1 }, 2, 1)).toBeNull();
   });
 
-  it("sizes a stake from the bettor's money, smaller below $200, never over its free cash or the open ceiling", () => {
+  it("sizes a stake from the bettor's money, smaller below $200, at least $10, never over its free cash or the open ceiling", () => {
     expect(stakeFor(0.05, 0.96, 500, 500, 0)).toBe(25);
     expect(stakeFor(0.05, 1.1, 500, 500, 0)).toBe(37.5);
     expect(stakeFor(0.05, 0.8, 500, 500, 0)).toBe(12.5);
-    expect(stakeFor(0.05, 0.96, 150, 150, 0)).toBe(3.5);
-    expect(stakeFor(0.05, 0.96, 500, 500, 95)).toBe(5);
+    // Under $10 is raised to $10: $150 at 5%, halved, is $3.75; the 30-leg parlay's 0.5% of $500 is $2.50.
+    expect(stakeFor(0.05, 0.96, 150, 150, 0)).toBe(10);
+    expect(stakeFor(0.005, 0.96, 500, 500, 0)).toBe(10);
+    // $10 must fit under the open-bets ceiling ($100 of $500) and in the free cash, or the bet is sat out.
+    expect(stakeFor(0.05, 0.96, 500, 500, 85)).toBe(15);
+    expect(stakeFor(0.05, 0.96, 500, 500, 95)).toBe(0);
+    expect(stakeFor(0.05, 0.96, 9.5, 60, 50.5)).toBe(0);
     expect(stakeFor(0.05, 0.96, 0.8, 0.8, 0)).toBe(0);
   });
 
@@ -181,9 +186,9 @@ describe("the paper bettors", () => {
     expect(stats(ledger, "soccer-medium")).toMatchObject({ settled: 1, won: 1, profit: 5, expectedProfit: 0.29 });
   });
 
-  it("eliminates a bettor that cannot afford a $1 bet, and it bets no more", () => {
+  it("eliminates a bettor that cannot afford a $10 bet, and it bets no more", () => {
     const ledger: Ledger = { ...emptyLedger(), started: NOW.toISOString(), start: 500 };
-    ledger.tickets.push({ id: "x", bettor: "soccer-safe", placed: hours(-50), legs: [], stake: 499.5, price: 1.2, chance: 0.8, status: "lost", payout: 0, settled: hours(-20), why: "" });
+    ledger.tickets.push({ id: "x", bettor: "soccer-safe", placed: hours(-50), legs: [], stake: 491, price: 1.2, chance: 0.8, status: "lost", payout: 0, settled: hours(-20), why: "" });
     expect(eliminated(ledger, "soccer-safe")).toBe(true);
     const b = board();
     runBettors(ledger, b, books(b), new Map(), NOW);

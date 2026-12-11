@@ -13,7 +13,7 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
  *
  * The owner's brief: each bettor decides for itself what to bet and how much, may skip a day with
  * nothing worth playing, and aims to end with as much money as it can without going broke; one
- * that cannot afford a $1 bet is eliminated. Its chance of each leg is the engine's calibrated
+ * that cannot afford a $10 bet is eliminated. Its chance of each leg is the engine's calibrated
  * chance (the board's `c`); its price is BetMGM's, or the next book's in PRICE_ORDER. Nearly every bet loses a few per cent on average
  * to the bookmaker's margin, so each plays its style with stakes small enough to outlast a bad run
  * (the owner chose this over waiting only for prices above the fair chance).
@@ -24,8 +24,11 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
  */
 export const LEDGER_PATH = "research/bettors/ledger.json";
 export const START_BANKROLL = 500;
-/** The smallest bet a bettor may place; below it, with nothing open, a bettor is out. */
-export const MIN_STAKE = 1;
+/**
+ * The smallest bet a bettor may place (the owner's choice, 11 Dec 2026: $1 was too small to be a
+ * real bet). A smaller stake is raised to it; below it, with nothing open, a bettor is out.
+ */
+export const MIN_STAKE = 10;
 /** A game must be at least this far off to be bet, so a late run never bets on a game under way. */
 const LEAD_MS = 10 * 60_000;
 /** The safe, medium and aggressive bettors bet on the next day's games; the long parlays on the next four. */
@@ -296,14 +299,15 @@ export function decide(style: Style, legs: Candidate[], long: Candidate[]): Prop
 
 /**
  * Stake for one proposal: its share of the bettor's money, scaled up to 1.5x for a better price
- * and down to 0.5x for a worse one, halved below $200, rounded down to 50 cents, at least $1,
- * never more than its free cash or the open-bets ceiling allows.
+ * and down to 0.5x for a worse one, halved below $200, rounded down to 50 cents, raised to
+ * MIN_STAKE when smaller, never more than its free cash or the open-bets ceiling allows: a bettor
+ * that cannot put MIN_STAKE down within them sits the bet out.
  */
 export function stakeFor(share: number, value: number, cash: number, total: number, open: number) {
   const scale = Math.min(1.5, Math.max(0.5, 1 + 8 * (value - 0.96)));
   const careful = total < CAREFUL_BELOW ? 0.5 : 1;
   const room = Math.max(0, total * MAX_OPEN_SHARE - open);
-  const stake = Math.floor(Math.min(total * share * scale * careful, cash, room) * 2) / 2;
+  const stake = Math.floor(Math.min(Math.max(total * share * scale * careful, MIN_STAKE), cash, room) * 2) / 2;
   return stake >= MIN_STAKE ? stake : 0;
 }
 

@@ -1902,15 +1902,17 @@
      "t": "Minnesota Timberwolves to win",
      "price": 1.24,
      "book": "board",
-     "chance": 0.7793
+     "chance": 0.7793,
+     "result": "lost",
+     "score": "109-106"
     }
    ],
    "stake": 26,
    "price": 1.24,
    "chance": 0.7793,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 78% favourite at 1.24"
   },
   {
@@ -3265,15 +3267,17 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     }
    ],
    "stake": 28,
    "price": 1.2,
    "chance": 0.8186,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 82% favourite at 1.20"
   },
   {
@@ -3294,15 +3298,17 @@
      "t": "Al Qadsiah to win",
      "price": 1.22,
      "book": "board",
-     "chance": 0.8033
+     "chance": 0.8033,
+     "result": "won",
+     "score": "2-1"
     }
    ],
    "stake": 27.5,
    "price": 1.22,
    "chance": 0.8033,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 33.55,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 80% favourite at 1.22"
   },
   {
@@ -3323,7 +3329,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401875482",
@@ -3338,15 +3346,17 @@
      "t": "NAC Breda to win",
      "price": 1.53,
      "book": "board",
-     "chance": 0.6381
+     "chance": 0.6381,
+     "result": "won",
+     "score": "1-2"
     }
    ],
    "stake": 14,
    "price": 1.84,
    "chance": 0.5223,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "2 likely legs, together 52%"
   },
   {
@@ -3367,15 +3377,17 @@
      "t": "Wrexham to win",
      "price": 2.6,
      "book": "board",
-     "chance": 0.3674
+     "chance": 0.3674,
+     "result": "lost",
+     "score": "1-0"
     }
    ],
    "stake": 7.5,
    "price": 2.6,
    "chance": 0.3674,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "an underdog at 2.60, 37% to win"
   },
   {
@@ -3396,7 +3408,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401875482",
@@ -3411,7 +3425,9 @@
      "t": "NAC Breda to win",
      "price": 1.53,
      "book": "board",
-     "chance": 0.6381
+     "chance": 0.6381,
+     "result": "won",
+     "score": "1-2"
     },
     {
      "id": "401876069",
@@ -3426,15 +3442,17 @@
      "t": "RKC Waalwijk to win",
      "price": 1.74,
      "book": "board",
-     "chance": 0.5563
+     "chance": 0.5563,
+     "result": "won",
+     "score": "1-2"
     }
    ],
    "stake": 3.5,
    "price": 3.19,
    "chance": 0.2906,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 3-leg parlay, 29% to come in"
   },
   {
@@ -3455,7 +3473,9 @@
      "t": "Al Qadsiah to win",
      "price": 1.22,
      "book": "board",
-     "chance": 0.8033
+     "chance": 0.8033,
+     "result": "won",
+     "score": "2-1"
     },
     {
      "id": "401900859",
@@ -3470,7 +3490,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401882770",
@@ -3596,9 +3618,9 @@
    "stake": 2,
    "price": 4.35,
    "chance": 0.1908,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "10 of the likeliest legs"
   },
   {
@@ -3619,7 +3641,9 @@
      "t": "Al Qadsiah to win",
      "price": 1.22,
      "book": "board",
-     "chance": 0.8033
+     "chance": 0.8033,
+     "result": "won",
+     "score": "2-1"
     },
     {
      "id": "401900859",
@@ -3634,7 +3658,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401875484",
@@ -3649,7 +3675,9 @@
      "t": "Heracles Almelo to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7746
+     "chance": 0.7746,
+     "result": "won",
+     "score": "4-0"
     },
     {
      "id": "401885029",
@@ -4045,9 +4073,9 @@
    "stake": 1,
    "price": 2269.96,
    "chance": 0.0002,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "29 of the likeliest legs (only 29 in the window)"
   },
   {
@@ -4068,15 +4096,17 @@
      "t": "Carolina Hurricanes to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7666
+     "chance": 0.7666,
+     "result": "won",
+     "score": "3-2"
     }
    ],
    "stake": 26,
    "price": 1.26,
    "chance": 0.7666,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 32.76,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 77% favourite at 1.26"
   },
   {
@@ -4112,15 +4142,17 @@
      "t": "Calgary Flames +1.5",
      "price": 1.59,
      "book": "board",
-     "chance": 0.6105
+     "chance": 0.6105,
+     "result": "lost",
+     "score": "4-0"
     }
    ],
    "stake": 12.5,
    "price": 2.29,
    "chance": 0.4117,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "2 likely legs, together 41%"
   },
   {
@@ -4141,15 +4173,17 @@
      "t": "Calgary Flames to win",
      "price": 2.54,
      "book": "board",
-     "chance": 0.3696
+     "chance": 0.3696,
+     "result": "lost",
+     "score": "4-0"
     }
    ],
    "stake": 6,
    "price": 2.54,
    "chance": 0.3696,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "an underdog at 2.54, 37% to win"
   },
   {
@@ -4185,7 +4219,9 @@
      "t": "Carolina Hurricanes to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7666
+     "chance": 0.7666,
+     "result": "won",
+     "score": "3-2"
     },
     {
      "id": "401892905",
@@ -4200,15 +4236,17 @@
      "t": "Under 6.5 goals",
      "price": 1.74,
      "book": "board",
-     "chance": 0.5547
+     "chance": 0.5547,
+     "result": "lost",
+     "score": "4-5"
     }
    ],
    "stake": 2.5,
    "price": 3.16,
    "chance": 0.2868,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 3-leg parlay, 29% to come in"
   },
   {
@@ -4229,7 +4267,9 @@
      "t": "Carolina Hurricanes to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7666
+     "chance": 0.7666,
+     "result": "won",
+     "score": "3-2"
     },
     {
      "id": "401892908",
@@ -4273,15 +4313,17 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     }
    ],
    "stake": 26.5,
    "price": 1.2,
    "chance": 0.8186,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 82% favourite at 1.20"
   },
   {
@@ -4302,15 +4344,17 @@
      "t": "Al Qadsiah to win",
      "price": 1.22,
      "book": "board",
-     "chance": 0.8033
+     "chance": 0.8033,
+     "result": "won",
+     "score": "2-1"
     }
    ],
    "stake": 26,
    "price": 1.22,
    "chance": 0.8033,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 31.72,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 80% favourite at 1.22"
   },
   {
@@ -4331,7 +4375,9 @@
      "t": "NC State Wolfpack to win",
      "price": 1.02,
      "book": "board",
-     "chance": 0.9657
+     "chance": 0.9657,
+     "result": "won",
+     "score": "80-49"
     },
     {
      "id": "401875482",
@@ -4346,15 +4392,17 @@
      "t": "NAC Breda to win",
      "price": 1.53,
      "book": "board",
-     "chance": 0.6381
+     "chance": 0.6381,
+     "result": "won",
+     "score": "1-2"
     }
    ],
    "stake": 14,
    "price": 1.56,
    "chance": 0.6162,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 21.85,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "2 likely legs, together 62%"
   },
   {
@@ -4375,15 +4423,17 @@
      "t": "Wrexham to win",
      "price": 2.6,
      "book": "board",
-     "chance": 0.3674
+     "chance": 0.3674,
+     "result": "lost",
+     "score": "1-0"
     }
    ],
    "stake": 7.5,
    "price": 2.6,
    "chance": 0.3674,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "an underdog at 2.60, 37% to win"
   },
   {
@@ -4404,7 +4454,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401875482",
@@ -4419,7 +4471,9 @@
      "t": "NAC Breda to win",
      "price": 1.53,
      "book": "board",
-     "chance": 0.6381
+     "chance": 0.6381,
+     "result": "won",
+     "score": "1-2"
     },
     {
      "id": "401876069",
@@ -4434,15 +4488,17 @@
      "t": "RKC Waalwijk to win",
      "price": 1.74,
      "book": "board",
-     "chance": 0.5563
+     "chance": 0.5563,
+     "result": "won",
+     "score": "1-2"
     }
    ],
    "stake": 3.5,
    "price": 3.19,
    "chance": 0.2906,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
    "why": "a 3-leg parlay, 29% to come in"
   },
   {
@@ -4463,7 +4519,9 @@
      "t": "Al Qadsiah to win",
      "price": 1.22,
      "book": "board",
-     "chance": 0.8033
+     "chance": 0.8033,
+     "result": "won",
+     "score": "2-1"
     },
     {
      "id": "401900859",
@@ -4478,7 +4536,9 @@
      "t": "Al Hilal to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8186
+     "chance": 0.8186,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401875484",
@@ -4493,7 +4553,9 @@
      "t": "Heracles Almelo to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7746
+     "chance": 0.7746,
+     "result": "won",
+     "score": "4-0"
     },
     {
      "id": "401911710",
@@ -4508,7 +4570,9 @@
      "t": "Tennessee State Tigers to win",
      "price": 1.13,
      "book": "board",
-     "chance": 0.8607
+     "chance": 0.8607,
+     "result": "won",
+     "score": "56-70"
     },
     {
      "id": "401892907",
@@ -4523,7 +4587,9 @@
      "t": "Carolina Hurricanes to win",
      "price": 1.26,
      "book": "board",
-     "chance": 0.7666
+     "chance": 0.7666,
+     "result": "won",
+     "score": "3-2"
     },
     {
      "id": "401909803",
@@ -4538,7 +4604,9 @@
      "t": "Wichita State Shockers to win",
      "price": 1.32,
      "book": "board",
-     "chance": 0.7282
+     "chance": 0.7282,
+     "result": "lost",
+     "score": "75-69"
     },
     {
      "id": "401927391",
@@ -4553,7 +4621,9 @@
      "t": "UC Irvine Anteaters to win",
      "price": 1.14,
      "book": "board",
-     "chance": 0.847
+     "chance": 0.847,
+     "result": "won",
+     "score": "89-79"
     },
     {
      "id": "401885029",
@@ -4904,6 +4974,1713 @@
    "stake": 1,
    "price": 872.18,
    "chance": 0.0006,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T05:18:36.457Z",
+   "why": "30 of the likeliest legs"
+  },
+  {
+   "id": "2026-12-12-soccer-safe-1",
+   "bettor": "soccer-safe",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401881729",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-12T18:30Z",
+     "home": "Rapid Vienna",
+     "away": "SV Josko Ried",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rapid Vienna to win",
+     "price": 1.3,
+     "book": "board",
+     "chance": 0.7509
+    },
+    {
+     "id": "401878508",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Inverness Caledonian Thistle",
+     "away": "Queen's Park",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Inverness Caledonian Thistle to win",
+     "price": 1.31,
+     "book": "board",
+     "chance": 0.7439
+    },
+    {
+     "id": "401878509",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Dunfermline Athletic",
+     "away": "Stenhousemuir",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Dunfermline Athletic to win",
+     "price": 1.34,
+     "book": "board",
+     "chance": 0.7309
+    }
+   ],
+   "stake": 17,
+   "price": 2.28,
+   "chance": 0.4083,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "3 strong favourites, together 41% at 2.28"
+  },
+  {
+   "id": "2026-12-12-soccer-medium-1",
+   "bettor": "soccer-medium",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401884709",
+     "sport": "soccer",
+     "competition": "ger.1",
+     "kickoff": "2026-12-12T14:30Z",
+     "home": "Borussia Dortmund",
+     "away": "FC Augsburg",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Borussia Dortmund to win",
+     "price": 1.57,
+     "book": "betmgm",
+     "chance": 0.637
+    },
+    {
+     "id": "401880089",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Wolverhampton Wanderers",
+     "away": "Millwall",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Wolverhampton Wanderers to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6639
+    }
+   ],
+   "stake": 16,
+   "price": 2.32,
+   "chance": 0.4229,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "2 likely legs, together 42% at 2.32"
+  },
+  {
+   "id": "2026-12-12-soccer-aggressive-1",
+   "bettor": "soccer-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401878744",
+     "sport": "soccer",
+     "competition": "eng.1",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Ipswich Town",
+     "away": "Newcastle United",
+     "m": "winner",
+     "s": "draw",
+     "l": null,
+     "t": "Draw",
+     "price": 3.7,
+     "book": "betmgm",
+     "chance": 0.2671
+    }
+   ],
+   "stake": 10,
+   "price": 3.7,
+   "chance": 0.2671,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "an underdog at 3.70, 27% to win"
+  },
+  {
+   "id": "2026-12-12-soccer-aggressive-2",
+   "bettor": "soccer-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401884709",
+     "sport": "soccer",
+     "competition": "ger.1",
+     "kickoff": "2026-12-12T14:30Z",
+     "home": "Borussia Dortmund",
+     "away": "FC Augsburg",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Borussia Dortmund to win",
+     "price": 1.57,
+     "book": "betmgm",
+     "chance": 0.637
+    },
+    {
+     "id": "401880089",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Wolverhampton Wanderers",
+     "away": "Millwall",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Wolverhampton Wanderers to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6639
+    },
+    {
+     "id": "401880090",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "West Ham United",
+     "away": "Bristol City",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "West Ham United to win",
+     "price": 1.43,
+     "book": "board",
+     "chance": 0.6837
+    }
+   ],
+   "stake": 10,
+   "price": 3.32,
+   "chance": 0.2891,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a 3-leg parlay, 29% to come in"
+  },
+  {
+   "id": "2026-12-12-soccer-ten-1",
+   "bettor": "soccer-ten",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401882770",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-12T17:30Z",
+     "home": "Málaga",
+     "away": "Barcelona",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Barcelona to win",
+     "price": 1.12,
+     "book": "betmgm",
+     "chance": 0.8782
+    },
+    {
+     "id": "401881729",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-12T18:30Z",
+     "home": "Rapid Vienna",
+     "away": "SV Josko Ried",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rapid Vienna to win",
+     "price": 1.3,
+     "book": "board",
+     "chance": 0.7509
+    },
+    {
+     "id": "401875514",
+     "sport": "soccer",
+     "competition": "ned.1",
+     "kickoff": "2026-12-13T11:15Z",
+     "home": "PSV Eindhoven",
+     "away": "Telstar",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "PSV Eindhoven to win",
+     "price": 1.1,
+     "book": "board",
+     "chance": 0.8951
+    },
+    {
+     "id": "401881731",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-13T13:30Z",
+     "home": "RB Salzburg",
+     "away": "Wolfsberger",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "RB Salzburg to win",
+     "price": 1.21,
+     "book": "board",
+     "chance": 0.8084
+    },
+    {
+     "id": "401874766",
+     "sport": "soccer",
+     "competition": "ita.1",
+     "kickoff": "2026-12-13T14:00Z",
+     "home": "Internazionale",
+     "away": "Torino",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Internazionale to win",
+     "price": 1.27,
+     "book": "betmgm",
+     "chance": 0.7949
+    },
+    {
+     "id": "401843510",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Viking FK",
+     "away": "Hamarkameratene",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Viking FK to win",
+     "price": 1.15,
+     "book": "board",
+     "chance": 0.8507
+    },
+    {
+     "id": "401843511",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Rosenborg",
+     "away": "KFUM Oslo",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rosenborg to win",
+     "price": 1.17,
+     "book": "board",
+     "chance": 0.835
+    },
+    {
+     "id": "401896713",
+     "sport": "soccer",
+     "competition": "gre.1",
+     "kickoff": "2026-12-13T17:00Z",
+     "home": "AEK Athens",
+     "away": "Volos NFC",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "AEK Athens to win",
+     "price": 1.11,
+     "book": "board",
+     "chance": 0.8821
+    },
+    {
+     "id": "401882769",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-13T20:00Z",
+     "home": "Real Madrid",
+     "away": "Osasuna",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Real Madrid to win",
+     "price": 1.14,
+     "book": "betmgm",
+     "chance": 0.8786
+    },
+    {
+     "id": "401885369",
+     "sport": "soccer",
+     "competition": "por.1",
+     "kickoff": "2026-12-13T20:30Z",
+     "home": "FC Porto",
+     "away": "Estrela",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "FC Porto to win",
+     "price": 1.14,
+     "book": "board",
+     "chance": 0.8594
+    }
+   ],
+   "stake": 10,
+   "price": 4.78,
+   "chance": 0.1795,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "10 of the likeliest legs"
+  },
+  {
+   "id": "2026-12-12-soccer-thirty-1",
+   "bettor": "soccer-thirty",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401885029",
+     "sport": "soccer",
+     "competition": "ger.2",
+     "kickoff": "2026-12-12T12:00Z",
+     "home": "Hertha Berlin",
+     "away": "SV Darmstadt 98",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Hertha Berlin to win",
+     "price": 1.34,
+     "book": "board",
+     "chance": 0.7291
+    },
+    {
+     "id": "401880094",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T12:30Z",
+     "home": "Preston North End",
+     "away": "Middlesbrough",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Middlesbrough to win",
+     "price": 1.5,
+     "book": "board",
+     "chance": 0.6511
+    },
+    {
+     "id": "401878508",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Inverness Caledonian Thistle",
+     "away": "Queen's Park",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Inverness Caledonian Thistle to win",
+     "price": 1.31,
+     "book": "board",
+     "chance": 0.7439
+    },
+    {
+     "id": "401878509",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Dunfermline Athletic",
+     "away": "Stenhousemuir",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Dunfermline Athletic to win",
+     "price": 1.34,
+     "book": "board",
+     "chance": 0.7309
+    },
+    {
+     "id": "401880090",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "West Ham United",
+     "away": "Bristol City",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "West Ham United to win",
+     "price": 1.43,
+     "book": "board",
+     "chance": 0.6837
+    },
+    {
+     "id": "401880706",
+     "sport": "soccer",
+     "competition": "eng.3",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Bradford City",
+     "away": "AFC Wimbledon",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Bradford City to win",
+     "price": 1.47,
+     "book": "board",
+     "chance": 0.6647
+    },
+    {
+     "id": "401880089",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Wolverhampton Wanderers",
+     "away": "Millwall",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Wolverhampton Wanderers to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6639
+    },
+    {
+     "id": "401880068",
+     "sport": "soccer",
+     "competition": "eng.3",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Luton Town",
+     "away": "Wigan Athletic",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Luton Town to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6601
+    },
+    {
+     "id": "401876370",
+     "sport": "soccer",
+     "competition": "fra.1",
+     "kickoff": "2026-12-12T16:15Z",
+     "home": "Paris Saint-Germain",
+     "away": "Paris FC",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Paris Saint-Germain to win",
+     "price": 1.43,
+     "book": "betmgm",
+     "chance": 0.6711
+    },
+    {
+     "id": "401882770",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-12T17:30Z",
+     "home": "Málaga",
+     "away": "Barcelona",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Barcelona to win",
+     "price": 1.12,
+     "book": "betmgm",
+     "chance": 0.8782
+    },
+    {
+     "id": "401881729",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-12T18:30Z",
+     "home": "Rapid Vienna",
+     "away": "SV Josko Ried",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rapid Vienna to win",
+     "price": 1.3,
+     "book": "board",
+     "chance": 0.7509
+    },
+    {
+     "id": "401877504",
+     "sport": "soccer",
+     "competition": "jpn.1",
+     "kickoff": "2026-12-13T06:00Z",
+     "home": "Avispa Fukuoka",
+     "away": "FC Tokyo",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "FC Tokyo to win",
+     "price": 1.44,
+     "book": "board",
+     "chance": 0.6718
+    },
+    {
+     "id": "401875514",
+     "sport": "soccer",
+     "competition": "ned.1",
+     "kickoff": "2026-12-13T11:15Z",
+     "home": "PSV Eindhoven",
+     "away": "Telstar",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "PSV Eindhoven to win",
+     "price": 1.1,
+     "book": "board",
+     "chance": 0.8951
+    },
+    {
+     "id": "401881731",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-13T13:30Z",
+     "home": "RB Salzburg",
+     "away": "Wolfsberger",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "RB Salzburg to win",
+     "price": 1.21,
+     "book": "board",
+     "chance": 0.8084
+    },
+    {
+     "id": "401874766",
+     "sport": "soccer",
+     "competition": "ita.1",
+     "kickoff": "2026-12-13T14:00Z",
+     "home": "Internazionale",
+     "away": "Torino",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Internazionale to win",
+     "price": 1.27,
+     "book": "betmgm",
+     "chance": 0.7949
+    },
+    {
+     "id": "401896712",
+     "sport": "soccer",
+     "competition": "gre.1",
+     "kickoff": "2026-12-13T15:00Z",
+     "home": "Atromitos",
+     "away": "Olympiacos",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Olympiacos to win",
+     "price": 1.43,
+     "book": "board",
+     "chance": 0.672
+    },
+    {
+     "id": "401843510",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Viking FK",
+     "away": "Hamarkameratene",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Viking FK to win",
+     "price": 1.15,
+     "book": "board",
+     "chance": 0.8507
+    },
+    {
+     "id": "401843511",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Rosenborg",
+     "away": "KFUM Oslo",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rosenborg to win",
+     "price": 1.17,
+     "book": "board",
+     "chance": 0.835
+    },
+    {
+     "id": "401881730",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "LASK Linz",
+     "away": "Austria Vienna",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "LASK Linz to win",
+     "price": 1.39,
+     "book": "board",
+     "chance": 0.6972
+    },
+    {
+     "id": "401896713",
+     "sport": "soccer",
+     "competition": "gre.1",
+     "kickoff": "2026-12-13T17:00Z",
+     "home": "AEK Athens",
+     "away": "Volos NFC",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "AEK Athens to win",
+     "price": 1.11,
+     "book": "board",
+     "chance": 0.8821
+    },
+    {
+     "id": "401878916",
+     "sport": "soccer",
+     "competition": "bel.1",
+     "kickoff": "2026-12-13T17:30Z",
+     "home": "KV Mechelen",
+     "away": "Union St.-Gilloise",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Union St.-Gilloise to win",
+     "price": 1.41,
+     "book": "board",
+     "chance": 0.6875
+    },
+    {
+     "id": "401875520",
+     "sport": "soccer",
+     "competition": "ned.1",
+     "kickoff": "2026-12-13T19:00Z",
+     "home": "Ajax Amsterdam",
+     "away": "SC Cambuur",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Ajax Amsterdam to win",
+     "price": 1.34,
+     "book": "board",
+     "chance": 0.7257
+    },
+    {
+     "id": "401882769",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-13T20:00Z",
+     "home": "Real Madrid",
+     "away": "Osasuna",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Real Madrid to win",
+     "price": 1.14,
+     "book": "betmgm",
+     "chance": 0.8786
+    },
+    {
+     "id": "401885369",
+     "sport": "soccer",
+     "competition": "por.1",
+     "kickoff": "2026-12-13T20:30Z",
+     "home": "FC Porto",
+     "away": "Estrela",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "FC Porto to win",
+     "price": 1.14,
+     "book": "board",
+     "chance": 0.8594
+    },
+    {
+     "id": "401874783",
+     "sport": "soccer",
+     "competition": "ita.1",
+     "kickoff": "2026-12-14T19:45Z",
+     "home": "Juventus",
+     "away": "Monza",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Juventus to win",
+     "price": 1.43,
+     "book": "betmgm",
+     "chance": 0.6994
+    },
+    {
+     "id": "401885368",
+     "sport": "soccer",
+     "competition": "por.1",
+     "kickoff": "2026-12-14T20:15Z",
+     "home": "Benfica",
+     "away": "Braga",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Benfica to win",
+     "price": 1.44,
+     "book": "board",
+     "chance": 0.6694
+    }
+   ],
+   "stake": 10,
+   "price": 1235.89,
+   "chance": 0.0005,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "26 of the likeliest legs (only 26 in the window)"
+  },
+  {
+   "id": "2026-12-12-nba-medium-1",
+   "bettor": "nba-medium",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401910091",
+     "sport": "basketball",
+     "competition": "nba",
+     "kickoff": "2026-12-13T00:00Z",
+     "home": "Washington Wizards",
+     "away": "Charlotte Hornets",
+     "m": "handicap",
+     "s": "home",
+     "l": 1.5,
+     "t": "Washington Wizards +1.5",
+     "price": 1.83,
+     "book": "board",
+     "chance": 0.5243
+    }
+   ],
+   "stake": 14.5,
+   "price": 1.83,
+   "chance": 0.5243,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a likely leg, together 52% at 1.83"
+  },
+  {
+   "id": "2026-12-12-nba-aggressive-1",
+   "bettor": "nba-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401910096",
+     "sport": "basketball",
+     "competition": "nba",
+     "kickoff": "2026-12-13T02:30Z",
+     "home": "Utah Jazz",
+     "away": "Denver Nuggets",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Utah Jazz to win",
+     "price": 2.86,
+     "book": "board",
+     "chance": 0.3257
+    }
+   ],
+   "stake": 10,
+   "price": 2.86,
+   "chance": 0.3257,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "an underdog at 2.86, 33% to win"
+  },
+  {
+   "id": "2026-12-12-nba-aggressive-2",
+   "bettor": "nba-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401910091",
+     "sport": "basketball",
+     "competition": "nba",
+     "kickoff": "2026-12-13T00:00Z",
+     "home": "Washington Wizards",
+     "away": "Charlotte Hornets",
+     "m": "handicap",
+     "s": "home",
+     "l": 1.5,
+     "t": "Washington Wizards +1.5",
+     "price": 1.83,
+     "book": "board",
+     "chance": 0.5243
+    },
+    {
+     "id": "401910090",
+     "sport": "basketball",
+     "competition": "nba",
+     "kickoff": "2026-12-12T22:00Z",
+     "home": "Memphis Grizzlies",
+     "away": "Milwaukee Bucks",
+     "m": "handicap",
+     "s": "away",
+     "l": 9.5,
+     "t": "Milwaukee Bucks +9.5",
+     "price": 1.88,
+     "book": "board",
+     "chance": 0.5093
+    },
+    {
+     "id": "401910092",
+     "sport": "basketball",
+     "competition": "nba",
+     "kickoff": "2026-12-13T00:30Z",
+     "home": "Philadelphia 76ers",
+     "away": "Orlando Magic",
+     "m": "handicap",
+     "s": "away",
+     "l": 3.5,
+     "t": "Orlando Magic +3.5",
+     "price": 1.88,
+     "book": "board",
+     "chance": 0.5093
+    }
+   ],
+   "stake": 10,
+   "price": 6.47,
+   "chance": 0.136,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a 3-leg parlay, 14% to come in"
+  },
+  {
+   "id": "2026-12-12-nhl-medium-1",
+   "bettor": "nhl-medium",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401892916",
+     "sport": "hockey",
+     "competition": "nhl",
+     "kickoff": "2026-12-13T00:00Z",
+     "home": "Detroit Red Wings",
+     "away": "Florida Panthers",
+     "m": "total",
+     "s": "over",
+     "l": 5.5,
+     "t": "Over 5.5 goals",
+     "price": 1.8,
+     "book": "board",
+     "chance": 0.5346
+    }
+   ],
+   "stake": 14.5,
+   "price": 1.8,
+   "chance": 0.5346,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a likely leg, together 53% at 1.80"
+  },
+  {
+   "id": "2026-12-12-nhl-aggressive-1",
+   "bettor": "nhl-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401892918",
+     "sport": "hockey",
+     "competition": "nhl",
+     "kickoff": "2026-12-13T01:00Z",
+     "home": "Dallas Stars",
+     "away": "St. Louis Blues",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "St. Louis Blues to win",
+     "price": 2.54,
+     "book": "board",
+     "chance": 0.3696
+    }
+   ],
+   "stake": 10,
+   "price": 2.54,
+   "chance": 0.3696,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "an underdog at 2.54, 37% to win"
+  },
+  {
+   "id": "2026-12-12-nhl-aggressive-2",
+   "bettor": "nhl-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401892910",
+     "sport": "hockey",
+     "competition": "nhl",
+     "kickoff": "2026-12-12T18:00Z",
+     "home": "Columbus Blue Jackets",
+     "away": "Montreal Canadiens",
+     "m": "handicap",
+     "s": "home",
+     "l": 1.5,
+     "t": "Columbus Blue Jackets +1.5",
+     "price": 1.4,
+     "book": "board",
+     "chance": 0.6973
+    },
+    {
+     "id": "401892911",
+     "sport": "hockey",
+     "competition": "nhl",
+     "kickoff": "2026-12-12T20:30Z",
+     "home": "Tampa Bay Lightning",
+     "away": "Pittsburgh Penguins",
+     "m": "handicap",
+     "s": "away",
+     "l": 1.5,
+     "t": "Pittsburgh Penguins +1.5",
+     "price": 1.51,
+     "book": "board",
+     "chance": 0.6459
+    },
+    {
+     "id": "401892919",
+     "sport": "hockey",
+     "competition": "nhl",
+     "kickoff": "2026-12-13T02:00Z",
+     "home": "Colorado Avalanche",
+     "away": "Washington Capitals",
+     "m": "handicap",
+     "s": "away",
+     "l": 1.5,
+     "t": "Washington Capitals +1.5",
+     "price": 1.52,
+     "book": "board",
+     "chance": 0.6393
+    }
+   ],
+   "stake": 10,
+   "price": 3.21,
+   "chance": 0.2879,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a 3-leg parlay, 29% to come in"
+  },
+  {
+   "id": "2026-12-12-mix-safe-1",
+   "bettor": "mix-safe",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401918079",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T21:30Z",
+     "home": "TCU Horned Frogs",
+     "away": "Clemson Tigers",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "TCU Horned Frogs to win",
+     "price": 1.17,
+     "book": "board",
+     "chance": 0.8299
+    },
+    {
+     "id": "401921162",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T21:00Z",
+     "home": "Furman Paladins",
+     "away": "North Carolina A&T Aggies",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Furman Paladins to win",
+     "price": 1.18,
+     "book": "board",
+     "chance": 0.8232
+    },
+    {
+     "id": "401878508",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Inverness Caledonian Thistle",
+     "away": "Queen's Park",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Inverness Caledonian Thistle to win",
+     "price": 1.31,
+     "book": "board",
+     "chance": 0.7439
+    }
+   ],
+   "stake": 14.5,
+   "price": 1.81,
+   "chance": 0.5082,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "3 strong favourites, together 51% at 1.81"
+  },
+  {
+   "id": "2026-12-12-mix-safe-2",
+   "bettor": "mix-safe",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401920080",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T17:30Z",
+     "home": "George Mason Patriots",
+     "away": "Old Dominion Monarchs",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "George Mason Patriots to win",
+     "price": 1.15,
+     "book": "board",
+     "chance": 0.8434
+    },
+    {
+     "id": "401920301",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-13T03:00Z",
+     "home": "Cal State Northridge Matadors",
+     "away": "North Dakota Fighting Hawks",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Cal State Northridge Matadors to win",
+     "price": 1.21,
+     "book": "board",
+     "chance": 0.7995
+    },
+    {
+     "id": "401881729",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-12T18:30Z",
+     "home": "Rapid Vienna",
+     "away": "SV Josko Ried",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rapid Vienna to win",
+     "price": 1.3,
+     "book": "board",
+     "chance": 0.7509
+    }
+   ],
+   "stake": 14,
+   "price": 1.81,
+   "chance": 0.5063,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "3 strong favourites, together 51% at 1.81"
+  },
+  {
+   "id": "2026-12-12-mix-medium-1",
+   "bettor": "mix-medium",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401884709",
+     "sport": "soccer",
+     "competition": "ger.1",
+     "kickoff": "2026-12-12T14:30Z",
+     "home": "Borussia Dortmund",
+     "away": "FC Augsburg",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Borussia Dortmund to win",
+     "price": 1.57,
+     "book": "betmgm",
+     "chance": 0.637
+    },
+    {
+     "id": "401880089",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Wolverhampton Wanderers",
+     "away": "Millwall",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Wolverhampton Wanderers to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6639
+    }
+   ],
+   "stake": 16.5,
+   "price": 2.32,
+   "chance": 0.4229,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "2 likely legs, together 42% at 2.32"
+  },
+  {
+   "id": "2026-12-12-mix-aggressive-1",
+   "bettor": "mix-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401878744",
+     "sport": "soccer",
+     "competition": "eng.1",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Ipswich Town",
+     "away": "Newcastle United",
+     "m": "winner",
+     "s": "draw",
+     "l": null,
+     "t": "Draw",
+     "price": 3.7,
+     "book": "betmgm",
+     "chance": 0.2671
+    }
+   ],
+   "stake": 10,
+   "price": 3.7,
+   "chance": 0.2671,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "an underdog at 3.70, 27% to win"
+  },
+  {
+   "id": "2026-12-12-mix-aggressive-2",
+   "bettor": "mix-aggressive",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401884709",
+     "sport": "soccer",
+     "competition": "ger.1",
+     "kickoff": "2026-12-12T14:30Z",
+     "home": "Borussia Dortmund",
+     "away": "FC Augsburg",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Borussia Dortmund to win",
+     "price": 1.57,
+     "book": "betmgm",
+     "chance": 0.637
+    },
+    {
+     "id": "401880089",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Wolverhampton Wanderers",
+     "away": "Millwall",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Wolverhampton Wanderers to win",
+     "price": 1.48,
+     "book": "board",
+     "chance": 0.6639
+    },
+    {
+     "id": "401880090",
+     "sport": "soccer",
+     "competition": "eng.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "West Ham United",
+     "away": "Bristol City",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "West Ham United to win",
+     "price": 1.43,
+     "book": "board",
+     "chance": 0.6837
+    }
+   ],
+   "stake": 10,
+   "price": 3.32,
+   "chance": 0.2891,
+   "status": "open",
+   "payout": null,
+   "settled": null,
+   "why": "a 3-leg parlay, 29% to come in"
+  },
+  {
+   "id": "2026-12-12-mix-thirty-1",
+   "bettor": "mix-thirty",
+   "placed": "2026-12-12T05:18:36.457Z",
+   "legs": [
+    {
+     "id": "401878508",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Inverness Caledonian Thistle",
+     "away": "Queen's Park",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Inverness Caledonian Thistle to win",
+     "price": 1.31,
+     "book": "board",
+     "chance": 0.7439
+    },
+    {
+     "id": "401878509",
+     "sport": "soccer",
+     "competition": "sco.2",
+     "kickoff": "2026-12-12T15:00Z",
+     "home": "Dunfermline Athletic",
+     "away": "Stenhousemuir",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Dunfermline Athletic to win",
+     "price": 1.34,
+     "book": "board",
+     "chance": 0.7309
+    },
+    {
+     "id": "401916293",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T17:00Z",
+     "home": "Indiana Hoosiers",
+     "away": "UCF Knights",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Indiana Hoosiers to win",
+     "price": 1.11,
+     "book": "board",
+     "chance": 0.8797
+    },
+    {
+     "id": "401882770",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-12T17:30Z",
+     "home": "Málaga",
+     "away": "Barcelona",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Barcelona to win",
+     "price": 1.12,
+     "book": "betmgm",
+     "chance": 0.8782
+    },
+    {
+     "id": "401920080",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T17:30Z",
+     "home": "George Mason Patriots",
+     "away": "Old Dominion Monarchs",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "George Mason Patriots to win",
+     "price": 1.15,
+     "book": "board",
+     "chance": 0.8434
+    },
+    {
+     "id": "401911398",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T18:00Z",
+     "home": "Gardner-Webb Runnin' Bulldogs",
+     "away": "Campbell Fighting Camels",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "Campbell Fighting Camels to win",
+     "price": 1.26,
+     "book": "board",
+     "chance": 0.7627
+    },
+    {
+     "id": "401928627",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T18:00Z",
+     "home": "Tarleton State Texans",
+     "away": "Missouri State Bears",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Tarleton State Texans to win",
+     "price": 1.28,
+     "book": "board",
+     "chance": 0.7499
+    },
+    {
+     "id": "401881729",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-12T18:30Z",
+     "home": "Rapid Vienna",
+     "away": "SV Josko Ried",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rapid Vienna to win",
+     "price": 1.3,
+     "book": "board",
+     "chance": 0.7509
+    },
+    {
+     "id": "401922227",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T19:00Z",
+     "home": "South Dakota Coyotes",
+     "away": "North Florida Ospreys",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "South Dakota Coyotes to win",
+     "price": 1.24,
+     "book": "board",
+     "chance": 0.7749
+    },
+    {
+     "id": "401920205",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T19:30Z",
+     "home": "Florida Atlantic Owls",
+     "away": "VCU Rams",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "VCU Rams to win",
+     "price": 1.18,
+     "book": "board",
+     "chance": 0.8176
+    },
+    {
+     "id": "401921162",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T21:00Z",
+     "home": "Furman Paladins",
+     "away": "North Carolina A&T Aggies",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Furman Paladins to win",
+     "price": 1.18,
+     "book": "board",
+     "chance": 0.8232
+    },
+    {
+     "id": "401918079",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T21:30Z",
+     "home": "TCU Horned Frogs",
+     "away": "Clemson Tigers",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "TCU Horned Frogs to win",
+     "price": 1.17,
+     "book": "board",
+     "chance": 0.8299
+    },
+    {
+     "id": "401921035",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T22:00Z",
+     "home": "Georgia Southern Eagles",
+     "away": "UNC Wilmington Seahawks",
+     "m": "winner",
+     "s": "away",
+     "l": null,
+     "t": "UNC Wilmington Seahawks to win",
+     "price": 1.29,
+     "book": "board",
+     "chance": 0.7428
+    },
+    {
+     "id": "401911245",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T23:00Z",
+     "home": "Richmond Spiders",
+     "away": "Elon Phoenix",
+     "m": "handicap",
+     "s": "home",
+     "l": -7.5,
+     "t": "Richmond Spiders -7.5",
+     "price": 1.88,
+     "book": "board",
+     "chance": 0.5093
+    },
+    {
+     "id": "401906797",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-12T23:30Z",
+     "home": "Marquette Golden Eagles",
+     "away": "Mississippi State Bulldogs",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Marquette Golden Eagles to win",
+     "price": 1.23,
+     "book": "board",
+     "chance": 0.7834
+    },
+    {
+     "id": "401921178",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-13T01:00Z",
+     "home": "Loyola Chicago Ramblers",
+     "away": "IU Indianapolis Jaguars",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Loyola Chicago Ramblers to win",
+     "price": 1.1,
+     "book": "board",
+     "chance": 0.8843
+    },
+    {
+     "id": "401924747",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-13T01:00Z",
+     "home": "UC Santa Barbara Gauchos",
+     "away": "Yale Bulldogs",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "UC Santa Barbara Gauchos to win",
+     "price": 1.31,
+     "book": "board",
+     "chance": 0.7345
+    },
+    {
+     "id": "401909766",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-13T02:00Z",
+     "home": "Colorado Buffaloes",
+     "away": "Central Arkansas Bears",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Colorado Buffaloes to win",
+     "price": 1.16,
+     "book": "board",
+     "chance": 0.838
+    },
+    {
+     "id": "401920301",
+     "sport": "basketball",
+     "competition": "mens-college-basketball",
+     "kickoff": "2026-12-13T03:00Z",
+     "home": "Cal State Northridge Matadors",
+     "away": "North Dakota Fighting Hawks",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Cal State Northridge Matadors to win",
+     "price": 1.21,
+     "book": "board",
+     "chance": 0.7995
+    },
+    {
+     "id": "401875514",
+     "sport": "soccer",
+     "competition": "ned.1",
+     "kickoff": "2026-12-13T11:15Z",
+     "home": "PSV Eindhoven",
+     "away": "Telstar",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "PSV Eindhoven to win",
+     "price": 1.1,
+     "book": "board",
+     "chance": 0.8951
+    },
+    {
+     "id": "401881731",
+     "sport": "soccer",
+     "competition": "aut.1",
+     "kickoff": "2026-12-13T13:30Z",
+     "home": "RB Salzburg",
+     "away": "Wolfsberger",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "RB Salzburg to win",
+     "price": 1.21,
+     "book": "board",
+     "chance": 0.8084
+    },
+    {
+     "id": "401874766",
+     "sport": "soccer",
+     "competition": "ita.1",
+     "kickoff": "2026-12-13T14:00Z",
+     "home": "Internazionale",
+     "away": "Torino",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Internazionale to win",
+     "price": 1.27,
+     "book": "betmgm",
+     "chance": 0.7949
+    },
+    {
+     "id": "401843510",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Viking FK",
+     "away": "Hamarkameratene",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Viking FK to win",
+     "price": 1.15,
+     "book": "board",
+     "chance": 0.8507
+    },
+    {
+     "id": "401843511",
+     "sport": "soccer",
+     "competition": "nor.1",
+     "kickoff": "2026-12-13T16:00Z",
+     "home": "Rosenborg",
+     "away": "KFUM Oslo",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Rosenborg to win",
+     "price": 1.17,
+     "book": "board",
+     "chance": 0.835
+    },
+    {
+     "id": "401896713",
+     "sport": "soccer",
+     "competition": "gre.1",
+     "kickoff": "2026-12-13T17:00Z",
+     "home": "AEK Athens",
+     "away": "Volos NFC",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "AEK Athens to win",
+     "price": 1.11,
+     "book": "board",
+     "chance": 0.8821
+    },
+    {
+     "id": "401873117",
+     "sport": "football",
+     "competition": "nfl",
+     "kickoff": "2026-12-13T18:00Z",
+     "home": "Detroit Lions",
+     "away": "Tennessee Titans",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Detroit Lions to win",
+     "price": 1.16,
+     "book": "board",
+     "chance": 0.8409
+    },
+    {
+     "id": "401882769",
+     "sport": "soccer",
+     "competition": "esp.1",
+     "kickoff": "2026-12-13T20:00Z",
+     "home": "Real Madrid",
+     "away": "Osasuna",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Real Madrid to win",
+     "price": 1.14,
+     "book": "betmgm",
+     "chance": 0.8786
+    },
+    {
+     "id": "401885369",
+     "sport": "soccer",
+     "competition": "por.1",
+     "kickoff": "2026-12-13T20:30Z",
+     "home": "FC Porto",
+     "away": "Estrela",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "FC Porto to win",
+     "price": 1.14,
+     "book": "board",
+     "chance": 0.8594
+    },
+    {
+     "id": "401873121",
+     "sport": "football",
+     "competition": "nfl",
+     "kickoff": "2026-12-13T21:25Z",
+     "home": "Seattle Seahawks",
+     "away": "New York Giants",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "Seattle Seahawks to win",
+     "price": 1.22,
+     "book": "board",
+     "chance": 0.8001
+    },
+    {
+     "id": "401874404",
+     "sport": "football",
+     "competition": "college-football",
+     "kickoff": "2026-12-16T02:00Z",
+     "home": "North Texas Mean Green",
+     "away": "Buffalo Bulls",
+     "m": "winner",
+     "s": "home",
+     "l": null,
+     "t": "North Texas Mean Green to win",
+     "price": 1.23,
+     "book": "board",
+     "chance": 0.7929
+    }
+   ],
+   "stake": 10,
+   "price": 366.26,
+   "chance": 0.0012,
    "status": "open",
    "payout": null,
    "settled": null,
@@ -4923,6 +6700,10 @@
    [
     "2026-12-11",
     422.04
+   ],
+   [
+    "2026-12-12",
+    438.59
    ]
   ],
   "soccer-medium": [
@@ -4937,6 +6718,10 @@
    [
     "2026-12-11",
     457
+   ],
+   [
+    "2026-12-12",
+    441
    ]
   ],
   "soccer-aggressive": [
@@ -4951,6 +6736,10 @@
    [
     "2026-12-11",
     518.86
+   ],
+   [
+    "2026-12-12",
+    498.86
    ]
   ],
   "soccer-ten": [
@@ -4965,6 +6754,10 @@
    [
     "2026-12-11",
     495.5
+   ],
+   [
+    "2026-12-12",
+    485.5
    ]
   ],
   "soccer-thirty": [
@@ -4979,6 +6772,10 @@
    [
     "2026-12-11",
     498
+   ],
+   [
+    "2026-12-12",
+    488
    ]
   ],
   "nba-safe": [
@@ -4992,6 +6789,10 @@
    ],
    [
     "2026-12-11",
+    449
+   ],
+   [
+    "2026-12-12",
     449
    ]
   ],
@@ -5007,6 +6808,10 @@
    [
     "2026-12-11",
     489
+   ],
+   [
+    "2026-12-12",
+    474.5
    ]
   ],
   "nba-aggressive": [
@@ -5021,6 +6826,10 @@
    [
     "2026-12-11",
     507.76
+   ],
+   [
+    "2026-12-12",
+    487.76
    ]
   ],
   "nba-ten": [
@@ -5034,6 +6843,10 @@
    ],
    [
     "2026-12-11",
+    497.5
+   ],
+   [
+    "2026-12-12",
     497.5
    ]
   ],
@@ -5049,6 +6862,10 @@
    [
     "2026-12-11",
     500
+   ],
+   [
+    "2026-12-12",
+    500
    ]
   ],
   "nfl-medium": [
@@ -5062,6 +6879,10 @@
    ],
    [
     "2026-12-11",
+    500
+   ],
+   [
+    "2026-12-12",
     500
    ]
   ],
@@ -5077,6 +6898,10 @@
    [
     "2026-12-11",
     500
+   ],
+   [
+    "2026-12-12",
+    500
    ]
   ],
   "nfl-ten": [
@@ -5090,6 +6915,10 @@
    ],
    [
     "2026-12-11",
+    497.5
+   ],
+   [
+    "2026-12-12",
     497.5
    ]
   ],
@@ -5105,6 +6934,10 @@
    [
     "2026-12-11",
     474
+   ],
+   [
+    "2026-12-12",
+    506.76
    ]
   ],
   "nhl-medium": [
@@ -5119,6 +6952,10 @@
    [
     "2026-12-11",
     484.82
+   ],
+   [
+    "2026-12-12",
+    470.32
    ]
   ],
   "nhl-aggressive": [
@@ -5133,6 +6970,10 @@
    [
     "2026-12-11",
     476.5
+   ],
+   [
+    "2026-12-12",
+    456.5
    ]
   ],
   "nhl-ten": [
@@ -5146,6 +6987,10 @@
    ],
    [
     "2026-12-11",
+    499.39
+   ],
+   [
+    "2026-12-12",
     499.39
    ]
   ],
@@ -5161,6 +7006,10 @@
    [
     "2026-12-11",
     404.26
+   ],
+   [
+    "2026-12-12",
+    407.48
    ]
   ],
   "mix-medium": [
@@ -5175,6 +7024,10 @@
    [
     "2026-12-11",
     456
+   ],
+   [
+    "2026-12-12",
+    461.35
    ]
   ],
   "mix-aggressive": [
@@ -5189,6 +7042,10 @@
    [
     "2026-12-11",
     518.86
+   ],
+   [
+    "2026-12-12",
+    498.86
    ]
   ],
   "mix-ten": [
@@ -5202,6 +7059,10 @@
    ],
    [
     "2026-12-11",
+    495.5
+   ],
+   [
+    "2026-12-12",
     495.5
    ]
   ],
@@ -5217,13 +7078,18 @@
    [
     "2026-12-11",
     497
+   ],
+   [
+    "2026-12-12",
+    487
    ]
   ]
  },
  "days": [
   "2026-12-09",
   "2026-12-10",
-  "2026-12-11"
+  "2026-12-11",
+  "2026-12-12"
  ],
  "notes": {
   "soccer-safe": [
@@ -5238,6 +7104,10 @@
    [
     "2026-12-11",
     "bet $28.00 on a 82% favourite at 1.20; $27.50 on a 80% favourite at 1.22"
+   ],
+   [
+    "2026-12-12",
+    "bet $17.00 on 3 strong favourites, together 41% at 2.28"
    ]
   ],
   "soccer-medium": [
@@ -5252,6 +7122,10 @@
    [
     "2026-12-11",
     "bet $14.00 on 2 likely legs, together 52%"
+   ],
+   [
+    "2026-12-12",
+    "bet $16.00 on 2 likely legs, together 42% at 2.32"
    ]
   ],
   "soccer-aggressive": [
@@ -5266,6 +7140,10 @@
    [
     "2026-12-11",
     "bet $7.50 on an underdog at 2.60, 37% to win; $3.50 on a 3-leg parlay, 29% to come in"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on an underdog at 3.70, 27% to win; $10.00 on a 3-leg parlay, 29% to come in"
    ]
   ],
   "soccer-ten": [
@@ -5280,6 +7158,10 @@
    [
     "2026-12-11",
     "bet $2.00 on 10 of the likeliest legs"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on 10 of the likeliest legs"
    ]
   ],
   "soccer-thirty": [
@@ -5294,6 +7176,10 @@
    [
     "2026-12-11",
     "bet $1.00 on 29 of the likeliest legs (only 29 in the window)"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on 26 of the likeliest legs (only 26 in the window)"
    ]
   ],
   "nba-safe": [
@@ -5308,6 +7194,10 @@
    [
     "2026-12-11",
     "sat out: 1 game priced, but none gave a favourite of 72% or more at 1.15 or better"
+   ],
+   [
+    "2026-12-12",
+    "sat out: 8 games priced, but none gave favourites of 72% or more that together pay 1.80 or more"
    ]
   ],
   "nba-medium": [
@@ -5322,6 +7212,10 @@
    [
     "2026-12-11",
     "sat out: 1 game priced, but none gave 2-3 legs of 45% or more that together make 35-65%"
+   ],
+   [
+    "2026-12-12",
+    "bet $14.50 on a likely leg, together 52% at 1.83"
    ]
   ],
   "nba-aggressive": [
@@ -5336,6 +7230,10 @@
    [
     "2026-12-11",
     "sat out: 1 game priced, but none gave an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on an underdog at 2.86, 33% to win; $10.00 on a 3-leg parlay, 14% to come in"
    ]
   ],
   "nba-ten": [
@@ -5350,6 +7248,10 @@
    [
     "2026-12-11",
     "sat out: 1 game priced, but none gave at least 2 games with a leg of 65% or more at 1.10 or better"
+   ],
+   [
+    "2026-12-12",
+    "sat out: 8 games priced, but none gave at least 2 games with a leg of 65% or more at 1.10 or better, that together pay 1.80 or more"
    ]
   ],
   "nfl-safe": [
@@ -5363,6 +7265,10 @@
    ],
    [
     "2026-12-11",
+    "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-12",
     "sat out: no NFL games priced in the next day"
    ]
   ],
@@ -5378,6 +7284,10 @@
    [
     "2026-12-11",
     "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-12",
+    "sat out: no NFL games priced in the next day"
    ]
   ],
   "nfl-aggressive": [
@@ -5391,6 +7301,10 @@
    ],
    [
     "2026-12-11",
+    "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-12",
     "sat out: no NFL games priced in the next day"
    ]
   ],
@@ -5406,6 +7320,10 @@
    [
     "2026-12-11",
     "waited: its parlay is still running"
+   ],
+   [
+    "2026-12-12",
+    "waited: its parlay is still running"
    ]
   ],
   "nhl-safe": [
@@ -5420,6 +7338,10 @@
    [
     "2026-12-11",
     "bet $26.00 on a 77% favourite at 1.26"
+   ],
+   [
+    "2026-12-12",
+    "sat out: 13 games priced, but none gave favourites of 72% or more that together pay 1.80 or more"
    ]
   ],
   "nhl-medium": [
@@ -5434,6 +7356,10 @@
    [
     "2026-12-11",
     "bet $12.50 on 2 likely legs, together 41%"
+   ],
+   [
+    "2026-12-12",
+    "bet $14.50 on a likely leg, together 53% at 1.80"
    ]
   ],
   "nhl-aggressive": [
@@ -5448,6 +7374,10 @@
    [
     "2026-12-11",
     "bet $6.00 on an underdog at 2.54, 37% to win; $2.50 on a 3-leg parlay, 29% to come in"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on an underdog at 2.54, 37% to win; $10.00 on a 3-leg parlay, 29% to come in"
    ]
   ],
   "nhl-ten": [
@@ -5462,6 +7392,10 @@
    [
     "2026-12-11",
     "bet $4.00 on 2 of the likeliest legs (only 2 in the window)"
+   ],
+   [
+    "2026-12-12",
+    "waited: its parlay is still running"
    ]
   ],
   "mix-safe": [
@@ -5476,6 +7410,10 @@
    [
     "2026-12-11",
     "bet $26.50 on a 82% favourite at 1.20; $26.00 on a 80% favourite at 1.22"
+   ],
+   [
+    "2026-12-12",
+    "bet $14.50 on 3 strong favourites, together 51% at 1.81; $14.00 on 3 strong favourites, together 51% at 1.81"
    ]
   ],
   "mix-medium": [
@@ -5490,6 +7428,10 @@
    [
     "2026-12-11",
     "bet $14.00 on 2 likely legs, together 62%"
+   ],
+   [
+    "2026-12-12",
+    "bet $16.50 on 2 likely legs, together 42% at 2.32"
    ]
   ],
   "mix-aggressive": [
@@ -5504,6 +7446,10 @@
    [
     "2026-12-11",
     "bet $7.50 on an underdog at 2.60, 37% to win; $3.50 on a 3-leg parlay, 29% to come in"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on an underdog at 3.70, 27% to win; $10.00 on a 3-leg parlay, 29% to come in"
    ]
   ],
   "mix-ten": [
@@ -5517,6 +7463,10 @@
    ],
    [
     "2026-12-11",
+    "waited: its parlay is still running"
+   ],
+   [
+    "2026-12-12",
     "waited: its parlay is still running"
    ]
   ],
@@ -5532,7 +7482,16 @@
    [
     "2026-12-11",
     "bet $1.00 on 30 of the likeliest legs"
+   ],
+   [
+    "2026-12-12",
+    "bet $10.00 on 30 of the likeliest legs"
    ]
   ]
+ },
+ "settings": {
+  "minStake": 10,
+  "minPayout": 1.8,
+  "setAt": null
  }
 }

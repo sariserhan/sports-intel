@@ -127,7 +127,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
  */
 export function renderFavourites(weekly: Weekly | null) {
   if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
-  return `<p class="intro">The two likeliest winners in every competition this week, ranked by the engine's chance. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
+  return `<p class="intro">The two likeliest winners in every competition each day this week, ranked by the engine's chance, with both teams' last five league results. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
     <div class="bs-sports" id="fav-sports" role="group" aria-label="Sport"></div>
     <div id="fav-list"></div>`;
 }
@@ -171,6 +171,7 @@ export const BUILDER_STYLE = `
 .val-row.on{box-shadow:inset 3px 0 0 var(--accent)}.val-edge{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.val-edge b{font-size:20px;color:var(--good)}
 .val-row .fav-books,.val-row .val-stake{grid-column:1/-1}.val-stake{font-size:13px;color:var(--text2)}.val-best{font-weight:700}
 .fav-sport h4{margin:14px 0 8px;font-size:14px}
+.day-leagues{display:block;margin-top:2px;font-size:12.5px;font-weight:400;line-height:1.4;color:var(--text2)}.day-leagues .flag{margin-right:1px}.day:not(.shut) .day-leagues{display:none}#fav-list .day-n{white-space:nowrap}.fav-form{grid-column:1/-1}.fav-form .f5{margin:0 2px}
 .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
 .fav-comp{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.fav-comp-head{margin-bottom:4px}.fav-goals{margin:10px 0 2px}
 .fav-picks{list-style:none;margin:0;padding:0}.fav-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.fav-met{grid-column:1/-1}.fav-books{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.fav-books .chip{font-weight:600}.fav-books .chip.up{color:var(--good);background:var(--good-bg)}

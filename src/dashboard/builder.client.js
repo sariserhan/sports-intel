@@ -696,14 +696,17 @@ const SLIP_ENGINE = (() => {
    * The Favourites tab: in every competition, the games whose favourite is likeliest to win, `per` of
    * them, ranked by the engine's chance. One leg a game, its likelier side to win (never the draw), and
    * only games not started. Competitions come in order of their best favourite, grouped by sport.
+   * With `dayOf` (kickoff → day) the `per` are counted each day instead of over the week, so a league
+   * playing today shows its best game today even when its likeliest winners of the week play later.
    */
-  function favourites(games, { per = 2, now = Date.now(), min = 0.5, goalsMin = GOALS_MIN } = {}) {
+  function favourites(games, { per = 2, now = Date.now(), min = 0.5, goalsMin = GOALS_MIN, dayOf = null } = {}) {
     const byComp = new Map();
     const goalsBy = new Map();
     const best = (legs) => legs.reduce((a, b) => (b.c > a.c ? b : a), legs[0]);
     for (const g of games) {
       if (Date.parse(g.kickoff) <= now) continue;
-      const k = `${g.sport}|${g.competition}`;
+      const day = dayOf ? dayOf(g.kickoff) : null;
+      const k = `${g.sport}|${g.competition}|${day ?? ""}`;
       // Football only: a total or both-teams-to-score leg that is likely enough to sit beside the winners.
       // Elsewhere totals are priced near 50/50, so none would belong in a list of likely legs.
       if (g.sport === "soccer") {
@@ -723,7 +726,7 @@ const SLIP_ENGINE = (() => {
       // The likeliest total and the likeliest both-teams-to-score leg in the competition, one of each at most.
       const pool = (goalsBy.get(k) || []).sort((a, b) => b.l.c - a.l.c);
       const goals = ["total", "btts"].map((m) => pool.find((x) => x.l.m === m)).filter(Boolean);
-      return { sport: picks[0].g.sport, competition: picks[0].g.competition, best: picks[0].l.c, picks, goals };
+      return { sport: picks[0].g.sport, competition: picks[0].g.competition, day: dayOf ? dayOf(picks[0].g.kickoff) : null, best: picks[0].l.c, picks, goals };
     }).sort((a, b) => b.best - a.best);
     const sports = [];
     for (const c of comps) {
@@ -1238,13 +1241,15 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const on = slip.includes(x.key);
     const team = x.l.m === "winner" || x.l.m === "handicap";
     const where = team ? `${x.l.s === "home" ? "at home to" : "away at"} ${esc(opp)}` : `${esc(x.g.home)} v ${esc(x.g.away)}`;
+    // Both sides' last five, home first as everywhere else, so the pick's form reads against the opponent's.
+    const form = x.g.form && (x.g.form.home || x.g.form.away)
+      ? `<div class="muted small fav-form">${esc(x.g.home)} ${formSpan(x.g.form.home)} <span class="muted">v</span> ${formSpan(x.g.form.away, true)} ${esc(x.g.away)}</div>` : "";
     // The league too, though the card above names it: a row read alone (or copied) still says where it is played.
-    const form = team && x.g.form && (x.l.s === "home" ? x.g.form.home : x.g.form.away) ? ` · ${formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away, x.l.s === "away")}` : "";
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
-      <div class="muted small">${where} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}${form}</div>${badge}${why}</div>
+      <div class="muted small">${where} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</div>${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${esc(bestQuote(x.l) ? quoteText(bestQuote(x.l)) : noneText())}</span></div>
       <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
-      ${wide(metLine(x.g))}${favBooks(x.l)}</li>`;
+      ${form}${wide(metLine(x.g))}${favBooks(x.l)}</li>`;
   }
   /** The other chosen books' prices for a favourite, one chip each, green where one pays above Pinnacle's fair price. */
   function favBooks(l) {
@@ -1256,7 +1261,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const heldReasons = (x) => (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []);
   function drawFavs() {
     if (!$("fav-list")) return;
-    const all = E.favourites(D.board.games, { per: 2, now: now() });
+    // Two a league each day, by the reader's own dates, so a league playing today always shows today.
+    const all = E.favourites(D.board.games, { per: 2, now: now(), dayOf });
     if (!$("fav-sports").dataset.ready) {
       $("fav-sports").innerHTML = [["all", "All sports"], ...all.map((s) => [s.sport, sportName(s.sport)])].map(([s, t]) => `<button type="button" class="bs-sport" data-s="${esc(s)}" aria-pressed="${s === favState.sport}">${esc(t)}</button>`).join("");
       $("fav-sports").dataset.ready = "1";
@@ -1272,7 +1278,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       comps.get(c.competition)[part].push(full);
     }
     const order = [...days.keys()].sort();
-    $("fav-list").innerHTML = order.length ? order.map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3>${[...days.get(d)].map(([sport, comps]) => `<div class="fav-sport"><h4>${esc(sportName(sport))} <span class="muted small">· ${comps.size} competition${comps.size === 1 ? "" : "s"}</span></h4>
+    // A shut day still says which leagues it holds, so a league is found without opening every day.
+    const leaguesOf = (d) => [...new Set([...days.get(d).values()].flatMap((comps) => [...comps.keys()]))];
+    $("fav-list").innerHTML = order.length ? order.map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}<span class="day-leagues">${leaguesOf(d).map(league).join(", ")}</span></h3>${[...days.get(d)].map(([sport, comps]) => `<div class="fav-sport"><h4>${esc(sportName(sport))} <span class="muted small">· ${comps.size} competition${comps.size === 1 ? "" : "s"}</span></h4>
       <div class="fav-grid">${[...comps].map(([comp, c]) => `<article class="fav-comp"><div class="fav-comp-head"><b>${league(comp)}</b></div>${c.picks.length ? `<ul class="fav-picks">${c.picks.map(favRow).join("")}</ul>` : ""}${c.goals.length ? `<div class="fav-goals mkt">Goals</div><ul class="fav-picks">${c.goals.map(favRow).join("")}</ul>` : ""}</article>`).join("")}</div></div>`).join("")}</div>`).join("")
       : `<p class="empty">No game left to play this week has a favourite above 50%.</p>`;
   }

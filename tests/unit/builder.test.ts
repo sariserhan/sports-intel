@@ -325,9 +325,9 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('localStorage.setItem(KEY');
   });
 
-  it("reads an away side's form newest first, on a game and on a Favourites pick alike", () => {
+  it("reads an away side's form newest first, and shows both sides' form on a game and on a Favourites pick alike", () => {
     expect(BUILDER_SCRIPT).toContain("${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}");
-    expect(BUILDER_SCRIPT).toContain('formSpan(x.l.s === "home" ? x.g.form.home : x.g.form.away, x.l.s === "away")');
+    expect(BUILDER_SCRIPT).toContain('${esc(x.g.home)} ${formSpan(x.g.form.home)} <span class="muted">v</span> ${formSpan(x.g.form.away, true)} ${esc(x.g.away)}');
   });
 });
 
@@ -514,6 +514,19 @@ describe("prices typed on the page", () => {
     // The away side when it is the likelier, here 70% and 55%.
     expect(soccer[1]!.picks.map((x) => [x.l.s, Math.round(x.l.c * 100)])).toEqual([["away", 70], ["away", 55]]);
     expect(fav(games, { per: 2, now: Date.parse("2026-12-03T00:00Z"), min: 0.92 } as never).map((s) => s.sport)).toEqual(["basketball"]);
+  });
+
+  it("counts a league's two favourites each day when given the day, so today's best is not crowded out by later games", () => {
+    type Fav = { sport: string; comps: Array<{ competition: string; day: string | null; picks: Array<{ l: BoardLeg }> }> };
+    const fav = (engine as unknown as { favourites: (g: BoardGame[], o: { per?: number; now?: number; dayOf?: (k: string) => string }) => Fav[] }).favourites;
+    const at = (c: number, kickoff: string) => game({ competition: "por.1", kickoff }, [{ s: "home", c }, { s: "away", c: 1 - c }]);
+    // Sporting at 54% on Saturday, Porto and Benfica higher on Sunday and Monday: the Primeira Liga on 12 Dec.
+    const games = [at(0.54, "2026-12-12T20:30Z"), at(0.48, "2026-12-12T18:00Z"), at(0.86, "2026-12-13T20:30Z"), at(0.67, "2026-12-14T20:15Z")];
+    const now = Date.parse("2026-12-12T06:00Z");
+    const week = fav(games, { per: 2, now })[0]!.comps;
+    expect(week.map((c) => [c.day, c.picks.map((x) => x.l.c)])).toEqual([[null, [0.86, 0.67]]]);
+    const daily = fav(games, { per: 2, now, dayOf: (k) => k.slice(0, 10) })[0]!.comps;
+    expect(daily.map((c) => [c.day, c.picks.map((x) => x.l.c)])).toEqual([["2026-12-13", [0.86]], ["2026-12-14", [0.67]], ["2026-12-12", [0.54, 0.52]]]);
   });
 
   it("prices a round robin: every slip of k legs, the stake split between them", () => {

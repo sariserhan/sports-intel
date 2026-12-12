@@ -4284,15 +4284,17 @@
      "t": "San Jose Sharks +1.5",
      "price": 1.44,
      "book": "board",
-     "chance": 0.6744
+     "chance": 0.6744,
+     "result": "won",
+     "score": "5-2"
     }
    ],
    "stake": 4,
    "price": 1.81,
    "chance": 0.517,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 7.26,
+   "settled": "2026-12-12T06:55:56.306Z",
    "why": "2 of the likeliest legs (only 2 in the window)"
   },
   {
@@ -6991,7 +6993,7 @@
    ],
    [
     "2026-12-12",
-    499.39
+    506.65
    ]
   ],
   "mix-safe": [

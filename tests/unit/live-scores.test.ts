@@ -53,9 +53,10 @@ describe("live scores on the page", () => {
     const ticket = (id: string, status: Ticket["status"], legs: Ticket["legs"]): Ticket => ({ id, bettor: "soccer-medium", placed: "2026-12-10T05:30:00Z", legs, stake: 10, price: 2.25, chance: 0.36, status, payout: status === "won" ? 22.5 : status === "lost" ? 0 : null, settled: null, why: "test" });
     ledger.tickets = [ticket("a", "open", [leg("1", "won"), leg("2")]), ticket("b", "won", [leg("3", "won"), leg("4", "won")])];
     const html = renderBettors(ledger);
-    expect(html.match(/data-ticket(?!-)/g)).toHaveLength(1);
-    expect(html.match(/data-ticket-out/g)).toHaveLength(1);
-    expect(html.match(/data-live="/g)).toHaveLength(1);
+    // Once on the bettor's card and once under All bets.
+    expect(html.match(/data-ticket(?!-)/g)).toHaveLength(2);
+    expect(html.match(/data-ticket-out/g)).toHaveLength(2);
+    expect(html.match(/data-live="/g)).toHaveLength(2);
     expect(html).toContain('data-live="soccer|eng.1|2|2026-12-11T15:00:00.000Z"');
     expect(html).toContain('data-leg="winner|home|" data-state="won"');
   });

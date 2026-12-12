@@ -122,6 +122,70 @@ function panel(ledger: Ledger, group: Group) {
   ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
 }
 
+/** Finished bets listed under All bets, newest first; each bettor's card and the record keep the rest. */
+export const ALL_FINISHED_SHOWN = 200;
+
+export type Phase = "waiting" | "play" | "won" | "lost" | "void";
+const PHASES: ReadonlyArray<[Phase, string]> = [["waiting", "Not started"], ["play", "In play"], ["won", "Won"], ["lost", "Lost"], ["void", "Void"]];
+
+/** Not started until its first game kicks off, in play until it settles, then won, lost or void. The page's script re-checks the first two against the clock. */
+export function phaseOf(t: Ticket, now = new Date()): Phase {
+  if (t.status !== "open") return t.status;
+  return t.legs.some((l) => l.result || new Date(l.kickoff) <= now) ? "play" : "waiting";
+}
+
+/** One bet as a row that opens to its legs, for All bets. */
+function betRow(t: Ticket, who: Bettor | undefined, now: Date, fresh: boolean) {
+  const phase = phaseOf(t, now);
+  const [cls, label] = phase === "waiting" ? ["neutral", "Not started"] : RESULT[t.status];
+  const won = t.legs.filter((l) => l.result === "won").length;
+  const lost = t.legs.filter((l) => l.result === "lost").length;
+  const back = t.status === "open" ? Math.round(t.stake * t.price * 100) / 100 : t.payout ?? 0;
+  const profit = back - t.stake;
+  const first = t.legs.map((l) => l.kickoff).sort()[0] ?? t.placed;
+  const group = GROUPS.find((g) => g.key === who?.group)?.title ?? "";
+  const n = who ? BETTORS.filter((b) => b.group === who.group).indexOf(who) : 0;
+  const what = t.legs.length === 1 ? e(t.legs[0]!.t) : `${kind(t.legs.length)}${won || lost ? ` · ${won} won${lost ? `, ${lost} lost` : ""} of ${t.legs.length}` : ""}`;
+  return `<details class="bt-row ${t.status}" data-phase="${phase}" data-bettor="${e(t.bettor)}" data-group="${e(who?.group ?? "")}" data-first="${e(first)}" data-placed="${e(t.placed)}"${fresh ? " data-new" : ""}${t.status === "open" ? " data-ticket" : ""}>
+    <summary><span class="badge ${cls}"${t.status === "open" ? " data-ticket-out" : ""}>${label}</span>
+      <span class="bt-row-who"><span><span class="bt-key s${n}"></span><b>${e(who?.name ?? t.bettor)}</b>${fresh ? ` <span class="badge bt-new">New</span>` : ""}</span><span class="muted small">${e(group)} · placed ${day(t.placed)}</span></span>
+      <span class="bt-row-what">${what}<span class="muted small">${t.status === "open" ? `first game ${day(first)}` : `settled ${day(t.settled ?? t.placed)}`}</span></span>
+      <span class="bt-row-n"><span class="muted small">Stake</span><b>${usd(t.stake)}</b></span>
+      <span class="bt-row-n"><span class="muted small">Price</span><b>${t.price.toFixed(2)}</b></span>
+      <span class="bt-row-n"><span class="muted small">${t.status === "open" ? "Pays" : "Profit"}</span><b class="${t.status === "open" ? "" : tone(profit)}">${t.status === "open" ? usd(back) : signed(profit)}</b></span>
+    </summary>
+    <ol class="bt-leg-list">${t.legs.map(legRow).join("")}</ol>
+    <p class="muted small bt-why">Chance ${pc(t.chance)} · Why: ${e(t.why)}</p>
+  </details>`;
+}
+
+/** Every bettor's bets in one list, filtered by bettor (or a sport's bettors) and by where the bet stands. */
+function allBets(ledger: Ledger, now = new Date()) {
+  const byId = new Map(BETTORS.map((b) => [b.id, b]));
+  const first = (t: Ticket) => t.legs.map((l) => l.kickoff).sort()[0] ?? t.placed;
+  const open = ledger.tickets.filter((t) => t.status === "open");
+  const playing = open.filter((t) => phaseOf(t, now) === "play").sort((a, c) => first(a).localeCompare(first(c)));
+  const waiting = open.filter((t) => phaseOf(t, now) === "waiting").sort((a, c) => first(a).localeCompare(first(c)));
+  const done = ledger.tickets.filter((t) => t.status !== "open").sort((a, c) => (c.settled ?? c.placed).localeCompare(a.settled ?? a.placed) || c.id.localeCompare(a.id));
+  const shown = done.slice(0, ALL_FINISHED_SHOWN);
+  const listed = [...playing, ...waiting, ...shown];
+  // The bets of the latest daily run are marked New (the bettors bet once a day).
+  const latest = ledger.tickets.map((t) => t.placed.slice(0, 10)).sort().at(-1) ?? "";
+  const fresh = (t: Ticket) => t.placed.slice(0, 10) === latest;
+  const count = (phase: Phase) => listed.filter((t) => phaseOf(t, now) === phase).length;
+  const chip = (key: string, text: string, n: number) => `<button type="button" class="sport-tab bt-filter" data-phase="${key}" aria-pressed="${key === "all"}">${text} <span class="bt-tab-n" data-count="${key}">${n}</span></button>`;
+  const who = `<label class="bt-pick">Bettor <select class="bt-who-pick"><option value="">Every bettor</option>${GROUPS.map((g) => `<optgroup label="${e(g.title)}"><option value="group:${g.key}">All ${e(g.title)} bettors</option>${BETTORS.filter((b) => b.group === g.key).map((b) => `<option value="${e(b.id)}">${e(b.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>`;
+  const staked = open.reduce((a, t) => a + t.stake, 0);
+  const net = done.reduce((a, t) => a + (t.payout ?? 0) - t.stake, 0);
+  return `<div class="card bt-all"><h3>All bets <span class="muted small">${ledger.tickets.length} bet${ledger.tickets.length === 1 ? "" : "s"} by every bettor: ${usd(staked)} in play, ${signed(net)} on finished bets</span></h3>
+    <div class="bt-all-filters">${who}<label class="bt-pick">Order <select class="bt-order"><option value="stand">In play first</option><option value="placed">Newest placed first</option></select></label><div class="sport-tabs" role="group" aria-label="Where the bet stands">${chip("all", "All", listed.length)}${chip("new", "New", listed.filter(fresh).length)}${PHASES.filter(([k]) => k !== "void" || count("void")).map(([k, text]) => chip(k, text, count(k))).join("")}</div></div>
+    <div class="bt-rows">${listed.map((t) => betRow(t, byId.get(t.bettor), now, fresh(t))).join("") || `<p class="muted small">No bets yet.</p>`}</div>
+    <p class="muted small bt-none" hidden>No bets match.</p>
+    <p class="muted small">The bettors place their bets once a day, in the daily run (about 05:20 UTC); the latest run's are marked New.</p>
+    ${done.length > ALL_FINISHED_SHOWN ? `<p class="muted small">The latest ${ALL_FINISHED_SHOWN} of ${done.length} finished bets are listed; each bettor's record keeps them all.</p>` : ""}
+  </div>`;
+}
+
 /**
  * The owner's two rules for every bettor, as the last run used them, with a form to change them.
  * It posts to LeagueCred's admin route (`action`), which adds a row to bettor_settings; the next
@@ -142,22 +206,34 @@ function rulesCard(ledger: Ledger | null, action: string | null) {
   </form>`;
 }
 
-export function renderBettors(ledger: Ledger | null, settingsAction: string | null = null) {
+export function renderBettors(ledger: Ledger | null, settingsAction: string | null = null, now = new Date()) {
   const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; each bet is at least the minimum stake and pays at least the minimum payout below, and one that cannot afford the minimum stake is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
   if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}${rulesCard(ledger, settingsAction)}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
   return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}${rulesCard(ledger, settingsAction)}
-    <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors">${GROUPS.map((g, i) => {
+    <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors"><button type="button" class="sport-tab bt-tab" data-group="all" aria-pressed="true">All bets <span class="bt-tab-n">${ledger.tickets.filter((t) => t.status === "open").length} open</span></button>${GROUPS.map((g) => {
       const all = BETTORS.filter((b) => b.group === g.key).reduce((a, b) => a + stats(ledger, b.id).total, 0);
       const start = BETTORS.filter((b) => b.group === g.key).length * ledger.start;
-      return `<button type="button" class="sport-tab bt-tab" data-group="${g.key}" aria-pressed="${i === 0}">${e(g.title)} <span class="bt-tab-n ${tone(all - start)}">${signed(all - start)}</span></button>`;
+      return `<button type="button" class="sport-tab bt-tab" data-group="${g.key}" aria-pressed="false">${e(g.title)} <span class="bt-tab-n ${tone(all - start)}">${signed(all - start)}</span></button>`;
     }).join("")}</div>
-    ${GROUPS.map((g, i) => `<section class="bt-panel" data-group="${g.key}"${i ? " hidden" : ""}>${panel(ledger, g.key)}</section>`).join("")}`;
+    <section class="bt-panel" data-group="all">${allBets(ledger, now)}</section>
+    ${GROUPS.map((g) => `<section class="bt-panel" data-group="${g.key}" hidden>${panel(ledger, g.key)}</section>`).join("")}`;
 }
 
 /** Opens one group's panel; the choice is kept on the device. */
 export const BETTORS_SCRIPT = `
 {const tabs=[...document.querySelectorAll(".bt-tab")];const open=(id)=>{tabs.forEach((t)=>t.setAttribute("aria-pressed",String(t.dataset.group===id)));document.querySelectorAll(".bt-panel").forEach((p)=>{p.hidden=p.dataset.group!==id});try{localStorage.setItem("bettors",id)}catch{}};
 tabs.forEach((t)=>t.addEventListener("click",()=>open(t.dataset.group)));let was=null;try{was=localStorage.getItem("bettors")}catch{}if(was&&tabs.some((t)=>t.dataset.group===was))open(was);}
+{const all=document.querySelector(".bt-all");if(all){const rows=[...all.querySelectorAll(".bt-row")];const chips=[...all.querySelectorAll(".bt-filter")];const pick=all.querySelector(".bt-who-pick");const order=all.querySelector(".bt-order");const list=all.querySelector(".bt-rows");
+  const phase=(r)=>{if(r.dataset.phase==="waiting"&&new Date(r.dataset.first)<=new Date()){r.dataset.phase="play";const b=r.querySelector("[data-ticket-out]");if(b&&b.textContent==="Not started"){b.className="badge warning";b.textContent="In play"}}return r.dataset.phase};
+  const mine=(r,w)=>!w||(w.startsWith("group:")?r.dataset.group===w.slice(6):r.dataset.bettor===w);
+  const arrange=()=>{const by=order.value==="placed"?[...rows].sort((a,b)=>b.dataset.placed.localeCompare(a.dataset.placed)):rows;by.forEach((r)=>list.appendChild(r))};
+  let k="all";const show=()=>{const w=pick.value;chips.forEach((c)=>c.setAttribute("aria-pressed",String(c.dataset.phase===k)));const n={all:0,new:0,waiting:0,play:0,won:0,lost:0,void:0};let seen=0;
+    rows.forEach((r)=>{const p=phase(r);const m=mine(r,w);if(m){n.all++;n[p]++;if(r.hasAttribute("data-new"))n.new++}const on=m&&(k==="all"||(k==="new"?r.hasAttribute("data-new"):p===k));r.hidden=!on;if(on)seen++});
+    for(const c of all.querySelectorAll("[data-count]"))c.textContent=n[c.dataset.count];all.querySelector(".bt-none").hidden=seen>0||!rows.length;
+    try{localStorage.setItem("bettors-filter",JSON.stringify({k,w,o:order.value}))}catch{}};
+  chips.forEach((c)=>c.addEventListener("click",()=>{k=c.dataset.phase;show()}));pick.addEventListener("change",show);order.addEventListener("change",()=>{arrange();show()});
+  try{const was=JSON.parse(localStorage.getItem("bettors-filter")||"{}");if(chips.some((c)=>c.dataset.phase===was.k))k=was.k;if([...pick.options].some((o)=>o.value===was.w))pick.value=was.w;if(was.o==="placed")order.value="placed"}catch{}
+  arrange();show();setInterval(show,60000);}}
 {const f=document.getElementById("bt-rules");if(f&&f.dataset.action)f.addEventListener("submit",async(ev)=>{ev.preventDefault();const msg=document.getElementById("bt-rules-msg");const b=f.querySelector("button");
   const body={minStake:Number(f.minStake.value),minPayout:Number(f.minPayout.value)};b.disabled=true;msg.textContent="Saving…";
   try{const r=await fetch(f.dataset.action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
@@ -192,5 +268,13 @@ export const BETTORS_STYLE = `
 .bt-more>summary{width:auto;cursor:pointer;font-weight:600;font-size:14px;margin-top:4px}.bt-why{margin:6px 0 0}
 .bt-notes{list-style:none;margin:0;padding:0;font-size:14px}.bt-notes li{margin:2px 0}
 .bt-who{white-space:nowrap}.bt-scroll{overflow-x:auto}
+.bt-all-filters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 10px}.bt-all .sport-tabs{margin:0}
+.bt-pick{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;color:var(--text2)}.bt-pick select{padding:6px 8px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;max-width:240px}.bt-rows{display:grid;gap:6px}
+.bt-row{border:1px solid var(--line);border-left:4px solid var(--line2);border-radius:10px;background:var(--raised);padding:0 12px}
+.bt-row[data-phase=play]{border-left-color:var(--warning)}.bt-row.won{border-left-color:var(--good)}.bt-row.lost{border-left-color:var(--critical)}
+.bt-row>summary{width:auto;display:grid;grid-template-columns:110px minmax(150px,1.2fr) minmax(160px,2fr) repeat(3,minmax(64px,auto));gap:4px 14px;align-items:center;padding:9px 0;cursor:pointer;list-style:none;color:var(--text);font-size:14px}
+.bt-row>summary::-webkit-details-marker{display:none}.bt-row>summary .badge{justify-self:start}
+.bt-row-who,.bt-row-what,.bt-row-n{display:flex;flex-direction:column;min-width:0}.bt-new{font-size:11px;padding:1px 6px;vertical-align:1px;background:var(--good-bg);color:var(--good)}.bt-row-who b{white-space:nowrap}.bt-row-n{text-align:right;font-variant-numeric:tabular-nums}.bt-row[open]{padding-bottom:8px}
+@media (max-width:640px){.bt-row>summary{grid-template-columns:1fr 1fr 1fr}.bt-row>summary .badge{grid-column:1/-1}.bt-row-who,.bt-row-what{grid-column:1/-1}.bt-row-n{text-align:left}}
 @media (max-width:640px){.bt-chart svg{min-width:640px}.bt-board .bt-opt{display:none}.bt-style{display:block}.bt-card .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bt-card .stat{min-width:0;padding:8px 10px}.bt-card .stat-value{font-size:18px}.bt-pills{margin-left:0;flex:1 1 100%;order:3}.bt-card>summary::after{margin-left:auto}.bt-bets{grid-template-columns:1fr}}
 `;

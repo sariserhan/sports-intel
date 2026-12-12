@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BETTORS, DEFAULT_SETTINGS, NAMES, loadBettorSettings, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result } from "../../src/dashboard/bettors.js";
-import { renderBettors } from "../../src/dashboard/bettors-page.js";
+import { BETTORS, DEFAULT_SETTINGS, NAMES, loadBettorSettings, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result, type Ticket } from "../../src/dashboard/bettors.js";
+import { BETTORS_SCRIPT, phaseOf, renderBettors } from "../../src/dashboard/bettors-page.js";
 import type { Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
 
@@ -240,13 +240,41 @@ describe("the paper bettors", () => {
     expect(renderBettors(ledger)).toContain("Eliminated");
   });
 
+  it("lists every bettor's bets under All bets, by where each stands, filterable by bettor", () => {
+    const ledger = emptyLedger();
+    ledger.started = "2026-12-10T05:30:00Z";
+    const leg = (id: string, kickoff: string, result?: "won" | "lost") => ({ id, sport: "soccer", competition: "eng.1", kickoff, home: "Arsenal", away: "Everton", m: "winner", s: "home", l: null, t: "Arsenal to win", price: 1.5, chance: 0.6, ...(result ? { result, score: "2-0" } : {}) });
+    const ticket = (id: string, bettor: string, status: Ticket["status"], legs: Ticket["legs"], settled: string | null = null): Ticket => ({ id, bettor, placed: "2026-12-10T05:30:00Z", legs, stake: 10, price: 2.25, chance: 0.36, status, payout: status === "won" ? 22.5 : status === "lost" ? 0 : status === "void" ? 10 : null, settled, why: "test" });
+    const now = new Date("2026-12-11T16:00:00Z");
+    ledger.tickets = [
+      ticket("future", "nba-safe", "open", [leg("1", "2026-12-12T01:00:00Z")]),
+      ticket("playing", "soccer-medium", "open", [leg("2", "2026-12-11T15:00:00Z"), leg("3", "2026-12-12T15:00:00Z")]),
+      ticket("won", "soccer-safe", "won", [leg("4", "2026-12-10T15:00:00Z", "won")], "2026-12-11T06:00:00Z"),
+      ticket("lost", "mix-thirty", "lost", [leg("5", "2026-12-10T15:00:00Z", "lost")], "2026-12-11T07:00:00Z"),
+    ];
+    expect(ledger.tickets.map((t) => phaseOf(t, now))).toEqual(["waiting", "play", "won", "lost"]);
+    const html = renderBettors(ledger, null, now);
+    const all = html.slice(html.indexOf('class="card bt-all"'), html.indexOf('data-group="soccer" hidden'));
+    // In play first, then not started, then finished, newest first.
+    expect([...all.matchAll(/data-phase="(\w+)" data-bettor="([\w-]+)"/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(["play soccer-medium", "waiting nba-safe", "lost mix-thirty", "won soccer-safe"]);
+    for (const [key, n] of [["all", 4], ["waiting", 1], ["play", 1], ["won", 1], ["lost", 1]] as const) expect(all).toContain(`data-count="${key}">${n}<`);
+    expect(all).not.toContain('data-phase="void" aria-pressed');
+    expect(all).toContain('data-count="new">4<');
+    expect(all).toContain("placed ");
+    expect(all).toContain('<option value="group:nba">All NBA bettors</option>');
+    expect(all).toContain('<option value="mix-thirty">Mix 30-leg</option>');
+    expect(all).toContain('<span class="badge neutral" data-ticket-out>Not started</span>');
+    expect(all).toContain("$20.00 in play, +$2.50 on finished bets");
+    expect(() => new Function(BETTORS_SCRIPT)).not.toThrow();
+  });
+
   it("shows a leaderboard, a chart and a card per bettor under each group, escaped", () => {
     const b = board();
     b.games[1]!.home = "<script>";
     const ledger = emptyLedger();
     runBettors(ledger, b, books(b), new Map(), NOW);
     const html = renderBettors(ledger);
-    expect(html.match(/class="sport-tab bt-tab"/g)).toHaveLength(5);
+    expect(html.match(/class="sport-tab bt-tab"/g)).toHaveLength(6);
     expect(html.match(/<details class="bt-card/g)).toHaveLength(22);
     expect(html).toContain("Soccer Safe");
     expect(html).toContain("Mix 30-leg");

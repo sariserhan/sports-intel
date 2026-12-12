@@ -519,7 +519,7 @@ table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.w
 `;
 
 export const WEEKLY_SCRIPT = `
-const sportTabs=[...document.querySelectorAll(".sport-tab")];
+const sportTabs=[...document.querySelectorAll(".sport-tab[data-sport]")];
 const openSport=(id)=>{sportTabs.forEach((tab)=>tab.setAttribute("aria-pressed",tab.dataset.sport===id));document.querySelectorAll(".sport-panel").forEach((panel)=>{panel.hidden=panel.dataset.sport!==id});try{localStorage.setItem("sport",id)}catch{}};
 sportTabs.forEach((tab)=>tab.addEventListener("click",()=>openSport(tab.dataset.sport)));
 document.addEventListener("click",(event)=>{const button=event.target.closest?.(".why-btn");if(!button)return;const row=document.getElementById(button.getAttribute("aria-controls"));if(!row)return;const open=button.getAttribute("aria-expanded")!=="true";button.setAttribute("aria-expanded",open);row.hidden=!open});

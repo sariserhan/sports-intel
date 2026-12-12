@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BETTORS, DEFAULT_SETTINGS, NAMES, loadBettorSettings, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result, type Ticket } from "../../src/dashboard/bettors.js";
-import { BETTORS_SCRIPT, phaseOf, renderBettors } from "../../src/dashboard/bettors-page.js";
+import { BETTORS_SCRIPT, nextBet, nextRun, phaseOf, renderBettors } from "../../src/dashboard/bettors-page.js";
 import type { Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
 
@@ -238,6 +238,27 @@ describe("the paper bettors", () => {
     runBettors(ledger, b, books(b), new Map(), NOW);
     expect(ledger.tickets.filter((t) => t.bettor === "soccer-safe")).toHaveLength(1);
     expect(renderBettors(ledger)).toContain("Eliminated");
+  });
+
+  it("says when each bettor bets next: the next daily run, or after its parlay settles", () => {
+    expect(nextRun(new Date("2026-12-12T03:00:00Z")).toISOString()).toBe("2026-12-12T05:20:00.000Z");
+    expect(nextRun(new Date("2026-12-12T05:20:00Z")).toISOString()).toBe("2026-12-13T05:20:00.000Z");
+    const ledger = emptyLedger();
+    ledger.started = "2026-12-12T05:20:00Z";
+    ledger.days = ["2026-12-12"];
+    const now = new Date("2026-12-12T09:00:00Z");
+    const byId = (id: string) => BETTORS.find((b) => b.id === id)!;
+    // Today's run has bet: tomorrow's.
+    expect(nextBet(ledger, byId("nba-safe"), now)).toContain('datetime="2026-12-13T05:20:00.000Z"');
+    // A 30-leg parlay whose last game kicks off Monday 20:00: the run after it is settled, Tuesday.
+    const leg = (id: string, kickoff: string) => ({ id, sport: "soccer", competition: "eng.1", kickoff, home: "A", away: "B", m: "winner", s: "home", l: null, t: "A to win", price: 1.5, chance: 0.6 });
+    ledger.tickets = [{ id: "p", bettor: "mix-thirty", placed: "2026-12-12T05:20:00Z", legs: [leg("1", "2026-12-12T15:00:00Z"), leg("2", "2026-12-14T20:00:00Z")], stake: 1, price: 50, chance: 0.02, status: "open", payout: null, settled: null, why: "t" }];
+    const parlay = nextBet(ledger, byId("mix-thirty"), now);
+    expect(parlay).toContain("Next bet after its parlay, by");
+    expect(parlay).toContain('datetime="2026-12-15T05:20:00.000Z"');
+    expect(parlay).toContain('data-after="2026-12-15T00:00:00.000Z"');
+    // The page shows it beside each name, on the leaderboard and on the card.
+    expect(renderBettors(ledger, null, now).match(/class="bt-next /g)!.length).toBe(BETTORS.length * 2);
   });
 
   it("lists every bettor's bets under All bets, by where each stands, filterable by bettor", () => {

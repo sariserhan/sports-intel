@@ -1,6 +1,6 @@
 import { legAttrs, liveAttrs } from "./live-scores.js";
 import { at } from "./localtime.js";
-import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, START_BANKROLL, booksUsed, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, START_BANKROLL, booksUsed, eliminated, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
  * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
@@ -80,20 +80,54 @@ function betCard(t: Ticket) {
   </article>`;
 }
 
+/** The daily run is started at 05:00 UTC by LeagueCred's hourly job and places the bets at about 05:20 UTC. */
+export const BET_RUN_UTC = { hour: 5, minute: 20 };
+/** How long after its last kickoff a parlay is taken to be settled: results for every sport are in by then. */
+const SETTLE_AFTER_MS = 4 * 3_600_000;
+
+/** The first daily betting run strictly after `after`. */
+export function nextRun(after: Date) {
+  const t = new Date(Date.UTC(after.getUTCFullYear(), after.getUTCMonth(), after.getUTCDate(), BET_RUN_UTC.hour, BET_RUN_UTC.minute));
+  if (t <= after) t.setUTCDate(t.getUTCDate() + 1);
+  return t;
+}
+
+/**
+ * When a bettor bets next: the next daily run after the latest one that already bet; for a 10- or 30-leg
+ * bettor with a parlay running, the first run after its last game is settled (sooner if a leg loses).
+ * data-after carries the earliest moment, so the page's script can recount it against the viewer's clock.
+ */
+export function nextBet(ledger: Ledger, b: Bettor, now = new Date()) {
+  if (eliminated(ledger, b.id)) return `<span class="bt-next muted small">No more bets: eliminated</span>`;
+  const lastDay = ledger.days.at(-1);
+  let after = lastDay ? new Date(`${lastDay}T${String(BET_RUN_UTC.hour).padStart(2, "0")}:${String(BET_RUN_UTC.minute).padStart(2, "0")}:00Z`) : new Date(0);
+  let parlay = false;
+  if (b.style === "ten" || b.style === "thirty") {
+    const running = ledger.tickets.filter((t) => t.bettor === b.id && t.status === "open");
+    const last = Math.max(0, ...running.flatMap((t) => t.legs.filter((l) => !l.result).map((l) => Date.parse(l.kickoff))));
+    if (running.length) { parlay = true; if (last) after = new Date(Math.max(after.getTime(), last + SETTLE_AFTER_MS)); }
+  }
+  const when = nextRun(new Date(Math.max(now.getTime(), after.getTime())));
+  const tip = parlay
+    ? "It holds one parlay at a time: it bets again in the first daily run after this one settles, sooner if a leg loses."
+    : "The bettors bet once a day in the daily run, about 05:20 UTC; on a day with nothing that fits its rules it sits out.";
+  return `<span class="bt-next muted small" tabindex="0" data-tip="${e(tip)}" data-after="${e(after.toISOString())}"${parlay ? " data-parlay" : ""}>${parlay ? "Next bet after its parlay, by" : "Next bet"} <span class="bt-next-at">${at(when, "dayclock")}</span></span>`;
+}
+
 /** Settled bets shown per bettor, newest first; the record keeps them all and the stats count them all. */
 export const SHOWN = 30;
 
 const tile = (value: string, label: string, cls = "", tip?: string) => `<div class="stat"${tip ? ` tabindex="0" data-tip="${e(tip)}"` : ""}><div class="stat-value ${cls}">${value}</div><div class="stat-label">${e(label)}</div></div>`;
 const playing = (n: number, amount: number) => (n ? `${n} bet${n === 1 ? "" : "s"} in play · ${usd(amount)}` : "No bets in play");
 
-function card(ledger: Ledger, b: Bettor, n: number) {
+function card(ledger: Ledger, b: Bettor, n: number, now: Date) {
   const s = stats(ledger, b.id);
   const mine = ledger.tickets.filter((t) => t.bettor === b.id).sort((a, c) => c.placed.localeCompare(a.placed) || c.id.localeCompare(a.id));
   const open = mine.filter((t) => t.status === "open");
   const done = mine.filter((t) => t.status !== "open");
   const notes = (ledger.notes[b.id] ?? []).slice(-7).reverse();
   const since = s.total - ledger.start;
-  return `<details class="bt-card s${n}"><summary><span class="bt-key"></span><span class="bt-name">${e(b.name)}</span>
+  return `<details class="bt-card s${n}"><summary><span class="bt-key"></span><span class="bt-name">${e(b.name)}</span>${nextBet(ledger, b, now)}
       <span class="bt-pills"><span class="bt-pill">Balance <b>${usd(s.cash)}</b></span><span class="bt-pill${s.open ? " live" : ""}">${playing(s.open, s.open ? s.openStake : 0)}</span><span class="bt-pill ${tone(since)}">${signed(since)} since start</span>${s.out ? `<span class="badge critical">Eliminated</span>` : ""}</span></summary>
     <p class="small">${e(STYLES[b.style].plays)}</p>
     <div class="stats">${tile(usd(s.cash), "balance", "", "Free to bet. A bet's stake leaves it when the bet is placed; a win pays its return back in.")}${tile(usd(s.openStake), `in play (${s.open} bet${s.open === 1 ? "" : "s"})`, "", "Stakes on bets still waiting for results.")}${tile(signed(since), "since start", tone(since), "Profit or loss on settled bets: balance plus stakes in play, less the $" + ledger.start + " start.")}${tile(signed(s.expectedProfit), "expected profit", "", "What its settled bets should have made on average, by the engine's chances at the prices it took: stake × (chance × price − 1), added up. The gap to its real profit is luck until it has about " + ENOUGH_BETS + " settled bets.")}${tile(s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`, "return on staked")}${tile(`${s.won} of ${s.settled}`, "bets won", "", `By the engine's chances it expected to win ${s.expected} of them.`)}${tile(usd(s.low), "lowest balance", s.low < ledger.start ? "bt-down" : "")}${tile(usd(s.high), "highest balance", s.high > ledger.start ? "bt-up" : "")}${tile(signed(s.best), "biggest win", s.best > 0 ? "bt-up" : "")}</div>
@@ -104,7 +138,7 @@ function card(ledger: Ledger, b: Bettor, n: number) {
   </details>`;
 }
 
-function panel(ledger: Ledger, group: Group) {
+function panel(ledger: Ledger, group: Group, now: Date) {
   const mine = BETTORS.filter((b) => b.group === group);
   const rows = mine.map((b, n) => ({ b, n, s: stats(ledger, b.id) })).sort((a, c) => c.s.total - a.s.total || a.n - c.n);
   const g = GROUPS.find((x) => x.key === group)!;
@@ -115,11 +149,11 @@ function panel(ledger: Ledger, group: Group) {
     ? `<p class="muted small bt-luck">${settled} bet${settled === 1 ? "" : "s"} settled so far. Each bettor needs about ${ENOUGH_BETS} before its place here says more about its rules than its luck: until then a bettor well up or down is most likely lucky or unlucky. Compare each one's profit with its expected profit on its card.</p>` : "";
   const books = legs ? `<p class="muted small">Prices taken: ${used.map(([b, n]) => `${e(BOOK_LABELS[b] ?? b)} ${Math.round((n / legs) * 100)}% (${n} leg${n === 1 ? "" : "s"})`).join(" · ")}.</p>` : "";
   return `<div class="card"><h3>Leaderboard <span class="muted small">ranked by balance plus stakes in play</span></h3><div class="scroll"><table class="bt-board"><thead><tr><th>#</th><th>Bettor</th><th class="n">Balance</th><th class="n">In play</th><th class="n">Since start</th><th class="n">Bets won</th><th class="n bt-opt">Return on staked</th></tr></thead><tbody>
-    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-who"><span class="bt-key s${n}"></span><b>${e(b.name)}</b></span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}</td><td class="n"><b>${usd(s.cash)}</b></td><td class="n">${s.open ? `${usd(s.openStake)}<div class="muted small">${s.open} bet${s.open === 1 ? "" : "s"}</div>` : `<span class="muted">–</span>`}</td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n">${s.won} of ${s.settled}</td><td class="n bt-opt">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td></tr>`).join("")}
+    ${rows.map(({ b, n, s }, i) => `<tr><td class="n">${i + 1}</td><td><span class="bt-who"><span class="bt-key s${n}"></span><b>${e(b.name)}</b></span>${s.out ? ` <span class="badge critical">Eliminated</span>` : ""}<div>${nextBet(ledger, b, now)}</div></td><td class="n"><b>${usd(s.cash)}</b></td><td class="n">${s.open ? `${usd(s.openStake)}<div class="muted small">${s.open} bet${s.open === 1 ? "" : "s"}</div>` : `<span class="muted">–</span>`}</td><td class="n ${tone(s.total - ledger.start)}">${signed(s.total - ledger.start)}</td><td class="n">${s.won} of ${s.settled}</td><td class="n bt-opt">${s.roi === null ? "–" : `${s.roi >= 0 ? "+" : ""}${(s.roi * 100).toFixed(1)}%`}</td></tr>`).join("")}
   </tbody></table></div>
   ${luck}${books}
   ${moneyChart(mine.map((b, n) => ({ name: b.name, n, points: ledger.history[b.id] ?? [] })), `${g.title} bettors' balance by day`)}</div>
-  ${mine.map((b, n) => card(ledger, b, n)).join("")}`;
+  ${mine.map((b, n) => card(ledger, b, n, now)).join("")}`;
 }
 
 /** Finished bets listed under All bets, newest first; each bettor's card and the record keep the rest. */
@@ -216,13 +250,20 @@ export function renderBettors(ledger: Ledger | null, settingsAction: string | nu
       return `<button type="button" class="sport-tab bt-tab" data-group="${g.key}" aria-pressed="false">${e(g.title)} <span class="bt-tab-n ${tone(all - start)}">${signed(all - start)}</span></button>`;
     }).join("")}</div>
     <section class="bt-panel" data-group="all">${allBets(ledger, now)}</section>
-    ${GROUPS.map((g) => `<section class="bt-panel" data-group="${g.key}" hidden>${panel(ledger, g.key)}</section>`).join("")}`;
+    ${GROUPS.map((g) => `<section class="bt-panel" data-group="${g.key}" hidden>${panel(ledger, g.key, now)}</section>`).join("")}`;
 }
 
 /** Opens one group's panel; the choice is kept on the device. */
 export const BETTORS_SCRIPT = `
 {const tabs=[...document.querySelectorAll(".bt-tab")];const open=(id)=>{tabs.forEach((t)=>t.setAttribute("aria-pressed",String(t.dataset.group===id)));document.querySelectorAll(".bt-panel").forEach((p)=>{p.hidden=p.dataset.group!==id});try{localStorage.setItem("bettors",id)}catch{}};
 tabs.forEach((t)=>t.addEventListener("click",()=>open(t.dataset.group)));let was=null;try{was=localStorage.getItem("bettors")}catch{}if(was&&tabs.some((t)=>t.dataset.group===was))open(was);}
+{const next=(after)=>{const a=new Date(Math.max(Date.now(),Date.parse(after)||0));const t=new Date(Date.UTC(a.getUTCFullYear(),a.getUTCMonth(),a.getUTCDate(),${BET_RUN_UTC.hour},${BET_RUN_UTC.minute}));if(t<=a)t.setUTCDate(t.getUTCDate()+1);return t};
+  const day=(d)=>{const k=(x)=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((k(d)-k(new Date()))/864e5);return diff===0?"today":diff===1?"tomorrow":d.toLocaleDateString("en-GB",{weekday:"long"})};
+  const tick=()=>{const now=new Date();const run=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),${BET_RUN_UTC.hour},${BET_RUN_UTC.minute}));
+    for(const el of document.querySelectorAll(".bt-next[data-after]")){const out=el.querySelector(".bt-next-at");if(!out)continue;
+      // Today's run is late or still going and has not bet yet: say so rather than "tomorrow".
+      if(Date.parse(el.dataset.after)<run.getTime()&&now>=run&&now-run<90*6e4){out.textContent="in today's run, under way now";continue}
+      const t=next(el.dataset.after);out.textContent=day(t)+" about "+t.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}};tick();setInterval(tick,60000);}
 {const all=document.querySelector(".bt-all");if(all){const rows=[...all.querySelectorAll(".bt-row")];const chips=[...all.querySelectorAll(".bt-filter")];const pick=all.querySelector(".bt-who-pick");const order=all.querySelector(".bt-order");const list=all.querySelector(".bt-rows");
   const phase=(r)=>{if(r.dataset.phase==="waiting"&&new Date(r.dataset.first)<=new Date()){r.dataset.phase="play";const b=r.querySelector("[data-ticket-out]");if(b&&b.textContent==="Not started"){b.className="badge warning";b.textContent="In play"}}return r.dataset.phase};
   const mine=(r,w)=>!w||(w.startsWith("group:")?r.dataset.group===w.slice(6):r.dataset.bettor===w);
@@ -251,7 +292,7 @@ export const BETTORS_STYLE = `
 .bt-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 10px}
 .bt-card>summary{width:auto;color:var(--text);font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none}.bt-card>summary::-webkit-details-marker{display:none}
 .bt-card>summary::after{content:"▸";color:var(--text3);margin-left:6px}.bt-card[open]>summary::after{content:"▾"}
-.bt-name{font-weight:700;font-size:16px}
+.bt-name{font-weight:700;font-size:16px}.bt-next{font-weight:500;white-space:nowrap}.bt-board .bt-next{display:inline-block;margin-top:2px}
 .bt-card h4{margin:18px 0 8px}
 .bt-pills{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;font-size:13px}.bt-pill{flex:none;padding:3px 10px;border-radius:999px;background:var(--neutral-bg);color:var(--text2);font-variant-numeric:tabular-nums;white-space:nowrap}.bt-pill b{color:var(--text)}
 .bt-pill.live{background:var(--warning-bg);color:var(--warning);font-weight:700}.bt-pill.bt-up{background:var(--good-bg)}.bt-pill.bt-down{background:var(--critical-bg)}

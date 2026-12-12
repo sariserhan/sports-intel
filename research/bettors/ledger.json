@@ -5014,7 +5014,9 @@
      "t": "Inverness Caledonian Thistle to win",
      "price": 1.31,
      "book": "board",
-     "chance": 0.7439
+     "chance": 0.7439,
+     "result": "won",
+     "score": "3-0"
     },
     {
      "id": "401878509",
@@ -5029,7 +5031,9 @@
      "t": "Dunfermline Athletic to win",
      "price": 1.34,
      "book": "board",
-     "chance": 0.7309
+     "chance": 0.7309,
+     "result": "won",
+     "score": "6-0"
     }
    ],
    "stake": 17,
@@ -5058,7 +5062,9 @@
      "t": "Borussia Dortmund to win",
      "price": 1.57,
      "book": "betmgm",
-     "chance": 0.637
+     "chance": 0.637,
+     "result": "won",
+     "score": "4-2"
     },
     {
      "id": "401880089",
@@ -5073,15 +5079,17 @@
      "t": "Wolverhampton Wanderers to win",
      "price": 1.48,
      "book": "board",
-     "chance": 0.6639
+     "chance": 0.6639,
+     "result": "lost",
+     "score": "1-1"
     }
    ],
    "stake": 16,
    "price": 2.32,
    "chance": 0.4229,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "2 likely legs, together 42% at 2.32"
   },
   {
@@ -5102,15 +5110,17 @@
      "t": "Draw",
      "price": 3.7,
      "book": "betmgm",
-     "chance": 0.2671
+     "chance": 0.2671,
+     "result": "lost",
+     "score": "0-3"
     }
    ],
    "stake": 10,
    "price": 3.7,
    "chance": 0.2671,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "an underdog at 3.70, 27% to win"
   },
   {
@@ -5131,7 +5141,9 @@
      "t": "Borussia Dortmund to win",
      "price": 1.57,
      "book": "betmgm",
-     "chance": 0.637
+     "chance": 0.637,
+     "result": "won",
+     "score": "4-2"
     },
     {
      "id": "401880089",
@@ -5146,7 +5158,9 @@
      "t": "Wolverhampton Wanderers to win",
      "price": 1.48,
      "book": "board",
-     "chance": 0.6639
+     "chance": 0.6639,
+     "result": "lost",
+     "score": "1-1"
     },
     {
      "id": "401880090",
@@ -5161,15 +5175,17 @@
      "t": "West Ham United to win",
      "price": 1.43,
      "book": "board",
-     "chance": 0.6837
+     "chance": 0.6837,
+     "result": "won",
+     "score": "2-0"
     }
    ],
    "stake": 10,
    "price": 3.32,
    "chance": 0.2891,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "a 3-leg parlay, 29% to come in"
   },
   {
@@ -6026,7 +6042,9 @@
      "t": "Inverness Caledonian Thistle to win",
      "price": 1.31,
      "book": "board",
-     "chance": 0.7439
+     "chance": 0.7439,
+     "result": "won",
+     "score": "3-0"
     }
    ],
    "stake": 14.5,
@@ -6114,7 +6132,9 @@
      "t": "Borussia Dortmund to win",
      "price": 1.57,
      "book": "betmgm",
-     "chance": 0.637
+     "chance": 0.637,
+     "result": "won",
+     "score": "4-2"
     },
     {
      "id": "401880089",
@@ -6129,15 +6149,17 @@
      "t": "Wolverhampton Wanderers to win",
      "price": 1.48,
      "book": "board",
-     "chance": 0.6639
+     "chance": 0.6639,
+     "result": "lost",
+     "score": "1-1"
     }
    ],
    "stake": 16.5,
    "price": 2.32,
    "chance": 0.4229,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "2 likely legs, together 42% at 2.32"
   },
   {
@@ -6158,15 +6180,17 @@
      "t": "Draw",
      "price": 3.7,
      "book": "betmgm",
-     "chance": 0.2671
+     "chance": 0.2671,
+     "result": "lost",
+     "score": "0-3"
     }
    ],
    "stake": 10,
    "price": 3.7,
    "chance": 0.2671,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "an underdog at 3.70, 27% to win"
   },
   {
@@ -6187,7 +6211,9 @@
      "t": "Borussia Dortmund to win",
      "price": 1.57,
      "book": "betmgm",
-     "chance": 0.637
+     "chance": 0.637,
+     "result": "won",
+     "score": "4-2"
     },
     {
      "id": "401880089",
@@ -6202,7 +6228,9 @@
      "t": "Wolverhampton Wanderers to win",
      "price": 1.48,
      "book": "board",
-     "chance": 0.6639
+     "chance": 0.6639,
+     "result": "lost",
+     "score": "1-1"
     },
     {
      "id": "401880090",
@@ -6217,15 +6245,17 @@
      "t": "West Ham United to win",
      "price": 1.43,
      "book": "board",
-     "chance": 0.6837
+     "chance": 0.6837,
+     "result": "won",
+     "score": "2-0"
     }
    ],
    "stake": 10,
    "price": 3.32,
    "chance": 0.2891,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-12T18:11:55.609Z",
    "why": "a 3-leg parlay, 29% to come in"
   },
   {
@@ -6246,7 +6276,9 @@
      "t": "Inverness Caledonian Thistle to win",
      "price": 1.31,
      "book": "board",
-     "chance": 0.7439
+     "chance": 0.7439,
+     "result": "won",
+     "score": "3-0"
     },
     {
      "id": "401878509",
@@ -6261,7 +6293,9 @@
      "t": "Dunfermline Athletic to win",
      "price": 1.34,
      "book": "board",
-     "chance": 0.7309
+     "chance": 0.7309,
+     "result": "won",
+     "score": "6-0"
     },
     {
      "id": "401916293",

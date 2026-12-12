@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { COMPETITIONS } from "./weekly.js";
 import { US_ENOUGH } from "./us-predictions.js";
+import { flagOf } from "./flags.js";
 
 /**
  * Every other football competition on the Predictions tab, UEFA's cups among them, in the same
@@ -49,7 +50,7 @@ function recordTable(fp: FootballPredictions) {
     // Log-loss compared only where every source has the same games would be fairer; each source's own games are shown, so the counts differ.
     const losses = SOURCES.map((src) => r[src]?.logloss ?? Infinity);
     const best = Math.min(...losses);
-    return `<tr><td>${k === "all" ? "<b>All</b>" : e(name(k))}</td><td class="n">${r.n}${r.n < US_ENOUGH ? ` <span class="muted small">too few</span>` : ""}</td>
+    return `<tr><td>${k === "all" ? "<b>All</b>" : `${flagOf(k) ? `${flagOf(k)} ` : ""}${e(name(k))}`}</td><td class="n">${r.n}${r.n < US_ENOUGH ? ` <span class="muted small">too few</span>` : ""}</td>
       ${SOURCES.map((src) => hit(r[src])).join("")}${SOURCES.map((src, i) => cell(r[src], losses[i] === best)).join("")}</tr>`;
   }).join("");
   return `<div class="card us-record">

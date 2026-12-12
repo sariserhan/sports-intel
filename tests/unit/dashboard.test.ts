@@ -411,6 +411,10 @@ describe("the Predictions tab with every other competition", () => {
     const tab = html.slice(html.indexOf('id="predictions" role="tabpanel"'));
     expect(tab).toContain('data-league="uefa.champions"');
     expect(tab).toContain(">Champions League</button>");
+    // No logo for a competition outside the ten leagues, so its flag stands in, on the filter and the row.
+    expect(tab).toContain('<span class="crest flag-crest" aria-hidden="true">🇪🇺</span>Champions League</button>');
+    expect(tab).toContain('<div class="muted small">🇪🇺 Champions League</div>');
+    expect(tab).toContain("<tr><td>🇪🇺 Champions League</td>");
     expect(tab).toContain("<th>Model</th>");
     expect(tab).toMatch(/<b>60<\/b> · 20 · 20[\s\S]*?>Analyst<\/div>/);
     expect(tab).toContain("<b>2-1</b>");

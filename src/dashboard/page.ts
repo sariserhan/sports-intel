@@ -8,6 +8,7 @@ import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product,
 import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
+import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
 import { COMPETITIONS, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
@@ -159,14 +160,14 @@ function leagueStrip(data: Dashboard) {
       : upcoming ? ["good", `${upcoming} to play`, "Forecast and waiting for kickoff."]
       : ["neutral", "Waiting for its next round", "Forecasts are made 1 to 4 days before kickoff."];
     const next = entry.next ? (entry.next === today ? "today" : new Date(`${entry.next}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })) : "unknown";
-    return `<div class="league"><div class="league-name">${crest(data.leagueLogos?.[entry.code], 20)}${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
+    return `<div class="league"><div class="league-name">${crest(data.leagueLogos?.[entry.code], 20, entry.code)}${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
   });
   return `<div class="leagues">${cards.join("")}</div>`;
 }
 
 /** A small crest, or an empty slot of the same size so names stay aligned. */
-export const crest = (url: string | null | undefined, size = 18) =>
-  url ? `<img class="crest" src="${e(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="crest" aria-hidden="true"></span>`;
+export const crest = (url: string | null | undefined, size = 18, code?: string) =>
+  !url && code ? flagCrest(code) : url ? `<img class="crest" src="${e(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="crest" aria-hidden="true"></span>`;
 
 const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"], D: ["d", "–", "drew"], L: ["l", "✕", "lost"] };
 
@@ -223,7 +224,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
         <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
         <td>${bet(match)}</td><td class="nowrap" data-kind="result"${match.outcome ? "" : liveAttrs("soccer", ESPN_CODE[match.code] ?? "", null, match.kickoff, [match.home, match.away])}>${result(match)}</td></tr>` })),
-    ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${e(otherName(r.league))}</div></td>
+    ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(otherName(r.league))}</div></td>
         <td>${r.analyst ? split(asSides(r.analyst), "Analyst") : `<span class="muted">none</span>`}${who("Analyst", ANALYST_TIP)}</td>
         <td>${r.market ? triple(asSides(r.market), "Market, DraftKings without its margin") : `<span class="muted">no price</span>`}</td>
         <td class="extra"></td><td class="extra"></td><td class="extra n"></td><td class="extra n"></td>
@@ -234,7 +235,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const theirs = [...new Set(others.map((r) => r.league))].sort((a, b) => otherName(a).localeCompare(otherName(b)));
   const days = [...Map.groupBy(rows, (row) => row.day)].sort((a, b) => a[0].localeCompare(b[0]));
   return `${leagueStrip(data)}<div class="toolbar">
-      <div class="filters" role="group" aria-label="League">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${e(otherName(code))}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="League">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16, code)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${flagCrest(code)}${e(otherName(code))}</button>`).join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
     ${legend}
@@ -472,7 +473,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     results: `${renderBettors(bettors, settingsAction)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -486,7 +487,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
 export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null, myBets: MyBets | null = null, books: Books | null = null, exchanges: Exchanges | null = null, press: Press | null = null, analyst: Analyst | null = null) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${ANALYST_STYLE}</style></head><body><main>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div></header>
     <nav role="tablist"><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>

@@ -2674,7 +2674,9 @@
      "t": "PSV Eindhoven to win",
      "price": 1.1,
      "book": "board",
-     "chance": 0.8926
+     "chance": 0.8926,
+     "result": "won",
+     "score": "4-1"
     },
     {
      "id": "401843510",
@@ -5244,7 +5246,9 @@
      "t": "PSV Eindhoven to win",
      "price": 1.1,
      "book": "board",
-     "chance": 0.8951
+     "chance": 0.8951,
+     "result": "won",
+     "score": "4-1"
     },
     {
      "id": "401881731",
@@ -5259,7 +5263,9 @@
      "t": "RB Salzburg to win",
      "price": 1.21,
      "book": "board",
-     "chance": 0.8084
+     "chance": 0.8084,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401874766",
@@ -5274,7 +5280,9 @@
      "t": "Internazionale to win",
      "price": 1.27,
      "book": "betmgm",
-     "chance": 0.7949
+     "chance": 0.7949,
+     "result": "lost",
+     "score": "3-3"
     },
     {
      "id": "401843510",
@@ -5355,9 +5363,9 @@
    "stake": 10,
    "price": 4.78,
    "chance": 0.1795,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-13T16:11:45.803Z",
    "why": "10 of the likeliest legs"
   },
   {
@@ -6814,7 +6822,9 @@
      "t": "PSV Eindhoven to win",
      "price": 1.12,
      "book": "board",
-     "chance": 0.8763
+     "chance": 0.8763,
+     "result": "won",
+     "score": "4-1"
     },
     {
      "id": "401881731",
@@ -6829,7 +6839,9 @@
      "t": "RB Salzburg to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8162
+     "chance": 0.8162,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401843507",
@@ -6925,9 +6937,9 @@
    "stake": 10,
    "price": 2.74,
    "chance": 0.3257,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-13T16:11:45.803Z",
    "why": "8 of the likeliest legs (only 8 in the window)"
   },
   {
@@ -6963,7 +6975,9 @@
      "t": "PSV Eindhoven to win",
      "price": 1.12,
      "book": "board",
-     "chance": 0.8763
+     "chance": 0.8763,
+     "result": "won",
+     "score": "4-1"
     },
     {
      "id": "401896713",
@@ -7053,15 +7067,17 @@
      "t": "RB Salzburg to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8162
+     "chance": 0.8162,
+     "result": "lost",
+     "score": "2-2"
     }
    ],
    "stake": 10,
    "price": 2.9,
    "chance": 0.2982,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-13T16:11:45.803Z",
    "why": "a 8-leg parlay of strong favourites, 30% to come in"
   },
   {
@@ -7082,7 +7098,9 @@
      "t": "PSV Eindhoven to win",
      "price": 1.12,
      "book": "board",
-     "chance": 0.8763
+     "chance": 0.8763,
+     "result": "won",
+     "score": "4-1"
     },
     {
      "id": "401881731",
@@ -7097,7 +7115,9 @@
      "t": "RB Salzburg to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8162
+     "chance": 0.8162,
+     "result": "lost",
+     "score": "2-2"
     },
     {
      "id": "401843507",
@@ -7298,9 +7318,9 @@
    "stake": 10,
    "price": 4.85,
    "chance": 0.1515,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-13T16:11:45.803Z",
    "why": "15 of the likeliest legs (only 15 in the window)"
   }
  ],

@@ -8,9 +8,10 @@ import { PICKS, SIDES, bettingSlips, club, euros, heldBack, isOutsider, product,
 import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
+import { FOLLOW_STYLE, renderFollowing } from "./follow.js";
 import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
-import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
-import { COMPETITIONS, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
+import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
+import { COMPETITIONS, followButton, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
 import { renderFootballRecord, type FootballPredictions, type FootballRow } from "./football-predictions.js";
@@ -123,7 +124,44 @@ function heldCard(held: ReturnType<typeof heldBack>) {
   </article>`;
 }
 
-function slipCard(slip: Slip) {
+/** Words of a team's name for matching across sources, as the live scores do (live-scores.ts same). */
+const SAME_WORD: Record<string, string> = { saint: "st", state: "st", internazionale: "inter", koln: "cologne", hamburger: "hamburg", rennais: "rennes" };
+const DROP_WORD = new Set(["fc", "cf", "afc", "sc", "the", "of", "club", "de", "ac", "ssc", "as", "rc", "sv", "vfb", "vfl", "tsg", "fsv", "1"]);
+const words = (name: string) => new Set(name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/)
+  .filter(Boolean).map((w) => SAME_WORD[w] ?? w).filter((w) => !DROP_WORD.has(w)));
+export const sameTeam = (a: string, b: string) => {
+  const x = words(a), y = words(b);
+  if (!x.size || !y.size) return 0;
+  let n = 0;
+  for (const w of x) if (y.has(w)) n++;
+  return n / Math.min(x.size, y.size);
+};
+/** A Model slips pick as the board's market and side; "No draw" has no board market. */
+const BOARD_PICK: Record<string, { m: string; s: string; l?: number }> = {
+  home: { m: "winner", s: "home" }, draw: { m: "winner", s: "draw" }, away: { m: "winner", s: "away" }, over: { m: "total", s: "over", l: 2.5 },
+  "home-draw": { m: "double_chance", s: "home" }, "draw-away": { m: "double_chance", s: "away" },
+};
+/**
+ * The board's key for a Model slips leg, so it can go into the slip or be followed: the board game in
+ * the same competition within 3 hours of kickoff whose two teams match the forecast's, then its leg in
+ * the same market. Null when the game or the market is not on the board.
+ */
+export function boardKey(leg: Leg, games: readonly BoardGame[]) {
+  const pick = BOARD_PICK[leg.side];
+  const kick = leg.match.kickoff ? new Date(leg.match.kickoff).getTime() : NaN;
+  if (!pick || Number.isNaN(kick)) return null;
+  const home = club(leg.match.home), away = club(leg.match.away);
+  const hits = games.filter((g) => g.competition === ESPN_CODE[leg.match.code] && Math.abs(Date.parse(g.kickoff) - kick) <= 3 * 3600e3
+    // Both teams alike, and more alike this way round than swapped (Manchester City v United).
+    && Math.min(sameTeam(home, g.home), sameTeam(away, g.away)) >= 0.5
+    && Math.min(sameTeam(home, g.home), sameTeam(away, g.away)) > Math.min(sameTeam(home, g.away), sameTeam(away, g.home)));
+  if (hits.length !== 1) return null;
+  const g = hits[0]!;
+  const l = g.legs.find((x) => x.m === pick.m && x.s === pick.s && (pick.l === undefined || x.l === pick.l));
+  return l ? `${g.id}|${l.m}|${l.s}|${l.l}` : null;
+}
+
+function slipCard(slip: Slip, games: readonly BoardGame[] = []) {
   const head = `<div class="slip-head"><h3>${e(slip.title)}</h3>${info(slip.rule)}<span class="risk ${slip.risk}" tabindex="0" data-tip="${e({ low: "Set by the kind of slip: double chances, each leg covering two of the three results.", medium: "Set by the kind of slip: straight results, each leg one of three.", high: "Set by the kind of slip: five straight results in a row." }[slip.risk])}">${e({ low: "Lower risk", medium: "Medium risk", high: "High risk" }[slip.risk])}</span></div>`;
   if (slip.legs.length < 2) return `<article class="slip">${head}<p class="muted">Not enough upcoming matches fit this rule.</p></article>`;
   const chance = product(slip.legs.map((leg) => leg.model));
@@ -134,13 +172,22 @@ function slipCard(slip: Slip) {
     <div class="hero-sub">${market === null ? "No market price held" : `Market ${shown(market)} · fair payout ${(1 / market).toFixed(1)}×`}</div>
     <ul class="legs">${slip.legs.map((leg) => `<li>${legHead(leg, `${whole(leg.model)}${leg.market === null ? "" : `<span class="muted small">mkt ${whole(leg.market)}</span>`}`)}
         <details><summary>Why</summary><h4 class="why-head">Pre-match check</h4>${checkList(preMatchCheck(leg))}<h4 class="why-head">What the model saw</h4><ul class="why">${reasons(leg).map((reason) => `<li>${e(reason)}</li>`).join("")}</ul></details></li>`).join("")}</ul>
+    ${slipButtons(slip, games)}
   </article>`;
 }
 
-function slips({ predictions: matches, loadedAt }: Dashboard) {
+/** Put the legs in the slip, or follow them; only legs on the board can go, and the button says how many. */
+function slipButtons(slip: Slip, games: readonly BoardGame[]) {
+  const keys = slip.legs.map((leg) => boardKey(leg, games)).filter((k): k is string => k !== null);
+  if (!keys.length) return `<p class="muted small">Its games are not on the price board yet, so it cannot go into the slip.</p>`;
+  const all = keys.length === slip.legs.length;
+  return `<div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(keys))}">Put ${all ? `these ${keys.length}` : `the ${keys.length} of ${slip.legs.length}`} legs in your slip</button>${followButton("model", slip.title, keys)}</div>${all ? "" : `<p class="muted small">${slip.legs.length - keys.length} leg${slip.legs.length - keys.length === 1 ? " is" : "s are"} not on the price board (a game not priced yet, or "No draw", which the board does not offer).</p>`}`;
+}
+
+function slips({ predictions: matches, loadedAt }: Dashboard, games: readonly BoardGame[] = []) {
   const built = bettingSlips(matches, new Date(loadedAt));
   const held = heldBack(matches, new Date(loadedAt));
-  const body = built.every((slip) => slip.legs.length < 2) && held.length === 0 ? empty("No forecast match is still to be played.") : `<div class="slips">${built.map(slipCard).join("")}${heldCard(held)}</div>`;
+  const body = built.every((slip) => slip.legs.length < 2) && held.length === 0 ? empty("No forecast match is still to be played.") : `<div class="slips">${built.map((slip) => slipCard(slip, games)).join("")}${heldCard(held)}</div>`;
   return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Every pick first passes a pre-match check of the table, home and away records, streaks and team news. Untested until results settle. ${info("Where model and bookmakers disagree the bookmakers usually know something the model cannot, so those matches are left out. The check holds a pick back when the side it backs has a named or club-confirmed absence, is cold, has lost three in a row, or meets a hot opponent. Team news is headlines from the past week, sorted by fixed rules: claims, not an official injury list. The model's own numbers still come from results only. Private to this page: never stored, not a paper bet, part of no study. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
 }
 
@@ -447,7 +494,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -460,20 +507,21 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
     analyst: renderAnalyst(analyst, meetingsById(weekly)),
     favs: renderFavourites(weekly),
     value: renderValue(weekly, valueRecord),
-    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst),
+    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction),
     mybets: renderMyBets(myBets),
-    slips: slips(data),
+    slips: slips(data, weekly?.board?.games ?? []),
+    follow: renderFollowing(),
     predictions: predictions(data, footballPredictions) + renderUsPredictions(usPredictions),
     results: `${renderBettors(bettors, settingsAction)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>

@@ -1759,6 +1759,128 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     note = `${had ? "Replaced your slip with" : "Loaded"} the engine's ${keys.length}-leg slip${missing ? `; ${missing} of its legs ${missing === 1 ? "has" : "have"} started or left the board` : ""}.`;
     drawSlip(); if (phone()) pulse(); else setOpen(true);
   });
+  /**
+   * Following (follow.ts): a slip from Picks or Model slips, kept per admin on LeagueCred (D.follows)
+   * with each leg whole, so it is shown and settled after its games leave the board. The live scores
+   * settle its legs (data-live, data-back for a long look back) and each result is written back.
+   */
+  let follows = null;
+  let fwShow = "all";
+  const keysOf = (f) => JSON.stringify(f.legs.map((l) => l.k).sort());
+  const fwState = (f, l) => f.results?.[l.k]?.state || "";
+  function fwTicket(f) {
+    const states = f.legs.map((l) => fwState(f, l));
+    if (states.includes("lost")) return ["critical", "✕ Lost"];
+    if (states.every((s) => s === "won" || s === "void")) return ["good", "✓ Won"];
+    if (f.legs.some((l) => !fwState(f, l) && Date.parse(l.kickoff) <= now())) return ["warning", "In play"];
+    return ["neutral", "Open"];
+  }
+  const fwDone = (f) => fwTicket(f)[1] !== "In play" && fwTicket(f)[1] !== "Open";
+  function fwLeg(f, l) {
+    const r = f.results?.[l.k];
+    const off = Date.parse(l.kickoff) <= now();
+    const [tone, label] = r ? ({ won: ["good", "✓ Won"], lost: ["critical", "✕ Lost"], void: ["neutral", "Void"] })[r.state] : off ? ["warning", "Waiting for the score"] : ["neutral", "Not started"];
+    const id = l.k.split("|")[0];
+    // A kept result (data-kept) is not news: the live scores leave the slip's badge to the page.
+    const live = r ? ` data-state="${esc(r.state)}" data-final="1" data-kept="1"` : ` data-live="${esc(`${l.sport}|${l.competition}|${id}|${new Date(l.kickoff).toISOString()}`)}" data-back="1080"`;
+    return `<li class="fw-leg" data-k="${esc(l.k)}" data-leg="${esc(`${l.m}|${l.s}|${l.l ?? ""}`)}"${live}><div><div class="pick">${esc(l.t)}</div>
+      <div class="muted small">${esc(l.home)} v ${esc(l.away)} · ${league(l.competition)} · ${esc(shortDay(l.kickoff))} ${esc(clock(l.kickoff))}<span data-live-out>${r ? ` · <b>${esc(r.score)}</b>` : ""}</span></div></div>
+      <div class="fw-right">${l.price ? `<span class="fw-px">${esc(l.price.toFixed(2))}</span> ` : ""}<span class="badge ${tone}" data-leg-out>${esc(label)}</span></div></li>`;
+  }
+  function fwCard(f) {
+    const [tone, label] = fwTicket(f);
+    const priced = f.legs.every((l) => l.price);
+    const pays = priced ? f.legs.reduce((a, l) => a * (fwState(f, l) === "void" ? 1 : l.price), 1) : null;
+    const chance = f.legs.every((l) => l.chance) ? f.legs.reduce((a, l) => a * l.chance, 1) : null;
+    const won = f.legs.filter((l) => fwState(f, l) === "won").length;
+    const from = f.source === "model" ? "Model slips" : "Picks";
+    return `<article class="fw-card" data-ticket data-id="${esc(f.id)}"><div class="fw-top"><div><h3>${esc(f.title)}</h3>
+      <div class="muted small fw-meta">From ${from} · followed ${esc(shortDay(f.followedAt))} ${esc(clock(f.followedAt))}</div></div>
+      <span class="badge ${tone}" data-ticket-out>${esc(label)}</span></div>
+      <div class="fw-nums">${pays ? `<span>Pays <b>${esc(times(pays))}</b></span>` : ""}${chance ? `<span>Chance all win <b>${esc(exact(chance))}</b></span>` : ""}<span>Legs won <b>${won} of ${f.legs.length}</b></span></div>
+      <ul class="fw-legs">${f.legs.map((l) => fwLeg(f, l)).join("")}</ul>
+      <button type="button" class="fw-stop" data-id="${esc(f.id)}">Stop following</button></article>`;
+  }
+  function drawFollows() {
+    const box = $("follow-list"); if (!box) return;
+    if (!D.follows) { box.innerHTML = `<p class="empty">Following works on LeagueCred's admin page, where followed slips are kept.</p>`; return; }
+    if (follows === null) return;
+    const open = follows.filter((f) => !fwDone(f)), done = follows.filter(fwDone);
+    const shown = fwShow === "open" ? open : fwShow === "done" ? done : follows;
+    $("fw-filter").innerHTML = [["all", `All ${follows.length}`], ["open", `Open ${open.length}`], ["done", `Settled ${done.length}`]].map(([k, t]) => `<button type="button" class="bs-sport" data-f="${k}" aria-pressed="${k === fwShow}">${esc(t)}</button>`).join("");
+    const wins = done.filter((f) => fwTicket(f)[1] === "✓ Won").length;
+    $("fw-sum").textContent = done.length ? `${wins} of ${done.length} settled slips won.` : "";
+    box.innerHTML = shown.length ? `<div class="fw-list">${shown.map(fwCard).join("")}</div>`
+      : `<p class="empty">${follows.length ? "None here." : "You follow no slip yet. Press Follow this slip on Picks or Model slips."}</p>`;
+    markFollowed();
+    dispatchEvent(new Event("live-scores:check"));
+  }
+  /** Follow buttons for a slip already followed say so, and take you to the tab. */
+  function markFollowed() {
+    const have = new Set((follows || []).map(keysOf));
+    for (const b of document.querySelectorAll(".slip-follow")) {
+      let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
+      const on = have.has(JSON.stringify([...keys].sort()));
+      b.setAttribute("aria-pressed", String(on)); b.textContent = on ? "✓ Following: see the tab" : "Follow this slip";
+    }
+  }
+  async function loadFollows() {
+    if (!D.follows) { drawFollows(); return; }
+    try {
+      const r = await fetch(D.follows, { credentials: "same-origin", cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      follows = (await r.json()).follows || [];
+    } catch { const box = $("follow-list"); if (box) box.innerHTML = `<p class="empty">The slips you follow could not be read just now. Reload to try again.</p>`; return; }
+    drawFollows();
+  }
+  document.addEventListener("click", async (ev) => {
+    const b = ev.target.closest?.(".slip-follow"); if (!b) return;
+    if (b.getAttribute("aria-pressed") === "true") { document.querySelector('nav [data-panel="follow"]')?.click(); scrollTo(0, 0); return; }
+    if (!D.follows) { b.textContent = "Following works on LeagueCred's admin page"; b.disabled = true; return; }
+    let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
+    const legs = keys.map((k) => byKey.get(k)).filter(Boolean).map((x) => ({ k: x.key, sport: x.g.sport, competition: x.g.competition, kickoff: x.g.kickoff, home: x.g.home, away: x.g.away, t: x.l.t, price: x.l.p, chance: x.l.c }));
+    if (!legs.length) { b.textContent = "Its games have left the board"; b.disabled = true; return; }
+    b.disabled = true; b.textContent = "Following…";
+    try {
+      const r = await fetch(D.follows, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ source: b.dataset.source, title: b.dataset.title, legs }) });
+      if (!r.ok) throw new Error(String(r.status));
+      const { follow } = await r.json();
+      follows = [follow, ...(follows || []).filter((f) => f.id !== follow.id)];
+      drawFollows();
+    } catch { b.textContent = "Not saved: try again"; }
+    finally { b.disabled = false; }
+  });
+  document.addEventListener("click", async (ev) => {
+    const f = ev.target.closest?.("#fw-filter .bs-sport"); if (f) { fwShow = f.dataset.f; drawFollows(); return; }
+    const b = ev.target.closest?.(".fw-stop"); if (!b || !D.follows) return;
+    if (!confirm("Stop following this slip? It leaves this tab.")) return;
+    b.disabled = true;
+    try {
+      const r = await fetch(D.follows, { method: "DELETE", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: b.dataset.id }) });
+      if (!r.ok && r.status !== 404) throw new Error(String(r.status));
+      follows = follows.filter((x) => x.id !== b.dataset.id); drawFollows();
+    } catch { b.disabled = false; b.textContent = "Not stopped: try again"; }
+  });
+  // A leg the live scores settle is written back once, so the slip stays settled after the look-back.
+  if ($("follow-list")) new MutationObserver(() => {
+    if (!follows || !D.follows) return;
+    for (const card of document.querySelectorAll("#follow-list .fw-card")) {
+      const f = follows.find((x) => x.id === card.dataset.id); if (!f) continue;
+      const results = {};
+      for (const el of card.querySelectorAll(".fw-leg[data-final]")) {
+        const k = el.dataset.k, st = el.dataset.state, score = el.querySelector("[data-live-out] b")?.textContent || "";
+        if (f.results?.[k] || !["won", "lost", "void"].includes(st) || !/^\d{1,3}-\d{1,3}$/.test(score)) continue;
+        results[k] = { state: st, score };
+      }
+      if (!Object.keys(results).length) continue;
+      f.results = { ...results, ...f.results };
+      fetch(D.follows, { method: "PATCH", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ id: f.id, results }) }).catch(() => {});
+      const won = f.legs.filter((l) => fwState(f, l) === "won").length;
+      const nums = card.querySelector(".fw-nums span:last-child b"); if (nums) nums.textContent = `${won} of ${f.legs.length}`;
+    }
+  }).observe($("follow-list"), { subtree: true, attributes: true, attributeFilter: ["data-final"] });
+  loadFollows();
+
   // Games kick off while the page is open: redraw the slip each minute so started legs show.
   setInterval(() => { if (slip.some((k) => started(byKey.get(k).g))) drawSlip(); }, 60000);
 

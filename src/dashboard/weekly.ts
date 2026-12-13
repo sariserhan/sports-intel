@@ -122,6 +122,9 @@ function legLine(leg: WeeklyLeg) {
 const whyText = (leg: WeeklyLeg) => (leg.why?.length ? leg.why.map((paragraph) => `<p>${e(paragraph)}</p>`).join("") : "");
 
 /** A leg's key in Build a slip's board (builder.client.js E.key), so a slip here can be loaded into the slip panel. */
+/** Follow a slip: the Following tab then tracks it until every leg settles (builder.client.js follow). */
+export const followButton = (source: "picks" | "model", title: string, keys: string[]) =>
+  `<button type="button" class="slip-follow" data-source="${source}" data-title="${e(title)}" data-keys="${e(JSON.stringify(keys))}">Follow this slip</button>`;
 const legKey = (leg: WeeklyLeg) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 /** A slip leg that opens to the engine's reasons and closes again on a second click. */
 const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
@@ -137,7 +140,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <div class="hero-sub"><span class="px-slip" data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
-    <button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button></article>`;
+    <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
 }
 
 /** How the 10x slip's chance falls as legs are added: the reason the long slip stops where it does. */

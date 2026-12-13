@@ -55,8 +55,9 @@ const legKey = (leg: { id: string; market: string; side: string; line: number | 
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
  * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
  * slipAction is where the slip panel is kept per admin; without one, it stays in this browser only.
+ * followAction is where followed slips are kept per admin; without one, following is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -74,6 +75,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     bets: betAction,
     // Where the slip is kept per admin, so every device shows the same one; none on the local preview.
     slip: slipAction,
+    // Where followed slips are kept per admin (the Following tab); none on the local preview.
+    follows: followAction,
     // Other books' prices on the legs (leg.x), and when each competition was priced.
     books: attachBooks(board, books),
     // Kalshi's and Polymarket US's prices on winner legs (leg.ex), and when they were read.

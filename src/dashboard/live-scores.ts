@@ -63,8 +63,9 @@ const same=(a,b)=>{const x=tokens(a),y=tokens(b);if(!x.size||!y.size)return 0;le
   if(m==="total"){if(level90)return null;const d=hs+as-(l??0);return d===0?null:(d>0)===(s==="over")?1:0}
   if(m==="btts")return (hs>0&&as>0)===(s==="yes")?1:0;
   return void 0}/*end*/
-const waiting=()=>[...document.querySelectorAll("[data-live]")].filter((el)=>!el.dataset.final).map((el)=>{const [sport,league,id,kick]=el.dataset.live.split("|");return {el,sport,league,id,at:Date.parse(kick)}});
-const started=(list)=>list.filter((g)=>g.at<=Date.now()+5*60e3&&g.at>=Date.now()-LOOK_BACK);
+const waiting=()=>[...document.querySelectorAll("[data-live]")].filter((el)=>!el.dataset.final).map((el)=>{const [sport,league,id,kick]=el.dataset.live.split("|");return {el,sport,league,id,at:Date.parse(kick),back:Number(el.dataset.back)*3600e3||LOOK_BACK}});
+// A followed slip's leg (data-back, in hours) is looked up further back than the page's own games.
+const started=(list)=>list.filter((g)=>g.at<=Date.now()+5*60e3&&g.at>=Date.now()-g.back);
 const find=(g,events)=>{if(g.id)return events.find((x)=>x.id===g.id)||null;const t=(g.el.dataset.teams||"").split("|");if(t.length!==2)return null;
   const hits=events.filter((x)=>Math.abs(Date.parse(x.kickoff)-g.at)<=3*3600e3&&Math.min(same(t[0],x.home),same(t[1],x.away))>=0.6);return hits.length===1?hits[0]:null};
 const BADGE={won:["good","✓ Won"],lost:["critical","✕ Lost"],void:["neutral","Void"],live:["warning","In play"]};
@@ -77,7 +78,7 @@ function show(g,ev){const score=ev.hs+"-"+ev.as,tag=ev.done?(ev.detail||"FT"):(e
   el.dataset.state=st;
   if(el.classList.contains("bt-leg")&&st!=="live"){el.classList.remove("todo");el.classList.add(st);const mark=el.querySelector(".bt-mark");if(mark)mark.textContent=st==="won"?"✓":st==="lost"?"✕":"–"}
   const badge=el.querySelector("[data-leg-out]");if(badge){badge.className="badge "+BADGE[st][0];badge.textContent=BADGE[st][1];badge.title=st==="live"?"":NOTE}}
-function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){const legs=[...t.querySelectorAll("[data-leg]")];if(!legs.some((l)=>l.dataset.final||l.dataset.state==="live"))continue;
+function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){const legs=[...t.querySelectorAll("[data-leg]")];if(!legs.some((l)=>(l.dataset.final&&!l.dataset.kept)||l.dataset.state==="live"))continue;
   const states=legs.map((l)=>l.dataset.state||"");const out=t.querySelector("[data-ticket-out]");if(!out)continue;
   if(states.includes("lost")){out.className="badge critical";out.textContent="✕ Lost · just in";out.title=NOTE}
   else if(states.every((s)=>s==="won"||s==="void")){out.className="badge good";out.textContent="✓ Won · just in";out.title=NOTE}
@@ -89,6 +90,8 @@ async function check(){const list=started(waiting());if(!list.length||busy)retur
     for(const g of list){const events=data.boards&&data.boards[g.sport+"/"+g.league+"/"+etDay(g.at)];if(!events)continue;const ev=find(g,events);if(ev&&ev.hs!==null&&ev.state!=="pre")show(g,ev)}
     tickets()}catch{}finally{busy=false}}
 setTimeout(check,1500);
+// Drawn later (the Following tab): look its games up now rather than at the next quarter hour.
+addEventListener("live-scores:check",()=>setTimeout(check,50));
 setInterval(()=>{if(!document.hidden)check()},EVERY);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-last>=EVERY)check()});}}
 `;

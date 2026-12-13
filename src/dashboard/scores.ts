@@ -34,7 +34,7 @@ export function scoreLeagues() {
  */
 export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches | null) {
   return {
-    tv: Object.fromEntries(Object.entries(broadcasters?.leagues ?? {}).map(([code, c]) => [code, { page: c.page, countries: c.countries }])),
+    tv: Object.fromEntries(Object.entries(broadcasters?.leagues ?? {}).map(([code, c]) => [code, { page: c.page, countries: c.countries, home: c.home ?? null, from: c.from ?? null }])),
     tvAt: broadcasters?.fetched ?? null,
     coaches: (coaches?.clubs ?? []).map((c) => [c.names, c.coach] as const),
   };
@@ -132,7 +132,7 @@ export const SCORES_STYLE = `
 .sc-dual{margin:10px 0}.sc-dnums{display:flex;justify-content:space-between;align-items:baseline}.sc-dnums b{font-size:18px;font-variant-numeric:tabular-nums}.sc-dnums span{color:var(--text2);font-size:13px}
 .sc-dbars{display:flex;gap:4px;margin-top:4px}.sc-dbars i{height:7px;border-radius:4px;flex-basis:0;min-width:3px}.sc-dbars i.h{background:var(--home)}.sc-dbars i.a{background:var(--loss)}.sc-dbars.none i{background:var(--line2)}
 .sc-dsubs{display:flex;justify-content:space-between;font-size:12px;color:var(--text3);margin-top:2px}
-.sc-lhead2{display:flex;justify-content:space-between;margin:8px 0}.sc-coach{margin-top:-4px;color:var(--text2);font-size:13px}.sc-tvfind{margin:2px 0 6px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:min(260px,100%);background:var(--surface);color:inherit}.sc-intl{max-width:720px}
+.sc-lhead2{display:flex;justify-content:space-between;margin:8px 0}.sc-coach{margin-top:-4px;color:var(--text2);font-size:13px;gap:16px}.sc-tvfind{margin:2px 0 6px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:min(260px,100%);background:var(--surface);color:inherit}.sc-intl{max-width:720px}
 .sc-pitch{display:grid;grid-template-columns:1fr 1fr;min-height:360px;border-radius:10px;background:#1f7a3f;background-image:linear-gradient(90deg,transparent calc(50% - 1px),rgba(255,255,255,.35) calc(50% - 1px),rgba(255,255,255,.35) calc(50% + 1px),transparent calc(50% + 1px));padding:10px 4px;overflow-x:auto}
 .sc-half{display:flex;justify-content:space-around}.sc-half.a{flex-direction:row-reverse}
 .sc-col{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:6px;min-width:58px}
@@ -148,7 +148,7 @@ export const SCORES_STYLE = `
 .sc-table td.t img{vertical-align:-3px;margin-right:6px}.sc-table tr.mine td{background:var(--neutral-bg);font-weight:700}.sc-table tr.mine td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .sc-h2h{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:10px 0}.sc-h2h div{display:flex;align-items:center;justify-content:center;gap:8px}.sc-h2h b{font-size:30px}.sc-h2h span{color:var(--text2)}
 .sc-meet{border-collapse:collapse;width:100%}.sc-meet td{padding:5px 8px;border-bottom:1px solid var(--line)}.sc-meet .r{text-align:right}.sc-meet .c{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}.sc-meet .w{font-weight:800}
-@media (max-width:640px){.sc-hbig{font-size:30px}.sc-hteam img,.sc-hlogo{width:44px;height:44px}.sc-hteam b{font-size:15px}.sc-pitch{grid-template-columns:1fr;background-image:none}.sc-half.a{flex-direction:row}}
+@media (max-width:640px){.sc-hbig{font-size:30px}.sc-hteam img,.sc-hlogo{width:44px;height:44px}.sc-hteam b{font-size:15px}.sc-pitch{grid-template-columns:1fr;min-height:0;background-image:linear-gradient(180deg,transparent calc(50% - 1px),rgba(255,255,255,.35) calc(50% - 1px),rgba(255,255,255,.35) calc(50% + 1px),transparent calc(50% + 1px));padding:8px 2px}.sc-half{flex-direction:column;gap:12px;padding:8px 0}.sc-half.a{flex-direction:column-reverse}.sc-col{flex-direction:row;min-width:0;gap:2px}.sc-col .sc-pl{flex:1 1 0;min-width:0}.sc-coach{flex-direction:column;gap:2px}.sc-coach span:last-child{text-align:right}}
 .sc-detail{padding:4px 14px 14px;border-top:1px dashed var(--line2);background:var(--page)}
 .sc-dtabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-bottom:10px}
 .sc-dtabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font-weight:600;color:var(--text2);cursor:pointer}

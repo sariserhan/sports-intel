@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coverage, plain, section, tableRows } from "../../src/dashboard/broadcasters.js";
+import { contracts, coverage, domestic, plain, seasonOf, section, tableRows } from "../../src/dashboard/broadcasters.js";
 import { coachesQuery, parseCoaches } from "../../src/dashboard/coaches.js";
 import { SCORES_SCRIPT, renderScores, scoreExtras } from "../../src/dashboard/scores.js";
 
@@ -62,6 +62,28 @@ describe("the broadcaster lists", () => {
     expect(all.get("Ghana")).toEqual(["SportyTV"]);
     expect(all.get("Kenya")).toEqual(["SportyTV"]);
     expect(all.get("Ireland")).toEqual(["RTÉ", "Prime Video", "Disney+"]);
+  });
+
+  it("lets a cell across columns keep the later columns in place", () => {
+    const rows = tableRows(`{|\n!A!!B!!C\n|-\n| colspan="2" |x\n|y\n|}`);
+    expect(rows[1]!.cells).toEqual(["x", "x", "y"]);
+  });
+
+  it("reads the home country's broadcasters from the row of the season, by name or by a column of counts", () => {
+    // Shaped like the Premier League's domestic table: Sky's column holds counts, the others names.
+    const pl = `\n{| class="wikitable"\n!Seasons\n![[Sky Sports|Sky]]\n! colspan="2" |Others\n!Total\n|-\n|2019–2022\n|128\n| rowspan="2" |[[Amazon Prime Video]]\n|20\n|200\n|-\n|2022–2025\n|128\n|20\n|200\n|-\n|2025–2029\n|At least 215\n|[[TNT Sports]]\n| –\n|At least 267\n|}`;
+    expect(domestic(pl, 2026)).toEqual(["Sky", "TNT Sports"]);
+    expect(domestic(pl, 2023)).toEqual(["Sky", "Amazon Prime Video"]);
+    expect(domestic(pl, 2031)).toEqual([]);
+    const it2 = `\n{| class="wikitable"\n! Stagione\n! Pay TV\n! Free-to-air\n|-\n|[[2025-26 Serie A|2025-2026]]\n|rowspan="2"|[[DAZN]] <small>(all)</small><br/>[[Sky Italia|Sky]]\n|rowspan="2"|[[Mediaset]]<br/>[[RAI|Rai]]\n|-\n|[[2026-27 Serie A|2026-2027]]\n|}`;
+    expect(domestic(it2, 2026)).toEqual(["DAZN", "Sky", "Mediaset", "Rai"]);
+    expect(seasonOf(new Date("2026-12-13T00:00:00Z"))).toBe(2026);
+    expect(seasonOf(new Date("2027-05-01T00:00:00Z"))).toBe(2026);
+  });
+
+  it("reads an article laid out by contract (MLS), leaving the United States to ESPN", () => {
+    const mls = `== Current broadcasting contracts ==\n=== Global ===\n{| class="wikitable"\n|-\n! Network\n! Current contract\n|-\n|[[Apple TV (streaming service)|Apple TV]]\n|2023–2029\n|}\n=== United States ===\n{| class="wikitable"\n|-\n! Network\n|-\n|[[Fox Sports (United States)|Fox]]\n|}\n=== Canada ===\n{| class="wikitable"\n|-\n! Network\n|-\n| [[The Sports Network|TSN]]\n| 2023–2026\n|-\n| [[Réseau des sports|RDS]]\n|}\n===Rest of the world===\n* '''[[South Korea]]'''\n** [[Sky Sports (South Korean TV channel)|ENA Sports]]{{efn|x}} (''Sunday'' matches only)\n== Ratings ==`;
+    expect(contracts(mls)).toEqual([["Worldwide", ["Apple TV"]], ["Canada", ["TSN", "RDS"]], ["South Korea", ["ENA Sports"]]]);
   });
 
   it("can read one rights period only", () => {

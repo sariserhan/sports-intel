@@ -274,13 +274,18 @@ const SCORES_LOGIC = (() => {
 
     const usTv = d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : "";
     const rights = EXTRAS.tv[m.league];
-    const abroad = rights ? rights.countries.filter(([c]) => !(usTv && /^(united states|usa)$/i.test(c))).sort(([a], [b]) => a.localeCompare(b)) : [];
+    // The league's home country and a worldwide deal first, then the rest by name.
+    const rank = ([c]) => (c === rights?.home ? 0 : c === "Worldwide" ? 1 : 2);
+    const abroad = rights ? rights.countries.filter(([c]) => !(usTv && /^(united states|usa)$/i.test(c))).sort((a, b) => rank(a) - rank(b) || a[0].localeCompare(b[0])) : [];
     const row = (country, channels) => { const f = L.flagFor(country); return `<tr data-country="${esc(country.toLowerCase())}"><th><span aria-hidden="true">${f || "🌐"}</span> ${esc(country)}</th><td>${channels}</td></tr>`; };
     let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", usTv || '<span class="muted">None listed</span>')}</tbody></table><p class="muted small">The US channels are ESPN's listing for this game.</p>`;
     if (abroad.length) {
-      watch += `<h4>International coverage</h4><input type="search" class="sc-tvfind" data-tvfind placeholder="Find a country" aria-label="Find a country"><table class="sc-watch sc-intl"><thead><tr><th>Country</th><th>Rights holder</th></tr></thead><tbody>${abroad.map(([c, names]) => row(c, names.map(esc).join(", "))).join("")}</tbody></table>
-        <p class="muted small">Who holds ${esc(m.league === "uefa.champions" ? "the Champions League" : "the league")} in each country this season, from Wikipedia's <a href="${esc(L.wikiLink(rights.page))}" target="_blank" rel="noopener noreferrer">${esc(rights.page)}</a> (CC BY-SA 4.0)${EXTRAS.tvAt ? `, read ${esc(new Date(EXTRAS.tvAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }))}` : ""}. A holder may not show every match${m.league === "uefa.champions" ? "" : "; the article lists rights abroad, not in the league's home country"}.</p>`;
-    } else if (soccer) watch += `<p class="muted small">Coverage abroad is listed for the Premier League, La Liga, Serie A and the Champions League.</p>`;
+      const read = EXTRAS.tvAt ? `, read ${new Date(EXTRAS.tvAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}` : "";
+      const caveat = rights.from ? `These are the rights from the ${rights.from} season; Wikipedia has no list for this season yet.`
+        : `Who holds the competition in each country this season. A holder may not show every match${rights.home || m.league.startsWith("uefa.") || m.league === "usa.1" ? "" : "; the article lists rights abroad, not in the league's home country"}.`;
+      watch += `<h4>International coverage${rights.from ? ` from ${esc(rights.from)}` : ""}</h4>${abroad.length > 8 ? '<input type="search" class="sc-tvfind" data-tvfind placeholder="Find a country" aria-label="Find a country">' : ""}<table class="sc-watch sc-intl"><thead><tr><th>Country</th><th>Rights holder</th></tr></thead><tbody>${abroad.map(([c, names]) => row(c, names.map(esc).join(", "))).join("")}</tbody></table>
+        <p class="muted small">${esc(caveat)} From Wikipedia's <a href="${esc(L.wikiLink(rights.page))}" target="_blank" rel="noopener noreferrer">${esc(rights.page)}</a> (CC BY-SA 4.0)${esc(read)}.</p>`;
+    } else if (soccer) watch += `<p class="muted small">Coverage abroad is listed for the Premier League, La Liga, Serie A, MLS and the UEFA club competitions.</p>`;
     tabs.push(["Watch", watch]);
 
     if (d.moments.length) {

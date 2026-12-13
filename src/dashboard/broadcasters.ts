@@ -17,18 +17,27 @@ export const BROADCASTERS_PATH = "research/out/broadcasters.json";
 export const BROADCASTERS_SOURCE_ID = "wikipedia-broadcasters";
 const API = "https://en.wikipedia.org/w/api.php";
 
+const UEFA = "List of UEFA Champions League, Europa League, Conference League, and Super Cup broadcasters";
 /**
  * League code to the article and, where the article holds several rights periods, the section that
- * holds this season's. The Europa League's only table is for 2027-31, so it is not read yet.
+ * holds this season's. `home` is the league's own country, read from the season-by-season table of
+ * domestic rights (the lists of rights abroad leave it out). The Europa and Conference League table
+ * is for 2027-31 only (checked against the article's history on 13 Dec 2026), so it is shown with
+ * `from`, as rights that start then.
  */
-export const BROADCAST_PAGES: Readonly<Record<string, { page: string; section?: string }>> = {
-  "eng.1": { page: "List of Premier League overseas broadcasters" },
-  "esp.1": { page: "List of La Liga broadcasters" },
-  "ita.1": { page: "List of Serie A broadcasters" },
-  "uefa.champions": { page: "List of UEFA Champions League, Europa League, Conference League, and Super Cup broadcasters", section: "2024-27" },
+export const BROADCAST_PAGES: Readonly<Record<string, { page: string; section?: string; home?: { page: string; country: string }; from?: string; layout?: "contracts" }>> = {
+  "eng.1": { page: "List of Premier League overseas broadcasters", home: { page: "List of Premier League broadcasters", country: "United Kingdom" } },
+  "esp.1": { page: "List of La Liga broadcasters", home: { page: "List of La Liga broadcasters", country: "Spain" } },
+  "ita.1": { page: "List of Serie A broadcasters", home: { page: "List of Serie A broadcasters", country: "Italy" } },
+  "uefa.champions": { page: UEFA, section: "2024-27" },
+  "uefa.europa": { page: UEFA, section: "UEFA Europa League", from: "2027-28" },
+  "uefa.europa.conf": { page: UEFA, section: "UEFA Europa League", from: "2027-28" },
+  // MLS has no list by country: its contracts are a worldwide one, Canada's and a few others.
+  "usa.1": { page: "Major League Soccer on television", layout: "contracts" },
 };
 
-export type Coverage = { page: string; revision: number | null; countries: [string, string[]][] };
+/** `home` is the country whose row came from the domestic table; `from` marks rights not yet started. */
+export type Coverage = { page: string; revision: number | null; countries: [string, string[]][]; home?: string; from?: string };
 export type Broadcasters = { fetched: string; leagues: Record<string, Coverage>; faults: string[] };
 
 /** Text inside the outermost {{...}} that starts at `i`, and where it ends. */
@@ -91,13 +100,13 @@ export function plain(raw: string): string {
 }
 
 /** A cell's attributes (rowspan, style) and its content, split at the first lone pipe. */
-function cell(raw: string): { span: number; text: string } {
+function cell(raw: string): { span: number; wide: number; text: string } {
   const parts = splitTop(raw, "|");
   if (parts.length > 1 && /^\s*(?:[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s|]+)\s*)+$/.test(parts[0]!)) {
-    const span = Number(/rowspan\s*=\s*["']?(\d+)/i.exec(parts[0]!)?.[1] ?? 1);
-    return { span: Math.max(1, span), text: parts.slice(1).join("|") };
+    const n = (name: string) => Math.max(1, Math.min(20, Number(new RegExp(`${name}\\s*=\\s*["']?(\\d+)`, "i").exec(parts[0]!)?.[1] ?? 1)));
+    return { span: n("rowspan"), wide: n("colspan"), text: parts.slice(1).join("|") };
   }
-  return { span: 1, text: raw };
+  return { span: 1, wide: 1, text: raw };
 }
 
 /** The rows of one {| ... |} table, as cell lists with rowspans filled in. */
@@ -123,11 +132,14 @@ export function tableRows(table: string): { header: boolean; cells: string[] }[]
     };
     for (const r of raw) {
       take();
-      const { span, text } = cell(r.text);
+      const { span, wide, text } = cell(r.text);
       const t = plain(text);
-      cells.push(t);
-      if (span > 1) carry.set(col, { text: t, left: span - 1 });
-      col += 1;
+      // A cell across several columns fills each of them, so later columns keep their place.
+      for (let w = 0; w < wide; w += 1) {
+        cells.push(t);
+        if (span > 1) carry.set(col, { text: t, left: span - 1 });
+        col += 1;
+      }
     }
     take();
     rows.push({ header: raw.every((r) => r.header), cells });
@@ -176,6 +188,64 @@ export function coverage(wikitext: string): [string, string[]][] {
   return [...by];
 }
 
+/** The season a date falls in, by its first year: July 2026 to June 2027 is 2026. */
+export const seasonOf = (now: Date) => (now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1);
+
+/**
+ * The broadcasters of one season from a table of domestic rights with a row per season or per
+ * period ("2026–2027", "2025–2029"): every named cell of the row that covers it, without the
+ * match counts.
+ */
+export function domestic(wikitext: string, season: number): string[] {
+  for (const m of wikitext.matchAll(/\n\{\|[\s\S]*?\n\|\}/g)) {
+    const rows = tableRows(m[0]);
+    if (!/^(seasons?|stagione|temporada)$/i.test(rows[0]?.cells[0] ?? "")) continue;
+    for (const r of rows.slice(1)) {
+      const y = /(\d{4})\s*[–-]\s*(\d{2,4})/.exec(r.cells[0] ?? "");
+      if (!y) continue;
+      const start = Number(y[1]), end = y[2]!.length === 2 ? Math.floor(start / 100) * 100 + Number(y[2]) : Number(y[2]);
+      if (!(start <= season && season < end)) continue;
+      // A column headed by one broadcaster (the Premier League's "Sky") holds its match count.
+      const head = rows[0]!.cells;
+      const count = (x: string) => /^(at least\s*)?\d/i.test(x);
+      const names = r.cells.slice(1).flatMap((c, i) => {
+        const h = head[i + 1] ?? "";
+        if (count(c.trim())) return c.trim() !== "0" && h && !/total|other|season|free|pay|ppv|view/i.test(h) ? [h] : [];
+        return c.split("\n");
+      }).map((x) => x.trim()).filter((x) => x && !count(x) && !/^[–—-]+$/.test(x));
+      return [...new Set(names)];
+    }
+  }
+  return [];
+}
+
+/**
+ * An article laid out by contract instead of by country (MLS): the networks of the "Global" and
+ * "Canada" tables, and the countries listed under "Rest of the world". The United States is left to
+ * ESPN, which lists each game's channel.
+ */
+export function contracts(wikitext: string): [string, string[]][] {
+  const out: [string, string[]][] = [];
+  const firstColumn = (text: string) => {
+    const t = /\n?\{\|[\s\S]*?\n\|\}/.exec(text);
+    return t ? [...new Set(tableRows(t[0]).filter((r) => !r.header).map((r) => r.cells[0]?.split("\n")[0]?.trim() ?? "").filter(Boolean))] : [];
+  };
+  const world = firstColumn(section(wikitext, "Global"));
+  if (world.length) out.push(["Worldwide", world]);
+  const canada = firstColumn(section(wikitext, "Canada"));
+  if (canada.length) out.push(["Canada", canada]);
+  let country: [string, string[]] | null = null;
+  for (const line of section(wikitext, "Rest of the world").split("\n")) {
+    const c = /^\*(?!\*)\s*(.+)$/.exec(line), n = /^\*\*\s*(.+)$/.exec(line);
+    if (c) { country = [plain(c[1]!), []]; out.push(country); }
+    else if (n && country) {
+      const name = plain(n[1]!).replace(/\s*\(.*$/, "").trim();
+      if (name) country[1].push(name);
+    }
+  }
+  return out.filter(([c, names]) => c && names.length);
+}
+
 const json = (body: Uint8Array) => JSON.parse(new TextDecoder().decode(body)) as Record<string, any>;
 
 /** Reads each article once, in series, and writes the countries for every league that parsed. */
@@ -185,26 +255,41 @@ export async function fetchBroadcasters(sql: Sql, { path = BROADCASTERS_PATH, no
   const previous = loadBroadcasters(path);
   const out: Broadcasters = { fetched: now.toISOString(), leagues: {}, faults: [] };
   const pages = new Map<string, { wikitext: string; revision: number | null }>();
-  for (const [code, { page, section: heading }] of Object.entries(BROADCAST_PAGES)) {
+  const read = async (page: string) => {
+    if (!pages.has(page)) {
+      const r = json((await http.get(`${API}?action=parse&prop=wikitext%7Crevid&format=json&formatversion=2&redirects=1&page=${encodeURIComponent(page)}`)).body);
+      if (r.error) throw new Error(String(r.error.info ?? r.error.code));
+      pages.set(page, { wikitext: String(r.parse?.wikitext ?? ""), revision: Number(r.parse?.revid) || null });
+    }
+    return pages.get(page)!;
+  };
+  for (const [code, { page, section: heading, home, from, layout }] of Object.entries(BROADCAST_PAGES)) {
     try {
-      if (!pages.has(page)) {
-        const r = json((await http.get(`${API}?action=parse&prop=wikitext%7Crevid&format=json&formatversion=2&redirects=1&page=${encodeURIComponent(page)}`)).body);
-        if (r.error) throw new Error(String(r.error.info ?? r.error.code));
-        pages.set(page, { wikitext: String(r.parse?.wikitext ?? ""), revision: Number(r.parse?.revid) || null });
+      const { wikitext, revision } = await read(page);
+      const part = heading ? section(wikitext, heading) : wikitext;
+      let countries = layout === "contracts" ? contracts(part) : coverage(part);
+      if (countries.length < (layout === "contracts" ? 1 : 5)) throw new Error(`only ${countries.length} countries parsed`);
+      const entry: Coverage = { page, revision, countries };
+      if (from) entry.from = from;
+      if (home) {
+        // The home country is a bonus: without it the rights abroad still stand.
+        try {
+          const names = domestic((await read(home.page)).wikitext, seasonOf(now));
+          if (names.length) {
+            countries = [[home.country, names], ...countries.filter(([c]) => c !== home.country)];
+            Object.assign(entry, { countries, home: home.country });
+          } else out.faults.push(`${code}: no ${seasonOf(now)} row in ${home.page}`);
+        } catch (error) { out.faults.push(`${code} home: ${error instanceof Error ? error.message : String(error)}`); }
       }
-      const { wikitext, revision } = pages.get(page)!;
-      const countries = coverage(heading ? section(wikitext, heading) : wikitext);
-      if (countries.length < 5) throw new Error(`only ${countries.length} countries parsed`);
-      out.leagues[code] = { page, revision, countries };
+      out.leagues[code] = entry;
     } catch (error) {
       out.faults.push(`${code}: ${error instanceof Error ? error.message : String(error)}`);
       // A page that changed shape keeps the last list that parsed, rather than none.
       if (previous?.leagues[code]) out.leagues[code] = previous.leagues[code]!;
     }
   }
-  const total = Object.keys(BROADCAST_PAGES).length;
   await sql`insert into ingest_run_outcomes (run_id, status, counts, error)
-    values (${run!.id}, ${out.faults.length >= total ? "failed" : out.faults.length ? "partial" : "succeeded"}, ${sql.json({ leagues: Object.keys(out.leagues).length })}, ${out.faults.join(" | ") || null})`;
+    values (${run!.id}, ${!Object.keys(out.leagues).length ? "failed" : out.faults.length ? "partial" : "succeeded"}, ${sql.json({ leagues: Object.keys(out.leagues).length })}, ${out.faults.join(" | ") || null})`;
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(out));
   return out;

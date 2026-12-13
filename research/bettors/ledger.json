@@ -2725,7 +2725,9 @@
      "t": "AEK Athens to win",
      "price": 1.11,
      "book": "board",
-     "chance": 0.8834
+     "chance": 0.8834,
+     "result": "won",
+     "score": "4-0"
     },
     {
      "id": "401873117",

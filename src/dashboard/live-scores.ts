@@ -42,6 +42,11 @@ export function liveAttrs(sport: string, league: string, id: string | null, kick
 export const LIVE_SCORES_STYLE = `
 .lv{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface2,#eef);color:var(--text2)}
 .lv.on{background:var(--critical);color:#fff}.lv-new{font-size:11px;color:var(--text3)}
+.lv-pop{display:inline-block;animation:lv-pop 1.2s ease-out 2}
+.lv-goal{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--good,#1a7f37);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;animation:lv-goal 5s ease forwards}
+@keyframes lv-pop{0%{transform:scale(1)}20%{transform:scale(1.5);color:var(--good,#1a7f37)}100%{transform:scale(1)}}
+@keyframes lv-goal{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:scale(1.15)}14%{transform:scale(1)}20%,40%,60%{filter:brightness(1.35)}30%,50%,70%{filter:none}88%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.lv-pop{animation:none}.lv-goal{animation:none}}
 `;
 
 // Settlement mirrors settleLeg in bettors.ts (tested together in tests/unit/live-scores.test.ts).
@@ -72,14 +77,22 @@ const find=(g,events)=>{if(g.id)return events.find((x)=>x.id===g.id)||null;const
   const hits=events.filter((x)=>Math.abs(Date.parse(x.kickoff)-g.at)<=3*3600e3&&Math.min(same(t[0],x.home),same(t[1],x.away))>=0.6);return hits.length===1?hits[0]:null};
 const BADGE={won:["good","✓ Won"],lost:["critical","✕ Lost"],void:["neutral","Void"],live:["warning","In play"]};
 const NOTE="From ESPN just now: the next run records it.";
-function show(g,ev){const score=ev.hs+"-"+ev.as,tag=ev.done?(ev.detail||"FT"):(ev.detail||"live"),el=g.el;
-  if(el.dataset.kind==="result"){el.innerHTML="<b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>"+(ev.done?" <span class=\"lv-new\" title=\""+NOTE+"\">just in</span>":"");if(ev.done)el.dataset.final="1";return}
-  const out=el.querySelector("[data-live-out]");if(out)out.innerHTML=" · <b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>";
+function show(g,ev){const score=ev.hs+"-"+ev.as,tag=ev.done?(ev.detail||"FT"):(ev.detail||"live"),el=g.el,before=el.dataset.score;el.dataset.score=score;
+  if(el.dataset.kind==="result"){el.innerHTML="<b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>"+(ev.done?" <span class=\"lv-new\" title=\""+NOTE+"\">just in</span>":"");scored(el,before,ev,g.sport);if(ev.done)el.dataset.final="1";return}
+  const out=el.querySelector("[data-live-out]");if(out){out.innerHTML=" · <b>"+esc(score)+"</b> <span class=\"lv"+(ev.done?"":" on")+"\">"+esc(tag)+"</span>";scored(out,before,ev,g.sport)}
   let st="live";
   if(ev.done){const [m,s,l]=(el.dataset.leg||"").split("|");const r=settleLeg(m,s,l===""?null:Number(l),ev.hs,ev.as,ev.detail,g.sport);if(r===void 0)return;st=r===null?"void":r?"won":"lost";el.dataset.final="1"}
   el.dataset.state=st;
   if(el.classList.contains("bt-leg")&&st!=="live"){el.classList.remove("todo");el.classList.add(st);const mark=el.querySelector(".bt-mark");if(mark)mark.textContent=st==="won"?"✓":st==="lost"?"✕":"–"}
   const badge=el.querySelector("[data-leg-out]");if(badge){badge.className="badge "+BADGE[st][0];badge.textContent=BADGE[st][1];badge.title=st==="live"?"":NOTE}}
+// A score that went up since the last check, while the page is open: the score pops and a banner
+// (GOAL in football and hockey) shows for 5 seconds. Basketball scores move every minute, so they only pop.
+/*scored*/function scored(box,before,ev,sport){if(!before)return;const [h,a]=before.split("-").map(Number);if(!(ev.hs>h||ev.as>a))return;
+  const b=box.querySelector("b");if(b)b.classList.add("lv-pop");if(sport==="basketball")return;
+  const who=ev.hs>h&&!(ev.as>a)?ev.home:ev.as>a&&!(ev.hs>h)?ev.away:"";
+  const word=sport==="soccer"||sport==="hockey"?"GOAL!":sport==="baseball"?"RUN!":"SCORE!";
+  const flag=document.createElement("span");flag.className="lv-goal";flag.textContent=word+(who?" "+who:"");flag.setAttribute("role","status");
+  (b||box).after(flag);setTimeout(()=>{flag.remove();if(b)b.classList.remove("lv-pop")},5000)}/*end*/
 function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){const legs=[...t.querySelectorAll("[data-leg]")];if(!legs.some((l)=>(l.dataset.final&&!l.dataset.kept)||l.dataset.state==="live"))continue;
   const states=legs.map((l)=>l.dataset.state||"");const out=t.querySelector("[data-ticket-out]");if(!out)continue;
   if(states.includes("lost")){out.className="badge critical";out.textContent="✕ Lost · just in";out.title=NOTE}

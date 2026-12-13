@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { settleLeg, type Ticket } from "../../src/dashboard/bettors.js";
 import { renderBettors } from "../../src/dashboard/bettors-page.js";
@@ -41,6 +41,41 @@ describe("live scores on the page", () => {
     expect(LIVE_SCORES_SCRIPT).toContain("EVERY=15*60e3,FAST=60e3");
     expect(LIVE_SCORES_SCRIPT).toContain("Date.now()-last>=(inPlay?FAST:EVERY)-1e3");
     expect(LIVE_SCORES_SCRIPT).toContain('ev.state==="in")live=true');
+  });
+
+  it("pops a score that went up and shows GOAL with the scorer for 5 seconds", () => {
+    vi.useFakeTimers();
+    const body = /\/\*scored\*\/(function scored[\s\S]*?)\/\*end\*\//.exec(LIVE_SCORES_SCRIPT)![1]!;
+    type El = { className: string; textContent: string; removed: boolean; classList: { list: Set<string>; add(c: string): void; remove(c: string): void }; setAttribute(): void; remove(): void; after(e: El): void; querySelector(): El | null };
+    const make = (): El => {
+      const list = new Set<string>();
+      return { className: "", textContent: "", removed: false, classList: { list, add: (c) => list.add(c), remove: (c) => list.delete(c) }, setAttribute() {}, remove() { this.removed = true; }, after() {}, querySelector: () => null };
+    };
+    const made: El[] = [];
+    const document = { createElement: () => { const el = make(); made.push(el); return el; } };
+    const scored = new Function("document", `${body};return scored;`)(document) as (box: El, before: string | undefined, ev: object, sport: string) => void;
+    const bold = make();
+    const box = { ...make(), querySelector: () => bold };
+    const ev = (hs: number, as: number) => ({ hs, as, home: "Arsenal", away: "Chelsea" });
+
+    scored(box, undefined, ev(1, 0), "soccer"); // the first score seen: nothing to celebrate
+    scored(box, "1-0", ev(1, 0), "soccer"); // unchanged
+    expect(made).toHaveLength(0);
+    scored(box, "1-0", ev(1, 1), "soccer");
+    expect(made[0]!.textContent).toBe("GOAL! Chelsea");
+    expect(bold.classList.list.has("lv-pop")).toBe(true);
+    vi.advanceTimersByTime(4999);
+    expect(made[0]!.removed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(made[0]!.removed).toBe(true);
+    expect(bold.classList.list.has("lv-pop")).toBe(false);
+    scored(box, "1-1", ev(2, 2), "hockey"); // both went up between checks: no single scorer
+    expect(made[1]!.textContent).toBe("GOAL!");
+    scored(box, "7-3", ev(14, 3), "football");
+    expect(made[2]!.textContent).toBe("SCORE! Arsenal");
+    scored(box, "88-80", ev(90, 80), "basketball"); // pops only
+    expect(made).toHaveLength(3);
+    vi.useRealTimers();
   });
 
   it("rotates through the scoreboards when there are more than 30", () => {

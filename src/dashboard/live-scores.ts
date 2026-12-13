@@ -1,7 +1,7 @@
 /**
  * Live scores on the saved page. The page is built a few times a day, so a game that ends between
- * builds shows no result until the next one. While the page is open, this checks every 15 minutes
- * (and at once on opening) for each game on it that has kicked off and has no result yet: LeagueCred's
+ * builds shows no result until the next one. While the page is open, this checks every 15 minutes,
+ * every minute while one of its games is in play (and at once on opening) for each game on it that has kicked off and has no result yet: LeagueCred's
  * /admin/sports-intel/scores reads ESPN's public scoreboards, one per league and day, and the page
  * fills in the score and settles each open leg and slip by the same rules as the daily run.
  *
@@ -48,7 +48,9 @@ export const LIVE_SCORES_STYLE = `
 export const LIVE_SCORES_SCRIPT = String.raw`
 {const main=document.querySelector("main[data-scores]");const action=main&&main.dataset.scores;
 if(action){
-const EVERY=15*60e3,LOOK_BACK=48*3600e3;let last=0,busy=false;
+// Every 15 minutes, or every minute while a game on the page is in play (ESPN says so, or it kicked
+// off in the last 3 hours with no result yet). Past 30 scoreboards the check rotates through them.
+const EVERY=15*60e3,FAST=60e3,PLAYING=3*3600e3,MAX_BOARDS=30,LOOK_BACK=48*3600e3;let last=0,busy=false,inPlay=false,turn=0;
 const ET=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
 const etDay=(t)=>ET.format(new Date(t)).replace(/-/g,"");
 const esc=(v)=>String(v??"").replace(/[&<>"']/g,(m)=>"&#"+m.charCodeAt(0)+";");
@@ -85,13 +87,17 @@ function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){co
   else if(states.includes("live")){out.className="badge warning";out.textContent="In play"}}}
 async function check(){const list=started(waiting());if(!list.length||busy)return;busy=true;last=Date.now();
   const boards=new Map();for(const g of list){const date=etDay(g.at);boards.set(g.sport+"/"+g.league+"/"+date,{sport:g.sport,league:g.league,date})}
-  try{const r=await fetch(action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({boards:[...boards.values()].slice(0,30)})});
+  const ask=rotate([...boards.values()]);let live=list.some((g)=>g.at>=Date.now()-PLAYING);
+  try{const r=await fetch(action,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({boards:ask})});
     if(!r.ok)return;const data=await r.json();
-    for(const g of list){const events=data.boards&&data.boards[g.sport+"/"+g.league+"/"+etDay(g.at)];if(!events)continue;const ev=find(g,events);if(ev&&ev.hs!==null&&ev.state!=="pre")show(g,ev)}
-    tickets()}catch{}finally{busy=false}}
+    for(const g of list){const events=data.boards&&data.boards[g.sport+"/"+g.league+"/"+etDay(g.at)];if(!events)continue;const ev=find(g,events);if(ev&&ev.state==="in")live=true;if(ev&&ev.hs!==null&&ev.state!=="pre")show(g,ev)}
+    tickets()}catch{}finally{busy=false;inPlay=live&&started(waiting()).length>0}}
+// The next 30 scoreboards from where the last check stopped, so none is left out when there are more.
+/*rotate*/function rotate(all){if(all.length<=MAX_BOARDS){turn=0;return all}const start=turn%all.length;turn=start+MAX_BOARDS;return [...all,...all].slice(start,start+MAX_BOARDS)}/*end*/
 setTimeout(check,1500);
 // Drawn later (the Following tab): look its games up now rather than at the next quarter hour.
 addEventListener("live-scores:check",()=>setTimeout(check,50));
-setInterval(()=>{if(!document.hidden)check()},EVERY);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-last>=EVERY)check()});}}
+const due=()=>Date.now()-last>=(inPlay?FAST:EVERY)-1e3;
+setInterval(()=>{if(!document.hidden&&due())check()},FAST);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&due())check()});}}
 `;

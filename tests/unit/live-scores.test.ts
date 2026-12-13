@@ -37,6 +37,25 @@ describe("live scores on the page", () => {
     expect(page("corners", "over", 9.5, 1, 0, "FT", "soccer")).toBeUndefined();
   });
 
+  it("checks every minute while a game is in play, else every 15 minutes", () => {
+    expect(LIVE_SCORES_SCRIPT).toContain("EVERY=15*60e3,FAST=60e3");
+    expect(LIVE_SCORES_SCRIPT).toContain("Date.now()-last>=(inPlay?FAST:EVERY)-1e3");
+    expect(LIVE_SCORES_SCRIPT).toContain('ev.state==="in")live=true');
+  });
+
+  it("rotates through the scoreboards when there are more than 30", () => {
+    const body = /\/\*rotate\*\/(function rotate[\s\S]*?)\/\*end\*\//.exec(LIVE_SCORES_SCRIPT)![1]!;
+    const rotate = new Function(`let turn=0;const MAX_BOARDS=30;${body};return rotate;`)() as (all: number[]) => number[];
+    const few = [1, 2, 3];
+    expect(rotate(few)).toEqual(few);
+    const many = Array.from({ length: 45 }, (_, i) => i);
+    const first = rotate(many), second = rotate(many), third = rotate(many);
+    expect(first).toEqual(many.slice(0, 30));
+    expect(second).toEqual([...many.slice(30), ...many.slice(0, 15)]);
+    expect(third).toEqual([...many.slice(15, 45)]);
+    expect(new Set([...first, ...second]).size).toBe(45);
+  });
+
   it("marks a game to look up, and only one it can find", () => {
     expect(liveAttrs("soccer", "eng.1", "740123", "2026-12-11T15:00:00Z")).toBe(' data-live="soccer|eng.1|740123|2026-12-11T15:00:00.000Z"');
     expect(liveAttrs("soccer", ESPN_CODE["de.1"]!, null, new Date("2026-12-12T14:30:00Z"), ["1. FC Köln", "SC Freiburg"])).toBe(' data-live="soccer|ger.1||2026-12-12T14:30:00.000Z" data-teams="1. FC Köln|SC Freiburg"');

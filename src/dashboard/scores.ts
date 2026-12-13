@@ -6,6 +6,8 @@
  * /admin/sports-intel/matches and /admin/sports-intel/match, which read ESPN's public scoreboards
  * and summaries. Nothing is stored.
  */
+import type { Broadcasters } from "./broadcasters.js";
+import type { Coaches } from "./coaches.js";
 import { readFileSync } from "node:fs";
 
 import { flagOf } from "./flags.js";
@@ -26,9 +28,23 @@ export function scoreLeagues() {
   return order.map((code) => ({ s: US_SPORT[code] ?? "soccer", l: code, n: COMPETITIONS[code]!, f: flagOf(code) }));
 }
 
-export function renderScores(enabled: boolean) {
+/**
+ * The match page's free extras, embedded once: each league's broadcasters by country (Wikipedia)
+ * and each club's coach (Wikidata), as compact as the page needs them.
+ */
+export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches | null) {
+  return {
+    tv: Object.fromEntries(Object.entries(broadcasters?.leagues ?? {}).map(([code, c]) => [code, { page: c.page, countries: c.countries }])),
+    tvAt: broadcasters?.fetched ?? null,
+    coaches: (coaches?.clubs ?? []).map((c) => [c.names, c.coach] as const),
+  };
+}
+
+export function renderScores(enabled: boolean, broadcasters: Broadcasters | null = null, coaches: Coaches | null = null) {
   if (!enabled) return `<p class="empty">The Scores tab reads ESPN through LeagueCred, so it works on the admin page only.</p>`;
-  return `<div id="sc" data-leagues="${e(JSON.stringify(scoreLeagues()))}">
+  // JSON in a script element: "<" is escaped so no name can close the element.
+  const extras = JSON.stringify(scoreExtras(broadcasters, coaches)).replace(/</g, "\\u003c");
+  return `<div id="sc" data-leagues="${e(JSON.stringify(scoreLeagues()))}"><script type="application/json" id="sc-extras">${extras}</script>
     <p class="intro">Every game of the day in the competitions this page follows, from ESPN, with where to watch it. Scores update every minute while a game is in play; open a game for its key moments, statistics, line-ups or box score and commentary. Times are US Eastern (ET).</p>
     <div class="sc-daybar">
       <button type="button" class="sc-step" data-shift="-1" aria-label="Previous day">‹</button>
@@ -116,7 +132,7 @@ export const SCORES_STYLE = `
 .sc-dual{margin:10px 0}.sc-dnums{display:flex;justify-content:space-between;align-items:baseline}.sc-dnums b{font-size:18px;font-variant-numeric:tabular-nums}.sc-dnums span{color:var(--text2);font-size:13px}
 .sc-dbars{display:flex;gap:4px;margin-top:4px}.sc-dbars i{height:7px;border-radius:4px;flex-basis:0;min-width:3px}.sc-dbars i.h{background:var(--home)}.sc-dbars i.a{background:var(--loss)}.sc-dbars.none i{background:var(--line2)}
 .sc-dsubs{display:flex;justify-content:space-between;font-size:12px;color:var(--text3);margin-top:2px}
-.sc-lhead2{display:flex;justify-content:space-between;margin:8px 0}
+.sc-lhead2{display:flex;justify-content:space-between;margin:8px 0}.sc-coach{margin-top:-4px;color:var(--text2);font-size:13px}.sc-tvfind{margin:2px 0 6px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:min(260px,100%);background:var(--surface);color:inherit}.sc-intl{max-width:720px}
 .sc-pitch{display:grid;grid-template-columns:1fr 1fr;min-height:360px;border-radius:10px;background:#1f7a3f;background-image:linear-gradient(90deg,transparent calc(50% - 1px),rgba(255,255,255,.35) calc(50% - 1px),rgba(255,255,255,.35) calc(50% + 1px),transparent calc(50% + 1px));padding:10px 4px;overflow-x:auto}
 .sc-half{display:flex;justify-content:space-around}.sc-half.a{flex-direction:row-reverse}
 .sc-col{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:6px;min-width:58px}

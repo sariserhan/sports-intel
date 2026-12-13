@@ -10,6 +10,8 @@ import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
 import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
+import { fetchBroadcasters } from "./dashboard/broadcasters.js";
+import { fetchCoaches } from "./dashboard/coaches.js";
 import { fetchExchanges, loadExchanges } from "./dashboard/exchanges.js";
 import { loadMyBets } from "./dashboard/mybets.js";
 import { booksUsed, emptyLedger, exportBettorSettings, loadBettorSettings, loadLedger, loadResults, loadViews, runBettors, saveLedger, settleBettors } from "./dashboard/bettors.js";
@@ -95,6 +97,8 @@ const USAGE = `Commands:
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
   exchanges:fetch [file]       Kalshi and Polymarket US game prices, public data (research/out/exchanges.json)
+  broadcasters:fetch [file]    Who shows each league by country, from Wikipedia (research/out/broadcasters.json)
+  coaches:fetch [file]         Current head coaches from Wikidata (research/out/coaches.json)
   bettors:run [file]                 settle the paper bettors' bets and place today's, at BetMGM's price, else the next book's (research/bettors/ledger.json)
   bettors:settle [file]              settle the paper bettors' finished bets without placing any (the midday refreshes)
   bettors:settings [file]      the owner's newest stake and payout rules for the paper bettors (research/out/bettor_settings.json)
@@ -311,6 +315,16 @@ async function main() {
       case "exchanges:fetch": {
         const ex = await fetchExchanges(sql, { board: loadWeekly()?.board ?? null, path: args[0] });
         console.info(`Exchanges: ${ex.kalshi.length} Kalshi and ${ex.polymarket.length} Polymarket US games${ex.faults.length ? `; ${ex.faults.length} failed: ${ex.faults.slice(0, 3).join(" | ")}` : ""}`);
+        break;
+      }
+      case "broadcasters:fetch": {
+        const b = await fetchBroadcasters(sql, { path: args[0] });
+        console.info(`Broadcasters: ${Object.entries(b.leagues).map(([code, c]) => `${code} ${c.countries.length}`).join(", ") || "none"}${b.faults.length ? `; ${b.faults.length} failed: ${b.faults.join(" | ")}` : ""}`);
+        break;
+      }
+      case "coaches:fetch": {
+        const c = await fetchCoaches(sql, { path: args[0] });
+        console.info(`Coaches: ${c.clubs.length} clubs${c.faults.length ? `; failed: ${c.faults.join(" | ")}` : ""}`);
         break;
       }
       case "books:fetch": {

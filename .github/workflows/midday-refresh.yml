@@ -95,6 +95,14 @@ jobs:
             research/out/clv_close.json
           key: books-${{ github.run_id }}
           restore-keys: books-
+      - name: Restore the broadcasters and coaches
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            research/out/broadcasters.json
+            research/out/coaches.json
+          key: match-extras-${{ github.run_id }}
+          restore-keys: match-extras-
 
       # Today's headlines, read before the picks are rebuilt (they can hold a side back); the log is
       # saved only by the daily run.

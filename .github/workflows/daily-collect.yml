@@ -323,6 +323,27 @@ jobs:
         timeout-minutes: 5
         run: pnpm --silent intel exchanges:fetch
 
+      # The Scores tab's match page: who holds each league by country (four Wikipedia articles,
+      # CC BY-SA, credited on the page) and each club's head coach (one Wikidata query, CC0).
+      # Free and keyless. Their own cache, which the midday refresh restores to publish with them;
+      # a failed read keeps the lists from the cache.
+      - name: Restore the broadcasters and coaches
+        if: always()
+        uses: actions/cache@v5
+        with:
+          path: |
+            research/out/broadcasters.json
+            research/out/coaches.json
+          key: match-extras-${{ github.run_id }}
+          restore-keys: match-extras-
+      - name: Broadcasters and coaches
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          pnpm --silent intel broadcasters:fetch || echo "::warning::The broadcaster lists were not read."
+          pnpm --silent intel coaches:fetch || echo "::warning::The coaches were not read."
+
       # The Results tab's paper bettors (src/dashboard/bettors.ts): settle their bets on the results
       # collected above, then, once a day, let each place its own at BetMGM's prices just fetched.
       # No network. Their ledger is committed after the report is published, so the record

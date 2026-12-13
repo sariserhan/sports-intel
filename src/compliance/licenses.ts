@@ -14,6 +14,7 @@ export const LICENSE_CHECKS: ReadonlyArray<{ sourceId: string; url: string; phra
   { sourceId: "wikidata", url: "https://www.wikidata.org/wiki/Wikidata:Licensing", phrases: ["All data in Wikidata has a CC0 license"] },
   { sourceId: "openligadb", url: "https://www.openligadb.de", phrases: ["Open Database License"] },
   { sourceId: "wikipedia-results", url: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights", phrases: ["Creative Commons Attribution-ShareAlike 4.0"] },
+  { sourceId: "wikipedia-broadcasters", url: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights", phrases: ["Creative Commons Attribution-ShareAlike 4.0"] },
   { sourceId: "the-odds-api-free", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Using our data to train statistical and machine learning models", "Storing our data and retaining it indefinitely"] },
   // The exchanges' terms pages refuse automated reads (the owner read them, 2026-12-03); the watch
   // checks their API docs still say market data needs no key, which is what this collection relies on.

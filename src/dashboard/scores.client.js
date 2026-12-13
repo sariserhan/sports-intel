@@ -53,7 +53,53 @@ const SCORES_LOGIC = (() => {
   };
   /** The seven days shown around the chosen one: three before, three after. */
   const week = (day) => [-3, -2, -1, 0, 1, 2, 3].map((n) => shiftDay(day, n));
-  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink };
+  /** A club name reduced for matching ESPN's names to Wikidata's: no accents, dots or club-type words. */
+  const STOP = new Set(["fc", "cf", "afc", "sc", "ssc", "ac", "as", "club", "de", "calcio", "futbol", "football", "cfc", "sk", "fk", "the"]);
+  const clubKey = (name) => String(name ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w && !STOP.has(w)).join(" ");
+  const coachIndex = new WeakMap();
+  /** The coach of the club ESPN names: an exact match on any of the club's names, else the one club whose name holds every word. */
+  const coachFor = (name, clubs) => {
+    if (!Array.isArray(clubs) || !clubs.length) return null;
+    let idx = coachIndex.get(clubs);
+    if (!idx) {
+      idx = { exact: new Map(), all: [] };
+      for (const [names, coach] of clubs) for (const n of names) { const k = clubKey(n); if (!k) continue; idx.all.push([k.split(" "), coach]); if (!idx.exact.has(k)) idx.exact.set(k, coach); else if (idx.exact.get(k) !== coach) idx.exact.set(k, null); }
+      coachIndex.set(clubs, idx);
+    }
+    const k = clubKey(name);
+    if (!k) return null;
+    if (idx.exact.has(k)) return idx.exact.get(k);
+    const words = k.split(" ");
+    const found = new Set(idx.all.filter(([w]) => words.every((x) => w.includes(x))).map(([, c]) => c));
+    return found.size === 1 ? [...found][0] : null;
+  };
+  /** Country names that the browser's region names spell differently. */
+  const ALIAS = { "turkey": "TR", "united states": "US", "usa": "US", "south korea": "KR", "north korea": "KP", "ivory coast": "CI", "czech republic": "CZ", "russia": "RU", "republic of ireland": "IE", "palestine": "PS", "dr congo": "CD", "democratic republic of the congo": "CD", "republic of the congo": "CG", "congo": "CG", "cape verde": "CV", "east timor": "TL", "macau": "MO", "hong kong": "HK", "myanmar": "MM", "burma": "MM", "laos": "LA", "vietnam": "VN", "brunei": "BN", "syria": "SY", "iran": "IR", "moldova": "MD", "bolivia": "BO", "venezuela": "VE", "tanzania": "TZ", "eswatini": "SZ", "swaziland": "SZ", "kosovo": "XK", "vatican city": "VA", "micronesia": "FM", "the bahamas": "BS", "the gambia": "GM", "sao tome and principe": "ST", "saint kitts and nevis": "KN", "saint lucia": "LC", "saint vincent and the grenadines": "VC", "curacao": "CW", "north macedonia": "MK", "taiwan": "TW", "falkland islands": "FK" };
+  const UK = { england: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", scotland: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}", wales: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}" };
+  const plainName = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/\s*\((.*?)\)\s*/g, " ").replace(/ sar china$/, "").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+  let regions = null;
+  /** A country's flag from its English name, or "" for a region such as "Sub-Saharan Africa". */
+  const flagFor = (country) => {
+    const k = plainName(country);
+    if (UK[k]) return UK[k];
+    if (!regions) {
+      regions = new Map();
+      try {
+        const dn = new Intl.DisplayNames(["en"], { type: "region" });
+        for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+          const code = String.fromCharCode(a, b);
+          let label = null;
+          try { label = dn.of(code); } catch { label = null; }
+          if (label && label !== code) regions.set(plainName(label), code);
+        }
+      } catch { /* no region names in this browser: aliases only */ }
+    }
+    const code = ALIAS[k] || regions.get(k);
+    return code && code !== "EU" && code !== "UN" && code !== "ZZ" ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "";
+  };
+  /** A Wikipedia article's address from its title. */
+  const wikiLink = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, "_"))}`;
+  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink };
 })();
 
 (() => {
@@ -63,6 +109,8 @@ const SCORES_LOGIC = (() => {
   const L = SCORES_LOGIC;
   const DAY_ACTION = main.dataset.matches, GAME_ACTION = main.dataset.match, NEWS_ACTION = main.dataset.news || null;
   const LEAGUES = JSON.parse(root.dataset.leagues || "[]");
+  let EXTRAS = { tv: {}, tvAt: null, coaches: [] };
+  try { EXTRAS = { ...EXTRAS, ...JSON.parse(document.getElementById("sc-extras")?.textContent || "{}") }; } catch { /* the page still works without them */ }
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
   const $ = (sel) => root.querySelector(sel);
   const state = { day: L.etDay(Date.now()), sport: "all", liveOnly: false, data: null, scores: new Map(), open: null, detail: null, closed: new Set(), loading: false, timer: 0, wanted: 0 };
@@ -224,7 +272,15 @@ const SCORES_LOGIC = (() => {
       <div class="sc-hmeta">${esc([dateLine(m.kickoff), m.venue].filter(Boolean).join(" · "))}</div></div>`;
     const tabs = [];
 
-    const watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody><tr><th><span aria-hidden="true">🇺🇸</span> United States</th><td>${d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : '<span class="muted">None listed</span>'}</td></tr></tbody></table><p class="muted small">ESPN lists the US channels only; other countries need a paid listings source.</p>`;
+    const usTv = d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : "";
+    const rights = EXTRAS.tv[m.league];
+    const abroad = rights ? rights.countries.filter(([c]) => !(usTv && /^(united states|usa)$/i.test(c))).sort(([a], [b]) => a.localeCompare(b)) : [];
+    const row = (country, channels) => { const f = L.flagFor(country); return `<tr data-country="${esc(country.toLowerCase())}"><th><span aria-hidden="true">${f || "🌐"}</span> ${esc(country)}</th><td>${channels}</td></tr>`; };
+    let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", usTv || '<span class="muted">None listed</span>')}</tbody></table><p class="muted small">The US channels are ESPN's listing for this game.</p>`;
+    if (abroad.length) {
+      watch += `<h4>International coverage</h4><input type="search" class="sc-tvfind" data-tvfind placeholder="Find a country" aria-label="Find a country"><table class="sc-watch sc-intl"><thead><tr><th>Country</th><th>Rights holder</th></tr></thead><tbody>${abroad.map(([c, names]) => row(c, names.map(esc).join(", "))).join("")}</tbody></table>
+        <p class="muted small">Who holds ${esc(m.league === "uefa.champions" ? "the Champions League" : "the league")} in each country this season, from Wikipedia's <a href="${esc(L.wikiLink(rights.page))}" target="_blank" rel="noopener noreferrer">${esc(rights.page)}</a> (CC BY-SA 4.0)${EXTRAS.tvAt ? `, read ${esc(new Date(EXTRAS.tvAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }))}` : ""}. A holder may not show every match${m.league === "uefa.champions" ? "" : "; the article lists rights abroad, not in the league's home country"}.</p>`;
+    } else if (soccer) watch += `<p class="muted small">Coverage abroad is listed for the Premier League, La Liga, Serie A and the Champions League.</p>`;
     tabs.push(["Watch", watch]);
 
     if (d.moments.length) {
@@ -268,11 +324,13 @@ const SCORES_LOGIC = (() => {
       tabs.push(["Stats", html]);
     }
 
+    const coachH = soccer ? L.coachFor(m.home.name, EXTRAS.coaches) : null, coachA = soccer ? L.coachFor(m.away.name, EXTRAS.coaches) : null;
     if (d.lineups) {
       const chip = (p) => `<div class="sc-pl"><span class="sc-shirt">${esc(p.jersey ?? "")}${p.card ? `<i class="sc-card-${p.card}"></i>` : ""}${p.off ? '<i class="sc-subbed" title="Substituted' + (p.at ? " " + esc(p.at) : "") + '">▸</i>' : ""}${p.goals ? `<i class="sc-scored" title="${p.goals} goal${p.goals > 1 ? "s" : ""}">⚽</i>` : ""}</span><span class="sc-plname">${esc(lastName(p.name))}</span></div>`;
       const half = (t, side) => `<div class="sc-half ${side}">${shape(t.starters).map((col) => `<div class="sc-col">${(side === "a" ? [...col].reverse() : col).map(chip).join("")}</div>`).join("")}</div>`;
       const subs = (t) => `<table class="sc-subs"><tbody>${t.subs.map((p) => `<tr><td class="sc-no">${esc(p.jersey ?? "")}</td><td>${esc(p.name)}</td><td>${p.on ? `${esc(p.at || "")} <span class="sc-in">➜</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
       tabs.push(["Line-ups", `<div class="sc-lhead2"><span><b>${esc(m.home.name)}</b> ${esc(d.lineups.home.formation || "")}</span><span>${esc(d.lineups.away.formation || "")} <b>${esc(m.away.name)}</b></span></div>
+        ${coachH || coachA ? `<div class="sc-lhead2 sc-coach"><span>${coachH ? `Coach: ${esc(coachH)}` : ""}</span><span>${coachA ? `Coach: ${esc(coachA)}` : ""}</span></div>` : ""}
         <div class="sc-pitch">${half(d.lineups.home, "h")}${half(d.lineups.away, "a")}</div>
         <h4>Substitutes</h4><div class="sc-two">${subs(d.lineups.home)}${subs(d.lineups.away)}</div>`]);
     }
@@ -299,6 +357,7 @@ const SCORES_LOGIC = (() => {
     const info = [...d.info];
     if (d.winChance !== null && m.state === "in") info.push(["Win chance", `${home} ${Math.round(d.winChance * 100)}% (ESPN)`]);
     if (d.line) info.push(["Line", d.line]);
+    if (coachH || coachA) info.push(["Coaches", [coachH && `${home}: ${coachH}`, coachA && `${away}: ${coachA}`].filter(Boolean).join(" · ") + " (Wikidata)"]);
     const infoHtml = info.length ? `<dl class="sc-info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
     const formOf = (list) => list.map((r) => `<span class="sc-form ${r === "W" ? "w" : r === "L" ? "l" : "d"}">${esc(r)}</span>`).join("");
     const form = d.form && (d.form.home.length || d.form.away.length) ? `<div class="sc-two"><div><b>${esc(home)}</b> ${formOf(d.form.home)}</div><div><b>${esc(away)}</b> ${formOf(d.form.away)}</div></div>` : "";
@@ -388,6 +447,12 @@ const SCORES_LOGIC = (() => {
     loadDay();
   }
 
+  root.addEventListener("input", (event) => {
+    const box = event.target.closest?.("[data-tvfind]");
+    if (!box) return;
+    const want = box.value.trim().toLowerCase();
+    for (const tr of box.nextElementSibling?.querySelectorAll("tbody tr") ?? []) tr.hidden = !!want && !tr.dataset.country.includes(want);
+  });
   root.addEventListener("click", (event) => {
     const t = event.target.closest("button,a");
     if (!t || !root.contains(t)) return;

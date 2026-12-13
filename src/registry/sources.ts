@@ -277,6 +277,34 @@ export const SOURCES: readonly SourceDefinition[] = [
     notes: "Community-edited and undated: a cell has a score and no match date, so dates come from a schedule. Any edit can be wrong or vandalised, so results are compared with an independent source.",
   },
   {
+    sourceId: "wikipedia-broadcasters",
+    provider: "Wikipedia lists of league broadcasters by country",
+    kind: "open_dataset",
+    collection: "enabled",
+    licenseName: "CC-BY-SA-4.0",
+    licenseUrl: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+    termsUrl: "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use",
+    termsStatus: "verified",
+    termsCheckedOn: "2026-11-06",
+    evidence:
+      "Wikipedia:Copyrights read on 2026-11-06: everyone may reuse article text under CC BY-SA 4.0 with attribution and the same licence on changes. Terms of Use bar only abusive or disruptive automation. API:Etiquette asks for an informative User-Agent and requests in series.",
+    identityJoinUse: "unverified",
+    researchUse: "permitted",
+    mlUse: "unverified",
+    commercialUse: "unverified",
+    redistributionUse: "unverified",
+    resultsRole: "none",
+    thirdPartyRights: "review_required",
+    endpoints: ["https://en.wikipedia.org/w/api.php?action=parse&prop=wikitext"],
+    allowedHosts: ["en.wikipedia.org"],
+    supportedLeagues: ["eng.1", "esp.1", "ita.1", "uefa.champions"],
+    freshnessSlaHours: 192,
+    quota: { minIntervalMs: 1500, maxRequestsPerDay: 20, publishedLimit: "no hard read limit; requests in series with a descriptive User-Agent" },
+    costUsdPerRequest: 0,
+    requiresApiKey: false,
+    notes: "Season rights by country for the Scores tab's Watch view, shown with credit to Wikipedia. Says who holds a league in a country, not that a given match is on. Community-edited.",
+  },
+  {
     sourceId: "kalshi-public",
     provider: "Kalshi public market data (prices of game-winner contracts)",
     kind: "free_keyed",
@@ -477,7 +505,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     quota: { minIntervalMs: 2000, maxRequestsPerDay: 60, publishedLimit: "60 seconds of query time per minute per client; descriptive User-Agent required" },
     costUsdPerRequest: 0,
     requiresApiKey: false,
-    notes: "Club identities, official websites and candidate player links. Missing end dates mean it is not a reliable squad list. Dates of birth are filtered on but not stored.",
+    notes: "Club identities, official websites, candidate player links and current head coaches. Missing end dates mean it is not a reliable squad list. Dates of birth are filtered on but not stored.",
   },
   {
     sourceId: "gdelt",
@@ -562,6 +590,7 @@ export function attributionFor(sourceIds: readonly string[]) {
     gdelt: "Includes data from The GDELT Project (https://www.gdeltproject.org/).",
     openligadb: "Contains information from OpenLigaDB, made available under the Open Database License (ODbL).",
     "wikipedia-results": "Contains results from Wikipedia season articles, under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).",
+    "wikipedia-broadcasters": "Contains broadcaster lists from Wikipedia, under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).",
   };
   return [...new Set(sourceIds)].sort().flatMap((sourceId) => required[sourceId] ?? []);
 }

@@ -1,0 +1,496 @@
+{
+ "from": "2025-11",
+ "leagues": {
+  "nba": {
+   "months": [
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+   ],
+   "scores": {
+    "elo": {
+     "games": 1312,
+     "favourite_won": 0.6623,
+     "log_loss": 0.6166
+    },
+    "ratings": {
+     "games": 1312,
+     "favourite_won": 0.6745,
+     "log_loss": 0.6131
+    },
+    "context": {
+     "games": 1312,
+     "favourite_won": 0.6684,
+     "log_loss": 0.617
+    },
+    "players": {
+     "games": 1312,
+     "favourite_won": 0.6639,
+     "log_loss": 0.6183
+    },
+    "bookmakers": {
+     "games": 1312,
+     "favourite_won": 0.6791,
+     "log_loss": 0.5826
+    },
+    "agreement": {
+     "set": "ratings",
+     "agree_share": 0.8537,
+     "agree_all": {
+      "games": 1120,
+      "favourite_won": 0.7071
+     },
+     "disagree_all": {
+      "games": 192,
+      "favourite_won": 0.5156
+     },
+     "disagree_analyst_right": {
+      "games": 192,
+      "favourite_won": 0.4844
+     },
+     "agree": {
+      "50-60%": {
+       "games": 242,
+       "favourite_won": 0.562
+      },
+      "60-70%": {
+       "games": 278,
+       "favourite_won": 0.6403
+      },
+      "70-80%": {
+       "games": 284,
+       "favourite_won": 0.7324
+      },
+      "80-90%": {
+       "games": 219,
+       "favourite_won": 0.8082
+      },
+      "90-100%": {
+       "games": 97,
+       "favourite_won": 0.9588
+      }
+     },
+     "disagree": {
+      "50-60%": {
+       "games": 115,
+       "favourite_won": 0.4348
+      },
+      "60-70%": {
+       "games": 56,
+       "favourite_won": 0.625
+      },
+      "70-80%": {
+       "games": 16,
+       "favourite_won": 0.625
+      },
+      "80-90%": {
+       "games": 5,
+       "favourite_won": 0.8
+      },
+      "90-100%": {
+       "games": 0,
+       "favourite_won": null
+      }
+     }
+    }
+   }
+  },
+  "nhl": {
+   "months": [
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+   ],
+   "scores": {
+    "elo": {
+     "games": 1408,
+     "favourite_won": 0.5561,
+     "log_loss": 0.6834
+    },
+    "ratings": {
+     "games": 1408,
+     "favourite_won": 0.5518,
+     "log_loss": 0.688
+    },
+    "context": {
+     "games": 1408,
+     "favourite_won": 0.5504,
+     "log_loss": 0.6915
+    },
+    "players": {
+     "games": 1408,
+     "favourite_won": 0.5298,
+     "log_loss": 0.6951
+    },
+    "bookmakers": {
+     "games": 1408,
+     "favourite_won": 0.5774,
+     "log_loss": 0.6721
+    },
+    "agreement": {
+     "set": "elo",
+     "agree_share": 0.7429,
+     "agree_all": {
+      "games": 1046,
+      "favourite_won": 0.5899
+     },
+     "disagree_all": {
+      "games": 362,
+      "favourite_won": 0.5414
+     },
+     "disagree_analyst_right": {
+      "games": 362,
+      "favourite_won": 0.4586
+     },
+     "agree": {
+      "50-60%": {
+       "games": 618,
+       "favourite_won": 0.5405
+      },
+      "60-70%": {
+       "games": 337,
+       "favourite_won": 0.6261
+      },
+      "70-80%": {
+       "games": 87,
+       "favourite_won": 0.8046
+      },
+      "80-90%": {
+       "games": 4,
+       "favourite_won": 0.5
+      }
+     },
+     "disagree": {
+      "50-60%": {
+       "games": 329,
+       "favourite_won": 0.541
+      },
+      "60-70%": {
+       "games": 30,
+       "favourite_won": 0.5667
+      },
+      "70-80%": {
+       "games": 3,
+       "favourite_won": 0.3333
+      },
+      "80-90%": {
+       "games": 0,
+       "favourite_won": null
+      }
+     }
+    }
+   }
+  },
+  "nfl": {
+   "months": [
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+   ],
+   "scores": {
+    "elo": {
+     "games": 160,
+     "favourite_won": 0.6625,
+     "log_loss": 0.5999
+    },
+    "ratings": {
+     "games": 160,
+     "favourite_won": 0.625,
+     "log_loss": 0.611
+    },
+    "context": {
+     "games": 160,
+     "favourite_won": 0.6125,
+     "log_loss": 0.6252
+    },
+    "players": {
+     "games": 160,
+     "favourite_won": 0.6813,
+     "log_loss": 0.6122
+    },
+    "bookmakers": {
+     "games": 160,
+     "favourite_won": 0.6937,
+     "log_loss": 0.583
+    },
+    "agreement": {
+     "set": "elo",
+     "agree_share": 0.8438,
+     "agree_all": {
+      "games": 135,
+      "favourite_won": 0.7111
+     },
+     "disagree_all": {
+      "games": 25,
+      "favourite_won": 0.6
+     },
+     "disagree_analyst_right": {
+      "games": 25,
+      "favourite_won": 0.4
+     },
+     "agree": {
+      "50-60%": {
+       "games": 30,
+       "favourite_won": 0.6333
+      },
+      "60-70%": {
+       "games": 48,
+       "favourite_won": 0.6458
+      },
+      "70-80%": {
+       "games": 27,
+       "favourite_won": 0.7778
+      },
+      "80-90%": {
+       "games": 25,
+       "favourite_won": 0.8
+      },
+      "90-100%": {
+       "games": 5,
+       "favourite_won": 1.0
+      }
+     },
+     "disagree": {
+      "50-60%": {
+       "games": 15,
+       "favourite_won": 0.6
+      },
+      "60-70%": {
+       "games": 10,
+       "favourite_won": 0.6
+      },
+      "70-80%": {
+       "games": 0,
+       "favourite_won": null
+      },
+      "80-90%": {
+       "games": 0,
+       "favourite_won": null
+      },
+      "90-100%": {
+       "games": 0,
+       "favourite_won": null
+      }
+     }
+    }
+   }
+  },
+  "college-football": {
+   "months": [
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+   ],
+   "scores": {
+    "elo": {
+     "games": 263,
+     "favourite_won": 0.6502,
+     "log_loss": 0.6265
+    },
+    "ratings": {
+     "games": 263,
+     "favourite_won": 0.6654,
+     "log_loss": 0.6239
+    },
+    "context": {
+     "games": 263,
+     "favourite_won": 0.6882,
+     "log_loss": 0.6136
+    },
+    "players": {
+     "games": 263,
+     "favourite_won": 0.6654,
+     "log_loss": 0.6256
+    },
+    "bookmakers": {
+     "games": 263,
+     "favourite_won": 0.7072,
+     "log_loss": 0.5584
+    },
+    "agreement": {
+     "set": "context",
+     "agree_share": 0.8061,
+     "agree_all": {
+      "games": 212,
+      "favourite_won": 0.7453
+     },
+     "disagree_all": {
+      "games": 51,
+      "favourite_won": 0.549
+     },
+     "disagree_analyst_right": {
+      "games": 51,
+      "favourite_won": 0.451
+     },
+     "agree": {
+      "50-60%": {
+       "games": 35,
+       "favourite_won": 0.5714
+      },
+      "60-70%": {
+       "games": 52,
+       "favourite_won": 0.7115
+      },
+      "70-80%": {
+       "games": 53,
+       "favourite_won": 0.6981
+      },
+      "80-90%": {
+       "games": 48,
+       "favourite_won": 0.8542
+      },
+      "90-100%": {
+       "games": 24,
+       "favourite_won": 0.9583
+      }
+     },
+     "disagree": {
+      "50-60%": {
+       "games": 27,
+       "favourite_won": 0.4815
+      },
+      "60-70%": {
+       "games": 15,
+       "favourite_won": 0.5333
+      },
+      "70-80%": {
+       "games": 6,
+       "favourite_won": 0.8333
+      },
+      "80-90%": {
+       "games": 3,
+       "favourite_won": 0.6667
+      },
+      "90-100%": {
+       "games": 0,
+       "favourite_won": null
+      }
+     }
+    }
+   }
+  },
+  "mens-college-basketball": {
+   "months": [
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-11",
+    "2026-12"
+   ],
+   "scores": {
+    "elo": {
+     "games": 5109,
+     "favourite_won": 0.6833,
+     "log_loss": 0.5956
+    },
+    "ratings": {
+     "games": 5109,
+     "favourite_won": 0.6878,
+     "log_loss": 0.5873
+    },
+    "context": {
+     "games": 5109,
+     "favourite_won": 0.6909,
+     "log_loss": 0.5868
+    },
+    "players": {
+     "games": 5109,
+     "favourite_won": 0.6888,
+     "log_loss": 0.5874
+    },
+    "bookmakers": {
+     "games": 5109,
+     "favourite_won": 0.7015,
+     "log_loss": 0.5493
+    },
+    "agreement": {
+     "set": "context",
+     "agree_share": 0.8736,
+     "agree_all": {
+      "games": 4463,
+      "favourite_won": 0.7246
+     },
+     "disagree_all": {
+      "games": 646,
+      "favourite_won": 0.5418
+     },
+     "disagree_analyst_right": {
+      "games": 646,
+      "favourite_won": 0.4582
+     },
+     "agree": {
+      "50-60%": {
+       "games": 936,
+       "favourite_won": 0.5321
+      },
+      "60-70%": {
+       "games": 1002,
+       "favourite_won": 0.6477
+      },
+      "70-80%": {
+       "games": 979,
+       "favourite_won": 0.7252
+      },
+      "80-90%": {
+       "games": 817,
+       "favourite_won": 0.836
+      },
+      "90-100%": {
+       "games": 729,
+       "favourite_won": 0.952
+      }
+     },
+     "disagree": {
+      "50-60%": {
+       "games": 492,
+       "favourite_won": 0.5041
+      },
+      "60-70%": {
+       "games": 113,
+       "favourite_won": 0.646
+      },
+      "70-80%": {
+       "games": 31,
+       "favourite_won": 0.6774
+      },
+      "80-90%": {
+       "games": 9,
+       "favourite_won": 0.7778
+      },
+      "90-100%": {
+       "games": 1,
+       "favourite_won": 1.0
+      }
+     }
+    }
+   }
+  }
+ }
+}

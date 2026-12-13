@@ -5,6 +5,7 @@ import { SCORES_SCRIPT, renderScores, scoreLeagues } from "../../src/dashboard/s
 type Side = { name: string; short: string; score: number | null };
 type Game = { state: string; kickoff: string; home: Side; away: Side };
 const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
+  ago(iso: string, now: number): string; week(day: string): string[];
   etDay(at: number | string): string; shiftDay(day: string, n: number): string; toInput(day: string): string; fromInput(v: string): string | null;
   playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game): string | null;
   visible(games: Game[] | null, liveOnly: boolean, now: number): Game[]; every(day: string, leagues: Record<string, Game[] | null>, now: number): number; safeLink(href: unknown): string | null;
@@ -59,6 +60,15 @@ describe("the Scores tab", () => {
     expect(L.banner("hockey", "both", now)).toBe("GOAL!");
     expect(L.banner("football", "home", now)).toBe("SCORE! Arsenal");
     expect(L.banner("basketball", "home", now)).toBeNull();
+  });
+
+  it("shows a week of days around the chosen one, and how old a story is", () => {
+    expect(L.week("20261213")).toEqual(["20261210", "20261211", "20261212", "20261213", "20261214", "20261215", "20261216"]);
+    const now = Date.parse("2026-12-13T21:30:00Z");
+    expect(L.ago("2026-12-13T21:24:00Z", now)).toBe("6 min ago");
+    expect(L.ago("2026-12-13T18:30:00Z", now)).toBe("3 h ago");
+    expect(L.ago("2026-12-10T21:30:00Z", now)).toBe("3 d ago");
+    expect(L.ago("not a date", now)).toBe("");
   });
 
   it("opens ESPN's own pages only", () => {

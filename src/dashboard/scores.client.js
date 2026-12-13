@@ -44,7 +44,16 @@ const SCORES_LOGIC = (() => {
   };
   /** A link the page may open: ESPN's own pages only. */
   const safeLink = (href) => (typeof href === "string" && /^https:\/\/([a-z0-9-]+\.)*espn\.com\//.test(href) ? href : null);
-  return { etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink };
+  /** "5 min ago", "3 h ago", "2 d ago" for a news story. */
+  const ago = (iso, now) => {
+    const t = Date.parse(iso);
+    if (!Number.isFinite(t)) return "";
+    const m = Math.max(0, Math.round((now - t) / 60e3));
+    return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+  };
+  /** The seven days shown around the chosen one: three before, three after. */
+  const week = (day) => [-3, -2, -1, 0, 1, 2, 3].map((n) => shiftDay(day, n));
+  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink };
 })();
 
 (() => {
@@ -52,7 +61,7 @@ const SCORES_LOGIC = (() => {
   const main = root && document.querySelector("main[data-matches]");
   if (!root || !main) return;
   const L = SCORES_LOGIC;
-  const DAY_ACTION = main.dataset.matches, GAME_ACTION = main.dataset.match;
+  const DAY_ACTION = main.dataset.matches, GAME_ACTION = main.dataset.match, NEWS_ACTION = main.dataset.news || null;
   const LEAGUES = JSON.parse(root.dataset.leagues || "[]");
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
   const $ = (sel) => root.querySelector(sel);
@@ -66,30 +75,37 @@ const SCORES_LOGIC = (() => {
     if (/postponed|canceled|cancelled|suspended|delayed/i.test(g.detail || "")) return `<span class="sc-off">${esc(g.detail)}</span>`;
     return `<span class="sc-ko">${esc(L.kickoff(g.kickoff))}</span>`;
   };
-  const crest = (side) => (side.logo && /^https:\/\//.test(side.logo) ? `<img class="sc-logo" src="${esc(side.logo)}" alt="" loading="lazy" width="20" height="20">` : `<span class="sc-logo"></span>`);
-  const marks = (g, side) => {
-    const list = (g.marks || []).filter((m) => m.side === side);
-    if (!list.length) return "";
-    return `<div class="sc-marks">${list.map((m) => `<span>${m.kind === "red" ? "🟥 " : ""}${esc(m.who)} ${esc(m.clock)}${m.kind === "pen" ? " (pen)" : m.kind === "og" ? " (og)" : ""}</span>`).join(", ")}</div>`;
-  };
-  const team = (g, side) => {
-    const s = g[side], other = g[side === "home" ? "away" : "home"];
-    const won = g.state === "post" && (s.winner || (s.score !== null && other.score !== null && s.score > other.score));
-    return `<div class="sc-team${won ? " won" : ""}">${crest(s)}<span class="sc-name">${esc(s.name)}${s.record ? ` <span class="sc-rec">${esc(s.record)}</span>` : ""}</span><b class="sc-score" data-side="${side}">${s.score === null ? "" : esc(s.score)}</b></div>${marks(g, side)}`;
+  const crest = (side) => (side.logo && /^https:\/\//.test(side.logo) ? `<img class="sc-logo" src="${esc(side.logo)}" alt="" loading="lazy" width="18" height="18">` : `<span class="sc-logo"></span>`);
+  const marks = (g, side) => (g.marks || []).filter((m) => m.side === side)
+    .map((m) => `${m.kind === "red" ? "🟥 " : ""}${esc(m.who)} ${esc(m.clock)}${m.kind === "pen" ? " (pen)" : m.kind === "og" ? " (og)" : ""}`).join(", ");
+  const won = (g, side) => {
+    const s = g[side], o = g[side === "home" ? "away" : "home"];
+    return g.state === "post" && (s.winner || (s.score !== null && o.score !== null && s.score > o.score));
   };
   const rowKey = (g) => `${g.sport}|${g.league}|${g.id}`;
-  const row = (g) => `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
+  const TV_SHOWN = 2;
+  const tvChips = (tv) => (tv.length ? `<span class="sc-flagtv" title="United States" aria-label="United States">🇺🇸</span>${tv.slice(0, TV_SHOWN).map((t) => `<span class="sc-chip">${esc(t)}</span>`).join("")}${tv.length > TV_SHOWN ? `<span class="sc-chip more" title="${esc(tv.slice(TV_SHOWN).join(", "))}">+${tv.length - TV_SHOWN}</span>` : ""}` : `<span class="muted small">—</span>`);
+  const row = (g) => {
+    const started = g.home.score !== null && g.away.score !== null;
+    const mh = marks(g, "home"), ma = marks(g, "away");
+    const cup = g.note && !/league|liga|serie|bundesliga|ligue|premier|eredivisie|primeira|super lig|championship/i.test(g.note) ? `<span class="sc-note">${esc(g.note)}</span>` : "";
+    return `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
       <span class="sc-when">${status(g)}</span>
-      <span class="sc-teams">${team(g, "home")}${team(g, "away")}</span>
-      <span class="sc-tv">${(g.tv || []).slice(0, 3).map((t) => `<span class="sc-chip">${esc(t)}</span>`).join("")}${g.note && !/league|liga|serie|bundesliga|ligue|premier/i.test(g.note) ? `<span class="sc-note">${esc(g.note)}</span>` : ""}</span>
+      <span class="sc-home${won(g, "home") ? " won" : ""}"><span class="sc-name">${esc(g.home.name)}</span>${crest(g.home)}</span>
+      <span class="sc-mid">${started ? `<b class="sc-score" data-side="home">${esc(g.home.score)}</b><span class="sc-dash">-</span><b class="sc-score" data-side="away">${esc(g.away.score)}</b>` : `<span class="sc-vs">vs</span>`}</span>
+      <span class="sc-away${won(g, "away") ? " won" : ""}">${crest(g.away)}<span class="sc-name">${esc(g.away.name)}</span></span>
+      <span class="sc-tv">${tvChips(g.tv || [])}</span>
+      ${mh || ma || cup ? `<span class="sc-mk h">${mh}</span><span class="sc-mk a">${ma}</span><span class="sc-mk n">${cup}</span>` : ""}
     </button>`;
+  };
+  const anchor = (key) => `sc-lg-${key.replace(/[^a-z0-9]+/gi, "-")}`;
 
   function drawDay() {
     const box = $("#sc-list");
     const now = Date.now();
-    if (!state.data) { box.innerHTML = `<p class="empty">${state.loading ? "Reading the day's games from ESPN…" : "No games read yet."}</p>`; return; }
+    if (!state.data) { box.innerHTML = `<p class="empty">${state.loading ? "Reading the day's games from ESPN…" : "No games read yet."}</p>`; $("#sc-comps").innerHTML = ""; return; }
     let shown = 0, live = 0, failed = 0;
-    const parts = [];
+    const parts = [], comps = [];
     for (const lg of LEAGUES) {
       const key = `${lg.s}/${lg.l}`;
       const games = state.data.leagues[key];
@@ -100,10 +116,12 @@ const SCORES_LOGIC = (() => {
       const inPlay = list.filter((g) => L.playing(g, now)).length;
       live += inPlay; shown += list.length;
       const closed = state.closed.has(key) || (!state.closed.has(`open:${key}`) && list.length > BIG && !inPlay);
-      parts.push(`<section class="sc-league" data-league="${esc(key)}">
+      comps.push(`<li><button type="button" data-jump="${esc(key)}"><span aria-hidden="true">${esc(lg.f)}</span> ${esc(lg.n)}<span class="sc-ccount">${inPlay ? `<b class="sc-livecount">${inPlay} live</b> · ` : ""}${list.length}</span></button></li>`);
+      parts.push(`<section class="sc-league" id="${anchor(key)}" data-league="${esc(key)}">
         <button type="button" class="sc-lhead" aria-expanded="${!closed}"><span class="sc-flag" aria-hidden="true">${esc(lg.f)}</span><span class="sc-lname">${esc(lg.n)}</span><span class="sc-count">${list.length} game${list.length === 1 ? "" : "s"}${inPlay ? ` · <b class="sc-livecount">${inPlay} live</b>` : ""}</span><span class="sc-caret" aria-hidden="true">▾</span></button>
         <div class="sc-games"${closed ? " hidden" : ""}>${list.map(row).join("")}</div></section>`);
     }
+    $("#sc-comps").innerHTML = comps.length ? `<ul class="sc-comps">${comps.join("")}</ul>` : `<p class="muted small">None on this day.</p>`;
     box.innerHTML = parts.join("") || `<p class="empty">${state.liveOnly ? "No game in play right now." : "No games on this day in these leagues."}</p>`;
     const sum = [`${shown} game${shown === 1 ? "" : "s"}`];
     if (live) sum.push(`${live} in play`);
@@ -172,47 +190,128 @@ const SCORES_LOGIC = (() => {
   const section = (title, body) => (body ? `<section class="sc-sec"><h4>${title}</h4>${body}</section>` : "");
   const MOMENT = { goal: "⚽", pen: "⚽", og: "⚽", miss: "✕", red: "🟥", yellow: "🟨", sub: "⇄", score: "●" };
   const MOMENT_NOTE = { pen: " (pen)", og: " (own goal)", miss: " (penalty missed)" };
+  const DEPTH = (pos) => {
+    const p = String(pos || "").toUpperCase();
+    if (p === "G" || p === "GK") return 0;
+    if (/^AM/.test(p)) return 4;
+    if (/^DM/.test(p)) return 2;
+    if (/^(F|CF|ST|S|LW|RW|W)\b|^F-/.test(p)) return 5;
+    if (/B$|^CD|^D\b|^D-|^SW/.test(p)) return 1;
+    return 3;
+  };
+  const SIDE = (pos) => { const p = String(pos || "").toUpperCase(); return /-L$|^L[A-Z]/.test(p) ? 0 : /-R$|^R[A-Z]/.test(p) ? 2 : 1; };
+  /** A team's starters as columns from its goal outwards, each listed left to right as the team attacks. */
+  const shape = (starters) => {
+    const cols = new Map();
+    starters.forEach((p, i) => { const d = DEPTH(p.pos); if (!cols.has(d)) cols.set(d, []); cols.get(d).push([SIDE(p.pos), i, p]); });
+    return [...cols.keys()].sort((x, y) => x - y).map((k) => cols.get(k).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((x) => x[2]));
+  };
+  const lastName = (n) => { const parts = String(n).split(" "); return parts.length > 1 ? parts.slice(1).join(" ") : n; };
+  const dateLine = (iso) => (iso ? new Date(iso).toLocaleString("en-US", { weekday: "long", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) + " ET" : "");
+  const dual = (label, h, a, subH = "", subA = "") => {
+    const n = (v) => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return Number.isFinite(x) && x >= 0 ? x : 0; };
+    const x = n(h), y = n(a), none = x + y === 0;
+    return `<div class="sc-dual"><div class="sc-dnums"><b>${esc(h)}</b><span>${esc(label)}</span><b>${esc(a)}</b></div><div class="sc-dbars${none ? " none" : ""}"><i class="h" style="flex-grow:${none ? 1 : x}"></i><i class="a" style="flex-grow:${none ? 1 : y}"></i></div>${subH || subA ? `<div class="sc-dsubs"><span>${esc(subH)}</span><span>${esc(subA)}</span></div>` : ""}</div>`;
+  };
   function drawGame(d) {
-    const m = d.match, home = m.home.short || m.home.name, away = m.away.short || m.away.name;
+    const m = d.match, home = m.home.short || m.home.name, away = m.away.short || m.away.name, soccer = m.sport === "soccer";
+    const started = m.home.score !== null && m.away.score !== null;
+    const big = (side) => `<div class="sc-hteam">${side.logo && /^https:\/\//.test(side.logo) ? `<img src="${esc(side.logo)}" alt="" width="64" height="64">` : '<span class="sc-hlogo"></span>'}<b>${esc(side.name)}</b>${side.record ? `<span class="muted small">${esc(side.record)}</span>` : ""}</div>`;
+    const goals = (side) => d.moments.filter((x) => x.side === side && ["goal", "pen", "og"].includes(x.kind)).map((x) => `<div>${esc(x.text)} ${esc(x.clock)}${x.kind === "pen" ? " (pen)" : x.kind === "og" ? " (og)" : ""}</div>`).join("");
+    const gh = goals("home"), ga = goals("away");
+    const hero = `<div class="sc-hero${m.state === "in" ? " is-live" : ""}">${big(m.home)}<div class="sc-hscore"><div class="sc-hbig">${started ? `${esc(m.home.score)} - ${esc(m.away.score)}` : "vs"}</div><div class="sc-hclock">${esc(m.state === "pre" ? L.kickoff(m.kickoff) + " ET" : m.detail || "")}</div></div>${big(m.away)}
+      ${soccer && (gh || ga) ? `<div class="sc-hgoals"><div class="h">${gh}</div><div class="ico" aria-hidden="true">⚽</div><div class="a">${ga}</div></div>` : ""}
+      <div class="sc-hmeta">${esc([dateLine(m.kickoff), m.venue].filter(Boolean).join(" · "))}</div></div>`;
     const tabs = [];
-    const periods = d.periods && d.periods.home.length > 1 ? `<table class="sc-periods"><thead><tr><th></th>${d.periods.home.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>T</th></tr></thead><tbody>
-      <tr><th>${esc(home)}</th>${d.periods.home.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.home.score ?? "")}</b></td></tr>
-      <tr><th>${esc(away)}</th>${d.periods.away.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.away.score ?? "")}</b></td></tr></tbody></table>` : "";
-    const moments = d.moments.length ? `<ol class="sc-moments">${d.moments.map((x) => `<li class="${x.side || ""}"><span class="sc-clock">${esc(x.clock)}</span><span class="sc-ico" aria-hidden="true">${MOMENT[x.kind] || "•"}</span><span>${esc(x.text)}${MOMENT_NOTE[x.kind] || ""}${x.side ? ` <span class="muted small">${esc(x.side === "home" ? home : away)}</span>` : ""}${x.score ? ` <span class="muted small">${esc(x.score)}</span>` : ""}</span></li>`).join("")}</ol>` : "";
-    const info = [...d.info];
-    if (d.tv.length) info.push(["Watch", d.tv.map((t) => (t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ")]);
-    if (d.winChance !== null && m.state === "in") info.push(["Win chance", `${esc(home)} ${Math.round(d.winChance * 100)}% (ESPN)`]);
-    if (d.h2h) info.push(["Head to head", d.h2h]);
-    if (d.line) info.push(["Line", d.line]);
-    const infoHtml = info.length ? `<dl class="sc-info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
-    const formOf = (list) => list.map((r) => `<span class="sc-form ${r === "W" ? "w" : r === "L" ? "l" : "d"}">${esc(r)}</span>`).join("");
-    const form = d.form && (d.form.home.length || d.form.away.length) ? `<div class="sc-two"><div><b>${esc(home)}</b> ${formOf(d.form.home)}</div><div><b>${esc(away)}</b> ${formOf(d.form.away)}</div></div>` : "";
-    const people = (list, fmt) => (list.length ? `<ul class="sc-people">${list.map(fmt).join("")}</ul>` : `<p class="muted small">None listed.</p>`);
-    const leaders = d.leaders ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.leaders.home, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div><div><b>${esc(away)}</b>${people(d.leaders.away, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div></div>` : "";
-    const injuries = d.injuries ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.injuries.home, ([n, s]) => `<li>${esc(n)} <span class="muted">${esc(s)}</span></li>`)}</div><div><b>${esc(away)}</b>${people(d.injuries.away, ([n, s]) => `<li>${esc(n)} <span class="muted">${esc(s)}</span></li>`)}</div></div>` : "";
-    const news = d.news.length ? `<ul class="sc-people">${d.news.map((a) => { const href = L.safeLink(a.link); return `<li>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : esc(a.headline)}</li>`; }).join("")}</ul>` : "";
-    const espn = L.safeLink(d.link);
-    tabs.push(["Summary", periods + section("Key moments", moments) + infoHtml + section("Form, last five", form) + section("Leaders", leaders) + section("Injuries", injuries) + section("League news", news) + (espn ? `<p class="small"><a href="${esc(espn)}" target="_blank" rel="noopener noreferrer">Open on ESPN ↗</a></p>` : "")]);
-    if (d.stats.length) {
-      const n = (v) => { const x = parseFloat(String(v).replace(/[^0-9.\-]/g, "")); return Number.isFinite(x) ? x : null; };
-      tabs.push(["Stats", `<div class="sc-stats"><div class="sc-shead"><b>${esc(home)}</b><b>${esc(away)}</b></div>${d.stats.map((s) => {
-        const a = n(s.home), b = n(s.away), plain = /-/.test(s.home) || a === null || b === null || a + b <= 0;
-        const share = plain ? 50 : (a / (a + b)) * 100;
-        return `<div class="sc-stat"><span>${esc(s.home)}</span><span class="sc-slabel">${esc(s.label)}</span><span>${esc(s.away)}</span>${plain ? "" : `<span class="sc-sbar"><i style="width:${share.toFixed(1)}%"></i></span>`}</div>`;
-      }).join("")}</div>`]);
+
+    const watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody><tr><th><span aria-hidden="true">🇺🇸</span> United States</th><td>${d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : '<span class="muted">None listed</span>'}</td></tr></tbody></table><p class="muted small">ESPN lists the US channels only; other countries need a paid listings source.</p>`;
+    tabs.push(["Watch", watch]);
+
+    if (d.moments.length) {
+      let sh = 0, sa = 0;
+      const line = (x) => {
+        let body = esc(x.text);
+        if (x.kind === "sub" && / on for /.test(x.text)) { const [on, off] = x.text.split(" on for "); body = `<span class="sc-in">${esc(on)}</span> / <span class="sc-out">${esc(off)}</span>`; }
+        if (["goal", "pen", "og"].includes(x.kind)) { if (x.side === "home") sh++; else if (x.side === "away") sa++; body += ` <span class="muted">(${sh} - ${sa})</span>${x.kind === "pen" ? " pen" : x.kind === "og" ? " own goal" : ""}`; }
+        if (x.score) body += ` <span class="muted">${esc(x.score)}</span>`;
+        const extra = x.assist ? `Assist: ${esc(x.assist)}` : x.reason ? esc(x.reason[0].toUpperCase() + x.reason.slice(1)) : "";
+        return body + (extra ? `<div class="sc-esub">${extra}</div>` : "");
+      };
+      tabs.push(["Events", `<ol class="sc-events">${d.moments.map((x) => {
+        const ico = `<span class="sc-eico ${esc(x.kind)}" aria-hidden="true">${MOMENT[x.kind] || "•"}</span>`;
+        return x.side === "away" ? `<li><span></span><span></span><span class="sc-eclock">${esc(x.clock)}</span>${ico}<span class="sc-etext a">${line(x)}</span></li>`
+          : `<li><span class="sc-etext h">${line(x)}</span>${ico}<span class="sc-eclock">${esc(x.clock)}</span><span></span><span></span></li>`;
+      }).join("")}</ol>`]);
     }
+
+    if (d.stats.length) {
+      const by = new Map(d.stats.map((x) => [x.label.toLowerCase(), x]));
+      const take = (label) => { const x = by.get(label); if (x) by.delete(label); return x; };
+      const pct = (v) => (v ? `${v}% accurate` : "");
+      let html = "";
+      const poss = take("possession");
+      if (poss) html += `<div class="sc-card"><div class="sc-poss"><span><i class="dot h"></i>${esc(home)}</span><span>Possession</span><span>${esc(away)}<i class="dot a"></i></span></div><div class="sc-possbar"><i class="h" style="flex-grow:${parseFloat(poss.home) || 1}">${esc(poss.home)}%</i><i class="a" style="flex-grow:${parseFloat(poss.away) || 1}">${esc(poss.away)}%</i></div></div>`;
+      if (soccer) {
+        const shots = take("shots"), onGoal = take("on goal"), passes = take("passes"), passPct = take("pass completion %"), crosses = take("crosses"), accCross = take("accurate crosses"), longs = take("long balls"), accLong = take("accurate long balls");
+        take("on target %"); take("accurate passes"); take("cross %"); take("long balls %");
+        let sp = "";
+        if (shots) sp += dual("Shots", shots.home, shots.away, onGoal ? `${onGoal.home} on goal` : "", onGoal ? `${onGoal.away} on goal` : "");
+        if (passes) sp += dual("Passes", passes.home, passes.away, pct(passPct?.home), pct(passPct?.away));
+        if (crosses) sp += dual("Crosses", crosses.home, crosses.away, accCross ? `${accCross.home} accurate` : "", accCross ? `${accCross.away} accurate` : "");
+        if (longs) sp += dual("Long balls", longs.home, longs.away, accLong ? `${accLong.home} accurate` : "", accLong ? `${accLong.away} accurate` : "");
+        if (sp) html += `<div class="sc-card"><h4>Shots &amp; passes</h4>${sp}</div>`;
+        const general = ["corner kicks", "fouls", "offsides", "saves", "yellow cards", "red cards"].map(take).filter(Boolean);
+        if (general.length) html += `<div class="sc-card"><h4>General</h4>${general.map((x) => dual(x.label.replace(/ Kicks$/, "s"), x.home, x.away)).join("")}</div>`;
+      }
+      const rest = [...by.values()];
+      if (rest.length) html += `<div class="sc-card"><h4>${soccer ? "More" : "Team stats"}</h4>${rest.map((x) => dual(x.label, x.home, x.away)).join("")}</div>`;
+      tabs.push(["Stats", html]);
+    }
+
     if (d.lineups) {
-      const side = (t, name) => `<div><h4>${esc(name)}${t.formation ? ` <span class="muted small">${esc(t.formation)}</span>` : ""}</h4><ul class="sc-xi">${t.starters.map((p) => `<li><span class="sc-no">${esc(p.jersey ?? "")}</span>${esc(p.name)}${p.pos ? ` <span class="muted small">${esc(p.pos)}</span>` : ""}${p.off ? ' <span class="sc-off-ico" title="Substituted off">↓</span>' : ""}</li>`).join("")}</ul>${t.subs.length ? `<p class="muted small">Substitutes</p><ul class="sc-xi subs">${t.subs.map((p) => `<li><span class="sc-no">${esc(p.jersey ?? "")}</span>${esc(p.name)}${p.on ? ' <span class="sc-on-ico" title="Came on">↑</span>' : ""}</li>`).join("")}</ul>` : ""}</div>`;
-      tabs.push(["Line-ups", `<div class="sc-two">${side(d.lineups.home, m.home.name)}${side(d.lineups.away, m.away.name)}</div>`]);
+      const chip = (p) => `<div class="sc-pl"><span class="sc-shirt">${esc(p.jersey ?? "")}${p.card ? `<i class="sc-card-${p.card}"></i>` : ""}${p.off ? '<i class="sc-subbed" title="Substituted' + (p.at ? " " + esc(p.at) : "") + '">▸</i>' : ""}${p.goals ? `<i class="sc-scored" title="${p.goals} goal${p.goals > 1 ? "s" : ""}">⚽</i>` : ""}</span><span class="sc-plname">${esc(lastName(p.name))}</span></div>`;
+      const half = (t, side) => `<div class="sc-half ${side}">${shape(t.starters).map((col) => `<div class="sc-col">${(side === "a" ? [...col].reverse() : col).map(chip).join("")}</div>`).join("")}</div>`;
+      const subs = (t) => `<table class="sc-subs"><tbody>${t.subs.map((p) => `<tr><td class="sc-no">${esc(p.jersey ?? "")}</td><td>${esc(p.name)}</td><td>${p.on ? `${esc(p.at || "")} <span class="sc-in">➜</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+      tabs.push(["Line-ups", `<div class="sc-lhead2"><span><b>${esc(m.home.name)}</b> ${esc(d.lineups.home.formation || "")}</span><span>${esc(d.lineups.away.formation || "")} <b>${esc(m.away.name)}</b></span></div>
+        <div class="sc-pitch">${half(d.lineups.home, "h")}${half(d.lineups.away, "a")}</div>
+        <h4>Substitutes</h4><div class="sc-two">${subs(d.lineups.home)}${subs(d.lineups.away)}</div>`]);
     }
     if (d.box) {
       const table = (b, name) => (b.rows.length ? `<div class="sc-boxwrap"><h4>${esc(name)}</h4><table class="sc-box"><thead><tr><th>Player</th>${b.labels.map((l) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr${r.starter ? ' class="starter"' : ""}><th>${esc(r.name)}</th>${r.stats.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "");
       const body = table(d.box.home, m.home.name) + table(d.box.away, m.away.name);
       if (body) tabs.push(["Box score", body]);
     }
+    if (d.table?.rows?.length) {
+      tabs.push(["Table", `${d.table.name ? `<p class="muted small">${esc(d.table.name)}</p>` : ""}<table class="sc-table"><thead><tr><th>#</th><th class="t">Team</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>P</th></tr></thead><tbody>${d.table.rows.map((r) => `<tr${r.mine ? ' class="mine"' : ""}><td>${r.rank}</td><td class="t">${r.logo ? `<img src="${esc(r.logo)}" alt="" width="16" height="16" loading="lazy">` : ""}${esc(r.team)}${r.mine && m.state === "in" && started ? ` <span class="sc-chip">${esc(m.home.score)}-${esc(m.away.score)}</span>` : ""}</td><td>${esc(r.played)}</td><td>${esc(r.won)}</td><td>${esc(r.drawn)}</td><td>${esc(r.lost)}</td><td>${esc(r.diff)}</td><td><b>${esc(r.points)}</b></td></tr>`).join("")}</tbody></table>`]);
+    }
+    if (d.meetings?.length || d.h2h) {
+      const games = d.meetings || [];
+      let hw = 0, aw = 0, dr = 0;
+      for (const g of games) { const x = +g.hs, y = +g.as; const winner = x > y ? g.home : y > x ? g.away : null; if (!winner) dr++; else if (winner === m.home.name) hw++; else if (winner === m.away.name) aw++; }
+      tabs.push(["H2H", `${games.length ? `<div class="sc-h2h"><div>${m.home.logo ? `<img src="${esc(m.home.logo)}" alt="" width="40" height="40">` : ""}<b>${hw}</b><span>Wins</span></div><div><b>${dr}</b><span>Draws</span></div><div><b>${aw}</b><span>Wins</span>${m.away.logo ? `<img src="${esc(m.away.logo)}" alt="" width="40" height="40">` : ""}</div></div><p class="muted small">Last ${games.length} meeting${games.length === 1 ? "" : "s"}${d.h2h ? ` · ${esc(d.h2h)}` : ""}</p>` : `<p>${esc(d.h2h)}</p>`}
+        ${games.length ? `<table class="sc-meet"><tbody>${games.map((g) => { const x = +g.hs, y = +g.as; return `<tr><td>${esc(new Date(g.date).toLocaleDateString("en-US", { month: "2-digit", day: "2-digit", year: "numeric", timeZone: "America/New_York" }))}</td><td class="r${x > y ? " w" : ""}">${esc(g.home)}</td><td class="c">${esc(g.hs)} - ${esc(g.as)}</td><td class="${y > x ? "w" : ""}">${esc(g.away)}</td><td class="muted">${esc(g.comp || "")}</td></tr>`; }).join("")}</tbody></table>` : ""}`]);
+    }
     if (d.commentary.length) tabs.push(["Commentary", `<ol class="sc-comm">${d.commentary.map((c) => `<li><span class="sc-clock">${esc(c.clock)}</span><span>${esc(c.text)}${c.score ? ` <span class="muted small">${esc(c.score)}</span>` : ""}</span></li>`).join("")}</ol>`]);
-    const chosen = Math.max(0, tabs.findIndex(([t]) => t === (state.detail?.dataset.tab || "Summary")));
-    return `<div class="sc-dtabs" role="tablist">${tabs.map(([t], i) => `<button type="button" role="tab" aria-selected="${i === chosen}" data-tab="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+
+    const periods = d.periods && d.periods.home.length > 1 ? `<table class="sc-periods"><thead><tr><th></th>${d.periods.home.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>T</th></tr></thead><tbody>
+      <tr><th>${esc(home)}</th>${d.periods.home.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.home.score ?? "")}</b></td></tr>
+      <tr><th>${esc(away)}</th>${d.periods.away.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.away.score ?? "")}</b></td></tr></tbody></table>` : "";
+    const info = [...d.info];
+    if (d.winChance !== null && m.state === "in") info.push(["Win chance", `${home} ${Math.round(d.winChance * 100)}% (ESPN)`]);
+    if (d.line) info.push(["Line", d.line]);
+    const infoHtml = info.length ? `<dl class="sc-info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
+    const formOf = (list) => list.map((r) => `<span class="sc-form ${r === "W" ? "w" : r === "L" ? "l" : "d"}">${esc(r)}</span>`).join("");
+    const form = d.form && (d.form.home.length || d.form.away.length) ? `<div class="sc-two"><div><b>${esc(home)}</b> ${formOf(d.form.home)}</div><div><b>${esc(away)}</b> ${formOf(d.form.away)}</div></div>` : "";
+    const people = (list, fmt) => (list.length ? `<ul class="sc-people">${list.map(fmt).join("")}</ul>` : `<p class="muted small">None listed.</p>`);
+    const leaders = d.leaders ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.leaders.home, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div><div><b>${esc(away)}</b>${people(d.leaders.away, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div></div>` : "";
+    const injuries = d.injuries ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.injuries.home, ([n, st]) => `<li>${esc(n)} <span class="muted">${esc(st)}</span></li>`)}</div><div><b>${esc(away)}</b>${people(d.injuries.away, ([n, st]) => `<li>${esc(n)} <span class="muted">${esc(st)}</span></li>`)}</div></div>` : "";
+    const news = d.news.length ? `<ul class="sc-people">${d.news.map((a) => { const href = L.safeLink(a.link); return `<li>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : esc(a.headline)}</li>`; }).join("")}</ul>` : "";
+    const espn = L.safeLink(d.link);
+    tabs.push(["Info", periods + infoHtml + section("Form, last five", form) + section("Leaders", leaders) + section("Injuries", injuries) + section("League news", news) + (espn ? `<p class="small"><a href="${esc(espn)}" target="_blank" rel="noopener noreferrer">Open on ESPN ↗</a></p>` : "")]);
+
+    const want = state.detail?.dataset.tab || (started && d.moments.length ? "Events" : "Watch");
+    const chosen = Math.max(0, tabs.findIndex(([t]) => t === want));
+    return `${hero}<div class="sc-dtabs" role="tablist">${tabs.map(([t], i) => `<button type="button" role="tab" aria-selected="${i === chosen}" data-tab="${esc(t)}">${esc(t)}</button>`).join("")}</div>
       ${tabs.map(([t, body], i) => `<div class="sc-dbody" data-body="${esc(t)}"${i === chosen ? "" : " hidden"}>${body || '<p class="muted">Nothing from ESPN yet.</p>'}</div>`).join("")}`;
   }
 
@@ -221,7 +320,7 @@ const SCORES_LOGIC = (() => {
     let box = state.detail;
     if (!box || box.dataset.key !== key) {
       box = document.createElement("div");
-      box.className = "sc-detail"; box.dataset.key = key; box.dataset.tab = "Summary";
+      box.className = "sc-detail"; box.dataset.key = key;
       state.detail = box;
     }
     if (!quiet) box.innerHTML = `<p class="muted">Reading the game from ESPN…</p>`;
@@ -238,8 +337,52 @@ const SCORES_LOGIC = (() => {
     }
   }
 
+  function drawDays() {
+    const today = L.etDay(Date.now());
+    $("#sc-days").innerHTML = L.week(state.day).map((d) => {
+      const at = new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8), 12));
+      const top = d === today ? "Today" : at.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+      return `<button type="button" data-day="${d}"${d === state.day ? ' aria-current="date"' : ""}><span>${top}</span><b>${at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</b></button>`;
+    }).join("");
+  }
+
+  // Latest news: ESPN's feeds for the leagues of the sport shown, newest first.
+  const NEWS = {
+    all: [["soccer", "eng.1"], ["soccer", "esp.1"], ["soccer", "ita.1"], ["soccer", "ger.1"], ["soccer", "uefa.champions"], ["football", "nfl"], ["basketball", "nba"], ["hockey", "nhl"], ["football", "college-football"], ["basketball", "mens-college-basketball"]],
+    soccer: [["soccer", "eng.1"], ["soccer", "esp.1"], ["soccer", "ita.1"], ["soccer", "ger.1"], ["soccer", "fra.1"], ["soccer", "uefa.champions"], ["soccer", "uefa.europa"], ["soccer", "usa.1"], ["soccer", "por.1"], ["soccer", "ned.1"], ["soccer", "tur.1"]],
+    basketball: [["basketball", "nba"], ["basketball", "mens-college-basketball"], ["basketball", "wnba"]],
+    football: [["football", "nfl"], ["football", "college-football"]],
+    hockey: [["hockey", "nhl"]],
+    baseball: [["baseball", "mlb"]],
+  };
+  const LEAGUE_NAME = Object.fromEntries(LEAGUES.map((l) => [l.l, l.n]));
+  let newsFor = "", newsAt = 0;
+  async function loadNews(force = false) {
+    const box = $("#sc-news");
+    if (!NEWS_ACTION || !box) return;
+    const sport = NEWS[state.sport] ? state.sport : "all";
+    if (!force && sport === newsFor && Date.now() - newsAt < 10 * 60e3) return;
+    newsFor = sport; newsAt = Date.now();
+    if (!box.children.length || force) box.innerHTML = `<p class="muted small">Reading the latest news…</p>`;
+    try {
+      const r = await fetch(NEWS_ACTION, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ leagues: NEWS[sport].map(([s, l]) => ({ sport: s, league: l })) }) });
+      const d = await r.json().catch(() => null);
+      if (sport !== newsFor) return;
+      if (!r.ok || !d?.articles) { box.innerHTML = `<p class="muted small">No news: ${esc(d?.error || `the site answered ${r.status}`)}.</p>`; return; }
+      const now = Date.now();
+      box.innerHTML = d.articles.length ? `<ol class="sc-news">${d.articles.map((a) => {
+        const href = L.safeLink(a.link), img = a.image && /^https:\/\/([a-z0-9-]+\.)*espncdn\.com\//.test(a.image) ? a.image : null;
+        const title = href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : esc(a.headline);
+        return `<li>${img ? `<img src="${esc(img)}" alt="" loading="lazy" width="96" height="54">` : ""}<div><div class="sc-nhead">${title}</div><div class="sc-nmeta">${esc(LEAGUE_NAME[a.league] || a.league)}${a.published ? ` · ${esc(L.ago(a.published, now))}` : ""}</div>${a.summary ? `<p class="sc-nsum">${esc(a.summary)}</p>` : ""}</div></li>`;
+      }).join("")}</ol>` : `<p class="muted small">No news right now.</p>`;
+    } catch {
+      box.innerHTML = `<p class="muted small">Could not reach the site for the news.</p>`;
+    }
+  }
+
   function setDay(day) {
     state.day = day; state.open = null; state.detail = null; state.scores.clear();
+    drawDays();
     $("#sc-date").value = L.toInput(day);
     $("#sc-day").textContent = L.dayLabel(day) + (day === L.etDay(Date.now()) ? " · today" : "");
     loadDay();
@@ -249,8 +392,14 @@ const SCORES_LOGIC = (() => {
     const t = event.target.closest("button,a");
     if (!t || !root.contains(t)) return;
     if (t.dataset.shift) return setDay(L.shiftDay(state.day, +t.dataset.shift));
+    if (t.dataset.day) return setDay(t.dataset.day);
+    if (t.dataset.jump) {
+      const sec = document.getElementById(anchor(t.dataset.jump));
+      if (sec) { const games = sec.querySelector(".sc-games"); if (games?.hidden) sec.querySelector(".sc-lhead").click(); sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      return;
+    }
     if (t.id === "sc-today") return setDay(L.etDay(Date.now()));
-    if (t.dataset.sport) { state.sport = t.dataset.sport; for (const b of root.querySelectorAll("[data-sport]")) b.setAttribute("aria-pressed", b === t); return drawDay(); }
+    if (t.dataset.sport) { state.sport = t.dataset.sport; for (const b of root.querySelectorAll("[data-sport]")) b.setAttribute("aria-pressed", b === t); loadNews(); return drawDay(); }
     if (t.id === "sc-liveonly") { state.liveOnly = !state.liveOnly; t.setAttribute("aria-pressed", state.liveOnly); return drawDay(); }
     if (t.classList.contains("sc-lhead")) {
       const key = t.closest(".sc-league").dataset.league, games = t.nextElementSibling, open = games.hidden;
@@ -282,7 +431,8 @@ const SCORES_LOGIC = (() => {
   const shown = () => !panel.hidden && !document.hidden;
   const wake = () => {
     if (!shown()) return;
-    if (!started) { started = true; setDay(state.day); return; }
+    if (!started) { started = true; setDay(state.day); loadNews(); return; }
+    loadNews();
     if (state.data && L.every(state.day, state.data.leagues, Date.now()) && Date.now() - Date.parse(state.data.checkedAt) > 60e3) loadDay(true);
   };
   new MutationObserver(wake).observe(panel, { attributes: true, attributeFilter: ["hidden"] });

@@ -1,6 +1,6 @@
 import { legAttrs, liveAttrs } from "./live-scores.js";
 import { at } from "./localtime.js";
-import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, START_BANKROLL, booksUsed, eliminated, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
+import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, RULES_TEXT, START_BANKROLL, booksUsed, eliminated, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
  * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
@@ -241,7 +241,7 @@ function rulesCard(ledger: Ledger | null, action: string | null) {
 }
 
 export function renderBettors(ledger: Ledger | null, settingsAction: string | null = null, now = new Date()) {
-  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; each bet is at least the minimum stake and pays at least the minimum payout below, and one that cannot afford the minimum stake is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p>`;
+  const intro = `<p class="intro"><span>Paper money only. Each bettor started with $${START_BANKROLL} and bets once a day at <b>BetMGM's price where BetMGM has one</b> (the Premier League, LaLiga, Serie A, Bundesliga and Ligue 1, and the American games the free price feed covered that day), and otherwise at the next US book that does: DraftKings, FanDuel, BetRivers or ESPN Bet. Each leg says whose price it took. Each decides its own bets and stakes by fixed rules, may sit a day out, and tries to end with as much as it can without going broke; each bet is at least the minimum stake and pays at least the minimum payout below, and one that cannot afford the minimum stake is eliminated. Its chance of each leg is the engine's. Nearly every bet loses a few per cent on average to the bookmaker's margin, so small stakes are how a bettor lasts.</span></p><p class="notice"><b>Since 13 December:</b> ${e(RULES_TEXT)} Bets placed before then followed the earlier rules.</p>`;
   if (!ledger || !ledger.started) return `<h2>Paper bettors</h2>${intro}${rulesCard(ledger, settingsAction)}<p class="muted">The bettors place their first bets in the next daily run. Their record, charts and statistics start here then.</p>`;
   return `<h2>Paper bettors <span class="muted small">since ${at(ledger.started, "full")}</span></h2>${intro}${rulesCard(ledger, settingsAction)}
     <div class="sport-tabs bt-tabs" role="group" aria-label="Bettors"><button type="button" class="sport-tab bt-tab" data-group="all" aria-pressed="true">All bets <span class="bt-tab-n">${ledger.tickets.filter((t) => t.status === "open").length} open</span></button>${GROUPS.map((g) => {

@@ -2,6 +2,7 @@
 from game data only, tested month by month against the bookmakers.
 
 usage: us_analyst.py [--from 2025-11] [--out research/multi/us_analyst_eval.json]
+       us_analyst.py --predict [--out research/out/us_analyst.json]   the coming 8 days' games, for the bettors
 
 Feature sets, each adding to the last (every feature from earlier games only):
   elo        the Elo difference with the home edge (us_engine.py), the US engine's only strength
@@ -37,9 +38,10 @@ LEAGUES=["nba","nhl","nfl","college-football","mens-college-basketball"]
 # Earlier games needed before a month is forecast; an NFL season has about 285.
 MIN_TRAIN={"football":150}
 
-def rows(games,players):
+def rows(games,players,upcoming=False):
     """One row per finished game once both sides have the sport's minimum games this season:
-    (game, features, home won). State updates only after the row is made."""
+    (game, features, home won). State updates only after the row is made. With upcoming, also a
+    row for each game not yet played (home won None), its regulars-missing features 0: unknown."""
     order=sorted(games,key=lambda g:g["date"])
     elo={}; mr={}; att={}; dfn={}; season_now={}; hist=defaultdict(list); margins=defaultdict(lambda:deque(maxlen=10))
     last={}; recent=defaultdict(lambda:deque(maxlen=10)); venue=defaultdict(lambda:[0,0]); avg=defaultdict(lambda:[0.0,0])
@@ -62,7 +64,8 @@ def rows(games,players):
         neutral=bool(g.get("neutral"))
         done=g.get("hs") is not None and g.get("as") is not None
         pl=players.get(g["id"]) or {}
-        if done and len(h)>=sp["min_games"] and len(a)>=sp["min_games"] and g["hs"]!=g["as"]:
+        ready=len(h)>=sp["min_games"] and len(a)>=sp["min_games"]
+        if ready and ((done and g["hs"]!=g["as"]) or (upcoming and not done)):
             vh=venue[(lg,s,g["hid"],"home")]; va=venue[(lg,s,g["aid"],"away")]
             regular=lambda k:{p for p in set().union(*usual[k]) if sum(p in u for u in usual[k])>=5} if usual[k] else set()
             miss=lambda k,side:len(regular(k)-set(pl.get(side) or [])) if pl.get(side) else 0
@@ -76,7 +79,7 @@ def rows(games,players):
                "venue_rec":(vh[0]+1)/(vh[1]+2)-(va[0]+1)/(va[1]+2),
                "season_diff":sum(h)/len(h)-sum(a)/len(a),
                "miss_h":float(miss(H,"home")),"miss_a":float(miss(A,"away"))}
-            out.append((g,f,1 if g["hs"]>g["as"] else 0))
+            out.append((g,f,(1 if g["hs"]>g["as"] else 0) if done else None))
         if not done: continue
         res=1.0 if g["hs"]>g["as"] else 0.0 if g["hs"]<g["as"] else 0.5
         h.append(res); a.append(1-res); last[H]=last[A]=when; recent[H].append(when); recent[A].append(when)
@@ -140,8 +143,33 @@ def score(rs,preds,odds):
                       "agree":{b:rate(agree[b]) for b in sorted(set(agree)|set(dis))},"disagree":{b:rate(dis[b]) for b in sorted(set(agree)|set(dis))}}
     return out
 
+# The set each league forecasts with, from us_analyst_eval.json (lowest log-loss on unseen months,
+# among those known before the game: "players" needs who played).
+BEST={"nba":"ratings","mens-college-basketball":"context","college-football":"context","nhl":"elo","nfl":"elo"}
+OUT=os.path.join(HERE,"..","out","us_analyst.json")
+
+def predict(days=8,out_path=OUT):
+    """Each league's coming games: the home side's chance to win, fitted on every finished game."""
+    games=json.load(open(os.path.join(HERE,"games.json"))); players=json.load(open(os.path.join(HERE,"players.json")))
+    now=dt.datetime.now(dt.timezone.utc); until=now+dt.timedelta(days=days)
+    out={}
+    for lg in LEAGUES:
+        rs=rows([g for g in games if g["league"]==lg and g.get("stage")!="preseason"],players,upcoming=True)
+        train=[r for r in rs if r[2] is not None]; todo=[r for r in rs if r[2] is None and now<dt.datetime.fromisoformat(r[0]["date"].replace("Z","+00:00"))<=until]
+        if len(train)<MIN_TRAIN.get(rs[0][0]["sport"],300) if rs else True: continue
+        if not todo: continue
+        cols=SETS[BEST[lg]]
+        X=np.array([[r[1][c] for c in cols] for r in train]); sc=StandardScaler().fit(X)
+        model=LogisticRegression(C=0.5,max_iter=2000).fit(sc.transform(X),np.array([r[2] for r in train]))
+        p=model.predict_proba(sc.transform(np.array([[r[1][c] for c in cols] for r in todo])))[:,1]
+        for r,q in zip(todo,p): out[r[0]["id"]]={"league":lg,"kickoff":r[0]["date"],"home":r[0]["home"],"away":r[0]["away"],"p":round(float(q),4),"set":BEST[lg]}
+    os.makedirs(os.path.dirname(out_path),exist_ok=True)
+    json.dump({"built":now.strftime("%Y-%m-%dT%H:%MZ"),"games":out},open(out_path,"w"))
+    print(f"US Analyst: {len(out)} coming games forecast")
+
 def main():
     arg=lambda name,default:sys.argv[sys.argv.index(name)+1] if name in sys.argv else default
+    if "--predict" in sys.argv: return predict(out_path=arg("--out",OUT))
     start=arg("--from","2025-11"); out_path=arg("--out",os.path.join(HERE,"us_analyst_eval.json"))
     games=json.load(open(os.path.join(HERE,"games.json"))); odds=json.load(open(os.path.join(HERE,"odds.json"))); players=json.load(open(os.path.join(HERE,"players.json")))
     res={"from":start,"leagues":{}}

@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BETTORS, DEFAULT_SETTINGS, NAMES, loadBettorSettings, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result, type Ticket } from "../../src/dashboard/bettors.js";
+import { BETTORS, DEFAULT_SETTINGS, NAMES, eligible, loadBettorSettings, loadViews, booksUsed, decide, emptyLedger, eliminated, money, runBettors, settle, settleLeg, stakeFor, stats, type Candidate, type Ledger, type Result, type Ticket } from "../../src/dashboard/bettors.js";
 import { BETTORS_SCRIPT, nextBet, nextRun, phaseOf, renderBettors } from "../../src/dashboard/bettors-page.js";
 import type { Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
@@ -69,48 +69,72 @@ describe("the paper bettors", () => {
     expect(stakeFor(0.05, 0.96, 0.8, 0.8, 0)).toBe(0);
   });
 
-  it("decides by style: safe singles on favourites, a medium double, an underdog and a short parlay, and long parlays capped at their length", () => {
-    const legs = [cand("a", 0.8, 1.22), cand("b", 0.76, 1.27), cand("c", 0.74, 1.3), cand("d", 0.62, 1.55), cand("e", 0.3, 3.1), cand("f", 0.55, 1.75)];
+  it("decides by style, likeliest legs first: safe slips, a medium double, a 4-8 leg parlay, and long parlays capped at their length", () => {
+    const legs = [cand("a", 0.9, 1.08), cand("b", 0.88, 1.1), cand("c", 0.85, 1.14), cand("d", 0.84, 1.15), cand("e", 0.83, 1.17), cand("f", 0.82, 1.18), cand("g", 0.81, 1.2), cand("h", 0.8, 1.22)];
+    // The likeliest slip that pays 1.80: a, b, c and d together pay only 1.56, so the most likely
+    // four that reach 1.80 do not exist; it needs the price of the lesser favourites.
     const safe = decide("safe", legs, []);
-    // Every slip must pay 1.80 times its stake: no favourite does alone, so the three likeliest together (2.01).
-    expect(safe.map((p) => p.legs.map((l) => l.id))).toEqual([["a", "b", "c"]]);
-    // With the owner's minimum payout at 1.20, singles on the two strongest favourites again.
-    expect(decide("safe", legs, [], 1.2).map((p) => p.legs.map((l) => l.id))).toEqual([["a"], ["b"]]);
-    for (const style of ["safe", "medium", "aggressive"] as const) for (const p of decide(style, legs, [])) expect(p.legs.reduce((a, l) => a * l.price, 1)).toBeGreaterThanOrEqual(1.8);
-    const medium = decide("medium", legs, []);
-    expect(medium).toHaveLength(1);
-    const chance = medium[0]!.legs.reduce((a, l) => a * l.chance, 1);
-    expect(chance).toBeGreaterThanOrEqual(0.35);
-    expect(chance).toBeLessThanOrEqual(0.65);
-    const aggressive = decide("aggressive", legs, []);
-    expect(aggressive[0]!.legs.map((l) => l.id)).toEqual(["e"]);
-    expect(aggressive[1]!.legs.length).toBeGreaterThanOrEqual(3);
-    expect(aggressive[1]!.legs.some((l) => l.id === "e")).toBe(false);
-    const many = Array.from({ length: 40 }, (_, i) => cand(`m${i}`, 0.7 + (i % 10) / 100, 1.3, hours(i)));
+    for (const p of safe) expect(p.legs.reduce((a, l) => a * l.price, 1)).toBeGreaterThanOrEqual(1.8);
+    // With the owner's minimum payout at 1.05, singles on the two likeliest.
+    expect(decide("safe", legs, [], 1.05).map((p) => p.legs.map((l) => l.id))).toEqual([["a"], ["b"]]);
+    const medium = decide("medium", legs, [], 1.2);
+    // a and b together make 79%, over Medium's 65%: the likeliest that fits is a, b and f (64.9%).
+    expect(medium[0]!.legs.map((l) => l.id)).toEqual(["a", "b", "f"]);
+    const aggressive = decide("aggressive", legs, [], 1.8);
+    expect(aggressive).toHaveLength(1);
+    expect(aggressive[0]!.legs.length).toBeGreaterThanOrEqual(4);
+    const chance = aggressive[0]!.legs.reduce((a, l) => a * l.chance, 1);
+    expect(chance).toBeGreaterThanOrEqual(0.08);
+    expect(chance).toBeLessThanOrEqual(0.3);
+    const many = Array.from({ length: 40 }, (_, i) => cand(`m${i}`, 0.8 + (i % 10) / 100, 1.2, hours(i)));
     expect(decide("ten", [], many)[0]!.legs).toHaveLength(10);
+    // The ten likeliest games: four at 89%, four at 88%, two at 87%.
+    expect(Math.min(...decide("ten", [], many)[0]!.legs.map((l) => l.chance))).toBeCloseTo(0.87, 5);
     expect(decide("thirty", [], many)[0]!.legs).toHaveLength(30);
-    // Fewer games than its length: the longest parlay there is, and it says so.
     const few = decide("thirty", [], many.slice(0, 7))[0]!;
     expect(few.legs).toHaveLength(7);
     expect(few.why).toContain("only 7 in the window");
     expect(decide("ten", [], many.slice(0, 1))).toEqual([]);
   });
 
-  it("takes the leg in any market that returns most per dollar, never two legs of one game", () => {
+  it("takes the likeliest leg of a game, never two legs of one game", () => {
     const leg = (game: string, m: string, s: string, chance: number, price: number, at = 5): Candidate => ({ ...cand(game, chance, price, hours(at)), m, s, l: m === "winner" ? null : 4.5 });
-    // Each game: a favourite returning 93.6 cents on the dollar, and a handicap or total returning 95.5.
-    const long = Array.from({ length: 12 }, (_, i) => [leg(`g${i}`, "winner", "home", 0.8, 1.17, i), leg(`g${i}`, i % 2 ? "total" : "handicap", i % 2 ? "over" : "away", 0.5, 1.91, i)]).flat();
+    // Each game: a favourite at 82%, and a handicap at 90% that pays less.
+    const long = Array.from({ length: 12 }, (_, i) => [leg(`g${i}`, "winner", "home", 0.82, 1.2, i), leg(`g${i}`, "handicap", "home", 0.9, 1.08, i)]).flat();
     const ten = decide("ten", [], long)[0]!.legs;
     expect(ten).toHaveLength(10);
     expect(new Set(ten.map((l) => l.id)).size).toBe(10);
-    expect(new Set(ten.map((l) => l.m))).toEqual(new Set(["handicap", "total"]));
-    // A coin flip at 1.91 pays the 1.80 minimum alone, and returns most per dollar.
-    expect(decide("medium", long, [])[0]!.legs).toMatchObject([{ m: expect.not.stringMatching(/^winner$/) }]);
-    // At a 2.20 minimum it needs a double, and mixes them: a 50% total beside an 80% favourite makes 40%; two coin flips make only 25%.
-    const medium = decide("medium", long, [], 2.2)[0]!.legs;
-    expect(new Set(medium.map((l) => l.id)).size).toBe(medium.length);
-    expect(medium.some((l) => l.m === "winner")).toBe(true);
-    expect(medium.some((l) => l.m !== "winner")).toBe(true);
+    expect(new Set(ten.map((l) => l.m))).toEqual(new Set(["handicap"]));
+  });
+
+  it("backs only legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with", () => {
+    const leg = (o: Partial<Candidate>) => ({ m: "winner", s: "home", competition: "eng.1", chance: 0.82, ...o });
+    const homeFav = { home: 0.6, away: 0.2 };
+    expect(eligible(leg({}), homeFav)).toBe(true);
+    expect(eligible(leg({ chance: 0.79 }), homeFav)).toBe(false);
+    expect(eligible(leg({ competition: "nba", chance: 0.84 }), homeFav)).toBe(false);
+    expect(eligible(leg({ competition: "nba", chance: 0.86 }), homeFav)).toBe(true);
+    // The Analyst favours the other team, or has no view of the game: no bet.
+    expect(eligible(leg({ s: "away" }), homeFav)).toBe(false);
+    expect(eligible(leg({}), undefined)).toBe(false);
+    // A double chance or handicap backs a team, so the Analyst's view applies; a total has none.
+    expect(eligible(leg({ m: "double_chance" }), homeFav)).toBe(true);
+    expect(eligible(leg({ m: "handicap", s: "away" }), { home: 0.3, away: 0.5 })).toBe(true);
+    expect(eligible(leg({ m: "total", s: "over" }), homeFav)).toBe(false);
+  });
+
+  it("reads the Analyst's views: football's early or confirmed forecast, and the US Analyst's home chance", () => {
+    const dir = mkdtempSync(join(tmpdir(), "views-"));
+    try {
+      const football = join(dir, "a.json"), us = join(dir, "u.json");
+      writeFileSync(football, JSON.stringify({ games: { f1: { early: { p: [0.5, 0.3, 0.2] } }, f2: { early: { p: [0.5, 0.3, 0.2] }, confirmed: { p: [0.2, 0.3, 0.5] } } } }));
+      writeFileSync(us, JSON.stringify({ games: { u1: { p: 0.35 } } }));
+      const views = loadViews({ football, us });
+      expect(views.get("f1")).toEqual({ home: 0.5, away: 0.2 });
+      expect(views.get("f2")).toEqual({ home: 0.2, away: 0.5 });
+      expect(views.get("u1")!.away).toBeCloseTo(0.65, 10);
+      expect(loadViews({ football: join(dir, "none.json"), us: join(dir, "none.json") }).size).toBe(0);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
   it("bets at BetMGM's price first, skipping a held-back side, and never twice on one day", () => {
@@ -155,13 +179,13 @@ describe("the paper bettors", () => {
     expect(renderBettors(ledger)).toContain("0 bets settled so far");
   });
 
-  it("says why it sat out when games were priced but none fit its style", () => {
-    // Every favourite at 1.10: under the safe bettor's 1.15, so it has games but nothing to bet.
-    const b = board();
-    for (const g of b.games) g.legs[0]!.p = 1.1;
+  it("says why it sat out when games were priced but none passed the owner's rules", () => {
+    // Home favourites at 78%: under the 80% floor, so it has games but nothing to bet.
     const ledger = emptyLedger();
-    runBettors(ledger, b, null, new Map(), NOW);
-    expect(ledger.notes["soccer-safe"]![0]![1]).toBe("sat out: 10 games priced, but none gave favourites of 72% or more that together pay 1.80 or more");
+    const views = new Map(board().games.map((g) => [g.id, { home: 0.6, away: 0.2 }]));
+    runBettors(ledger, board(), null, new Map(), NOW, DEFAULT_SETTINGS, views);
+    expect(ledger.notes["soccer-safe"]![0]![1]).toBe("sat out: 10 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more");
+    expect(ledger.tickets).toEqual([]);
   });
 
   it("uses the owner's rules: the file's stake and payout, records them, and shows them in a form", () => {

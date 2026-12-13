@@ -271,6 +271,14 @@ jobs:
           fi
           python research/analyst/predict.py
 
+      # The price-free forecast for the American games (research/multi/us_analyst.py), which the paper
+      # bettors check: they back only a winner it agrees with. Reads games.json from the picks step.
+      - name: The US Analyst
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python research/multi/us_analyst.py --predict
+
       # Every other football competition on the Predictions tab, UEFA's cups among them: each board
       # game's Market and Engine as of the last run before kickoff (football_forecasts.json, its own
       # cache so the log outlives a run), beside the Analyst's log, scored once played. No network.

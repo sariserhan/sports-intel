@@ -86,12 +86,14 @@ export const GROUPS: ReadonlyArray<{ key: Group; title: string; has: (g: Pick<Bo
   { key: "mix", title: "Mix of all", has: () => true },
 ];
 export const STYLES: Record<Style, { title: string; plays: string }> = {
-  safe: { title: "Safe", plays: "Up to two slips a day of strong favourites in any market (a 72% chance or more each), the likeliest slip that pays the minimum payout or more, 5% of its money each, more when the price is good." },
-  medium: { title: "Medium risk", plays: "One slip of 1-3 legs a day, together about a 35-65% chance and paying the minimum payout or more, from the legs in any market that return most per dollar, about 3% of its money." },
-  aggressive: { title: "Aggressive", plays: "Each day at most one underdog single at odds of 2.5 to 8, and one 3-5 leg parlay with an 8-30% chance from the legs in any market that return most per dollar, about 1-1.5% of its money each." },
-  ten: { title: "10-leg parlay", plays: "One parlay at a time, of up to 10 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 1% of its money. Fewer legs when fewer games are priced." },
-  thirty: { title: "30-leg parlay", plays: "One parlay at a time, of up to 30 of the games in the next four days with the likeliest legs, in each the leg in any market that returns most per dollar, 0.5% of its money. Fewer legs when fewer games are priced." },
+  safe: { title: "Safe", plays: "Up to two slips a day, each the likeliest that pays the minimum payout or more, 5% of its money each." },
+  medium: { title: "Medium risk", plays: "One slip of 1-3 legs a day, together about a 35-65% chance and paying the minimum payout or more, the likeliest legs first, about 3% of its money." },
+  aggressive: { title: "Aggressive", plays: "One parlay a day of 4-8 legs, together an 8-30% chance, the likeliest legs first, about 1.5% of its money." },
+  ten: { title: "10-leg parlay", plays: "One parlay at a time, of the likeliest leg in each of up to 10 games in the next four days, 1% of its money. Fewer legs when fewer games pass." },
+  thirty: { title: "30-leg parlay", plays: "One parlay at a time, of the likeliest leg in each of up to 30 games in the next four days, 0.5% of its money. Fewer legs when fewer games pass." },
 };
+/** What every bettor holds to (the owner, 13 Dec): said once on the Results tab. */
+export const RULES_TEXT = "Every bettor backs only legs with an 80% chance or more (85% in the NBA) where the Analyst, which never reads a price, names the same team as the likelier winner. Totals and both-teams-to-score have no Analyst view, so they are not taken.";
 /** The bettors' names, by group and style: plain, so each says what it is (the owner's choice). */
 const SHORT: Record<Group, string> = { soccer: "Soccer", nba: "NBA", nfl: "NFL", nhl: "NHL", mix: "Mix" };
 const STYLE_SHORT: Record<Style, string> = { safe: "Safe", medium: "Medium", aggressive: "Aggressive", ten: "10-leg", thirty: "30-leg" };
@@ -243,7 +245,39 @@ export function bestAvailable(leg: Pick<BoardLeg, "p" | "x">): { price: number; 
 export type Candidate = BetLeg & { value: number; game: string };
 const backs = (leg: BoardLeg) => (leg.s === "home" || leg.s === "away" ? leg.s : "total");
 
-export function candidates(board: Board, group: Group, now: Date, horizon: number): Candidate[] {
+/**
+ * The owner's rules for being right (13 Dec): every leg has at least an 80% chance (85% in the NBA,
+ * whose favourites lose most often), and the Analyst, which never reads a price, names the same team
+ * as the likelier winner (research/analyst for football, research/multi/us_analyst.py for the rest).
+ * Measured on unseen months, favourites won 70.7% in the NBA when the two agreed and 51.6% when not.
+ * A total or both-teams-to-score leg has no Analyst view, so it is never taken.
+ */
+export const FLOOR = 0.8;
+export const FLOOR_BY: Readonly<Record<string, number>> = { nba: 0.85 };
+/** The Analyst's view of a game: each team's chance to win (football's draw left aside). */
+export type View = { home: number; away: number };
+export const VIEW_PATHS = { football: "research/out/analyst.json", us: "research/out/us_analyst.json" };
+
+export function loadViews(paths = VIEW_PATHS): Map<string, View> {
+  const out = new Map<string, View>();
+  const read = (path: string) => { try { return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { games?: Record<string, unknown> }).games ?? {} : {}; } catch { return {}; } };
+  for (const [id, g] of Object.entries(read(paths.football) as Record<string, { early?: { p?: number[] }; confirmed?: { p?: number[] } }>)) {
+    const p = g.confirmed?.p ?? g.early?.p;
+    if (p?.length === 3) out.set(id, { home: p[0]!, away: p[2]! });
+  }
+  for (const [id, g] of Object.entries(read(paths.us) as Record<string, { p?: number }>)) if (typeof g.p === "number") out.set(id, { home: g.p, away: 1 - g.p });
+  return out;
+}
+
+/** Whether a leg passes both rules: the floor, and a side the Analyst rates the likelier winner. */
+export function eligible(leg: Pick<BetLeg, "m" | "s" | "competition" | "chance">, view: View | undefined) {
+  if (leg.chance < (FLOOR_BY[leg.competition] ?? FLOOR)) return false;
+  if (!view || !["winner", "double_chance", "handicap"].includes(leg.m) || (leg.s !== "home" && leg.s !== "away")) return false;
+  return leg.s === "home" ? view.home > view.away : view.away > view.home;
+}
+
+/** Legs a bettor may take; with `views`, only those that pass the owner's rules (eligible). */
+export function candidates(board: Board, group: Group, now: Date, horizon: number, views: ReadonlyMap<string, View> | null = null): Candidate[] {
   const has = GROUPS.find((g) => g.key === group)!.has;
   const out: Candidate[] = [];
   const t0 = now.getTime();
@@ -254,7 +288,8 @@ export function candidates(board: Board, group: Group, now: Date, horizon: numbe
       const priced = bestAvailable(leg);
       if (!priced || leg.e || (g.hold?.[backs(leg)] ?? []).length) continue;
       const { price, book } = priced;
-      out.push({ id: g.id, sport: g.sport, competition: g.competition, kickoff: g.kickoff, home: g.home, away: g.away, m: leg.m, s: leg.s, l: leg.l, t: leg.t, price, book, chance: leg.c, value: leg.c * price, game: g.id });
+      const c: Candidate = { id: g.id, sport: g.sport, competition: g.competition, kickoff: g.kickoff, home: g.home, away: g.away, m: leg.m, s: leg.s, l: leg.l, t: leg.t, price, book, chance: leg.c, value: leg.c * price, game: g.id };
+      if (!views || eligible(c, views.get(g.id))) out.push(c);
     }
   }
   return out;
@@ -273,8 +308,9 @@ function bestPerGame(legs: Candidate[], score: (c: Candidate) => number) {
  * the pool, and the best-returning `size` of them are kept (bestCombo takes one per game).
  */
 const LEG_MIN = 0.45;
-const byValue = (legs: Candidate[], minValue: number, size: number) =>
-  legs.filter((c) => c.chance >= LEG_MIN && c.value >= minValue).sort((a, b) => b.value - a.value || a.kickoff.localeCompare(b.kickoff) || a.id.localeCompare(b.id)).slice(0, size);
+/** Likeliest first: being right is what counts (the owner, 13 Dec); the price only breaks a tie. */
+const likely = (c: Candidate) => c.chance + c.value / 1000;
+const likeliestCombo = (chance: number, value: number) => chance + value / 1000;
 
 const pays = (legs: Candidate[]) => product(legs.map((c) => c.price));
 
@@ -306,43 +342,41 @@ const strip = ({ value: _v, game: _g, ...leg }: Candidate): BetLeg => leg;
 /** What each style needs, said when a bettor sits out with games to choose from. */
 export const needs = (style: Style, minPayout = MIN_PAYOUT) => {
   const at = `pay ${minPayout.toFixed(2)} or more`;
+  const rule = "legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with";
   return {
-    safe: `favourites of 72% or more that together ${at}`,
-    medium: `1-3 legs of 45% or more that together make 35-65% and ${at}`,
-    aggressive: `an underdog at 2.50-8.00, or a 3-5 leg parlay of 8-30%, that ${at}`,
-    ten: `at least 2 games with a leg of 65% or more at 1.10 or better, that together ${at}`,
-    thirty: `at least 2 games with a leg of 65% or more at 1.10 or better, that together ${at}`,
+    safe: `${rule} that together ${at}`,
+    medium: `1-3 ${rule} that together make 35-65% and ${at}`,
+    aggressive: `4-8 ${rule} that together make 8-30% and ${at}`,
+    ten: `at least 2 games with ${rule} that together ${at}`,
+    thirty: `at least 2 games with ${rule} that together ${at}`,
   }[style];
 };
 
-/** What a bettor of this style would bet today from these legs, before stakes are sized. */
+/**
+ * What a bettor of this style would bet today from these legs, before stakes are sized. Every style
+ * takes the likeliest legs it can (likely); the legs come already filtered by the owner's rules.
+ */
 export function decide(style: Style, legs: Candidate[], long: Candidate[], minPayout = MIN_PAYOUT): Proposal[] {
   const out: Proposal[] = [];
   if (style === "safe") {
-    // A 72% favourite pays about 1.35, so Safe joins them: the likeliest slip of strong favourites that pays enough,
-    // then the likeliest from the other games, the better return breaking a tie.
-    const likeliest = (chance: number, value: number) => chance + value / 1000;
-    const pool = bestPerGame(legs.filter((c) => c.chance >= 0.72 && c.price >= 1.15 && c.value >= 0.95), (c) => c.chance + c.value / 1000).slice(0, 12);
-    const first = bestCombo(pool, 1, 4, 0, 1, minPayout, likeliest);
-    const second = first && bestCombo(pool.filter((c) => !first.some((f) => f.game === c.game)), 1, 4, 0, 1, minPayout, likeliest);
+    // The likeliest slip that pays enough, then the likeliest from the other games.
+    const pool = bestPerGame(legs.filter((c) => c.chance >= LEG_MIN), likely).slice(0, 12);
+    const first = bestCombo(pool, 1, 4, 0, 1, minPayout, likeliestCombo);
+    const second = first && bestCombo(pool.filter((c) => !first.some((f) => f.game === c.game)), 1, 4, 0, 1, minPayout, likeliestCombo);
     for (const combo of [first, second]) if (combo) out.push({ legs: combo, share: 0.05, why: `${combo.length === 1 ? "a strong favourite" : `${combo.length} strong favourites`}, together ${pc(product(combo.map((c) => c.chance)))} at ${pays(combo).toFixed(2)}` });
   } else if (style === "medium") {
-    const pool = byValue(legs, 0.92, 20);
-    const combo = bestCombo(pool, 1, 3, 0.35, 0.65, minPayout);
-    if (combo && product(combo.map((c) => c.value)) >= 0.88) out.push({ legs: combo, share: 0.03, why: `${combo.length === 1 ? "a likely leg" : `${combo.length} likely legs`}, together ${pc(product(combo.map((c) => c.chance)))} at ${pays(combo).toFixed(2)}` });
+    const pool = bestPerGame(legs.filter((c) => c.chance >= LEG_MIN), likely).slice(0, 20);
+    const combo = bestCombo(pool, 1, 3, 0.35, 0.65, minPayout, likeliestCombo);
+    if (combo) out.push({ legs: combo, share: 0.03, why: `${combo.length === 1 ? "a likely leg" : `${combo.length} likely legs`}, together ${pc(product(combo.map((c) => c.chance)))} at ${pays(combo).toFixed(2)}` });
   } else if (style === "aggressive") {
-    const dog = bestPerGame(legs.filter((c) => c.price >= 2.5 && c.price <= 8 && c.value >= 0.92), (c) => c.value)[0];
-    if (dog) out.push({ legs: [dog], share: 0.015, why: `an underdog at ${dog.price.toFixed(2)}, ${pc(dog.chance)} to win` });
-    const pool = byValue(legs.filter((c) => c.game !== dog?.game), 0.9, 20);
-    const combo = bestCombo(pool, 3, 5, 0.08, 0.3, minPayout);
-    if (combo && product(combo.map((c) => c.value)) >= 0.8) out.push({ legs: combo, share: 0.01, why: `a ${combo.length}-leg parlay, ${pc(product(combo.map((c) => c.chance)))} to come in` });
+    // No underdog under the owner's rules (13 Dec): its risk is a longer parlay of strong favourites.
+    const pool = bestPerGame(legs.filter((c) => c.chance >= LEG_MIN), likely).slice(0, 14);
+    const combo = bestCombo(pool, 4, 8, 0.08, 0.3, minPayout, likeliestCombo);
+    if (combo) out.push({ legs: combo, share: 0.015, why: `a ${combo.length}-leg parlay of strong favourites, ${pc(product(combo.map((c) => c.chance)))} to come in` });
   } else {
     const max = style === "ten" ? 10 : 30;
-    // The games are those with the likeliest legs, as before: a parlay returns its legs' returns multiplied, and every leg
-    // returns under a dollar, so more legs only lose more. In each, the leg in any market that returns most per dollar:
-    // a 95-cent handicap beats a 93-cent favourite, though it comes in less often (the owner's choice, 10 Dec).
-    const games = bestPerGame(long.filter((c) => c.chance >= 0.65 && c.price >= 1.1), (c) => c.chance + c.value / 1000).slice(0, max);
-    const pool = games.map((g) => bestPerGame(long.filter((c) => c.game === g.game && c.chance >= LEG_MIN && c.price >= 1.1), (c) => c.value)[0] ?? g);
+    // The games with the likeliest legs, and in each its likeliest leg.
+    const pool = bestPerGame(long.filter((c) => c.chance >= LEG_MIN), likely).slice(0, max);
     if (pool.length >= 2 && pays(pool) >= minPayout) out.push({ legs: pool.sort((a, b) => a.kickoff.localeCompare(b.kickoff)), share: style === "ten" ? 0.01 : 0.005, why: `${pool.length} of the likeliest legs${pool.length < max ? ` (only ${pool.length} in the window)` : ""}` });
   }
   // The owner's rule holds for every style: nothing that pays under minPayout.
@@ -364,7 +398,7 @@ export function stakeFor(share: number, value: number, cash: number, total: numb
 }
 
 /** Today's run: settle what has finished, then (once a day) let each bettor still in place its bets. */
-export function runBettors(ledger: Ledger, board: Board | null, books: Books | null, results: Map<string, Result>, now = new Date(), settings: BettorSettings = DEFAULT_SETTINGS) {
+export function runBettors(ledger: Ledger, board: Board | null, books: Books | null, results: Map<string, Result>, now = new Date(), settings: BettorSettings = DEFAULT_SETTINGS, views: ReadonlyMap<string, View> | null = null) {
   // The rules in force from this run on, kept in the ledger so the page shows them and elimination uses them.
   ledger.settings = { minStake: settings.minStake, minPayout: settings.minPayout, setAt: settings.setAt ?? null };
   const settled = settle(ledger, results, now);
@@ -383,7 +417,7 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
       if ((b.style === "ten" || b.style === "thirty") && openTickets.length) { note("waited: its parlay is still running"); continue; }
       const fresh = (c: Candidate) => !busy.has(c.game);
       const long = b.style === "ten" || b.style === "thirty";
-      const pool = candidates(board, b.group, now, long ? LONG_MS : DAY_MS).filter(fresh);
+      const pool = candidates(board, b.group, now, long ? LONG_MS : DAY_MS, views).filter(fresh);
       const proposals = decide(b.style, long ? [] : pool, long ? pool : [], settings.minPayout);
       const made: string[] = [];
       let capped = false;
@@ -397,7 +431,8 @@ export function runBettors(ledger: Ledger, board: Board | null, books: Books | n
         made.push(`$${stake.toFixed(2)} on ${p.why}`);
         placed += 1;
       }
-      const games = new Set(pool.map((c) => c.game)).size;
+      // Every priced game counts here, so a bettor that sits out says the rules left nothing, not that nothing was priced.
+      const games = new Set(candidates(board, b.group, now, long ? LONG_MS : DAY_MS).filter(fresh).map((c) => c.game)).size;
       const title = GROUPS.find((g) => g.key === b.group)!.title;
       note(made.length ? `bet ${made.join("; ")}`
         : capped ? `held back: its stakes in play already reach ${Math.round(MAX_OPEN_SHARE * 100)}% of its money`

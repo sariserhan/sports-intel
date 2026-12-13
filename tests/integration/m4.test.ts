@@ -177,6 +177,30 @@ describe("emptying old downloaded files (migration 0024)", () => {
     await sql`update source_artifacts set body = '\\x7b7d', body_emptied_at = null where id = ${old}`;
     expect(Buffer.from((await body(old))!).toString()).toBe("{}");
   });
+
+  it("compacts by spare room even after autovacuum has cleared the dead rows (12 Dec)", async () => {
+    // Two 12 MB files of random bytes, which do not compress: an old one, then one still in use after it,
+    // so emptying the first leaves room in the middle of the table, as on the live database.
+    const id = await file("gdelt", 20, 20);
+    const random = sql`(select decode(string_agg(md5(random()::text), ''), 'hex') from generate_series(1, 800000))`;
+    const [old] = await sql<{ id: string }[]>`
+      insert into source_artifacts (source_id, logical_path, sha256, byte_size, body, first_run_id, first_fetched_at)
+      select 'gdelt', 'old', sha256, byte_size, ${random}, first_run_id, first_fetched_at from source_artifacts where id = ${id} returning id`;
+    const [kept] = await sql<{ id: string }[]>`
+      insert into source_artifacts (source_id, logical_path, sha256, byte_size, body, first_run_id, first_fetched_at)
+      select 'gdelt', 'kept', sha256, byte_size, ${random}, first_run_id, first_fetched_at from source_artifacts where id = ${id} returning id`;
+    await sql`insert into artifact_observations (artifact_id, run_id, ref, url, observed_at) select ${kept!.id}, first_run_id, 'r', 'u', now() - interval '2 days' from source_artifacts where id = ${kept!.id}`;
+    await sql`update source_artifacts set body = null, body_encoding = null, body_emptied_at = now() where id = ${old!.id}`;
+    // Autovacuum's part: the dead rows are cleared (n_dead_tup reads 0 once the statistics catch up), the room is still counted.
+    await sql.unsafe("vacuum source_artifacts");
+    const [stats] = await sql<{ size: string }[]>`select pg_table_size('source_artifacts') as size`;
+    expect(Number(stats!.size)).toBeGreaterThan(24 * 1_048_576);
+    const result = await pruneStorage(sql);
+    expect(result.compacted).toContain("source_artifacts");
+    expect(await body(kept!.id)).not.toBeNull();
+    const [after] = await sql<{ size: string }[]>`select pg_table_size('source_artifacts') as size`;
+    expect(Number(stats!.size) - Number(after!.size)).toBeGreaterThan(10 * 1_048_576);
+  });
 });
 
 describe("the odds credit ceiling", () => {

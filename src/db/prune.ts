@@ -4,11 +4,26 @@ import type { Sql } from "postgres";
 export const KEEP_FILES_DAYS = 14;
 /** Tables whose deleted or emptied rows leave space only VACUUM FULL gives back to Neon's storage count. */
 const COMPACTED = ["source_artifacts", "odds_snapshots", "dashboard_snapshots"] as const;
+/** Rows take about this much more room on disk than their own bytes: page and line headers, part-filled pages. */
+const PAGE_OVERHEAD = 1.15;
+/** A table is rewritten when at least this much of it, and this share of it, is spare room. */
+export const COMPACT_MIN_MB = 8;
+export const COMPACT_MIN_SHARE = 0.2;
+
+/**
+ * Whether a table holds enough spare room to rewrite: its size on disk (rows and their long values,
+ * indexes left out) against what its live rows take. Not by dead-row counts: autovacuum clears those
+ * soon after a delete while the space stays counted (12 Dec: 0 dead rows, yet half the table spare).
+ */
+export const worthCompacting = (tableBytes: number, liveBytes: number) => {
+  const spare = tableBytes - liveBytes * PAGE_OVERHEAD;
+  return spare >= COMPACT_MIN_MB * 1_048_576 && spare >= tableBytes * COMPACT_MIN_SHARE;
+};
 
 /**
  * Empties downloaded files nobody has fetched for 14 days, keeping their records and the rows read
  * from them, and keeping the Odds API's files, which the paper audit replays. Then rewrites a table
- * when at least a fifth of it is dead space, so the freed space leaves Neon's storage count.
+ * with 8 MB and a fifth of it spare (worthCompacting), so the freed space leaves Neon's storage count.
  */
 export async function pruneStorage(sql: Sql) {
   const emptied = await sql`
@@ -20,10 +35,10 @@ export async function pruneStorage(sql: Sql) {
   const before = await databaseBytes(sql);
   const compacted: string[] = [];
   for (const table of COMPACTED) {
-    const [stats] = await sql<{ live: string; dead: string }[]>`
-      select n_live_tup as live, n_dead_tup as dead from pg_stat_user_tables where relname = ${table}`;
-    const dead = Number(stats?.dead ?? 0);
-    if (dead >= 20 && dead >= Number(stats?.live ?? 0) / 4) {
+    // The table name is one of COMPACTED, never input.
+    const [size] = await sql.unsafe<{ table_bytes: string; live_bytes: string | null }[]>(
+      `select pg_table_size('${table}') as table_bytes, (select sum(pg_column_size(t.*)) from ${table} t) as live_bytes`);
+    if (worthCompacting(Number(size!.table_bytes), Number(size!.live_bytes ?? 0))) {
       await sql.unsafe(`vacuum (full, analyze) ${table}`);
       compacted.push(table);
     }

@@ -2691,7 +2691,9 @@
      "t": "Viking FK to win",
      "price": 1.15,
      "book": "board",
-     "chance": 0.8474
+     "chance": 0.8474,
+     "result": "won",
+     "score": "3-0"
     },
     {
      "id": "401843511",
@@ -2706,7 +2708,9 @@
      "t": "Rosenborg to win",
      "price": 1.17,
      "book": "board",
-     "chance": 0.8311
+     "chance": 0.8311,
+     "result": "won",
+     "score": "5-1"
     },
     {
      "id": "401896713",

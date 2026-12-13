@@ -9,6 +9,7 @@ import { squadValue } from "./squad-values.js";
 import type { Books } from "./books.js";
 import type { Exchanges } from "./exchanges.js";
 import { FOLLOW_STYLE, renderFollowing } from "./follow.js";
+import { SCORES_SCRIPT, SCORES_STYLE, renderScores } from "./scores.js";
 import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
 import { COMPETITIONS, followButton, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
@@ -494,7 +495,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["scores", "Scores"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -507,7 +508,7 @@ const TABS = [["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"]
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
     analyst: renderAnalyst(analyst, meetingsById(weekly)),
@@ -520,8 +521,9 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     predictions: predictions(data, footballPredictions) + renderUsPredictions(usPredictions),
     results: `${renderBettors(bettors, settingsAction)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
+    scores: renderScores(!!(matchesAction && matchAction)),
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}${SCORES_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}${matchesAction && matchAction ? ` data-matches="${e(matchesAction)}" data-match="${e(matchAction)}"` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions"><form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
@@ -530,7 +532,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}</script><script>${BUILDER_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */

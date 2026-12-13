@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+
+import { SCORES_SCRIPT, renderScores, scoreLeagues } from "../../src/dashboard/scores.js";
+
+type Side = { name: string; short: string; score: number | null };
+type Game = { state: string; kickoff: string; home: Side; away: Side };
+const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
+  etDay(at: number | string): string; shiftDay(day: string, n: number): string; toInput(day: string): string; fromInput(v: string): string | null;
+  playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game): string | null;
+  visible(games: Game[] | null, liveOnly: boolean, now: number): Game[]; every(day: string, leagues: Record<string, Game[] | null>, now: number): number; safeLink(href: unknown): string | null;
+};
+const game = (state: string, kickoff: string, hs: number | null = null, as: number | null = null): Game => ({ state, kickoff, home: { name: "Arsenal", short: "Arsenal", score: hs }, away: { name: "Chelsea", short: "Chelsea", score: as } });
+
+describe("the Scores tab", () => {
+  it("is a script that parses and lists the page's leagues, the most followed first", () => {
+    expect(() => new Function(SCORES_SCRIPT)).not.toThrow();
+    const leagues = scoreLeagues();
+    expect(leagues.slice(0, 3).map((l) => l.l)).toEqual(["eng.1", "esp.1", "ita.1"]);
+    expect(leagues.find((l) => l.l === "nba")).toMatchObject({ s: "basketball", n: "NBA" });
+    expect(leagues.find((l) => l.l === "nor.1")).toMatchObject({ s: "soccer", n: "Eliteserien", f: "🇳🇴" });
+    expect(new Set(leagues.map((l) => l.l)).size).toBe(leagues.length);
+    expect(leagues.length).toBeLessThanOrEqual(80);
+  });
+
+  it("works in US Eastern days and moves between them", () => {
+    expect(L.etDay(Date.parse("2026-12-13T04:30:00Z"))).toBe("20261212");
+    expect(L.etDay(Date.parse("2026-12-13T05:30:00Z"))).toBe("20261213");
+    expect(L.shiftDay("20261231", 1)).toBe("20270101");
+    expect(L.shiftDay("20260301", -1)).toBe("20260228");
+    expect(L.toInput("20261213")).toBe("2026-12-13");
+    expect(L.fromInput("2026-12-13")).toBe("20261213");
+    expect(L.fromInput("13/12/2026")).toBeNull();
+  });
+
+  it("reads the day again every minute while a game is in play, else every 15 minutes today", () => {
+    const now = Date.parse("2026-12-13T17:00:00Z");
+    const later = game("pre", "2026-12-13T20:00:00Z"), on = game("in", "2026-12-13T16:00:00Z", 1, 0), late = game("pre", "2026-12-13T16:55:00Z");
+    expect(L.playing(on, now)).toBe(true);
+    expect(L.playing(late, now)).toBe(true); // kicked off, ESPN not yet saying so
+    expect(L.playing(later, now)).toBe(false);
+    expect(L.playing(game("pre", "2026-12-13T10:00:00Z"), now)).toBe(false); // long past: postponed, not live
+    expect(L.every("20261213", { "soccer/eng.1": [later, on] }, now)).toBe(60e3);
+    expect(L.every("20261213", { "soccer/eng.1": [later], "basketball/nba": null }, now)).toBe(15 * 60e3);
+    expect(L.every("20261210", { "soccer/eng.1": [game("post", "2026-12-10T15:00:00Z", 2, 1)] }, now)).toBe(0);
+    expect(L.visible([later, on], true, now)).toEqual([on]);
+    expect(L.visible([later, on], false, now)).toEqual([on, later]);
+    expect(L.visible(null, false, now)).toEqual([]);
+  });
+
+  it("flags a score that went up, with GOAL and the scorer, but not in basketball", () => {
+    const before = game("in", "2026-12-13T16:00:00Z", 1, 0);
+    expect(L.scored(undefined, before)).toBeNull();
+    expect(L.scored(before, game("in", "x", 1, 0))).toBeNull();
+    expect(L.scored(before, game("in", "x", 1, 1))).toBe("away");
+    expect(L.scored(before, game("in", "x", 2, 1))).toBe("both");
+    expect(L.scored(game("pre", "x"), game("in", "x", 0, 0))).toBeNull();
+    const now = game("in", "x", 1, 1);
+    expect(L.banner("soccer", "away", now)).toBe("GOAL! Chelsea");
+    expect(L.banner("hockey", "both", now)).toBe("GOAL!");
+    expect(L.banner("football", "home", now)).toBe("SCORE! Arsenal");
+    expect(L.banner("basketball", "home", now)).toBeNull();
+  });
+
+  it("opens ESPN's own pages only", () => {
+    expect(L.safeLink("https://www.espn.com/soccer/match/_/gameId/1")).toBe("https://www.espn.com/soccer/match/_/gameId/1");
+    expect(L.safeLink("https://espn.com.evil.example/x")).toBeNull();
+    expect(L.safeLink("javascript:alert(1)")).toBeNull();
+    expect(L.safeLink(null)).toBeNull();
+  });
+
+  it("works on the admin page only", () => {
+    expect(renderScores(false)).toContain("admin page only");
+    expect(renderScores(true)).toContain('id="sc-date"');
+  });
+});

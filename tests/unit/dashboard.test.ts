@@ -220,6 +220,14 @@ describe("the page", () => {
     expect(renderDashboard(dashboard({}))).toContain('id="px-books" role="group" aria-label="Prices from"');
   });
 
+  it("has a Scores tab that reads the day's games through LeagueCred", () => {
+    const page = renderDashboard(dashboard(), { snapshot: true, matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match" });
+    expect(page).toContain('data-panel="scores"');
+    expect(page).toContain('data-matches="/admin/sports-intel/matches" data-match="/admin/sports-intel/match"');
+    expect(page).toContain('id="sc-date"');
+    expect(renderDashboard(dashboard())).toContain("admin page only");
+  });
+
   it("says plainly when nothing has settled, and invents no figures", () => {
     const page = renderDashboard(dashboard());
     expect(page).toContain("No match is settled yet");

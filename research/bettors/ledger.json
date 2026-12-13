@@ -6122,7 +6122,9 @@
      "t": "Cal State Northridge Matadors to win",
      "price": 1.21,
      "book": "board",
-     "chance": 0.7995
+     "chance": 0.7995,
+     "result": "won",
+     "score": "82-72"
     },
     {
      "id": "401881729",
@@ -6145,9 +6147,9 @@
    "stake": 14,
    "price": 1.81,
    "chance": 0.5063,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 25.33,
+   "settled": "2026-12-13T05:33:06.459Z",
    "why": "3 strong favourites, together 51% at 1.81"
   },
   {
@@ -7696,7 +7698,7 @@
    ],
    [
     "2026-12-13",
-    433.7
+    459.03
    ]
   ],
   "mix-medium": [

@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Top 3 had no NBA or NFL (14 Dec): the cause was LeagueCred's (ESPN team ids shared across sports matched other sports' clubs); fixed there (commit 9483dce), nothing to change here. Check after LeagueCred deploys that NBA and NFL appear.
 - [ ] The page always opens on Matchday (14 Dec, the owner's request), not on the tab used last.
 - [ ] Tab groups (14 Dec, the owner's request): related tabs share a tinted block with a coloured top edge: Odds, Predictions, Value (green); Leagues, Teams, Top 3 (blue); Analyst, Picks, Favourites, Model slips (purple); Build a slip, My bets, Following (orange); Matchday, Simulation and System stand alone. The selected tab is underlined in its group's colour. Check on the phone that the bar still scrolls cleanly.
 - [ ] Tab order (14 Dec, the owner's requests): Matchday, Odds, Predictions, Value, Leagues, Teams, Top 3, Analyst, Picks, Favourites, Model slips, Build a slip, My bets, Following, Simulation, System; the picks-only page has Analyst before Picks too.

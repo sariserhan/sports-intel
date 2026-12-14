@@ -329,7 +329,11 @@ const CLUBS_LOGIC = (() => {
       const tiles = [[st.dataset.xg, "expected goals"], [st.dataset.o25, "over 2.5 goals"], [st.dataset.btts, "both teams score"], [`${st.dataset.score} (${st.dataset.scorep})`, "likeliest score"]];
       st.outerHTML = `<div class="tm-nums tp-an-nums">${tiles.map(([b, t]) => `<div class="tm-num"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join("")}</div>`;
     }
-    return { badges: [...card.querySelectorAll(".an-teams .badge")].map((b) => b.outerHTML).join(""), body: body ? body.innerHTML : "" };
+    // How they play becomes Top 3's own section, after the Analyst's.
+    const play = body?.querySelector(".an-play");
+    const playHtml = play?.querySelector("table") ? play.querySelector(".scroll")?.outerHTML || "" : "";
+    play?.remove();
+    return { badges: [...card.querySelectorAll(".an-teams .badge")].map((b) => b.outerHTML).join(""), body: body ? body.innerHTML : "", play: playHtml };
   }
   /** One source's chances in the row's order (left side, draw where there is one, right side). */
   /** One source's chances as a bar in the page's home, draw and away colours, each share sized to its chance; the likeliest in bold. */
@@ -387,13 +391,16 @@ const CLUBS_LOGIC = (() => {
       : !E ? "Reading ESPN's summary…" : "";
     const extra = E?.line ? `<p class="small">ESPN's line: <b>${esc(E.line)}</b></p>` : "";
     const A = analystOf(g);
-    return `<div class="tp-detail">${badgesHtml(f, g, A, l, r)}<div class="tp-sec"><h4>Probability</h4>${probHtml(f, g, E, l, r, sportKey === "soccer")}</div>
-      <div class="tp-sec"><h4>Head to head</h4>${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}</div>${extra}
-      ${E && espnNote ? `<p class="muted small">${espnNote}</p>` : ""}
-      ${A?.body ? `<div class="tp-sec tp-an"><h4>Analyst</h4>${A.body}</div>` : ""}
-      <div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>
-      <div class="tp-sec tp-bet" id="tp-bet-${esc(f.id)}"><h4>Add to slip</h4>${betHtml(g)}</div>
-      <p class="muted small">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
+    // Each part its own section, with a heading and a line above it, so it is clear where one ends.
+    const sec = (title, html, cls = "", id = "") => `<section class="tp-sec${cls ? ` ${cls}` : ""}"${id ? ` id="${id}"` : ""}><h4>${title}</h4>${html}</section>`;
+    return `<div class="tp-detail">${badgesHtml(f, g, A, l, r)}
+      ${sec("Probability", probHtml(f, g, E, l, r, sportKey === "soccer"))}
+      ${sec("Head to head", `${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}${extra}${E && espnNote ? `<p class="muted small">${espnNote}</p>` : ""}`)}
+      ${A?.body ? sec("Analyst", A.body, "tp-an") : ""}
+      ${A?.play ? sec("How they play", A.play, "tp-an") : ""}
+      ${sec("How they come in", `<div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>`)}
+      ${sec("Add to slip", betHtml(g), "tp-bet", `tp-bet-${esc(f.id)}`)}
+      <p class="muted small tp-foot">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
   }
   const days = (list, draw) => C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map(draw).join("")}`).join("");
   function drawTop() {

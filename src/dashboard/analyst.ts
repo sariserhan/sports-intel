@@ -213,7 +213,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
       ${shift}
       <p class="small an-stats" data-xg="${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)}" data-o25="${pct(f.over25)}" data-btts="${pct(f.btts)}" data-score="${e(f.score)}" data-scorep="${pct(f.score_p)}">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
       <div class="an-xis">${eleven(g.xi.home, g.home)}${eleven(g.xi.away, g.away)}</div>
-      <h4>How they play</h4>${styleTable(g)}
+      <div class="an-play"><h4>How they play</h4>${styleTable(g)}</div>
     </div></details>`;
 }
 

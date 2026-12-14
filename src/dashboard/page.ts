@@ -397,7 +397,7 @@ button{font:inherit;cursor:pointer;color:var(--text)}.primary{padding:7px 14px;b
 nav{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;z-index:4;background:var(--page)}
 .px-books{display:none;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0 0}main:has(#picks:not([hidden])) .px-books,main:has(#favs:not([hidden])) .px-books,main:has(#value:not([hidden])) .px-books,main:has(#build:not([hidden])) .px-books{display:flex}
 .px-books .muted{margin-right:4px}.px-book{padding:4px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:13px;font-weight:600;color:var(--text2)}.px-book[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
-nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:600;color:var(--text2);white-space:nowrap}nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:600;color:var(--text2);white-space:nowrap}nav button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}.tab-grp{display:flex;gap:2px;flex:none;margin:0 6px;padding:0 4px;border-radius:10px 10px 0 0;background:color-mix(in srgb,var(--tg) 11%,transparent);box-shadow:inset 0 3px 0 color-mix(in srgb,var(--tg) 55%,transparent)}.tg-market{--tg:#1f8a3c}.tg-clubs{--tg:#2a78d6}.tg-picks{--tg:#8250df}.tg-slip{--tg:#d96b26}.tab-grp button[aria-selected=true]{border-bottom-color:var(--tg);color:var(--text)}.tab-grp button:hover{color:var(--text)}
 .panel-body{padding-top:18px}
 .intro{color:var(--text2);margin:0 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .info{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--text3);font-size:11px;font-weight:700;cursor:help;flex:none}
@@ -508,6 +508,18 @@ const THEME_HEAD = `<script>try{const t=localStorage.getItem("${THEME_KEY}");if(
 const THEME_SWITCH = `<div class="theme" role="group" aria-label="Theme">${[["auto", "Auto", "Follow this device's setting"], ["light", "Light", ""], ["dark", "Dark", ""]].map(([k, t, tip]) => `<button type="button" data-theme-set="${k}"${tip ? ` title="${tip}"` : ""} aria-pressed="false">${t}</button>`).join("")}</div>
 <script>(()=>{const root=document.documentElement;const mark=()=>{const now=root.dataset.theme||"auto";for(const b of document.querySelectorAll("[data-theme-set]"))b.setAttribute("aria-pressed",String(b.dataset.themeSet===now))};
 document.addEventListener("click",(e)=>{const b=e.target.closest&&e.target.closest("[data-theme-set]");if(!b)return;const k=b.dataset.themeSet;if(k==="auto")delete root.dataset.theme;else root.dataset.theme=k;try{if(k==="auto")localStorage.removeItem("${THEME_KEY}");else localStorage.setItem("${THEME_KEY}",k)}catch{}mark()});mark()})();</script>`;
+/** Tabs that belong together share a tinted block in the tab bar (the owner's grouping, 14 Dec). */
+const TAB_GROUPS: Record<string, string> = { odds: "market", predictions: "market", value: "market", leagues: "clubs", teams: "clubs", top: "clubs", analyst: "picks", picks: "picks", favs: "picks", slips: "picks", build: "slip", mybets: "slip", follow: "slip" };
+/** The tab bar: consecutive tabs of one group inside one block. */
+function tabBar() {
+  let html = "", open: string | null = null;
+  for (const [id, label] of TABS) {
+    const g = TAB_GROUPS[id] ?? null;
+    if (g !== open) { if (open) html += "</span>"; if (g) html += `<span class="tab-grp tg-${g}" role="presentation">`; open = g; }
+    html += `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`;
+  }
+  return open ? `${html}</span>` : html;
+}
 const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predictions"], ["value", "Value"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["analyst", "Analyst"], ["picks", "Picks"], ["favs", "Favourites"], ["slips", "Model slips"], ["build", "Build a slip"], ["mybets", "My bets"], ["follow", "Following"], ["results", "Simulation"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
@@ -546,7 +558,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
       ${snapshot ? `<div class="refresh"><span class="muted" tabindex="0" data-tip="Saved by the daily run. Slips use matches not yet started at this time.">Built ${at(data.loadedAt, "full")}</span> <span class="muted small" data-zone>Times in UTC</span></div>` : `<form class="refresh" method="post" action="/refresh"><span class="muted">Updated ${e(clock(data.loadedAt))} UTC</span><button class="primary" type="submit">Refresh</button></form>`}</div></header>
     <p id="run-notice" class="notice" hidden></p>
     ${health(data)}
-    <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
+    <nav role="tablist">${tabBar()}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
   </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}</script><script>${BUILDER_SCRIPT}</script><script>${CLUBS_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;

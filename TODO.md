@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Tab groups (14 Dec, the owner's request): related tabs share a tinted block with a coloured top edge: Odds, Predictions, Value (green); Leagues, Teams, Top 3 (blue); Analyst, Picks, Favourites, Model slips (purple); Build a slip, My bets, Following (orange); Matchday, Simulation and System stand alone. The selected tab is underlined in its group's colour. Check on the phone that the bar still scrolls cleanly.
 - [ ] Tab order (14 Dec, the owner's requests): Matchday, Odds, Predictions, Value, Leagues, Teams, Top 3, Analyst, Picks, Favourites, Model slips, Build a slip, My bets, Following, Simulation, System; the picks-only page has Analyst before Picks too.
 - [ ] Top 3 opened game order (14 Dec, the owner's request): How they come in and Head to head first, then Analyst and How they play, then Probability beside Add to slip at the bottom.
 - [ ] Top 3 stuck on "Reading every league's table…" (14 Dec, the owner's report; my bug from the pre-push check): the + Slip tooltip asked the slip whether the game had started even for games not on the priced board, threw, and nothing was drawn. Fixed (checks the board game first); reproduced and fixed with a game off the board in the preview (0 rows → 4). Lesson: previews need a game off the board, as the real week always has.

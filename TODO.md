@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Second divisions in Leagues, Teams and Top 3 (14 Dec, the owner's request): Serie B, LaLiga 2, 2. Bundesliga, Ligue 2 and League One come from LeagueCred (commit 0a9b4c8, kept off its public site); nothing to change here. No Picks, Value or Analyst for them (the models are fitted on the top leagues) and no bookmaker prices (credits). Turkish 1. Lig: ESPN has no data for it; find another free source before adding it.
 - [ ] Top 3 had no NBA or NFL (14 Dec): the cause was LeagueCred's (ESPN team ids shared across sports matched other sports' clubs); fixed there (commit 9483dce), nothing to change here. Check after LeagueCred deploys that NBA and NFL appear.
 - [ ] The page always opens on Matchday (14 Dec, the owner's request), not on the tab used last.
 - [ ] Tab groups (14 Dec, the owner's request): related tabs share a tinted block with a coloured top edge: Odds, Predictions, Value (green); Leagues, Teams, Top 3 (blue); Analyst, Picks, Favourites, Model slips (purple); Build a slip, My bets, Following (orange); Matchday, Simulation and System stand alone. The selected tab is underlined in its group's colour. Check on the phone that the bar still scrolls cleanly.

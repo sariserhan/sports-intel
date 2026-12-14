@@ -328,17 +328,33 @@ const CLUBS_LOGIC = (() => {
     const rows = [];
     const order = (h, d, a) => { const by = { home: h, away: a }; return [[f[l].name, by[l]], ["Draw", d], [f[r].name, by[r]]]; };
     if (g?.an) rows.push(threeWay("Analyst", order(g.an.p[0], g.an.p[1], g.an.p[2]), g.an.c ? "line-ups confirmed" : "price-free"));
+    if (g?.ua) rows.push(threeWay("Analyst", order(g.ua.p, null, 1 - g.ua.p), "price-free, from winning margins"));
     const win = (k, side) => g?.legs.find((x) => x.m === "winner" && x.s === side)?.[k] ?? null;
     // Football's board often has no draw leg: the draw is then what the two wins leave.
     const three = (k) => { const h = win(k, "home"), a = win(k, "away"); const d = win(k, "draw") ?? (soccer && h != null && a != null ? Math.max(0, 1 - h - a) : null); return order(h, d, a); };
     if (g && win("pf", "home") != null) rows.push(threeWay("Bookmakers", three("pf"), "Pinnacle, margin out"));
+    else if (!soccer && marketHome(g) != null) rows.push(threeWay("Bookmakers", order(marketHome(g), null, 1 - marketHome(g)), "DraftKings, margin out"));
     if (g && win("c", "home") != null) rows.push(threeWay("Engine", three("c"), "this morning"));
     if (E?.winChance != null) rows.push(threeWay("ESPN", order(E.winChance / 100, null, 1 - E.winChance / 100), "win chance"));
     return rows.length ? rows.join("") : `<p class="muted small">No chance to show: the game is not on this week's priced board${MATCH_ACTION ? " and ESPN gives none" : ""}.</p>`;
   }
   /** Hot or cold for each side, then the Analyst's badges (key players out, line-ups, where it parts from the bookmakers). */
+  /** The bookmakers' home-win chance without margin (two-way games): Pinnacle's, else the board's price. */
+  function marketHome(g) {
+    const leg = (side) => g?.legs.find((x) => x.m === "winner" && x.s === side);
+    const h = leg("home"), w = leg("away");
+    if (!h || !w) return null;
+    if (h.pf > 0 && w.pf > 0) return h.pf / (h.pf + w.pf);
+    return h.p > 1 && w.p > 1 ? (1 / h.p) / (1 / h.p + 1 / w.p) : null;
+  }
   function badgesHtml(f, g, A, l, r) {
     const out = [l, r].map((s) => { const m = moodOf(f, s); return m?.temp ? `<span class="tp-chip ${m.temp}">${TEMP[m.temp][0]} ${esc(f[s].name)} ${TEMP[m.temp][1].toLowerCase()} · ${esc(m.label)}</span>` : ""; });
+    const m = g?.ua ? marketHome(g) : null;
+    if (m != null) {
+      const fav = (p) => (p >= 0.5 ? f.home.name : f.away.name);
+      out.push(fav(g.ua.p) === fav(m) ? `<span class="badge good" title="Where the two agree the favourite has won far more often (NBA 71% against 52% where they differ)">Analyst and bookmakers: same favourite</span>`
+        : `<span class="badge warning">Analyst picks ${esc(fav(g.ua.p))}, bookmakers ${esc(fav(m))}</span>`);
+    }
     let rest = A?.badges || "";
     if (!rest && g?.key_out) rest = [l, r].filter((s) => g.key_out[s]?.length).map((s) => `<span class="badge critical out">Key player out: <span class="who">${esc(f[s].name)}</span> ${esc(g.key_out[s].join(", "))}</span>`).join("");
     const all = out.join("") + rest;

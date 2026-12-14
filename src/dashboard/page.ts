@@ -26,7 +26,7 @@ import { BETTORS_SCRIPT, BETTORS_STYLE, renderBettors } from "./bettors-page.js"
 import { ESPN_CODE, LIVE_SCORES_SCRIPT, LIVE_SCORES_STYLE, liveAttrs } from "./live-scores.js";
 import type { Ledger } from "./bettors.js";
 import { at, kick, LOCAL_SCRIPT } from "./localtime.js";
-import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst } from "./analyst.js";
+import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst, type UsAnalyst } from "./analyst.js";
 
 export { bettingSlips } from "./slips.js";
 
@@ -464,7 +464,7 @@ document.addEventListener("focusin",(event)=>{const target=event.target.closest?
 document.addEventListener("focusout",hide);
 const recall=()=>{try{return localStorage.getItem("tab")}catch{return null}};
 const remember=(id)=>{try{localStorage.setItem("tab",id)}catch{}};
-const tabs=[...document.querySelectorAll("[role=tab]")];
+const tabs=[...document.querySelectorAll("[role=tab][data-panel]")];
 const open=(id)=>{tabs.forEach((tab)=>{const on=tab.dataset.panel===id;tab.setAttribute("aria-selected",on);document.getElementById(tab.dataset.panel).hidden=!on});remember(id)};
 tabs.forEach((tab)=>tab.addEventListener("click",()=>open(tab.dataset.panel)));
 open(tabs.some((tab)=>tab.dataset.panel===recall())?recall():tabs[0].dataset.panel);
@@ -513,13 +513,13 @@ const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["leagues", "Leagues"], 
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null } = {}) {
+export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null, usAnalyst = null as UsAnalyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     picks: renderWeekly(weekly, review),
-    analyst: renderAnalyst(analyst, meetingsById(weekly)),
+    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, weekly?.board?.games ?? []),
     favs: renderFavourites(weekly),
     value: renderValue(weekly, valueRecord),
-    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction),
+    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction, usAnalyst),
     mybets: renderMyBets(myBets),
     slips: slips(data, weekly?.board?.games ?? []),
     follow: renderFollowing(),

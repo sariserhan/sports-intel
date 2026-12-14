@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gap, renderAnalyst, type Analyst, type AnalystGame } from "../../src/dashboard/analyst.js";
+import { attachUsAnalyst, gap, marketHome, renderAnalyst, renderUsAnalyst, type Analyst, type AnalystGame, type UsAnalyst } from "../../src/dashboard/analyst.js";
 
 const f = (p: [number, number, number]) => ({ p, goals: [1.6, 0.9] as [number, number], over25: 0.5, btts: 0.45, score: "1-0", score_p: 0.12 });
 const game = (o: Partial<AnalystGame> = {}): AnalystGame => ({
@@ -23,7 +23,7 @@ describe("the Analyst tab", () => {
   });
 
   it("says when there is nothing yet", () => {
-    expect(renderAnalyst(null)).toContain("No Analyst forecasts yet");
+    expect(renderAnalyst(null)).toContain("No football Analyst forecasts yet");
   });
 
   it("shows the forecast, the bookmakers, key players missing and the style words, escaped", () => {
@@ -56,3 +56,46 @@ describe("the Analyst tab", () => {
     expect(gap(game({ market: null }))).toBeNull();
   });
 });
+
+describe("the US Analyst", () => {
+  const soon = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const us: UsAnalyst = {
+    built: "2026-12-14T05:20Z",
+    games: {
+      "1": { league: "nba", kickoff: soon(5), home: "Cavaliers", away: "Spurs <b>", p: 0.62, set: "ratings" },
+      "2": { league: "nhl", kickoff: soon(6), home: "Rangers", away: "Bruins", p: 0.55, set: "ratings" },
+      "3": { league: "nba", kickoff: soon(-30), home: "Old", away: "Game", p: 0.5, set: "ratings" },
+    },
+    eval: { from: "2025-11", leagues: { nba: { scores: { ratings: { games: 1312, favourite_won: 0.6745, log_loss: 0.61 }, bookmakers: { games: 1312, favourite_won: 0.6791, log_loss: 0.58 },
+      agreement: { set: "ratings", agree_share: 0.8537, agree_all: { games: 1120, favourite_won: 0.7071 }, disagree_all: { games: 192, favourite_won: 0.5156 } } } } } },
+  };
+  const board = [
+    { id: "1", legs: [{ m: "winner", s: "home", p: 1.5, pf: 0.64 }, { m: "winner", s: "away", p: 2.7, pf: 0.36 }] },
+    { id: "2", legs: [{ m: "winner", s: "home", p: 2.2 }, { m: "winner", s: "away", p: 1.7 }] },
+  ];
+
+  it("reads the bookmakers' home chance from Pinnacle, else the board's price, without margin", () => {
+    expect(marketHome(board[0])).toBeCloseTo(0.64, 6);
+    expect(marketHome(board[1])).toBeCloseTo((1 / 2.2) / (1 / 2.2 + 1 / 1.7), 6);
+    expect(marketHome(undefined)).toBeNull();
+  });
+
+  it("puts each game's home-win chance on the board games it covers", () => {
+    const b = { games: [{ id: "1" }, { id: "9" }] as Array<{ id: string; [k: string]: unknown }> };
+    expect(attachUsAnalyst(b, us)).toEqual({ built: us.built, games: 1 });
+    expect(b.games[0]!.ua).toEqual({ p: 0.62 });
+    expect(b.games[1]!.ua).toBeUndefined();
+  });
+
+  it("lists the coming games with both chances, whether the favourites match, and its record", () => {
+    const html = renderUsAnalyst(us, board);
+    expect(html).toContain("Same favourite as the bookmakers");
+    expect(html).toContain("Analyst picks Rangers, bookmakers Bruins");
+    expect(html).toContain("Spurs &#60;b&#62;");
+    expect(html).not.toContain("Spurs <b>");
+    expect(html).not.toContain(">Old<");
+    expect(html).toContain("71%");
+    expect(renderAnalyst(null, {}, us, board)).toContain("American sports");
+  });
+});
+

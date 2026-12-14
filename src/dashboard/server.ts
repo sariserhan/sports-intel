@@ -14,7 +14,7 @@ import { loadUsPredictions } from "./us-predictions.js";
 import { loadFootballPredictions } from "./football-predictions.js";
 import { loadValueRecord } from "./value.js";
 import { loadPress } from "./press.js";
-import { loadAnalyst } from "./analyst.js";
+import { loadAnalyst, loadUsAnalyst } from "./analyst.js";
 
 export const DASHBOARD_PORT = 4310;
 const LOOPBACK = "127.0.0.1";
@@ -86,7 +86,7 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
 }
 
 export async function serveDashboard(sql: Sql, baselinePath: string, port = DASHBOARD_PORT) {
-  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst() }), port);
+  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst() }), port);
   const server = createServer((request, response) => void handler(request, response));
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, LOOPBACK, resolve));
   console.info(`Dashboard: http://${LOOPBACK}:${port} (this machine only, read-only). Press Ctrl+C to stop.`);

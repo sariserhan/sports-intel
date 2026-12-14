@@ -41,6 +41,86 @@ export function attachAnalyst(board: { games: Array<{ id: string; [k: string]: u
   return { built: a.built, games: n };
 }
 
+// ---- The US Analyst (research/multi/us_analyst.py) -------------------------------------------
+// Price-free too, but thin: one number a game, the home side's chance to win, from ratings built
+// on past winning margins. No line-ups, players or style: free American data has none it could use.
+export const US_ANALYST_PATH = "research/out/us_analyst.json";
+export const US_ANALYST_EVAL_PATH = "research/multi/us_analyst_eval.json";
+export type UsAnalystGame = { league: string; kickoff: string; home: string; away: string; p: number; set: string };
+type UsScore = { games: number; favourite_won: number; log_loss: number };
+type UsLeagueEval = { scores: Record<string, unknown> & { bookmakers?: UsScore; agreement?: { set: string; agree_share: number; agree_all: { games: number; favourite_won: number }; disagree_all: { games: number; favourite_won: number } } } };
+export type UsAnalyst = { built: string; games: Record<string, UsAnalystGame>; eval: { from: string; leagues: Record<string, UsLeagueEval> } | null };
+
+export function loadUsAnalyst(path = US_ANALYST_PATH, evalPath = US_ANALYST_EVAL_PATH): UsAnalyst | null {
+  if (!existsSync(path)) return null;
+  try {
+    const a = JSON.parse(readFileSync(path, "utf8")) as Omit<UsAnalyst, "eval">;
+    let ev: UsAnalyst["eval"] = null;
+    try { if (existsSync(evalPath)) ev = JSON.parse(readFileSync(evalPath, "utf8")); } catch { ev = null; }
+    return { ...a, eval: ev };
+  } catch { return null; }
+}
+
+/** Puts the US Analyst's chance on each board game it covers (game.ua: p, the home side's chance to win). */
+export function attachUsAnalyst(board: { games: Array<{ id: string; [k: string]: unknown }> }, a: UsAnalyst | null) {
+  if (!a) return null;
+  let n = 0;
+  for (const g of board.games) {
+    const x = a.games[g.id];
+    if (!x || typeof x.p !== "number") continue;
+    g.ua = { p: x.p };
+    n += 1;
+  }
+  return { built: a.built, games: n };
+}
+
+type PricedGame = { id: string; legs: Array<{ m: string; s: string; p: number; pf?: number }> };
+/** The bookmakers' chance of a home win without their margin: Pinnacle's where the board has it, else from the board's own price. */
+export function marketHome(g: PricedGame | undefined): number | null {
+  const leg = (side: string) => g?.legs.find((l) => l.m === "winner" && l.s === side);
+  const h = leg("home"), w = leg("away");
+  if (!h || !w) return null;
+  if (typeof h.pf === "number" && typeof w.pf === "number" && h.pf + w.pf > 0) return h.pf / (h.pf + w.pf);
+  if (!(h.p > 1 && w.p > 1)) return null;
+  return (1 / h.p) / (1 / h.p + 1 / w.p);
+}
+
+function usRecord(a: UsAnalyst) {
+  const rows = Object.entries(a.eval?.leagues ?? {}).flatMap(([lg, v]) => {
+    const ag = v.scores.agreement;
+    const own = ag ? (v.scores[ag.set] as UsScore | undefined) : undefined;
+    const book = v.scores.bookmakers;
+    if (!ag || !own || !book) return [];
+    return [`<tr><th scope="row">${e(COMPETITIONS[lg] ?? lg)}</th><td class="n">${e(own.games.toLocaleString("en-US"))}</td><td class="n">${pct(own.favourite_won)}</td><td class="n">${pct(book.favourite_won)}</td><td class="n">${pct(ag.agree_all.favourite_won)} <span class="muted small">(${pct(ag.agree_share)} of games)</span></td><td class="n">${pct(ag.disagree_all.favourite_won)}</td></tr>`];
+  }).join("");
+  if (!rows) return "";
+  return `<div class="card"><h3>How often its favourite won</h3><p class="small">Each game predicted only from earlier ones, month by month since ${e(a.eval!.from)}. The bookmakers are ahead in every sport; where the two pick the same favourite it wins far more often than where they differ, so read it as a second opinion.</p>
+    <div class="scroll"><table><thead><tr><th></th><th class="n">Games</th><th class="n">Analyst</th><th class="n">Bookmakers</th><th class="n">When they agree</th><th class="n">When they differ</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/** The Analyst tab's American games: the US Analyst's chance beside the bookmakers', and whether they name the same favourite. */
+export function renderUsAnalyst(a: UsAnalyst | null, board: PricedGame[] = []) {
+  if (!a) return "";
+  const now = Date.now() - 3 * 3_600_000;
+  const games = Object.entries(a.games).filter(([, g]) => Date.parse(g.kickoff) >= now).sort(([, x], [, y]) => x.kickoff.localeCompare(y.kickoff));
+  const byId = new Map(board.map((g) => [String(g.id), g]));
+  const days = [...new Set(games.map(([, g]) => g.kickoff.slice(0, 10)))];
+  const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const row = ([id, g]: [string, UsAnalystGame]) => {
+    const m = marketHome(byId.get(id));
+    const fav = (p: number) => (p >= 0.5 ? g.home : g.away);
+    const verdict = m === null ? `<span class="badge neutral">No price on the board</span>`
+      : fav(g.p) === fav(m) ? `<span class="badge good">Same favourite as the bookmakers</span>`
+      : `<span class="badge warning">Analyst picks ${e(fav(g.p))}, bookmakers ${e(fav(m))}</span>`;
+    const two = (p: number) => `<span class="an-3"><span><b>${chance(1 - p)}</b> <span class="muted small">${e(g.away)}</span></span><span><b>${chance(p)}</b> <span class="muted small">${e(g.home)}</span></span></span>`;
+    return `<div class="an-us" data-id="${e(id)}" data-league="${e(g.league)}"${kick(g.kickoff)}><span class="time">${at(g.kickoff)}</span><span class="an-teams"><b>${e(g.away)}</b> <span class="muted">@</span> <b>${e(g.home)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>${verdict}</span>
+      <span class="an-pred"><span class="small">Analyst ${two(g.p)}</span>${m === null ? "" : `<span class="small muted">Bookmakers ${two(m)}</span>`}</span></div>`;
+  };
+  return `<p class="intro"><span>The US Analyst gives each NBA, NHL, NFL, college football and men's college basketball game one number: each side's chance to win, from ratings built on past winning margins. It never sees a price, and has no line-ups or injuries (free American data gives none it could use). Built ${e(a.built.replace("T", " "))} UTC.</span></p>
+    ${usRecord(a)}
+    ${games.length ? `<div id="an-us-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter(([, g]) => g.kickoff.startsWith(d)).map(row).join("")}</div>`).join("")}</div>` : `<p class="empty">No American game forecast for the coming days.</p>`}`;
+}
+
 export function loadAnalyst(path = ANALYST_PATH): Analyst | null {
   if (!existsSync(path)) return null;
   try { return JSON.parse(readFileSync(path, "utf8")) as Analyst; } catch { return null; }
@@ -148,8 +228,15 @@ function recordCard(a: Analyst) {
 }
 
 /** `history`: each game's last meetings and records against similar sides by game id, from the weekly board (research/matchup.py). */
-export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}) {
-  if (!a || !Object.keys(a.games).length) return `<p class="empty">No Analyst forecasts yet. research/analyst/predict.py writes them on the daily run.</p>`;
+export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}, us: UsAnalyst | null = null, board: PricedGame[] = []) {
+  const usHtml = renderUsAnalyst(us, board);
+  if (!usHtml) return renderFootball(a, history);
+  return `<div class="lg-tabs an-sports" role="tablist"><button type="button" role="tab" data-an="fb" aria-selected="true">Football</button><button type="button" role="tab" data-an="us" aria-selected="false">American sports</button></div>
+    <div data-an-panel="fb">${renderFootball(a, history)}</div><div data-an-panel="us" hidden>${usHtml}</div>`;
+}
+
+function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }>) {
+  if (!a || !Object.keys(a.games).length) return `<p class="empty">No football Analyst forecasts yet. research/analyst/predict.py writes them on the daily run.</p>`;
   const games = Object.values(a.games).sort((x, y) => x.kickoff.localeCompare(y.kickoff));
   const leagues = [...new Set(games.map((g) => g.league))].sort((x, y) => (COMPETITIONS[x] ?? x).localeCompare(COMPETITIONS[y] ?? y));
   const days = [...new Set(games.map((g) => g.kickoff.slice(0, 10)))];
@@ -162,6 +249,20 @@ export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?:
 }
 
 export const ANALYST_SCRIPT = `
+(() => {
+  // Football or American sports, kept on this device.
+  const tabs = document.querySelector(".an-sports");
+  if (tabs) {
+    const pick = (k) => {
+      for (const b of tabs.querySelectorAll("[data-an]")) b.setAttribute("aria-selected", String(b.dataset.an === k));
+      for (const p of document.querySelectorAll("[data-an-panel]")) p.hidden = p.dataset.anPanel !== k;
+      try { localStorage.setItem("sports-intel:analyst:sport", k); } catch {}
+    };
+    tabs.addEventListener("click", (e) => { const b = e.target.closest("[data-an]"); if (b) pick(b.dataset.an); });
+    let saved = null; try { saved = localStorage.getItem("sports-intel:analyst:sport"); } catch {}
+    if (saved === "us") pick("us");
+  }
+})();
 (() => {
   const league = document.getElementById("an-league"); const disagree = document.getElementById("an-disagree");
   if (!league || !disagree) return;
@@ -193,5 +294,8 @@ export const ANALYST_STYLE = `
 .an-xi h4{margin:0 0 6px;font-size:14px}.an-xi ol{margin:0;padding-left:20px;font-size:13px;line-height:1.5}
 .an-xi .pos{display:inline-block;min-width:44px;color:var(--text2);font-size:12px}
 .an-style{font-size:13px;width:100%}.an-style th[scope=row]{font-weight:500;color:var(--text2);width:30%}
+.an-us{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;background:var(--surface,transparent)}
+.an-us .time{font-variant-numeric:tabular-nums;color:var(--text2);min-width:42px}.an-us .badge{white-space:normal}
+.an-sports{margin:0 0 12px}
 @media (max-width:600px){.an-pred{align-items:flex-start;width:100%}}
 `;

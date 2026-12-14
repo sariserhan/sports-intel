@@ -141,6 +141,13 @@ jobs:
         timeout-minutes: 5
         run: python research/multi/us_predictions.py
 
+      # The US Analyst's forecast for the page (Analyst and Top 3 tabs). The daily run makes it
+      # too; it is not cached, so without this a midday page would lose it.
+      - name: The US Analyst
+        continue-on-error: true
+        timeout-minutes: 10
+        run: python research/multi/us_analyst.py --predict
+
       - name: Match the local press to the games
         continue-on-error: true
         timeout-minutes: 5

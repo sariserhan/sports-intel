@@ -4,7 +4,7 @@ import { at } from "./localtime.js";
 import { attachBooks, type BoardBooks, type Books } from "./books.js";
 import { attachExchanges, type Exchanges } from "./exchanges.js";
 import { attachPress, type Press } from "./press.js";
-import { attachAnalyst, type Analyst } from "./analyst.js";
+import { attachAnalyst, attachUsAnalyst, type Analyst, type UsAnalyst } from "./analyst.js";
 import { COMPETITIONS, SPORT_NAMES, type Review, type Similar, type Weekly } from "./weekly.js";
 
 /**
@@ -57,7 +57,7 @@ const legKey = (leg: { id: string; market: string; side: string; line: number | 
  * slipAction is where the slip panel is kept per admin; without one, it stays in this browser only.
  * followAction is where followed slips are kept per admin; without one, following is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -85,6 +85,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     press: attachPress(board, press),
     // The Analyst's price-free forecast on each football game (game.an), a second opinion beside the engine.
     analyst: attachAnalyst(board, analyst),
+    // The US Analyst's home-win chance on each American game (game.ua), price-free like the football one.
+    usAnalyst: attachUsAnalyst(board, usAnalyst),
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };

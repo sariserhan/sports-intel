@@ -433,3 +433,13 @@ describe("the Predictions tab with every other competition", () => {
   });
 
 });
+
+describe("the theme switch", () => {
+  it("applies a saved theme before the styles, offers Auto, Light and Dark, and lets Dark override the device", () => {
+    const page = renderDashboard(dashboard({}));
+    expect(page.indexOf('localStorage.getItem("sports-intel:theme")')).toBeLessThan(page.indexOf("<style>"));
+    for (const k of ["auto", "light", "dark"]) expect(page).toContain(`data-theme-set="${k}"`);
+    expect(page).toContain(":root:not([data-theme=light])");
+    expect(page).toContain(":root[data-theme=dark]{");
+  });
+});

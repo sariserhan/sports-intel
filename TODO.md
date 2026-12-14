@@ -67,6 +67,19 @@
 - [ ] Decide whether Athletic and Rayo being a game short in the 2026-27 results is a postponement or a gap.
 - [ ] Ask Football-Data.co.uk for written permission.
 
+## Before going public (not planned yet)
+
+The page is private. On 14 Dec the owner said it may be released to the public later. Settle these first (a lawyer in each target country, not only this list):
+
+- [ ] ESPN (Matchday scores, match pages, Latest news, team logos): an undocumented feed whose terms allow personal, non-commercial use; news photos are copyrighted and logos are trademarks. Replace with a licensed scores provider or get ESPN's permission.
+- [ ] Kalshi and Polymarket (Build a slip's exchange prices): their terms forbid commercial use and redistribution. Remove them or license them.
+- [ ] LeagueCred's contract data (results): marked prohibited for commercial use and redistribution. As the owner of both, grant Sports Intel written permission, or keep it out of the public page.
+- [ ] The Odds API: its terms allow showing the data in a website or app and forbid reselling it as a data product. Confirm whether the free plan allows commercial use, and whether 500 credits a month is enough for a public page's freshness.
+- [ ] Odds tab and gambling advertising: show each visitor only the bookmakers licensed in their country (offshore US books such as Bovada and BetOnline never in the US; UK and EU books by their licence; Turkey İddaa only, since promoting foreign betting sites is a crime there). Add age (18+/21+) and responsible-gambling notices, and check whether affiliate links or odds comparison need a licence or registration where it launches.
+- [ ] Picks, slips and value bets read as betting advice in public: check the rules in each target country; "simulated only · not a recommendation" is not enough on its own.
+- [ ] Wikipedia (TV rights by country, results) and OpenLigaDB: allowed with credit, but share-alike, so the lists built from them must carry the same licence. Wikidata, openfootball (public domain) and GDELT (credit) are fine.
+- [ ] Re-check every source's commercial and redistribution use in src/registry/sources.ts: most are still "unverified".
+
 ## Known gaps
 
 - The dashboard's load cost, about 1.1 MB, is not in `transfer_log`, because its session is read-only.

@@ -271,8 +271,10 @@ const CLUBS_LOGIC = (() => {
     const name = (s) => `<span class="${ranks.has(f[s].slug) ? "tp-top" : ""}">${clubLink(f[s].slug, f[s].name)}</span>`;
     const open = top.open.has(f.id);
     const quick = quickLeg(f, g, ranks);
-    const slipTip = SL()?.started(g) ? "This game has started, so the slip cannot change it here" : inSlip(g) ? "In your slip: click to take it out" : quick ? `Adds ${quick.t} to your slip to track it. It places no bet. Other bets are under Add to slip in the details.` : "Open the details to pick a leg";
-    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}" title="${esc(slipTip)}"${SL()?.started(g) ? " disabled" : ""}>${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
+    // g is null for a game not on the priced board: nothing below may read it then.
+    const gone = !!g && !!SL()?.started(g);
+    const slipTip = gone ? "This game has started, so the slip cannot change it here" : inSlip(g) ? "In your slip: click to take it out" : quick ? `Adds ${quick.t} to your slip to track it. It places no bet. Other bets are under Add to slip in the details.` : "Open the details to pick a leg";
+    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}" title="${esc(slipTip)}"${gone ? " disabled" : ""}>${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
       : `<button type="button" class="tp-btn tp-slip" disabled title="Not on this week's priced board, so it cannot go in the slip">+ Slip</button>`;
     const fl = fiveOf(moodOf(f, l)?.form, false), fr = fiveOf(moodOf(f, r)?.form, true);
     const five = fl || fr ? `<span class="tp-f l">${fl}</span><span class="tp-f r">${fr}</span>` : "";

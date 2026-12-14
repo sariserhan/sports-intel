@@ -122,7 +122,7 @@ const SCORES_LOGIC = (() => {
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
   const $ = (sel) => root.querySelector(sel);
   const state = { day: L.etDay(Date.now()), sport: "all", liveOnly: false, data: null, scores: new Map(), open: null, detail: null, closed: new Set(), loading: false, timer: 0, wanted: 0 };
-  const SPORTS = [["all", "All"], ["soccer", "Football"], ["basketball", "Basketball"], ["football", "American football"], ["hockey", "Hockey"], ["baseball", "Baseball"]];
+  const SPORTS = [["all", "All", "🏟️"], ["soccer", "Football", "⚽"], ["basketball", "Basketball", "🏀"], ["football", "American football", "🏈"], ["hockey", "Hockey", "🏒"], ["baseball", "Baseball", "⚾"]];
   const BIG = 16; // a league with more games than this starts folded (college basketball has 100 on a Saturday)
 
   const status = (g) => {
@@ -514,7 +514,7 @@ const SCORES_LOGIC = (() => {
   });
   $("#sc-date").addEventListener("change", (event) => { const day = L.fromInput(event.target.value); if (day) setDay(day); });
 
-  $("#sc-sports").innerHTML = SPORTS.filter(([s]) => s === "all" || LEAGUES.some((l) => l.s === s)).map(([s, label]) => `<button type="button" data-sport="${s}" aria-pressed="${s === state.sport}">${label}</button>`).join("") + `<button type="button" id="sc-liveonly" aria-pressed="false">In play only</button>`;
+  $("#sc-sports").innerHTML = SPORTS.filter(([s]) => s === "all" || LEAGUES.some((l) => l.s === s)).map(([s, label, icon]) => `<button type="button" data-sport="${s}" aria-pressed="${s === state.sport}"><span aria-hidden="true">${icon}</span> ${label}</button>`).join("") + `<button type="button" id="sc-liveonly" aria-pressed="false"><span aria-hidden="true">🔴</span> In play only</button>`;
 
   // Read the day the first time the tab is shown, and again on coming back to it once a read is due.
   let started = false;

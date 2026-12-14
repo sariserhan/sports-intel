@@ -78,7 +78,8 @@ def build(start,end,floor=0.50):
     due.sort(key=lambda m:m["date"])
     with cf.ThreadPoolExecutor(8) as ex: prices=list(ex.map(fetch_odds,due))
     hist=league_form(matches); tables={}; past=past_results.games("football"); tech=matchup.Index(matches,stats,past=past)
-    strength=matchup.Strength(matches+[x for x in past if x["id"] not in {m["id"] for m in matches}],True,set(LEAGUES+OTHER_LEAGUES))
+    seen={m["id"] for m in matches}  # built once: inside the comprehension it was rebuilt for every past game (about 2 minutes a run)
+    strength=matchup.Strength(matches+[x for x in past if x["id"] not in seen],True,set(LEAGUES+OTHER_LEAGUES))
     picks,held,unpriced,priced=[],[],[],[]
     for m,o in zip(due,prices):
         kind="league" if m["league"] in LEAGUES else "uefa" if m["league"] in UEFA else "other_league" if m["league"] in OTHER_LEAGUES else "nations" if m["league"] in NATIONS else "cup"

@@ -48,7 +48,8 @@ def build(start,end,floor=0.50):
     due=sorted((g for g in games if window(g) and g["state"]=="pre"),key=lambda g:g["date"])
     with cf.ThreadPoolExecutor(8) as ex: sums=list(ex.map(summary,due))
     keys=key_players(games,used); past=past_results.games("us"); tech=matchup.Index(games,by_league=True,past=past)
-    strength=matchup.Strength(games+[x for x in past if x["id"] not in {g["id"] for g in games}],False)
+    seen={g["id"] for g in games}  # built once: inside the comprehension it was rebuilt for every past game
+    strength=matchup.Strength(games+[x for x in past if x["id"] not in seen],False)
     picks,held,unpriced,priced_games=[],[],[],[]
     for g,s in zip(due,sums):
         o=prices(s); f,c=feats.get(g["id"],(None,None))

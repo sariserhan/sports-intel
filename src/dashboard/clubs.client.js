@@ -244,6 +244,16 @@ const CLUBS_LOGIC = (() => {
   /** ESPN's summary once read, else what LeagueCred said (the list reads no ESPN game until one is opened). */
   const espnOf = (f) => { const x = top.espn.get(f.id); return x?.state === "ok" ? x.data : null; };
   const moodOf = (f, s) => espnOf(f)?.momentum?.[s] || f.detail?.[s] || null;
+  /**
+   * A side's last five as on every other tab: the left side oldest first, the right newest first,
+   * so both latest results sit by the "v", underlined. `form` comes newest first.
+   */
+  const fiveOf = (form, right) => {
+    if (!form?.length) return "";
+    const shown = right ? [...form] : [...form].reverse();
+    const now = right ? 0 : shown.length - 1;
+    return `<span class="wl f5" title="Last ${shown.length} games in any competition, ${right ? "newest first: the underlined letter on the left" : "oldest first: the underlined letter on the right"} is the latest.">${shown.map((x, i) => `<i class="r${esc(x)}${i === now ? " now" : ""}">${esc(x)}</i>`).join("")}</span>`;
+  };
   const tempIcon = (m) => (m?.temp ? `<span class="tp-temp" title="${esc(`${TEMP[m.temp][1]}: ${m.label}`)}">${TEMP[m.temp][0]}</span>` : "");
   async function readEspn(f, league, g) {
     const id = eventOf(f, g);
@@ -262,7 +272,9 @@ const CLUBS_LOGIC = (() => {
     const open = top.open.has(f.id);
     const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}">${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
       : `<button type="button" class="tp-btn tp-slip" disabled title="Not on this week's priced board, so it cannot go in the slip">+ Slip</button>`;
-    return `<div class="tp-game${C.clash(f, ranks) ? " tp-clash" : ""}${open ? " open" : ""}"><div class="lg-fx tp-fx"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${showLeague ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], d[l], ranks)}${name(l)}${tempIcon(moodOf(f, l))}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${tempIcon(moodOf(f, r))}${name(r)}${rankTag(f[r], d[r], ranks)}</span>
+    const fl = fiveOf(moodOf(f, l)?.form, false), fr = fiveOf(moodOf(f, r)?.form, true);
+    const five = fl || fr ? `<span class="tp-f l">${fl}</span><span class="tp-f r">${fr}</span>` : "";
+    return `<div class="tp-game${C.clash(f, ranks) ? " tp-clash" : ""}${open ? " open" : ""}"><div class="lg-fx tp-fx" data-row="${esc(f.id)}" title="${open ? "Close" : "Open"} the details"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${showLeague ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], d[l], ranks)}${name(l)}${tempIcon(moodOf(f, l))}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${tempIcon(moodOf(f, r))}${name(r)}${rankTag(f[r], d[r], ranks)}</span>${five}
       <span class="tp-acts"><button type="button" class="tp-btn" data-open="${esc(f.id)}" aria-expanded="${open}">Details ${open ? "▴" : "▾"}</button>${slipBtn}</span></div>${open ? detailHtml(f, sport, league, g) : ""}</div>`;
   }
   /** One side's card: place and venue record from LeagueCred; last five, hot or cold and injuries from ESPN; rest, players out and hold-backs from the board. */
@@ -306,10 +318,10 @@ const CLUBS_LOGIC = (() => {
       : x?.state === "err" ? `Could not read ESPN's summary. <button type="button" class="lg-link" data-retry="${esc(f.id)}">Try again</button>`
       : !E ? "Reading ESPN's summary…" : "";
     const extra = E && (E.line || E.winChance != null) ? `<p class="small">${E.line ? `ESPN's line: <b>${esc(E.line)}</b>` : ""}${E.winChance != null ? `${E.line ? " · " : ""}ESPN's win chance for ${esc(f.home.name)}: <b>${esc(Math.round(E.winChance))}%</b>` : ""}</p>` : "";
-    return `<div class="tp-detail"><div class="tp-sec tp-bet" id="tp-bet-${esc(f.id)}"><h4>Add to slip</h4>${betHtml(g)}</div>
-      ${espnNote ? `<p class="muted small">${espnNote}</p>` : ""}
+    return `<div class="tp-detail"><div class="tp-sec"><h4>Head to head</h4>${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}</div>${extra}
+      ${E && espnNote ? `<p class="muted small">${espnNote}</p>` : ""}
       <div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>
-      ${E ? `<div class="tp-sec"><h4>Past meetings</h4>${meetingsHtml(E, l)}</div>${extra}` : ""}
+      <div class="tp-sec tp-bet" id="tp-bet-${esc(f.id)}"><h4>Add to slip</h4>${betHtml(g)}</div>
       <p class="muted small">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
   }
   const days = (list, draw) => C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map(draw).join("")}`).join("");
@@ -339,11 +351,15 @@ const CLUBS_LOGIC = (() => {
     try { top.view = await post(LG_ACTION, { top: true }); } catch { top.asked = null; if (!top.view) body.innerHTML = `<p class="empty">Could not reach LeagueCred. Try again in a minute.</p>`; return; }
     drawTop();
   }
+  const toggle = (id) => { if (top.open.has(id)) top.open.delete(id); else { top.open.add(id); espnFor(id); } drawTop(); };
   tp.addEventListener("click", (event) => {
+    // A click anywhere on a game's row opens or closes it, except on its links and buttons.
+    const row = event.target.closest(".tp-fx[data-row]");
+    if (row && !event.target.closest("a, button") && !getSelection()?.toString()) return toggle(row.dataset.row);
     const t = event.target.closest("button");
     if (!t || !tp.contains(t)) return;
     if (t.dataset.mode) { top.mode = t.dataset.mode; storage.set("sports-intel:top:mode", top.mode); return drawTop(); }
-    if (t.dataset.open) { if (top.open.has(t.dataset.open)) top.open.delete(t.dataset.open); else { top.open.add(t.dataset.open); espnFor(t.dataset.open); } return drawTop(); }
+    if (t.dataset.open) return toggle(t.dataset.open);
     if (t.dataset.retry) { top.espn.delete(t.dataset.retry); espnFor(t.dataset.retry); return drawTop(); }
     if (t.dataset.slip) {
       // Opens the game's legs to pick from; the slip itself is Build a slip's, on every tab.

@@ -183,7 +183,7 @@ export const BUILDER_STYLE = `
 .fav-picks{list-style:none;margin:0;padding:0}.fav-pick{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.fav-met{grid-column:1/-1}.fav-books{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.fav-books .chip{font-weight:600}.fav-books .chip.up{color:var(--good);background:var(--good-bg)}
 .fav-pick.on{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}.fav-main{min-width:0}.fav-main .badge{margin-top:4px;white-space:normal;text-align:left}
 .fav-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.fav-n b{font-size:18px}
-.fav-add{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-weight:600;font-size:13px;white-space:nowrap}.fav-add[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.fav-add{padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-weight:600;font-size:13px;white-space:nowrap}.fav-add[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 @media (max-width:640px){.fav-grid{grid-template-columns:1fr}}
 .bs{display:block}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
@@ -197,19 +197,19 @@ export const BUILDER_STYLE = `
 .bs-odd{display:inline-grid;grid-template-columns:auto auto;column-gap:8px;align-items:baseline;text-align:left;padding:5px 9px;border-radius:8px;border:1px solid var(--line2);background:var(--raised);font-size:13px;position:relative;padding-left:18px}
 .bs-odd::before{content:"";position:absolute;left:7px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--line2)}.bs-odd.ok::before{background:var(--good)}.bs-odd.held::before{background:var(--warning)}.bs-odd.est::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--good)}
 .bs-odd-t{grid-column:1/3;font-weight:600}.bs-odd-p{font-weight:700;font-variant-numeric:tabular-nums}.bs-odd-c{color:var(--text3);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
-.bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
+.bs-odd:hover:not(:disabled){border-color:var(--text3)}.bs-odd[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.bs-odd[aria-pressed=true] .bs-odd-c{color:#fff}.bs-odd[aria-pressed=true]::before{background:#fff}.bs-odd:disabled{cursor:not-allowed}
 .bs-odd-x{grid-column:1/3;font-size:11px;font-weight:600;color:var(--text3);font-variant-numeric:tabular-nums}.bs-odd-x.up{color:var(--good)}.bs-odd-x.sharp{color:var(--good);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}.bs-odd[aria-pressed=true] .bs-odd-x{color:#fff}.legend .bs-odd-x{display:inline;margin-right:5px}
 /* The slip: fixed to the right edge on every tab, a narrow tab when collapsed. */
 .bs-slip{position:fixed;z-index:6;right:12px;top:64px;width:360px;max-width:calc(100vw - 24px)}
 .slip-body{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;max-height:calc(100vh - 76px);overflow:auto;box-shadow:0 8px 28px rgb(0 0 0 / .16)}
 .bs-slip:not(.open) .slip-body{display:none}.bs-slip.open .slip-tab{display:none}
 .bs-slip:not(.open){width:auto;right:0;top:50%;transform:translateY(-50%)}
-.slip-tab{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--accent);border-right:0;border-radius:12px 0 0 12px;background:var(--accent);color:#fff;font-weight:700;font-size:13px;box-shadow:0 6px 18px rgb(0 0 0 / .18)}
+.slip-tab{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border:1px solid var(--accent);border-right:0;border-radius:12px 0 0 12px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px;box-shadow:0 6px 18px rgb(0 0 0 / .18)}
 .slip-tab-t{writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.02em}.slip-tab b{background:#fff;color:var(--accent);border-radius:999px;min-width:22px;padding:1px 6px;font-variant-numeric:tabular-nums}#bs-tab-p{writing-mode:vertical-rl;transform:rotate(180deg);font-variant-numeric:tabular-nums}
 .slip-tab.pulse{animation:slip-pulse .6s ease-out}@keyframes slip-pulse{0%{transform:translateX(-10px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.slip-tab.pulse{animation:none}}
 .slip-head{display:flex;align-items:center;gap:8px}.slip-head h3{margin:0}.slip-head #bs-count{flex:1}.slip-close{background:none;border:1px solid var(--line2);border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;color:var(--text2)}.slip-close:hover{color:var(--text);border-color:var(--text3)}
-.slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:hover{background:var(--accent);color:#fff}
+.slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:hover{background:var(--accent);color:var(--on-accent)}
 .bs-leg.started{opacity:.6;border-left-color:var(--critical)}.bs-leg .badge{margin-top:4px}
 .bs-leg-odds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bs-leg-odds span{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--raised);border:1px solid var(--line);color:var(--text2);font-variant-numeric:tabular-nums}.bs-leg-odds span.up{color:var(--good);background:var(--good-bg);border-color:transparent}
 /* The open slip takes room beside Build a slip, never covering it, and only on that tab. */
@@ -223,7 +223,7 @@ main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){ma
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
 .bs-stake{display:flex;gap:10px;align-items:flex-end}.bs-stake .bs-field{flex:0 0 96px}.bs-stake input{width:100%}.bs-stake #bs-win{padding-bottom:6px;font-variant-numeric:tabular-nums}
 .bs-save{width:100%;padding:8px;font-weight:700}.bs-save:disabled{opacity:.55;cursor:not-allowed}.bs-save-msg{margin:0}.bs-save-msg:empty{display:none}
-.bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:#fff}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
+.bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
 .bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-starts{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}
 .bs-report{margin-top:22px;display:grid;gap:14px;scroll-margin-top:12px}.bs-report:empty{display:none}.bs-report .stats{margin:0}.bs-report .card h3{margin-top:0}.bs-report .grid2{align-items:start}
 .bs-verdict{border-radius:14px;padding:16px;border:1px solid var(--line)}.bs-verdict.good{background:var(--good-bg)}.bs-verdict.warning{background:var(--warning-bg)}.bs-verdict.critical{background:var(--critical-bg)}

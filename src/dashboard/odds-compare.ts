@@ -126,7 +126,7 @@ export function renderOddsCompare(books: Books | null, now = new Date()) {
 export const ODDS_COMPARE_STYLE = `
 .oc-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}
 .oc-filters{display:flex;flex-wrap:wrap;gap:6px}.oc-filters button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
-.oc-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}.oc-filters button[aria-pressed=true] .muted{color:#ffffffcc}
+.oc-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.oc-filters button[aria-pressed=true] .muted{color:color-mix(in srgb,var(--on-accent) 80%,transparent)}
 #oc-find{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--surface);color:var(--text);width:min(240px,100%)}
 .oc-game{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .oc-game summary{width:auto;font-size:inherit;color:var(--text);display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none}

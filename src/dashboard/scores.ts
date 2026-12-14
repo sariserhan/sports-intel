@@ -72,7 +72,7 @@ export const SCORES_STYLE = `
 .sc-dates button:hover,.sc-filters button:hover{border-color:var(--accent)}
 .sc-dates input{padding:5px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font:inherit}
 .sc-dayname{font-weight:700;margin-left:4px}
-.sc-filters{display:flex;flex-wrap:wrap;gap:6px}.sc-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sc-filters{display:flex;flex-wrap:wrap;gap:6px}.sc-filters button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .sc-league{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
 .sc-lhead{display:flex;width:100%;align-items:center;gap:8px;padding:9px 14px;background:var(--raised);border:0;border-bottom:1px solid var(--line);color:var(--text);cursor:pointer;text-align:left;font:inherit}
 .sc-lhead[aria-expanded=false]{border-bottom:0}.sc-lname{font-weight:700}.sc-count{color:var(--text2);font-size:13px}.sc-livecount{color:var(--critical)}
@@ -106,7 +106,7 @@ export const SCORES_STYLE = `
 .sc-days{display:flex;flex:1 1 auto;gap:4px;overflow-x:auto}
 .sc-days button{flex:1 0 74px;display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text2);cursor:pointer;font:inherit;font-size:12px}
 .sc-days button b{font-size:14px;color:var(--text)}.sc-days button:hover{border-color:var(--accent)}
-.sc-days button[aria-current=date]{background:var(--accent);border-color:var(--accent);color:#fff}.sc-days button[aria-current=date] b{color:#fff}
+.sc-days button[aria-current=date]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.sc-days button[aria-current=date] b{color:#fff}
 .sc-step{padding:6px 12px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font-weight:700;cursor:pointer}
 .sc-daybar input{padding:5px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--text);font:inherit}
 .sc-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}

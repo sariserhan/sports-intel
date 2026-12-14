@@ -288,7 +288,7 @@ export const ANALYST_STYLE = `
 .an-teams{flex:1 1 260px;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .an-game .badge{white-space:normal;max-width:100%;overflow-wrap:anywhere}.an-game>summary>*{min-width:0}
 .an-pred{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.badge.out{white-space:normal;flex-wrap:wrap}.badge .who{background:var(--surface);color:var(--text);border-radius:999px;padding:0 7px;font-weight:700}
+.badge.out{white-space:normal;flex-wrap:wrap;border-radius:10px;line-height:1.5}.badge .who{background:var(--surface);color:var(--text);border-radius:999px;padding:0 7px;font-weight:700}
 .an-3{display:inline-flex;gap:12px;flex-wrap:wrap}.an-sure{color:var(--good);font-weight:700}
 .an-body{padding:4px 0 12px;border-top:1px solid var(--line)}
 .an-xis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:10px 0}

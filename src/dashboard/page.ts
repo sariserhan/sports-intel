@@ -12,6 +12,7 @@ import type { Coaches } from "./coaches.js";
 import type { Exchanges } from "./exchanges.js";
 import { FOLLOW_STYLE, renderFollowing } from "./follow.js";
 import { SCORES_SCRIPT, SCORES_STYLE, renderScores } from "./scores.js";
+import { SPORT_NAMES_SCRIPT } from "./sport-names.js";
 import { ODDS_COMPARE_SCRIPT, ODDS_COMPARE_STYLE, renderOddsCompare } from "./odds-compare.js";
 import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
@@ -536,7 +537,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     <nav role="tablist">${TABS.map(([id, label]) => `<button type="button" role="tab" data-panel="${id}" aria-controls="${id}">${label}</button>`).join("")}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}</script><script>${BUILDER_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}</script><script>${BUILDER_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
@@ -551,5 +552,5 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
     <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly)}</section>
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
-  </main><div id="tip" role="status"></div><script>${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
 }

@@ -1,3 +1,4 @@
+import { sportTag } from "./sport-names.js";
 import type { Books, WideEvent } from "./books.js";
 import { widen } from "./books.js";
 import { at, kick } from "./localtime.js";
@@ -114,7 +115,7 @@ function gameCard(g: Compared) {
 
 export function renderOddsCompare(books: Books | null, now = new Date()) {
   const games = comparedGames(books, now);
-  const intro = `<p class="intro">Every bookmaker's price for each game still to play, side by side, best first. Football shows about 30 bookmakers from the US and Europe; the American sports show the US books Build a slip reads. Green marks the best price for each result; an underlined price pays more than the fair price, which is Pinnacle's with its margin taken out. Exchanges (Betfair, Matchbook) are listed before their commission, so they are never counted as the best price. Margin is what a bookmaker keeps: the lower, the more it pays. Prices are as read by the last run, not live, and a bookmaker may not take bets from every country.</p>`;
+  const intro = `<p class="intro">Every bookmaker's price for each game still to play, side by side, best first. ${sportTag("soccer", "Football")} shows about 30 bookmakers from the US and Europe; the American sports show the US books Build a slip reads. Green marks the best price for each result; an underlined price pays more than the fair price, which is Pinnacle's with its margin taken out. Exchanges (Betfair, Matchbook) are listed before their commission, so they are never counted as the best price. Margin is what a bookmaker keeps: the lower, the more it pays. Prices are as read by the last run, not live, and a bookmaker may not take bets from every country.</p>`;
   if (!games.length) return `${intro}<p class="empty">No stored prices for games still to play. They come with the next daily run.</p>`;
   const leagues = [...new Map(games.map((g) => [g.league, g.leagueName])).entries()];
   const read = books?.fetched ? `<p class="muted small">Prices read ${at(books.fetched, "full")}; Turkish (İddaa) and other bookmakers without a free feed are not included. From The Odds API.</p>` : "";

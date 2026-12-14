@@ -965,7 +965,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${league(g.competition)}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
       ${rows.length && none ? `<p class="muted small">${none} other game${none === 1 ? "" : "s"} on the slip had no headline naming either team.</p>` : ""}</div>`;
   }
-  const sportName = (s) => D.sports[s] || s;
+  const sportName = (s) => (typeof SI_SPORT === "function" ? SI_SPORT(s, D.sports[s] || s) : D.sports[s] || s);
   const MARKETS = [["winner", "Winner"], ["double_chance", "Double chance"], ["handicap", "Handicap"], ["total", "Total"], ["btts", "Both teams to score"]];
   const marketName = Object.fromEntries(MARKETS);
   const SIDES = ["home", "draw", "away", "over", "under", "yes", "no"];

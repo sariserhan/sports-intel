@@ -1,3 +1,4 @@
+import { sportTag } from "./sport-names.js";
 import { existsSync, readFileSync } from "node:fs";
 
 import { COMPETITIONS } from "./weekly.js";
@@ -77,7 +78,7 @@ function recordTable(us: UsPredictions) {
 /** The section under the football forecasts. Empty when the daily run has not written the file. */
 export function renderUsPredictions(us: UsPredictions | null) {
   if (!us) return "";
-  const head = `<h2 class="us-head">Basketball, ice hockey and American football</h2>
+  const head = `<h2 class="us-head">Basketball, ice hockey and ${sportTag("football", "American football")}</h2>
     <p class="intro"><span>The NBA, college basketball, the NHL, the NFL and college football, from this week's board and the past seven days. Each game has three home · away chances: <em class="us-src">Elo</em>, the engine's own rating of the teams from their earlier games; <em class="us-src">Market</em>, DraftKings' price without its margin; and <em class="us-src">Engine</em>, the chance the picks use. The engine's monthly tests (REFITS.md) have so far found Elo and its other factors less accurate than the market in every league, so Engine starts from Market and adds only its calibration. College basketball shows only the games on the board.</span></p>`;
   if (!us.games.length) return `${head}<p class="empty">No game this week yet. The daily run adds them each morning.</p>`;
   const leagues = us.leagues.filter((l) => us.games.some((g) => g.league === l));

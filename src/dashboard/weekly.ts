@@ -1,3 +1,4 @@
+import { Markup, sportMarkup, sportTag } from "./sport-names.js";
 import { existsSync, readFileSync } from "node:fs";
 
 import type { Board } from "./builder.js";
@@ -76,7 +77,9 @@ export function loadWeekly(path = WEEKLY_PATH): Weekly | null {
   }
 }
 
-const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
+const e = (value: unknown) => (value instanceof Markup ? value.html : String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`));
+/** A sport's name, marked for the US reader's usage (sport-names.ts). */
+const sportName = (key: string) => sportMarkup(key, SPORT_NAMES[key] ?? key);
 const whole = (value: number) => `${Math.round(value * 100)}%`;
 const exact = (value: number) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
 const times = (value: number) => `${Number.isInteger(value) || value >= 100 ? value.toFixed(0) : value.toFixed(value >= 10 ? 1 : 2)}×`;
@@ -138,7 +141,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
   return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}" tabindex="0" data-tip="By the chance that every leg wins: lower at 25% or more, medium at 8-25%, high under 8%.">${e(label)}</span></div>
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub"><span class="px-slip" data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
-    ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(SPORT_NAMES[sport] ?? sport)} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
+    ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(sportName(sport))} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
     <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
 }
@@ -227,7 +230,7 @@ function marketsCard(weekly: Weekly, sports: string[] | null) {
   if (!rows.length) return "";
   return `<details class="card markets"><summary>Which markets may go on a slip, and why ${info("Every settled leg at 50% or more from both collected seasons, by sport and market. A market may go on a slip only with enough settled legs and no sign that its legs won less often than priced.")}</summary>
     <div class="scroll"><table><thead><tr><th>Sport</th><th>Market</th><th class="n">Settled legs</th><th class="n">Priced</th><th class="n">Won</th><th>Verdict</th></tr></thead><tbody>
-    ${rows.map(([key, v]) => `<tr><td>${e(SPORT_NAMES[key.split("/")[0]!] ?? key)}</td><td>${e(v.name)}</td><td class="n">${e(v.n)}</td><td class="n">${v.priced === undefined ? "–" : exact(v.priced)}</td><td class="n">${v.won === undefined ? "–" : exact(v.won)}</td>
+    ${rows.map(([key, v]) => `<tr><td>${SPORT_NAMES[key.split("/")[0]!] ? e(sportName(key.split("/")[0]!)) : e(key)}</td><td>${e(v.name)}</td><td class="n">${e(v.n)}</td><td class="n">${v.priced === undefined ? "–" : exact(v.priced)}</td><td class="n">${v.won === undefined ? "–" : exact(v.won)}</td>
       <td>${v.usable ? `<span class="badge good">✓ Usable</span>` : `<span class="badge neutral" tabindex="0" data-tip="${e(v.why ?? "")}">• Not used</span>`}</td></tr>`).join("")}
     </tbody></table></div></details>`;
 }
@@ -310,7 +313,7 @@ export function renderWeekly(weekly: Weekly | null, review: Review | null = null
   if (!weekly) return `<p class="empty">No weekly picks yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const keys = ["mix", "soccer", "basketball", "hockey", "football", "baseball"].filter((key) => weekly.tabs[key]);
   const buttons = [...keys.map((key) => [key, weekly.tabs[key]!.title] as const), ["record", "Track record"] as const];
-  return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${e(title)}</button>`).join("")}</div>
+  return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${sportTag(key, title)}</button>`).join("")}</div>
     <div class="muted small built">Built ${at(weekly.built, "full")}</div>
     ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly)}</section>`).join("")}
     <section class="sport-panel" data-sport="record" hidden>${renderReview(review)}</section>`;
@@ -362,7 +365,7 @@ const RESULT_TONE: Record<string, string> = { won: "good", lost: "critical", voi
 const signedUnits = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`;
 
 /** One table row: how many settled, how many won against how many the engine expected, and the profit at 1 per pick. */
-function tallyRow(label: string, tally: Tally) {
+function tallyRow(label: string | Markup, tally: Tally) {
   const rate = tally.settled ? tally.won / tally.settled : 0;
   const expected = tally.settled ? tally.expected / tally.settled : 0;
   const tone = !tally.settled ? "" : rate >= expected ? "good" : rate >= expected - 0.05 ? "" : "critical";
@@ -371,7 +374,7 @@ function tallyRow(label: string, tally: Tally) {
     <td class="n ${tone}-text">${tally.settled ? `${rate >= expected ? "+" : "−"}${Math.abs(Math.round((rate - expected) * 100))} pts` : "–"}</td><td class="n">${signedUnits(tally.profit)}</td></tr>`;
 }
 
-function tallyTable(title: string, rows: Array<[string, Tally]>, tip: string) {
+function tallyTable(title: string, rows: Array<[string | Markup, Tally]>, tip: string) {
   if (!rows.length) return "";
   return `<h3>${e(title)} ${info(tip)}</h3><div class="scroll"><table><thead><tr><th></th><th class="n">Settled</th><th class="n">Won</th><th class="n">Expected</th><th class="n">Against expected</th><th class="n">Profit at 1 each</th></tr></thead><tbody>
     ${rows.map(([label, tally]) => tallyRow(label, tally)).join("")}</tbody></table></div>`;
@@ -387,7 +390,7 @@ const VERDICT: Record<NonNullable<Against["verdict"]>, [string, string]> = {
  * Ahead by more than luck explains is an edge over the bookmaker; level means the price was right.
  */
 function againstPrice(a: NonNullable<Review["against"]>) {
-  const row = (label: string, t: Against) => {
+  const row = (label: string | Markup, t: Against) => {
     if (!t.settled) return "";
     const [tone, text] = VERDICT[t.verdict ?? "too early"];
     const gap = t.gap ?? 0;
@@ -395,7 +398,7 @@ function againstPrice(a: NonNullable<Review["against"]>) {
       <td class="n ${gap > 0 ? "good-text" : gap < 0 ? "warning-text" : ""}">${gap > 0 ? "+" : gap < 0 ? "−" : ""}${Math.abs(gap).toFixed(1)} <span class="muted small">± ${(t.luck ?? 0).toFixed(1)}</span></td>
       <td class="n">${signedUnits(t.profit ?? 0)}</td><td><span class="badge ${tone}">${e(text)}</span></td></tr>`;
   };
-  const group = (title: string, entries: Array<[string, Against]>) => entries.some(([, t]) => t.settled) ? `<tr class="group"><th colspan="7">${e(title)}</th></tr>${entries.map(([k, t]) => row(k, t)).join("")}` : "";
+  const group = (title: string, entries: Array<[string | Markup, Against]>) => entries.some(([, t]) => t.settled) ? `<tr class="group"><th colspan="7">${e(title)}</th></tr>${entries.map(([k, t]) => row(k, t)).join("")}` : "";
   const all = a.all;
   const say = !all.settled ? "" : all.verdict === "too early"
     ? `${all.settled} picks have settled; about ${a.enough} are needed before a lead or lag on the price means anything, and a few hundred before trusting it.`
@@ -406,7 +409,7 @@ function againstPrice(a: NonNullable<Review["against"]>) {
     <p class="small">${e(say)}</p>
     <div class="scroll"><table class="against"><thead><tr><th></th><th class="n">Settled</th><th class="n">Won</th><th class="n">Price needed</th><th class="n">Ahead of the price</th><th class="n">Profit at 1 each</th><th>Verdict</th></tr></thead><tbody>
     ${row("All picks", all)}
-    ${group("By sport", Object.entries(a.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]))}
+    ${group("By sport", Object.entries(a.by_sport).map(([k, t]) => [sportName(k), t]))}
     ${group("By market", Object.entries(a.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]))}
     ${group("By the engine's chance", Object.entries(a.by_band))}</tbody></table></div>`;
 }
@@ -417,9 +420,9 @@ const LOSS_TONE: Record<LossVerdict, [string, string]> = { "close call": ["neutr
 function ruleWords(p: Losses["proposals"][number]) {
   if (p.kind === "competition") return `Hold every pick in ${competition(p.value)}`;
   if (p.kind === "band") return `Hold picks the engine gives ${p.value}`;
-  if (p.kind === "sport") return `Hold every ${SPORT_NAMES[p.value] ?? p.value} pick`;
+  if (p.kind === "sport") return new Markup(`Hold every ${e(sportName(p.value))} pick`);
   const [sport, market] = p.value.split(" ");
-  return `Hold ${SPORT_NAMES[sport!] ?? sport} ${(MARKET_NAMES[market as WeeklyLeg["market"]] ?? market ?? "").toLowerCase()} picks`;
+  return new Markup(`Hold ${e(sportName(sport!))} ${e((MARKET_NAMES[market as WeeklyLeg["market"]] ?? market ?? "").toLowerCase())} picks`);
 }
 
 /**
@@ -458,6 +461,7 @@ function lossReview(l: Losses) {
 const KIND_NAMES: Record<string, string> = { ten: "10× slip", long: "long slip", single: "single", double: "double", treble: "treble" };
 const kindName = (kind: string) => KIND_NAMES[kind] ?? (kind.startsWith("surest ") ? `surest ${kind.slice(7)} winners` : kind);
 const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
+const tabName = (tab: string) => sportTag(tab, TAB_NAMES[tab] ?? tab);
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */
 function slipStat(review: Review) {
@@ -477,9 +481,9 @@ export function renderReview(review: Review | null) {
     <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">the engine expected (${whole(all.expected / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${signedUnits(all.profit)}</div><div class="stat-label">profit at 1 per pick</div></div>
     ${slipStat(review)}</div>`;
-  const slipRows = review.slips.map((s) => [`${TAB_NAMES[s.tab] ?? s.tab}, ${kindName(s.kind)}`, s] as [string, Tally]);
+  const slipRows = review.slips.map((s) => [new Markup(`${tabName(s.tab)}, ${e(kindName(s.kind))}`), s] as [Markup, Tally]);
   const recent = review.recent_slips.length ? `<h3>Recent slips</h3><ul class="legs record-slips">${[...review.recent_slips].reverse().map((s) => `<li><details class="why-leg"><summary><div class="leg-row"><div><span class="badge ${RESULT_TONE[s.result]}">${RESULT_MARK[s.result]} ${e(s.result === "won" ? "Won" : "Lost")}</span>
-      <b>${e((s.tabs ?? [s.tab]).map((t) => TAB_NAMES[t] ?? t).join(" and "))}, ${kindName(s.kind)}</b>${(s.tabs?.length ?? 1) > 1 ? ` <span class="muted small">(the same slip on ${s.tabs!.length} pages, counted once)</span>` : ""}<div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
+      <b>${(s.tabs ?? [s.tab]).map(tabName).join(" and ")}, ${e(kindName(s.kind))}</b>${(s.tabs?.length ?? 1) > 1 ? ` <span class="muted small">(the same slip on ${s.tabs!.length} pages, counted once)</span>` : ""}<div class="muted small">Picked ${e(shortDate(s.day))} · ${e(s.legs)} legs · ${exact(s.chance)} chance</div></div>
       <div class="leg-chance">${times(s.price)}</div></div><span class="why-hint" aria-hidden="true">Legs</span></summary>
       <ul class="check">${s.picks.map((leg) => `<li class="c-${leg.result === "won" ? "for" : leg.result === "lost" ? "against" : "info"}"><span class="mark" aria-hidden="true">${RESULT_MARK[leg.result]}</span><span>${e(leg.pick)} <span class="muted">${whole(leg.chance)} @ ${leg.price.toFixed(2)}</span></span></li>`).join("")}</ul></details></li>`).join("")}</ul>` : "";
   const legs = review.recent_legs.length ? `<h3>Picks settled in the last week</h3><div class="scroll"><table><thead><tr><th>Kickoff</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th><th>Result</th></tr></thead><tbody>
@@ -488,7 +492,7 @@ export function renderReview(review: Review | null) {
   return `${intro}${stats}
     ${review.against ? againstPrice(review.against) : ""}
     ${review.losses ? lossReview(review.losses) : ""}
-    ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [SPORT_NAMES[k] ?? k, t]), "Every archived pick that passed every check, by sport.")}
+    ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [sportName(k), t]), "Every archived pick that passed every check, by sport.")}
     ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
     ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
     ${tallyTable("Slips", slipRows, "Each day's slips per page: the 10× and long slips until 6 Dec 2026, then the best single, double and treble that returned at least 1. A slip wins only if every leg wins; a void leg drops out at price 1.")}

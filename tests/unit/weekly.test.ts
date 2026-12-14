@@ -251,7 +251,7 @@ describe("why a pick, and the track record", () => {
     r.recent_slips[0]!.tabs = ["mix", "soccer"];
     const html = renderReview(r);
     expect(html).toContain("0 / 1</div><div class=\"stat-label\"");
-    expect(html).toContain("All sports and Football, 10× slip");
+    expect(html).toContain('All sports and <span data-sn="soccer">Football</span>, 10× slip');
     expect(html).toContain("the same slip on 2 pages, counted once");
   });
 

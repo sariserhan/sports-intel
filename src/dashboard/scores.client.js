@@ -522,7 +522,7 @@ const SCORES_LOGIC = (() => {
   });
   $("#sc-date").addEventListener("change", (event) => { const day = L.fromInput(event.target.value); if (day) setDay(day); });
 
-  $("#sc-sports").innerHTML = SPORTS.filter(([s]) => s === "all" || LEAGUES.some((l) => l.s === s)).map(([s, label, icon]) => `<button type="button" data-sport="${s}" aria-pressed="${s === state.sport}"><span aria-hidden="true">${icon}</span> ${label}</button>`).join("") + `<button type="button" id="sc-liveonly" aria-pressed="false"><span aria-hidden="true">🔴</span> In play only</button>`;
+  $("#sc-sports").innerHTML = SPORTS.filter(([s]) => s === "all" || LEAGUES.some((l) => l.s === s)).map(([s, label, icon]) => `<button type="button" data-sport="${s}" aria-pressed="${s === state.sport}"><span aria-hidden="true">${icon}</span> ${typeof SI_SPORT === "function" ? SI_SPORT(s, label) : label}</button>`).join("") + `<button type="button" id="sc-liveonly" aria-pressed="false"><span aria-hidden="true">🔴</span> In play only</button>`;
 
   // Read the day the first time the tab is shown, and again on coming back to it once a read is due.
   let started = false;

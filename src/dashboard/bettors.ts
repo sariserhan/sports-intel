@@ -235,7 +235,7 @@ export const eliminated = (ledger: Ledger, bettor: string) => { const m = money(
  * Polymarket are left out too: their fees are charged per contract, not built into the price.
  */
 export const PRICE_ORDER = ["betmgm", "draftkings", "fanduel", "betrivers", "espnbet"] as const;
-export const BOOK_LABELS: Record<string, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", board: "DraftKings" };
+export const BOOK_LABELS: Record<string, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", board: "DraftKings" };
 export function bestAvailable(leg: Pick<BoardLeg, "p" | "x">): { price: number; book: string } | null {
   for (const b of PRICE_ORDER) { const p = leg.x?.[b]; if (p && p > 1.01) return { price: p, book: b }; }
   return leg.p > 1.01 ? { price: leg.p, book: "board" } : null;

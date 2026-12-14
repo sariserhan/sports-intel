@@ -783,7 +783,7 @@ const SLIP_ENGINE = (() => {
   /** Above this the "edge" is far likelier a mismatched game or line than a real price, so it is left out. */
   const VALUE_MAX = 0.25;
   /** Books the page can bet at; Pinnacle is the yardstick, not a place to bet from the US. */
-  const BETTABLE = ["draftkings", "betmgm", "fanduel", "betrivers", "espnbet"];
+  const BETTABLE = ["draftkings", "betmgm", "fanduel", "betrivers", "espnbet", "hardrockbet", "ballybet", "betparx"];
 
   /**
    * The Value tab: legs where a book or exchange pays more than Pinnacle's margin-free chance says
@@ -1041,7 +1041,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
    * feed), and the engine's estimate stands in for it where ESPN has none. Pinnacle is there to
    * compare: it takes no bets from the US.
    */
-  const PRICE_BOOKS = [["draftkings", "DraftKings"], ["betmgm", "BetMGM"], ["fanduel", "FanDuel"], ["betrivers", "BetRivers"], ["espnbet", "ESPN Bet"], ["pinnacle", "Pinnacle"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]];
+  const PRICE_BOOKS = [["draftkings", "DraftKings"], ["betmgm", "BetMGM"], ["fanduel", "FanDuel"], ["betrivers", "BetRivers"], ["espnbet", "theScore Bet"], ["hardrockbet", "Hard Rock Bet"], ["ballybet", "Bally Bet"], ["betparx", "betPARX"], ["pinnacle", "Pinnacle"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]];
   const bookName = (k) => (PRICE_BOOKS.find(([b]) => b === k) || [k, k])[1];
   let chosen = PRICE_BOOKS.map(([k]) => k);
   try { const c = JSON.parse(localStorage.getItem("px-books") || "null"); const ok = Array.isArray(c) ? c.filter((k) => PRICE_BOOKS.some(([b]) => b === k)) : []; if (ok.length) chosen = ok; } catch {}
@@ -1204,7 +1204,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const bankroll = () => { try { return Number(localStorage.getItem("mb-bankroll")) || 0; } catch { return 0; } };
   /** A quarter of the Kelly share, never more than 2% of the bankroll on one bet. */
   const valStake = (v) => Math.min(v.kelly / 4, 0.02);
-  const BOOK_LABEL = { draftkings: "DraftKings", betmgm: "BetMGM", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet" };
+  const BOOK_LABEL = { draftkings: "DraftKings", betmgm: "BetMGM", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX" };
   const offerText = (o) => (o.cents ? `${E.BOOKS[o.book].name} ${Math.round(o.cents * 100)}¢ (${us(o.net)} after fee)` : `${bookNames[o.book] || BOOK_LABEL[o.book] || o.book} ${us(o.price)}`);
   /** The meetings under a Favourites or Value row, across the whole row: a narrow column squeezes the score boards. */
   const wide = (html) => (html ? `<div class="fav-met">${html}</div>` : "");

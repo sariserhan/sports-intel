@@ -36,7 +36,7 @@ describe("other books' prices", () => {
   });
 
   it("asks for up to ten books as one region, so a market costs one credit", () => {
-    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
+    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
   });
 
   it("spends only what soccer prices and scores leave under the ceiling, spread over the month", () => {
@@ -115,7 +115,7 @@ describe("other books' prices", () => {
   it("puts each book's price on the board's legs, without touching games it cannot match", () => {
     const books: Books = { fetched: "", soccer: {}, credits: null, note: null, sports: { basketball_nba: { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(raw)) } } };
     const board: Board = { games: [game(), game({ id: "2", competition: "nhl" })], history: {} };
-    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", pinnacle: "Pinnacle" } });
+    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle" } });
     expect(board.games[0]!.legs[0]!.x).toEqual({ betmgm: 2.2, draftkings: 2.15 });
     expect(board.games[0]!.legs[3]!.x).toBeUndefined();
     expect(board.games[1]!.legs[0]!.x).toBeUndefined();

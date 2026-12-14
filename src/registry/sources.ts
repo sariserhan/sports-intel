@@ -389,7 +389,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     quota: { minIntervalMs: 1000, maxRequestsPerDay: 6, publishedLimit: "Shares the 500 free credits. Spends only what the soccer prices and scores leave under their 450 ceiling" },
     costUsdPerRequest: 0,
     requiresApiKey: true,
-    notes: "BetMGM, DraftKings, FanDuel, BetRivers, ESPN Bet and Pinnacle (as the yardstick) for the slip builder, one call per sport naming six bookmakers, which counts as one region. Kept apart from the soccer price entry so its status and request counts stay its own. Writes research/out/books.json only, never odds_snapshots.",
+    notes: "BetMGM, DraftKings, FanDuel, BetRivers, theScore Bet (key espnbet), Hard Rock Bet, Bally Bet, betPARX and Pinnacle (as the yardstick) for the slip builder, one call per sport naming nine bookmakers (up to 10 count as one region), which counts as one region. Kept apart from the soccer price entry so its status and request counts stay its own. Writes research/out/books.json only, never odds_snapshots.",
   },
   {
     sourceId: "the-odds-api-scores",

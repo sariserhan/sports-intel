@@ -597,6 +597,14 @@ describe("the Value tab", () => {
     expect(v!.offers.map((o) => o.book)).not.toContain("pinnacle");
   });
 
+  it("counts theScore Bet, Hard Rock Bet, Bally Bet and betPARX among the books", () => {
+    const g = game({}, [{ p: 1.95, pf: 0.5, x: { draftkings: 1.95, espnbet: 2.02, hardrockbet: 2.12, ballybet: 2.06, betparx: 2.04, pinnacle: 1.98 } }]);
+    const [v] = engine.valueBets([g], { now: NOW });
+    expect(v!.best.book).toBe("hardrockbet");
+    expect(v!.offers.map((o) => o.book)).toEqual(["hardrockbet", "ballybet", "betparx", "espnbet", "draftkings"]);
+    expect(v!.worth).toEqual(["hardrockbet", "ballybet", "betparx"]); // theScore Bet 2.02 is a 1% edge, under the 2% floor
+  });
+
   it("looks only at the books chosen under the tabs", () => {
     const g = game({}, [{ p: 1.95, pf: 0.5, x: { draftkings: 1.95, betmgm: 2.1, fanduel: 2.08 }, ex: { kalshi: 0.45 } }]);
     const [v] = engine.valueBets([g], { now: NOW, books: ["fanduel", "draftkings"] });

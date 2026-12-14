@@ -14,7 +14,7 @@ const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => 
 
 /** The Odds API's bookmaker keys: a display name and where it is licensed or based, as far as the key says. */
 const BOOK_INFO: Record<string, [name: string, where: string]> = {
-  betmgm: ["BetMGM", "US"], draftkings: ["DraftKings", "US"], fanduel: ["FanDuel", "US"], betrivers: ["BetRivers", "US"], espnbet: ["ESPN Bet", "US"],
+  betmgm: ["BetMGM", "US"], draftkings: ["DraftKings", "US"], fanduel: ["FanDuel", "US"], betrivers: ["BetRivers", "US"], espnbet: ["theScore Bet", "US"],
   ballybet: ["Bally Bet", "US"], betparx: ["betPARX", "US"], fliff: ["Fliff", "US"], hardrockbet: ["Hard Rock Bet", "US"], fanatics: ["Fanatics", "US"],
   bovada: ["Bovada", "Offshore"], betonlineag: ["BetOnline.ag", "Offshore"], betus: ["BetUS", "Offshore"], lowvig: ["LowVig.ag", "Offshore"],
   mybookieag: ["MyBookie.ag", "Offshore"], betanysports: ["BetAnySports", "Offshore"], everygame: ["Everygame", "Offshore"], gtbets: ["GTbets", "Offshore"],

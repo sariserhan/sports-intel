@@ -19,8 +19,9 @@ import type { Board, BoardGame, BoardLeg } from "./builder.js";
  */
 export const BOOKS_PATH = "research/out/books.json";
 export const BOOKS_SOURCE_ID = "the-odds-api-books";
-/** US books shown beside DraftKings: BetMGM (where the owner bets) and the free-plan books with the best prices. */
-export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "betrivers", "espnbet"] as const;
+/** US books shown beside DraftKings: BetMGM (where the owner bets) and the free-plan books. Up to 10 named books cost one region. */
+/** espnbet is theScore Bet (ESPN Bet renamed; The Odds API kept the key). Hard Rock Bet, Bally Bet and betPARX are US books the soccer files lack (their us2 region is not collected), so they price the American sports only. */
+export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "betrivers", "espnbet", "hardrockbet", "ballybet", "betparx"] as const;
 /**
  * Pinnacle, the sharpest book, is the yardstick: where BetMGM pays more than Pinnacle's margin-free
  * price, the page says so. The soccer files carry it (their EU region); the American sports' call
@@ -28,7 +29,7 @@ export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "betrivers", "espn
  */
 export const SHARP = "pinnacle";
 export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP;
-export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "ESPN Bet", pinnacle: "Pinnacle" };
+export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle" };
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
 export const US_SPORTS: Readonly<Record<string, string>> = {

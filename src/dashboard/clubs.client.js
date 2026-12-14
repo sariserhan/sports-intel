@@ -308,7 +308,12 @@ const CLUBS_LOGIC = (() => {
     const home = E.match?.[us]?.name, other = E.match?.[us === "home" ? "away" : "home"]?.name;
     const t = C.tally(met, home);
     return `<div class="tp-tally"><b>${esc(home)}</b> ${t.won} win${t.won === 1 ? "" : "s"} · ${t.drawn} draw${t.drawn === 1 ? "" : "s"} · <b>${esc(other)}</b> ${t.lost} win${t.lost === 1 ? "" : "s"} <span class="muted small">in the last ${met.length}</span></div>
-      ${met.map((m) => { const hs = Number(m.hs), as = Number(m.as); return `<div class="tp-meet"><span><span class="muted">${esc(shortYear(m.date))}</span><span class="tp-lg">${esc(C.compName(m.comp))}</span></span><span class="${hs > as ? "w" : ""}">${esc(m.home)}</span><b>${esc(m.hs)}-${esc(m.as)}</b><span class="${as > hs ? "w" : ""}">${esc(m.away)}</span></div>`; }).join("")}`;
+      <div class="mt tp-mt"><ul>${met.map((m) => {
+        // As on Picks and Build a slip: the host on the left, the winner's score green and the loser's red.
+        const hs = Number(m.hs), as = Number(m.as);
+        const mark = (x, y) => (x > y ? "won" : x < y ? "lost" : ""), box = (x, y) => (x > y ? "win" : x < y ? "lose" : "");
+        return `<li><span class="h ${mark(hs, as)}">${esc(m.home)}</span><span class="board"><span class="${box(hs, as)}">${esc(m.hs)}</span><span class="${box(as, hs)}">${esc(m.as)}</span></span><span class="w ${mark(as, hs)}">${esc(m.away)}</span><span class="when">${esc(shortYear(m.date))}${m.comp ? ` · ${esc(C.compName(m.comp))}` : ""}</span></li>`;
+      }).join("")}</ul></div>`;
   }
   /** The Analyst tab's own card for a board game (football), or null: its badges and its body, without its meetings (Head to head has them). */
   function analystOf(g) {

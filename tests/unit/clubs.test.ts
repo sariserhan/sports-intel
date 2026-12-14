@@ -16,7 +16,8 @@ const C = new Function(`${CLUBS_SCRIPT}; return CLUBS_LOGIC;`)() as {
   words(name: string): string[];
   boardGameOf(f: { espnId: string | null; kickoff: string; home: { name: string }; away: { name: string } }, code: string, games: Array<{ id: string; competition: string; kickoff: string; home: string; away: string }> | undefined): { id: string } | null;
   legGroups(g: { legs: Array<{ m: string; s: string }> }): Array<{ m: string; title: string; legs: Array<{ s: string }> }>;
-  tally(meetings: Array<{ home: string; away: string; homeScore: number; awayScore: number }>, slug: string): { won: number; drawn: number; lost: number };
+  tally(meetings: Array<{ home: string; away: string; hs: string; as: string }>, name: string): { won: number; drawn: number; lost: number };
+  compName(c: string | null): string;
 };
 
 describe("the Top 3 tab's logic", () => {
@@ -57,8 +58,14 @@ describe("the Top 3 tab's logic", () => {
     const groups = C.legGroups({ legs: [{ m: "total", s: "over" }, { m: "winner", s: "home" }, { m: "winner", s: "away" }, { m: "corners", s: "over" }] });
     expect(groups.map((g) => [g.m, g.legs.length])).toEqual([["winner", 2], ["total", 1], ["other", 1]]);
   });
-  it("tallies meetings from one side", () => {
-    expect(C.tally([{ home: "a", away: "b", homeScore: 2, awayScore: 0 }, { home: "b", away: "a", homeScore: 2, awayScore: 2 }, { home: "b", away: "a", homeScore: 1, awayScore: 0 }], "a")).toEqual({ won: 1, drawn: 1, lost: 1 });
+  it("tallies ESPN's meetings from one side, by name", () => {
+    expect(C.tally([{ home: "Brighton", away: "Ipswich", hs: "2", as: "0" }, { home: "Ipswich", away: "Brighton", hs: "2", as: "2" }, { home: "Ipswich", away: "Brighton", hs: "1", as: "0" }], "Brighton")).toEqual({ won: 1, drawn: 1, lost: 1 });
+  });
+  it("drops the season from ESPN's competition names", () => {
+    expect(C.compName("2024-25 English Premier League")).toBe("English Premier League");
+    expect(C.compName("2026 MLS")).toBe("MLS");
+    expect(C.compName("NBA")).toBe("NBA");
+    expect(C.compName(null)).toBe("");
   });
   it("works on the admin page only", () => {
     expect(renderTop(null, null)).toContain("admin page only");

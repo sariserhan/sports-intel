@@ -464,12 +464,12 @@ const hide=()=>{tip.style.display="none"};
 document.addEventListener("mousemove",(event)=>{const target=event.target.closest?.("[data-tip]");target?show(target,event.clientX,event.clientY):hide()});
 document.addEventListener("focusin",(event)=>{const target=event.target.closest?.("[data-tip]");if(target){const box=target.getBoundingClientRect();show(target,box.left,box.top)}});
 document.addEventListener("focusout",hide);
-const recall=()=>{try{return localStorage.getItem("tab")}catch{return null}};
 const remember=(id)=>{try{localStorage.setItem("tab",id)}catch{}};
 const tabs=[...document.querySelectorAll("[role=tab][data-panel]")];
 const open=(id)=>{tabs.forEach((tab)=>{const on=tab.dataset.panel===id;tab.setAttribute("aria-selected",on);document.getElementById(tab.dataset.panel).hidden=!on});remember(id)};
 tabs.forEach((tab)=>tab.addEventListener("click",()=>open(tab.dataset.panel)));
-open(tabs.some((tab)=>tab.dataset.panel===recall())?recall():tabs[0].dataset.panel);
+// Always opens on Matchday, the first tab (the owner's choice, 14 Dec), not the tab used last.
+open(tabs[0].dataset.panel);
 const filters=[...document.querySelectorAll(".filter")];
 filters.forEach((button)=>button.addEventListener("click",()=>{const league=button.dataset.league;filters.forEach((other)=>other.setAttribute("aria-pressed",other===button));
   document.querySelectorAll("#predictions tr[data-league]").forEach((row)=>{row.hidden=league!=="all"&&row.dataset.league!==league});

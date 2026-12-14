@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] The page always opens on Matchday (14 Dec, the owner's request), not on the tab used last.
 - [ ] Tab groups (14 Dec, the owner's request): related tabs share a tinted block with a coloured top edge: Odds, Predictions, Value (green); Leagues, Teams, Top 3 (blue); Analyst, Picks, Favourites, Model slips (purple); Build a slip, My bets, Following (orange); Matchday, Simulation and System stand alone. The selected tab is underlined in its group's colour. Check on the phone that the bar still scrolls cleanly.
 - [ ] Tab order (14 Dec, the owner's requests): Matchday, Odds, Predictions, Value, Leagues, Teams, Top 3, Analyst, Picks, Favourites, Model slips, Build a slip, My bets, Following, Simulation, System; the picks-only page has Analyst before Picks too.
 - [ ] Top 3 opened game order (14 Dec, the owner's request): How they come in and Head to head first, then Analyst and How they play, then Probability beside Add to slip at the bottom.

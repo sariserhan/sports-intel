@@ -153,7 +153,9 @@ To restore from the newest weekly release:
 
 ```sh
 gh release list --repo sariserhan/sports-intel
-gh release download backup-YYYY-Www --repo sariserhan/sports-intel --pattern intel-state.sql.gz
+gh release download backup-YYYY-Www --repo sariserhan/sports-intel --pattern intel-state.sql.gz.enc
+# Encrypted since the repository went public (14 Dec 2026); the key is INTEL_STATE_KEY in .env and the repository's secrets.
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:INTEL_STATE_KEY -in intel-state.sql.gz.enc -out intel-state.sql.gz
 psql "$EMPTY_DATABASE_URL" -c "create role intel_consumer nologin"
 gunzip -c intel-state.sql.gz | psql "$EMPTY_DATABASE_URL" -v ON_ERROR_STOP=1
 INTEL_DATABASE_URL="$EMPTY_DATABASE_URL" INTEL_PRODUCTION_CONFIRM=<endpoint id> pnpm intel --production migrate

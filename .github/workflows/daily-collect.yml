@@ -89,6 +89,7 @@ jobs:
         if: env.STATE_MODE == 'artifact'
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
+          STATE_KEY: ${{ secrets.INTEL_STATE_KEY }}
         run: scripts/ci-restore-state.sh
 
       # Loads an empty hosted database once, and refuses one that looks wrong.
@@ -150,13 +151,14 @@ jobs:
         if: "!cancelled() && (steps.restore.outcome == 'success' || steps.prepare.outcome == 'success')"
         env:
           DB_CONTAINER: ${{ job.services.postgres.id }}
+          STATE_KEY: ${{ secrets.INTEL_STATE_KEY }}
         run: scripts/ci-save-state.sh
 
       - uses: actions/upload-artifact@v6
         if: "!cancelled() && steps.save.outputs.saved == 'true'"
         with:
           name: intel-state
-          path: intel-state.sql.gz
+          path: intel-state.sql.gz.enc
           retention-days: 7
           compression-level: 0
           if-no-files-found: error

@@ -120,6 +120,8 @@ const CLUBS_LOGIC = (() => {
     return `<div class="lg-fx"><span class="lg-when">${esc(played ? f.status === "finished" ? "FT" : f.status : when(f.kickoff, false))}</span><span class="l lg-team${won(l) ? " w" : ""}">${clubLink(f[l].slug, f[l].name)}${img(f[l].logo)}</span><span class="s">${played ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team${won(r) ? " w" : ""}">${img(f[r].logo)}${clubLink(f[r].slug, f[r].name)}</span></div>`;
   }
   const fixturesHtml = (list, sport, title, empty) => `<div class="lg-card"><h3>${esc(title)}</h3>${list.length ? C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map((f) => fixtureRow(f, sport)).join("")}`).join("") : `<p class="muted small">${esc(empty)}</p>`}</div>`;
+  /** ESPN stories: picture, headline linking to ESPN, byline and time, short summary. */
+  const newsHtml = (list) => list.map((a) => `<div class="lg-news">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : "<span></span>"}<div>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : `<b>${esc(a.headline)}</b>`}<div class="muted small">${esc([a.byline, a.published ? when(a.published) : null].filter(Boolean).join(" · "))}</div>${a.summary ? `<div class="small">${esc(a.summary)}</div>` : ""}</div></div>`).join("");
   function drawLeague() {
     const v = state.view, L = v.league, body = lg.querySelector("#lg-body");
     const SECTIONS = [["table", "Table"], ["fixtures", "Fixtures & results"], ["leaders", "Leaders"], ["news", "News"]];
@@ -127,7 +129,7 @@ const CLUBS_LOGIC = (() => {
     if (state.section === "table") html = v.tables?.length ? v.tables.map(tableHtml).join("") : `<p class="empty">ESPN has no table for this competition right now.</p>`;
     else if (state.section === "fixtures") html = `<div class="lg-two">${fixturesHtml(v.fixtures.upcoming, L.sport, "Next games", "No game scheduled.")}${fixturesHtml(v.fixtures.recent, L.sport, "Results", "No result yet this season.")}</div><p class="muted small">Times are US Eastern (ET). From LeagueCred's fixtures.</p>`;
     else if (state.section === "leaders") html = v.leaders?.length ? `<div class="lg-two">${v.leaders.map((b) => `<div class="lg-card"><h3>${esc(b.title)}</h3>${b.leaders.map((x, i) => `<div class="lg-leader"><span class="muted">${i + 1}</span><span>${esc(x.name)} <span class="muted small">${esc([x.team, x.detail].filter(Boolean).join(" · "))}</span></span><span class="v">${esc(x.value)}</span></div>`).join("")}</div>`).join("")}</div><p class="muted small">From ESPN.</p>` : `<p class="empty">ESPN lists no leaders for this competition.</p>`;
-    else html = v.news?.length ? `<div class="lg-card">${v.news.map((a) => `<div class="lg-news">${a.image ? `<img src="${esc(a.image)}" alt="" loading="lazy">` : "<span></span>"}<div>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : `<b>${esc(a.headline)}</b>`}<div class="muted small">${esc([a.byline, a.published ? when(a.published) : null].filter(Boolean).join(" · "))}</div>${a.summary ? `<div class="small">${esc(a.summary)}</div>` : ""}</div></div>`).join("")}</div>` : `<p class="empty">No news for this league right now.</p>`;
+    else html = v.news?.length ? `<div class="lg-card">${newsHtml(v.news)}</div>` : `<p class="empty">No news for this league right now.</p>`;
     body.innerHTML = `<div class="lg-head">${img(L.logo)}<div><h2>${esc(L.name)}</h2><span class="muted">${esc([L.country, sportName(L.sport, SPORT_LABEL[L.sport] || L.sport)].filter(Boolean).join(" · "))}</span></div></div>
       <div class="lg-tabs" role="tablist">${SECTIONS.map(([k, t]) => `<button type="button" role="tab" data-section="${k}" aria-selected="${k === state.section}">${t}</button>`).join("")}</div>${html}`;
   }
@@ -174,6 +176,7 @@ const CLUBS_LOGIC = (() => {
         ${table ? `<h3 style="margin-top:12px">In the table</h3>${table}` : ""}<p class="muted small">${v.league ? `${esc(v.league.name)} games this season, from LeagueCred's fixtures.` : "From LeagueCred's fixtures."}</p></div>
       <div class="lg-two"><div class="lg-card"><h3>Next games</h3>${v.upcoming.length ? v.upcoming.map((f) => gameRow(f, sport)).join("") : `<p class="muted small">None scheduled.</p>`}</div>
         <div class="lg-card"><h3>Results</h3>${v.recent.length ? v.recent.map((f) => gameRow(f, sport)).join("") : `<p class="muted small">None yet.</p>`}</div></div>
+      <div class="lg-card"><h3>News</h3>${v.news?.length ? `${newsHtml(v.news)}<p class="muted small">Stories ESPN tags with ${esc(T.name)}.</p>` : `<p class="muted small">${T.espnId ? "ESPN has no recent stories about this club." : "No ESPN id is stored for this club, so its news cannot be read."}</p>`}</div>
       <div class="lg-card"><h3>Squad</h3>${squad}${v.squad?.length ? `<p class="muted small">From ESPN.</p>` : ""}</div>
       <p class="muted small">Times are US Eastern (ET).</p>`;
   }

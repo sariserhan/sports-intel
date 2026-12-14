@@ -21,7 +21,7 @@ export function renderLeagues(action: string | null) {
 export function renderTeams(action: string | null, leaguesAction: string | null) {
   if (!action || !leaguesAction) return ADMIN_ONLY("Teams");
   return `<div id="tm" data-action="${action.replace(/"/g, "&quot;")}">
-    <p class="intro">A club's season: its place in the table, home and away record, form, results and next games, and its squad with injuries. Star a club (☆) to keep it here and to pin and highlight its games on Matchday; the stars are saved in this browser.</p>
+    <p class="intro">A club's season: its place in the table, home and away record, form, results and next games, its squad with injuries, and ESPN's news about it. Star a club (☆) to keep it here and to pin and highlight its games on Matchday; the stars are saved in this browser.</p>
     <div class="tm-bar"><div id="tm-stars" class="tm-stars"></div>
       <label class="tm-pick">League <select id="tm-league" aria-label="League"><option value="">Choose a league</option></select></label>
       <label class="tm-pick">Club <select id="tm-club" aria-label="Club" disabled><option value="">Choose a club</option></select></label></div>

@@ -310,6 +310,40 @@ const CLUBS_LOGIC = (() => {
     return `<div class="tp-tally"><b>${esc(home)}</b> ${t.won} win${t.won === 1 ? "" : "s"} · ${t.drawn} draw${t.drawn === 1 ? "" : "s"} · <b>${esc(other)}</b> ${t.lost} win${t.lost === 1 ? "" : "s"} <span class="muted small">in the last ${met.length}</span></div>
       ${met.map((m) => { const hs = Number(m.hs), as = Number(m.as); return `<div class="tp-meet"><span><span class="muted">${esc(shortYear(m.date))}</span><span class="tp-lg">${esc(C.compName(m.comp))}</span></span><span class="${hs > as ? "w" : ""}">${esc(m.home)}</span><b>${esc(m.hs)}-${esc(m.as)}</b><span class="${as > hs ? "w" : ""}">${esc(m.away)}</span></div>`; }).join("")}`;
   }
+  /** The Analyst tab's own card for a board game (football), or null: its badges and its body, without its meetings (Head to head has them). */
+  function analystOf(g) {
+    if (!g) return null;
+    const card = [...document.querySelectorAll("#analyst .an-game[data-id]")].find((x) => x.dataset.id === String(g.id));
+    if (!card) return null;
+    const body = card.querySelector(".an-body")?.cloneNode(true);
+    // Top 3 shows its own meetings and every source's chances, so the card's copies go.
+    for (const x of body ? body.querySelectorAll(".an-hist, .an-probs") : []) x.remove();
+    return { badges: [...card.querySelectorAll(".an-teams .badge")].map((b) => b.outerHTML).join(""), body: body ? body.innerHTML : "" };
+  }
+  const chanceText = (x) => `<b${x > 0.75 ? ' class="an-sure"' : ""}>${esc(Math.round(x * 100))}%</b>`;
+  /** One source's chances in the row's order (left side, draw where there is one, right side). */
+  const threeWay = (label, parts, note) => `<div class="tp-prob"><span class="tp-src">${esc(label)}${note ? ` <span class="muted small">${esc(note)}</span>` : ""}</span><span class="an-3">${parts.filter(([, x]) => x != null).map(([t, x]) => `<span>${chanceText(x)} <span class="muted small">${esc(t)}</span></span>`).join("")}</span></div>`;
+  /** Every chance the page has for the result: the Analyst, the bookmakers without their margin, the engine and ESPN. */
+  function probHtml(f, g, E, l, r, soccer) {
+    const rows = [];
+    const order = (h, d, a) => { const by = { home: h, away: a }; return [[f[l].name, by[l]], ["Draw", d], [f[r].name, by[r]]]; };
+    if (g?.an) rows.push(threeWay("Analyst", order(g.an.p[0], g.an.p[1], g.an.p[2]), g.an.c ? "line-ups confirmed" : "price-free"));
+    const win = (k, side) => g?.legs.find((x) => x.m === "winner" && x.s === side)?.[k] ?? null;
+    // Football's board often has no draw leg: the draw is then what the two wins leave.
+    const three = (k) => { const h = win(k, "home"), a = win(k, "away"); const d = win(k, "draw") ?? (soccer && h != null && a != null ? Math.max(0, 1 - h - a) : null); return order(h, d, a); };
+    if (g && win("pf", "home") != null) rows.push(threeWay("Bookmakers", three("pf"), "Pinnacle, margin out"));
+    if (g && win("c", "home") != null) rows.push(threeWay("Engine", three("c"), "this morning"));
+    if (E?.winChance != null) rows.push(threeWay("ESPN", order(E.winChance / 100, null, 1 - E.winChance / 100), "win chance"));
+    return rows.length ? rows.join("") : `<p class="muted small">No chance to show: the game is not on this week's priced board${MATCH_ACTION ? " and ESPN gives none" : ""}.</p>`;
+  }
+  /** Hot or cold for each side, then the Analyst's badges (key players out, line-ups, where it parts from the bookmakers). */
+  function badgesHtml(f, g, A, l, r) {
+    const out = [l, r].map((s) => { const m = moodOf(f, s); return m?.temp ? `<span class="tp-chip ${m.temp}">${TEMP[m.temp][0]} ${esc(f[s].name)} ${TEMP[m.temp][1].toLowerCase()} · ${esc(m.label)}</span>` : ""; });
+    let rest = A?.badges || "";
+    if (!rest && g?.key_out) rest = [l, r].filter((s) => g.key_out[s]?.length).map((s) => `<span class="badge critical out">Key player out: <span class="who">${esc(f[s].name)}</span> ${esc(g.key_out[s].join(", "))}</span>`).join("");
+    const all = out.join("") + rest;
+    return all ? `<div class="tp-badges">${all}</div>` : "";
+  }
   function detailHtml(f, sportKey, league, g) {
     const [l, r] = C.sides(sportKey);
     const x = top.espn.get(f.id), E = espnOf(f);
@@ -317,9 +351,12 @@ const CLUBS_LOGIC = (() => {
       : !eventOf(f, g) ? "ESPN has no event for this game, so its last results and meetings cannot be read."
       : x?.state === "err" ? `Could not read ESPN's summary. <button type="button" class="lg-link" data-retry="${esc(f.id)}">Try again</button>`
       : !E ? "Reading ESPN's summary…" : "";
-    const extra = E && (E.line || E.winChance != null) ? `<p class="small">${E.line ? `ESPN's line: <b>${esc(E.line)}</b>` : ""}${E.winChance != null ? `${E.line ? " · " : ""}ESPN's win chance for ${esc(f.home.name)}: <b>${esc(Math.round(E.winChance))}%</b>` : ""}</p>` : "";
-    return `<div class="tp-detail"><div class="tp-sec"><h4>Head to head</h4>${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}</div>${extra}
+    const extra = E?.line ? `<p class="small">ESPN's line: <b>${esc(E.line)}</b></p>` : "";
+    const A = analystOf(g);
+    return `<div class="tp-detail">${badgesHtml(f, g, A, l, r)}<div class="tp-sec"><h4>Probability</h4>${probHtml(f, g, E, l, r, sportKey === "soccer")}</div>
+      <div class="tp-sec"><h4>Head to head</h4>${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}</div>${extra}
       ${E && espnNote ? `<p class="muted small">${espnNote}</p>` : ""}
+      ${A?.body ? `<div class="tp-sec tp-an"><h4>Analyst</h4>${A.body}</div>` : ""}
       <div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>
       <div class="tp-sec tp-bet" id="tp-bet-${esc(f.id)}"><h4>Add to slip</h4>${betHtml(g)}</div>
       <p class="muted small">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;

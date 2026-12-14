@@ -122,13 +122,13 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const moved = g.confirmed ? g.confirmed.p.map((x, i) => x - g.early.p[i]!) : null;
   const shift = moved && Math.max(...moved.map(Math.abs)) >= 0.02
     ? `<p class="small">Line-ups moved it: ${[[`${g.home} win`, moved[0]!], ["draw", moved[1]!], [`${g.away} win`, moved[2]!]].map(([k, x]) => `${k} ${(x as number) >= 0 ? "+" : ""}${Math.round((x as number) * 100)}`).join(", ")} points.</p>` : "";
-  return `<details class="an-game" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}"${kick(g.kickoff)}>
+  return `<details class="an-game" data-id="${e(g.id)}" data-league="${e(g.league)}" data-gap="${d ?? 0}" data-day="${e(g.kickoff.slice(0, 10))}"${kick(g.kickoff)}>
     <summary><span class="time">${at(g.kickoff)}</span><span class="an-teams"><b>${e(g.home)}</b> <span class="muted">v</span> <b>${e(g.away)}</b> <span class="muted small">${e(COMPETITIONS[g.league] ?? g.league)}</span>
       ${g.confirmed ? `<span class="badge good">Line-ups confirmed</span>` : ""}${d !== null && d >= DISAGREE ? disagreeBadge(g) : ""}${missingKeys(g) ? `<span class="badge critical out">${g.confirmed ? "Key player not starting" : "Key player out"}: ${missingKeys(g)}</span>` : ""}</span>
       <span class="an-pred">${threeWay(f.p, g.home, g.away)}<span class="muted small">Likeliest ${e(f.score)}</span></span></summary>
-    <div class="an-body">${historyText(hist, g.home, g.away)}
-      <p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
-      ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}
+    <div class="an-body"><div class="an-hist">${historyText(hist, g.home, g.away)}</div>
+      <div class="an-probs"><p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
+      ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}</div>
       ${shift}
       <p class="small">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
       <div class="an-xis">${eleven(g.xi.home, g.home)}${eleven(g.xi.away, g.away)}</div>

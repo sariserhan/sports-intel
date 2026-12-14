@@ -77,6 +77,9 @@ const SCORES_LOGIC = (() => {
   const ALIAS = { "turkey": "TR", "united states": "US", "usa": "US", "south korea": "KR", "north korea": "KP", "ivory coast": "CI", "czech republic": "CZ", "russia": "RU", "republic of ireland": "IE", "palestine": "PS", "dr congo": "CD", "democratic republic of the congo": "CD", "republic of the congo": "CG", "congo": "CG", "cape verde": "CV", "east timor": "TL", "macau": "MO", "hong kong": "HK", "myanmar": "MM", "burma": "MM", "laos": "LA", "vietnam": "VN", "brunei": "BN", "syria": "SY", "iran": "IR", "moldova": "MD", "bolivia": "BO", "venezuela": "VE", "tanzania": "TZ", "eswatini": "SZ", "swaziland": "SZ", "kosovo": "XK", "vatican city": "VA", "micronesia": "FM", "the bahamas": "BS", "the gambia": "GM", "sao tome and principe": "ST", "saint kitts and nevis": "KN", "saint lucia": "LC", "saint vincent and the grenadines": "VC", "curacao": "CW", "north macedonia": "MK", "taiwan": "TW", "falkland islands": "FK" };
   const UK = { england: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", scotland: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}", wales: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}" };
   const plainName = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and").replace(/\s*\((.*?)\)\s*/g, " ").replace(/ sar china$/, "").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+  // Retired codes that browsers still name after today's country ("YU" is "Serbia", "FX" is "France",
+  // "UK" is "United Kingdom"): they have no flag, so a name must never resolve to one of them.
+  const RETIRED = new Set(["AN", "BU", "CS", "DD", "DY", "FX", "HV", "NH", "RH", "SU", "TP", "UK", "VD", "YD", "YU", "ZR"]);
   let regions = null;
   /** A country's flag from its English name, or "" for a region such as "Sub-Saharan Africa". */
   const flagFor = (country) => {
@@ -88,6 +91,7 @@ const SCORES_LOGIC = (() => {
         const dn = new Intl.DisplayNames(["en"], { type: "region" });
         for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
           const code = String.fromCharCode(a, b);
+          if (RETIRED.has(code)) continue;
           let label = null;
           try { label = dn.of(code); } catch { label = null; }
           if (label && label !== code) regions.set(plainName(label), code);

@@ -7,7 +7,7 @@ import { attachBooks, type Books } from "./books.js";
 import type { Board, BoardGame, BoardLeg } from "./builder.js";
 
 /**
- * The paper bettors on the Results tab: 22 imaginary bettors, each given $500 of paper money on
+ * The paper bettors on the Simulation tab: 22 imaginary bettors, each given $500 of paper money on
  * 8 Dec 2026, who bet once a day, at BetMGM's price where BetMGM has one (PRICE_ORDER). Five groups (football, the NBA, the NFL,
  * the NHL, and every sport the engine prices), each with a safe, a medium, an aggressive and a
  * 10-leg bettor, and a 30-leg bettor in football and the mix (the owner's choice: the American
@@ -29,14 +29,14 @@ export const START_BANKROLL = 500;
 /**
  * The smallest bet a bettor may place (the owner's choice, 11 Dec 2026: $1 was too small to be a
  * real bet). A smaller stake is raised to it; below it, with nothing open, a bettor is out. The
- * default: the owner may change it on the Results tab (BettorSettings).
+ * default: the owner may change it on the Simulation tab (BettorSettings).
  */
 export const MIN_STAKE = 10;
 /** Every ticket pays at least this many times its stake, whatever its legs (the owner's rule, 11 Dec 2026). The default, as MIN_STAKE. */
 export const MIN_PAYOUT = 1.8;
 
 /**
- * The two rules the owner may change on the Results tab. LeagueCred's admin page adds a row to
+ * The two rules the owner may change on the Simulation tab. LeagueCred's admin page adds a row to
  * Sports Intel's bettor_settings (migration 0021); the daily run exports the newest to
  * SETTINGS_PATH before the bettors bet, and each run records the rules it used in the ledger.
  */
@@ -92,7 +92,7 @@ export const STYLES: Record<Style, { title: string; plays: string }> = {
   ten: { title: "10-leg parlay", plays: "One parlay at a time, of the likeliest leg in each of up to 10 games in the next four days, 1% of its money. Fewer legs when fewer games pass." },
   thirty: { title: "30-leg parlay", plays: "One parlay at a time, of the likeliest leg in each of up to 30 games in the next four days, 0.5% of its money. Fewer legs when fewer games pass." },
 };
-/** What every bettor holds to (the owner, 13 Dec): said once on the Results tab. */
+/** What every bettor holds to (the owner, 13 Dec): said once on the Simulation tab. */
 export const RULES_TEXT = "Every bettor backs only legs with an 80% chance or more (85% in the NBA) where the Analyst, which never reads a price, names the same team as the likelier winner. Totals and both-teams-to-score have no Analyst view, so they are not taken.";
 /** The bettors' names, by group and style: plain, so each says what it is (the owner's choice). */
 const SHORT: Record<Group, string> = { soccer: "Soccer", nba: "NBA", nfl: "NFL", nhl: "NHL", mix: "Mix" };

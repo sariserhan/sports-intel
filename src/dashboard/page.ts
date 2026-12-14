@@ -77,7 +77,7 @@ function health(data: Dashboard) {
       return badge(state === "failure" && recovered ? "warning" : runTone(scheduled), `Scheduled run ${day}: ${state}${state === "failure" && recovered ? ", later run fine" : ""}`, tip);
     })();
   const records = ledger.verified ? badge("good", "Records sealed", `${ledger.forecasts} forecasts, ${ledger.bets} bets and ${ledger.oddsRows.toLocaleString("en-US")} odds rows match the baseline.`) : badge("critical", "Records CHANGED", ledger.message);
-  const pause = paused && paper.pause ? badge("good", "Old study paused", `The first paper study (16 bets in November, no longer shown) has placed nothing since ${utc(paper.pause.recorded_at)} UTC. The Results tab's bettors are separate.`) : badge("critical", "Old study NOT PAUSED", "The first paper study should be paused.");
+  const pause = paused && paper.pause ? badge("good", "Old study paused", `The first paper study (16 bets in November, no longer shown) has placed nothing since ${utc(paper.pause.recorded_at)} UTC. The Simulation tab's bettors are separate.`) : badge("critical", "Old study NOT PAUSED", "The first paper study should be paused.");
   return `<div class="health" aria-label="Current state">${run}${records}${pause}</div>`;
 }
 
@@ -497,7 +497,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["picks", "Picks"], ["scores", "Scores"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Results"], ["system", "System"]] as const;
+const TABS = [["picks", "Picks"], ["scores", "Scores"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Simulation"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**

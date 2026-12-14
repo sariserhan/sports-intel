@@ -3,7 +3,7 @@ import { at } from "./localtime.js";
 import { BETTORS, BOOK_LABELS, DEFAULT_SETTINGS, ENOUGH_BETS, GROUPS, SETTING_LIMITS, STYLES, RULES_TEXT, START_BANKROLL, booksUsed, eliminated, stats, type Bettor, type Group, type Ledger, type Ticket } from "./bettors.js";
 
 /**
- * The Results tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
+ * The Simulation tab's paper bettors (bettors.ts): one button per group, and under each a leaderboard,
  * a chart of every bettor's money, and a card per bettor with its record, its chart, its open bets
  * and every bet it has made.
  */

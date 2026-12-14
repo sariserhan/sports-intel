@@ -132,6 +132,16 @@ describe("the Watch tab's countries", () => {
     expect(L.flagFor("England")).toMatch(/^🏴/);
   });
 
+  it("never gives a retired code's missing flag for a country that shares its name", () => {
+    expect(L.flagFor("Serbia")).toBe("🇷🇸"); // not YU or CS
+    expect(L.flagFor("France")).toBe("🇫🇷"); // not FX
+    expect(L.flagFor("United Kingdom")).toBe("🇬🇧"); // not UK
+    expect(L.flagFor("Burkina Faso")).toBe("🇧🇫"); // not HV
+    expect(L.flagFor("Benin")).toBe("🇧🇯"); // not DY
+    expect(L.flagFor("Timor-Leste")).toBe("🇹🇱"); // not TP
+    expect(L.flagFor("Russia")).toBe("🇷🇺"); // not SU
+  });
+
   it("links the credited article", () => {
     expect(L.wikiLink("List of Serie A broadcasters")).toBe("https://en.wikipedia.org/wiki/List_of_Serie_A_broadcasters");
   });

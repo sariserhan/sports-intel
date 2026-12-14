@@ -2,7 +2,7 @@
 
 ## Next
 
-- [ ] Tab order (14 Dec, the owner's request): … Top 3, Analyst, Picks, Favourites, Model slips, Value, Build a slip, My bets, Following … (Picks moved just before Favourites, Model slips just after it); the picks-only page has Analyst before Picks too.
+- [ ] Tab order (14 Dec, the owner's requests): Matchday, Odds, Predictions, Value, Leagues, Teams, Top 3, Analyst, Picks, Favourites, Model slips, Build a slip, My bets, Following, Simulation, System; the picks-only page has Analyst before Picks too.
 - [ ] Top 3 opened game order (14 Dec, the owner's request): How they come in and Head to head first, then Analyst and How they play, then Probability beside Add to slip at the bottom.
 - [ ] Top 3 stuck on "Reading every league's table…" (14 Dec, the owner's report; my bug from the pre-push check): the + Slip tooltip asked the slip whether the game had started even for games not on the priced board, threw, and nothing was drawn. Fixed (checks the board game first); reproduced and fixed with a game off the board in the preview (0 rows → 4). Lesson: previews need a game off the board, as the real week always has.
 - [ ] Picks rebuild 7 minutes → about 1 (14 Dec, profiled locally: weekly.py 268 s → 38 s). research/engine/picks.py and research/multi/us_picks.py rebuilt the set of this season's game ids inside a comprehension, once for every past game (97,567 football games × 21,998 matches: about 2 minutes, and about 1.5 for the US sports); the set is now built once. Same result (checked on the full lists) and the same 296 board games; 169 research tests pass. Check the next midday refresh's "Rebuild the picks" step takes about a minute and the daily run is shorter by about 3.5 minutes too.

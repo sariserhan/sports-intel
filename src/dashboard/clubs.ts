@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+
+/**
+ * The Leagues and Teams tabs. Everything comes from LeagueCred, which already keeps the
+ * competitions, clubs, fixtures and team profiles; its admin routes add ESPN's grouped table, the
+ * scoring leaders and a club's squad. So, like Matchday, both tabs are drawn in the browser
+ * (clubs.client.js) and work on the admin page only.
+ */
+export const CLUBS_SCRIPT = readFileSync(new URL("./clubs.client.js", import.meta.url), "utf8");
+
+const ADMIN_ONLY = (tab: string) => `<p class="empty">The ${tab} tab reads LeagueCred's leagues and clubs, so it works on the admin page only.</p>`;
+
+export function renderLeagues(action: string | null) {
+  if (!action) return ADMIN_ONLY("Leagues");
+  return `<div id="lg" data-action="${action.replace(/"/g, "&quot;")}">
+    <p class="intro">Every competition LeagueCred follows: the table (conferences and groups as the league has them), results and next games, the scoring leaders and the league's news. Pick a club to open it on the Teams tab. Leagues starred on Matchday come first.</p>
+    <div class="lg-picker" id="lg-picker"><p class="muted">Loading the leagues…</p></div>
+    <div id="lg-body"></div></div>`;
+}
+
+export function renderTeams(action: string | null, leaguesAction: string | null) {
+  if (!action || !leaguesAction) return ADMIN_ONLY("Teams");
+  return `<div id="tm" data-action="${action.replace(/"/g, "&quot;")}">
+    <p class="intro">A club's season: its place in the table, home and away record, form, results and next games, and its squad with injuries. Star a club (☆) to keep it here and to pin and highlight its games on Matchday; the stars are saved in this browser.</p>
+    <div class="tm-bar"><div id="tm-stars" class="tm-stars"></div>
+      <label class="tm-pick">League <select id="tm-league" aria-label="League"><option value="">Choose a league</option></select></label>
+      <label class="tm-pick">Club <select id="tm-club" aria-label="Club" disabled><option value="">Choose a club</option></select></label></div>
+    <div id="tm-body"><p class="empty">Choose a club, star one, or open one from the Leagues tab.</p></div></div>`;
+}
+
+export const CLUBS_STYLE = `
+.lg-picker{display:flex;flex-direction:column;gap:8px;margin:6px 0 14px}.lg-sport{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lg-sport>b{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;min-width:92px}
+.lg-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 11px 4px 6px;font:inherit;font-size:13px;cursor:pointer}
+.lg-chip img,.lg-chip .lg-noimg{width:18px;height:18px;object-fit:contain;display:inline-block}.lg-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.lg-chip .lg-star{color:#e0a800}
+.lg-head{display:flex;align-items:center;gap:12px;margin:6px 0 10px}.lg-head img{width:44px;height:44px;object-fit:contain}.lg-head h2{margin:0}.lg-head .muted{font-size:13px}
+.lg-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 12px}.lg-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;font:inherit;font-weight:600;color:var(--text2);cursor:pointer}
+.lg-tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent)}
+.lg-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px}.lg-card h3{margin:0 0 8px;font-size:15px}
+.lg-table{width:100%;border-collapse:collapse;font-size:13px}.lg-table th,.lg-table td{padding:6px 8px;border-top:1px solid var(--line);white-space:nowrap}.lg-table thead th{border-top:0}
+.lg-table .n{text-align:right;font-variant-numeric:tabular-nums}.lg-table .pts{font-weight:800}.lg-rank{position:relative;width:34px;text-align:center}
+.lg-rank i{position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:2px}.lg-team{display:flex;align-items:center;gap:8px;min-width:0}
+.lg-team img,.lg-team .lg-noimg{width:20px;height:20px;object-fit:contain;flex:none}
+.lg-link{background:none;border:0;padding:0;font:inherit;color:var(--text);cursor:pointer;text-align:left}.lg-link:hover{color:var(--accent);text-decoration:underline}
+.lg-keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text2);margin-top:8px}.lg-keys i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.lg-fx{display:grid;grid-template-columns:88px minmax(0,1fr) 64px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.lg-fx:first-of-type{border-top:0}.lg-fx .l{justify-content:flex-end;text-align:right}.lg-fx .s{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;background:var(--raised);border-radius:6px;padding:2px 0}
+.lg-fx .w{font-weight:800}.lg-when{color:var(--text2);font-size:12px}.lg-day{margin:12px 0 2px;font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+.lg-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.lg-leader{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:14px}.lg-leader:first-of-type{border-top:0}
+.lg-leader .v{font-weight:800;font-variant-numeric:tabular-nums}.lg-news{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.lg-news:first-of-type{border-top:0}
+.lg-news img{width:96px;height:54px;object-fit:cover;border-radius:6px}.lg-news a{font-weight:700;color:var(--text)}
+.tm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 14px}.tm-stars{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.tm-stars:empty{display:none}
+.tm-pick{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)}.tm-pick select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;max-width:260px}
+.tm-head{display:flex;align-items:center;gap:14px;margin:4px 0 12px}.tm-head img{width:64px;height:64px;object-fit:contain}.tm-head h2{margin:0}
+.tm-star{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;color:var(--text2)}.tm-star[aria-pressed=true]{color:#b58900;border-color:#e0a800;background:#e0a80018}
+.tm-nums{display:flex;flex-wrap:wrap;gap:10px}.tm-num{background:var(--raised);border-radius:10px;padding:8px 12px;min-width:92px}.tm-num b{display:block;font-size:20px}.tm-num span{font-size:12px;color:var(--text2)}
+.tm-form{display:inline-flex;gap:3px}.tm-form i{font-style:normal;width:20px;height:20px;border-radius:4px;display:inline-grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+.tm-form .W{background:var(--win,#1a7f37)}.tm-form .D{background:var(--drawn,#8c959f)}.tm-form .L{background:var(--loss,#cf222e)}
+.tm-game{display:grid;grid-template-columns:96px 24px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14px}.tm-game:first-of-type{border-top:0}
+.tm-game img,.tm-game .lg-noimg{width:20px;height:20px;object-fit:contain}.tm-res{font-weight:800;font-variant-numeric:tabular-nums}.tm-res.W{color:var(--win,#1a7f37)}.tm-res.L{color:var(--loss,#cf222e)}
+.tm-squad{width:100%;border-collapse:collapse;font-size:13px}.tm-squad td,.tm-squad th{padding:5px 8px;border-top:1px solid var(--line)}.tm-squad thead th{border-top:0}
+.tm-inj{font-size:11px;font-weight:700;color:#fff;background:var(--critical);border-radius:999px;padding:1px 7px;margin-left:6px}
+.sc-row.sc-mine{background:#e0a80014;box-shadow:inset 3px 0 0 #e0a800}
+@media(max-width:640px){.lg-sport>b{flex-basis:100%}.lg-fx{grid-template-columns:52px minmax(0,1fr) 54px minmax(0,1fr);font-size:13px}.tm-game{grid-template-columns:74px 20px minmax(0,1fr) auto;font-size:13px}.lg-news{grid-template-columns:72px 1fr}.lg-news img{width:72px;height:40px}}
+`;

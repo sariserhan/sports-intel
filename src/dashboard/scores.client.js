@@ -148,7 +148,7 @@ const SCORES_LOGIC = (() => {
     const [l, r] = L.sides(g.sport);
     const ml = marks(g, l), mr = marks(g, r);
     const cup = g.note && !/league|liga|serie|bundesliga|ligue|premier|eredivisie|primeira|super lig|championship/i.test(g.note) ? `<span class="sc-note">${esc(g.note)}</span>` : "";
-    return `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
+    return `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}${mine(g) ? " sc-mine" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
       <span class="sc-when">${status(g)}</span>
       <span class="sc-left${won(g, l) ? " won" : ""}"><span class="sc-name">${esc(g[l].name)}</span>${crest(g[l])}</span>
       <span class="sc-mid">${started ? `<b class="sc-score" data-side="${l}">${esc(g[l].score)}</b><span class="sc-dash">-</span><b class="sc-score" data-side="${r}">${esc(g[r].score)}</b>` : `<span class="sc-vs">${l === "away" ? "@" : "vs"}</span>`}</span>
@@ -163,6 +163,11 @@ const SCORES_LOGIC = (() => {
   let stars = new Set();
   try { stars = L.readStars(localStorage.getItem(STARS_KEY)); } catch { /* storage blocked: stars last until the page closes */ }
   const saveStars = () => { try { localStorage.setItem(STARS_KEY, JSON.stringify([...stars])); } catch { /* as above */ } };
+  // Clubs starred on the Teams tab (clubs.client.js): their games are highlighted and come first.
+  let myTeams = [];
+  const readMyTeams = () => { try { myTeams = typeof CLUBS_LOGIC === "object" ? CLUBS_LOGIC.readTeams(localStorage.getItem(CLUBS_LOGIC.STAR_TEAMS)) : []; } catch { myTeams = []; } };
+  const mine = (g) => myTeams.length > 0 && typeof CLUBS_LOGIC === "object" && CLUBS_LOGIC.mineOf(g, myTeams);
+  document.addEventListener("si-teams-starred", () => { readMyTeams(); if (state.data) drawDay(); });
 
   function drawDay() {
     const box = $("#sc-list");
@@ -170,13 +175,19 @@ const SCORES_LOGIC = (() => {
     if (!state.data) { box.innerHTML = `<p class="empty">${state.loading ? "Reading the day's games from ESPN…" : "No games read yet."}</p>`; $("#sc-comps").innerHTML = ""; return; }
     let shown = 0, live = 0, failed = 0;
     const parts = [], comps = [];
-    for (const lg of L.pinFirst(LEAGUES, stars)) {
+    readMyTeams();
+    // Starred leagues, then leagues where a starred club plays today, then the rest.
+    const pinned = L.pinFirst(LEAGUES, stars);
+    const hasMine = (lg) => (state.data.leagues[`${lg.s}/${lg.l}`] || []).some(mine);
+    const order = [...pinned.filter((lg) => stars.has(`${lg.s}/${lg.l}`)), ...pinned.filter((lg) => !stars.has(`${lg.s}/${lg.l}`) && hasMine(lg)), ...pinned.filter((lg) => !stars.has(`${lg.s}/${lg.l}`) && !hasMine(lg))];
+    for (const lg of order) {
       const key = `${lg.s}/${lg.l}`;
       const starred = stars.has(key);
       const games = state.data.leagues[key];
       if (games === null) failed++;
       if (state.sport !== "all" && lg.s !== state.sport) continue;
-      const list = L.visible(games, state.liveOnly, now);
+      const seen = L.visible(games, state.liveOnly, now);
+      const list = [...seen.filter(mine), ...seen.filter((g) => !mine(g))];
       if (!list.length) continue;
       const inPlay = list.filter((g) => L.playing(g, now)).length;
       live += inPlay; shown += list.length;

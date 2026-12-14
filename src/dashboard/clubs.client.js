@@ -408,11 +408,11 @@ const CLUBS_LOGIC = (() => {
     // Each part its own section, with a heading and a line above it, so it is clear where one ends.
     const sec = (title, html, cls = "", id = "") => `<section class="tp-sec${cls ? ` ${cls}` : ""}"${id ? ` id="${id}"` : ""}><h4>${title}</h4>${html}</section>`;
     return `<div class="tp-detail">${badgesHtml(f, g, A, l, r)}
-      ${sec("Probability", probHtml(f, g, E, l, r, sportKey === "soccer"))}
+      ${sec("How they come in", `<div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>`)}
       ${sec("Head to head", `${E ? meetingsHtml(E, l) : `<p class="muted small">${espnNote}</p>`}${extra}${E && espnNote ? `<p class="muted small">${espnNote}</p>` : ""}`)}
       ${A?.body ? sec("Analyst", A.body, "tp-an") : ""}
       ${A?.play ? sec("How they play", A.play, "tp-an") : ""}
-      ${sec("How they come in", `<div class="tp-sides">${sideCard(f, l, g, E, sportKey)}${sideCard(f, r, g, E, sportKey)}</div>`)}
+      ${sec("Probability", probHtml(f, g, E, l, r, sportKey === "soccer"))}
       ${sec("Add to slip", betHtml(g), "tp-bet", `tp-bet-${esc(f.id)}`)}
       <p class="muted small tp-foot">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
   }

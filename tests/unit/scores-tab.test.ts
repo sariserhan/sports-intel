@@ -9,7 +9,8 @@ const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
   etDay(at: number | string): string; shiftDay(day: string, n: number): string; toInput(day: string): string; fromInput(v: string): string | null;
   playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game): string | null;
   visible(games: Game[] | null, liveOnly: boolean, now: number): Game[]; every(day: string, leagues: Record<string, Game[] | null>, now: number): number; safeLink(href: unknown): string | null;
-  usRights(league: string): { names: string[]; source: string; url: string } | null;
+  usRights(league: string): { names: string[]; part?: boolean; source: string; url: string } | null;
+  usStreams(league: string, listed: string): { names: string[]; source: string; url: string } | null;
   homeChannel(byHome: { country: string; clubs: [string, string][]; other: string | null }, home: string): string | null;
 };
 const game = (state: string, kickoff: string, hs: number | null = null, as: number | null = null): Game => ({ state, kickoff, home: { name: "Arsenal", short: "Arsenal", score: hs }, away: { name: "Chelsea", short: "Chelsea", score: as } });
@@ -109,5 +110,29 @@ describe("the Watch tab's US season rights", () => {
   it("has nothing for leagues ESPN covers itself", () => {
     expect(L.usRights("eng.1")).toBeNull();
     expect(L.usRights("esp.1")).toBeNull();
+  });
+});
+
+describe("the Watch tab's every-match US streamers", () => {
+  it("adds Paramount+ to the UEFA competitions unless ESPN already names it", () => {
+    expect(L.usStreams("uefa.champions", "CBS Sports Network")!.names).toEqual(["Paramount+"]);
+    expect(L.usStreams("uefa.europa", "Paramount+, CBS Sports Network")).toBeNull();
+  });
+  it("gives Serie A Paramount+ and Peacock in Spanish, the Bundesliga Peacock in Spanish", () => {
+    expect(L.usStreams("ita.1", "")!.names).toEqual(["Paramount+", "Peacock (Spanish)"]);
+    expect(L.usStreams("ita.1", "Paramount+")!.names).toEqual(["Peacock (Spanish)"]);
+    expect(L.usStreams("ger.1", "USA Network")!.names).toEqual(["Peacock (Spanish)"]);
+  });
+  it("leaves the Premier League and the US sports to ESPN's per-game listing", () => {
+    for (const league of ["eng.1", "nfl", "nba", "mens-college-basketball"]) expect(L.usStreams(league, "")).toBeNull();
+  });
+});
+
+describe("the Watch tab's EFL rights", () => {
+  it("names Paramount+ for the EFL as a holder of selected matches", () => {
+    for (const league of ["eng.2", "eng.3", "eng.4", "eng.league_cup"]) {
+      expect(L.usRights(league)).toMatchObject({ names: ["Paramount+"], part: true });
+      expect(L.usStreams(league, "")).toBeNull();
+    }
   });
 });

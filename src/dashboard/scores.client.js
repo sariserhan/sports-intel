@@ -120,9 +120,32 @@ const SCORES_LOGIC = (() => {
     "por.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN SPORTS, Jul 2026", url: "https://www.beinsports.com/en-us/soccer/premier-league-portuguese/articles/how-and-where-to-watch-liga-portugal-on-bein-sports-2026-07-13" },
     "fra.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN MEDIA GROUP, Aug 2024", url: "https://www.beinsports.com/en-mena/football/ligue-1/articles/bein-media-group-extends-long-term-deal-for-ligue-1-ligue-2-2024-08-16" },
     "fra.2": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN MEDIA GROUP, Aug 2024", url: "https://www.beinsports.com/en-mena/football/ligue-1/articles/bein-media-group-extends-long-term-deal-for-ligue-1-ligue-2-2024-08-16" },
+    "eng.2": { names: ["Paramount+"], part: true, source: "CBS Sports, EFL deal to 2027-28", url: "https://www.advanced-television.com/2024/07/22/cbs-sports-scores-efl-carabao-cup-rights-in-us/" },
+    "eng.3": { names: ["Paramount+"], part: true, source: "CBS Sports, EFL deal to 2027-28", url: "https://www.advanced-television.com/2024/07/22/cbs-sports-scores-efl-carabao-cup-rights-in-us/" },
+    "eng.4": { names: ["Paramount+"], part: true, source: "CBS Sports, EFL deal to 2027-28", url: "https://www.advanced-television.com/2024/07/22/cbs-sports-scores-efl-carabao-cup-rights-in-us/" },
+    "eng.league_cup": { names: ["Paramount+"], part: true, source: "CBS Sports, EFL deal to 2027-28", url: "https://www.advanced-television.com/2024/07/22/cbs-sports-scores-efl-carabao-cup-rights-in-us/" },
     "tur.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "Inside World Football, Aug 2024", url: "https://www.insideworldfootball.com/2024/08/05/old-fueds-now-history-digiturk-bein-renew-superlig-deal-three-seasons/" },
   };
   const usRights = (league) => US_RIGHTS[league] || null;
+  /**
+   * Streamers that carry every match of a competition in the US, added to ESPN's channels for each game.
+   * Peacock carries the Premier League only in part (USA Network's games are not live there), so it is
+   * left to ESPN's per-game listing, as are the NFL, NBA and college games streamed only in part.
+   */
+  const US_STREAMS = {
+    "uefa.champions": { names: ["Paramount+"], source: "CBS Sports, UEFA deal to 2029-30", url: "https://www.cbssports.com/soccer/news/uefa-and-cbs-sportsparamount-reach-six-year-deal-to-air-champions-league-europa-and-conference-league/" },
+    "uefa.europa": { names: ["Paramount+"], source: "CBS Sports, UEFA deal to 2029-30", url: "https://www.cbssports.com/soccer/news/uefa-and-cbs-sportsparamount-reach-six-year-deal-to-air-champions-league-europa-and-conference-league/" },
+    "uefa.europa.conf": { names: ["Paramount+"], source: "CBS Sports, UEFA deal to 2029-30", url: "https://www.cbssports.com/soccer/news/uefa-and-cbs-sportsparamount-reach-six-year-deal-to-air-champions-league-europa-and-conference-league/" },
+    "ita.1": { names: ["Paramount+", "Peacock (Spanish)"], source: "CBS to 2026-27; Telemundo from 2026-27", url: "https://cordcuttersnews.com/paramount-locks-in-italys-top-soccer-league-with-serie-a-rights-extension/" },
+    "ger.1": { names: ["Peacock (Spanish)"], source: "Bundesliga, Jul 2026", url: "https://www.bundesliga.com/en/bundesliga/news/bundesliga-broadens-broadcast-accessibility-for-fans-in-us-with-new-deals-with-versants-usa-sports-nbcuniversals-telemundo-38268" },
+  };
+  /** The every-match streamers for this league that ESPN's listing for the game does not already name. */
+  const usStreams = (league, listed) => {
+    const r = US_STREAMS[league]; if (!r) return null;
+    const have = String(listed || "").toLowerCase();
+    const names = r.names.filter((n) => !have.includes(n.replace(/\s*\(.*\)$/, "").toLowerCase()));
+    return names.length ? { ...r, names } : null;
+  };
   /** A Wikipedia article's address from its title. */
   const wikiLink = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, "_"))}`;
   /** The leagues with the starred ones first, each group in the page's own order. */
@@ -131,7 +154,7 @@ const SCORES_LOGIC = (() => {
   const readStars = (raw) => { try { const v = JSON.parse(raw ?? "[]"); return new Set(Array.isArray(v) ? v.filter((k) => typeof k === "string" && k.length < 80) : []); } catch { return new Set(); } };
   /** Which team is drawn on the left, then the right: home first in football, away first ("X @ Y") in the US sports. */
   const sides = (sport) => (sport === "soccer" ? ["home", "away"] : ["away", "home"]);
-  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, homeChannel, usRights, wikiLink, pinFirst, readStars };
+  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, homeChannel, usRights, usStreams, wikiLink, pinFirst, readStars };
 })();
 
 (() => {
@@ -328,12 +351,13 @@ const SCORES_LOGIC = (() => {
     const usTv = d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : "";
     const rights = EXTRAS.tv[m.league];
     const us = usTv ? null : L.usRights(m.league);
+    const streams = L.usStreams(m.league, usTv);
     // The league's home country and a worldwide deal first, then the rest by name.
     const rank = ([c]) => (c === rights?.home ? 0 : c === "Worldwide" ? 1 : 2);
     const byHome = rights?.byHome;
     const abroad = byHome ? [[byHome.country, [L.homeChannel(byHome, m.home.name)].filter(Boolean)]] : rights ? rights.countries.filter(([c]) => !((usTv || us) && /^(united states|usa)$/i.test(c))).sort((a, b) => rank(a) - rank(b) || a[0].localeCompare(b[0])) : [];
     const row = (country, channels) => { const f = L.flagFor(country); return `<tr data-country="${esc(country.toLowerCase())}"><th><span aria-hidden="true">${f || "🌐"}</span> ${esc(country)}</th><td>${channels}</td></tr>`; };
-    let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", usTv || (us ? `${esc(us.names.join(", "))} <span class="muted small">(season rights)</span>` : '<span class="muted">None listed</span>'))}</tbody></table><p class="muted small">${usTv || !us ? "The US channels are ESPN's listing for this game." : `ESPN lists no channel for this game; the US row is the league's season rights holder (<a href="${esc(us.url)}" target="_blank" rel="noopener">${esc(us.source)}</a>).`}</p>`;
+    let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", [usTv || (us ? `${esc(us.names.join(", "))} <span class="muted small">(${us.part ? "US rights holder, selected matches" : "season rights"})</span>` : ""), streams ? `${esc(streams.names.join(", "))} <span class="muted small">(streams every match)</span>` : ""].filter(Boolean).join(", ") || '<span class="muted">None listed</span>')}</tbody></table><p class="muted small">${usTv || !us ? "The US channels are ESPN's listing for this game." : `ESPN lists no channel for this game; the US row is the league's season rights holder${us.part ? ", which shows only selected matches, so this one may not be on it" : ""} (<a href="${esc(us.url)}" target="_blank" rel="noopener">${esc(us.source)}</a>).`}${streams ? ` ${esc(streams.names.join(" and "))} ${streams.names.length > 1 ? "stream" : "streams"} every match of this competition in the US (<a href="${esc(streams.url)}" target="_blank" rel="noopener">${esc(streams.source)}</a>).` : ""}</p>`;
     if (abroad.length) {
       const read = EXTRAS.tvAt ? `, read ${new Date(EXTRAS.tvAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}` : "";
       const caveat = byHome ? `In ${byHome.country} the channel goes by the home club: ${[...byHome.clubs.map(([club, ch]) => `${club} home games on ${ch}`), byHome.other ? `the rest on ${byHome.other}` : ""].filter(Boolean).join(", ")}. Wikipedia lists no rights abroad for this league.`

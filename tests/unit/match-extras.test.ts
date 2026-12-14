@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { contracts, coverage, domestic, plain, seasonOf, section, tableRows } from "../../src/dashboard/broadcasters.js";
+import { contracts, coverage, domestic, homeClub, plain, seasonOf, section, tableRows } from "../../src/dashboard/broadcasters.js";
 import { coachesQuery, parseCoaches } from "../../src/dashboard/coaches.js";
 import { SCORES_SCRIPT, renderScores, scoreExtras } from "../../src/dashboard/scores.js";
 
@@ -175,5 +175,21 @@ describe("which team is drawn first", () => {
   it("puts the home side first in football and the away side first in the US sports (X @ Y)", () => {
     expect(L.sides("soccer")).toEqual(["home", "away"]);
     for (const sport of ["basketball", "football", "hockey", "baseball"]) expect(L.sides(sport)).toEqual(["away", "home"]);
+  });
+});
+
+describe("a country whose channel goes by the home club", () => {
+  // The Primeira Liga article's Media coverage section, as it read on 14 Dec 2026.
+  const media = `
+===Portugal===
+*[[Televisão Independente|TVI]] (Moreirense home matches)
+*[[Benfica TV|BTV]] (SL Benfica home matches)
+*[[Sport TV]] (every match, excluding Moreirense and Benfica home matches)
+`;
+  it("reads each club's channel and the one for every other game", () => {
+    expect(homeClub(media, "Portugal")).toEqual({ country: "Portugal", clubs: [["Moreirense", "TVI"], ["SL Benfica", "BTV"]], other: "Sport TV" });
+  });
+  it("finds nothing for a country the section does not list", () => {
+    expect(homeClub(media, "Spain")).toBeNull();
   });
 });

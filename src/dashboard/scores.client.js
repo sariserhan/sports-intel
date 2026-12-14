@@ -101,6 +101,28 @@ const SCORES_LOGIC = (() => {
     const code = ALIAS[k] || regions.get(k);
     return code && code !== "EU" && code !== "UN" && code !== "ZZ" ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "";
   };
+  /**
+   * Where a country's channel goes by the home club (Portugal: Benfica's home games on BTV, Moreirense's
+   * on TVI, the rest on Sport TV), the channel for a game with this home side.
+   */
+  const homeChannel = (byHome, home) => {
+    // Either name's words all in the other: "SL Benfica" is ESPN's "Benfica".
+    const k = clubKey(home), mine = k.split(" ").filter(Boolean);
+    const within = (a, b) => a.length > 0 && a.every((w) => b.includes(w));
+    const hit = (byHome.clubs || []).find(([club]) => { const c = clubKey(club).split(" ").filter(Boolean); return within(c, mine) || within(mine, c); });
+    return hit ? hit[1] : byHome.other;
+  };
+  /**
+   * The US season rights for leagues whose games ESPN often lists with no channel, read from the holder's
+   * or a trade outlet's report. Used only when ESPN lists none for the game.
+   */
+  const US_RIGHTS = {
+    "por.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN SPORTS, Jul 2026", url: "https://www.beinsports.com/en-us/soccer/premier-league-portuguese/articles/how-and-where-to-watch-liga-portugal-on-bein-sports-2026-07-13" },
+    "fra.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN MEDIA GROUP, Aug 2024", url: "https://www.beinsports.com/en-mena/football/ligue-1/articles/bein-media-group-extends-long-term-deal-for-ligue-1-ligue-2-2024-08-16" },
+    "fra.2": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "beIN MEDIA GROUP, Aug 2024", url: "https://www.beinsports.com/en-mena/football/ligue-1/articles/bein-media-group-extends-long-term-deal-for-ligue-1-ligue-2-2024-08-16" },
+    "tur.1": { names: ["beIN SPORTS", "beIN SPORTS CONNECT"], source: "Inside World Football, Aug 2024", url: "https://www.insideworldfootball.com/2024/08/05/old-fueds-now-history-digiturk-bein-renew-superlig-deal-three-seasons/" },
+  };
+  const usRights = (league) => US_RIGHTS[league] || null;
   /** A Wikipedia article's address from its title. */
   const wikiLink = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, "_"))}`;
   /** The leagues with the starred ones first, each group in the page's own order. */
@@ -109,7 +131,7 @@ const SCORES_LOGIC = (() => {
   const readStars = (raw) => { try { const v = JSON.parse(raw ?? "[]"); return new Set(Array.isArray(v) ? v.filter((k) => typeof k === "string" && k.length < 80) : []); } catch { return new Set(); } };
   /** Which team is drawn on the left, then the right: home first in football, away first ("X @ Y") in the US sports. */
   const sides = (sport) => (sport === "soccer" ? ["home", "away"] : ["away", "home"]);
-  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink, pinFirst, readStars };
+  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, homeChannel, usRights, wikiLink, pinFirst, readStars };
 })();
 
 (() => {
@@ -305,18 +327,21 @@ const SCORES_LOGIC = (() => {
 
     const usTv = d.tv.length ? d.tv.map((t) => esc(t.kind && !/^tv$/i.test(t.kind) ? `${t.name} (${t.kind.toLowerCase()})` : t.name)).join(", ") : "";
     const rights = EXTRAS.tv[m.league];
+    const us = usTv ? null : L.usRights(m.league);
     // The league's home country and a worldwide deal first, then the rest by name.
     const rank = ([c]) => (c === rights?.home ? 0 : c === "Worldwide" ? 1 : 2);
-    const abroad = rights ? rights.countries.filter(([c]) => !(usTv && /^(united states|usa)$/i.test(c))).sort((a, b) => rank(a) - rank(b) || a[0].localeCompare(b[0])) : [];
+    const byHome = rights?.byHome;
+    const abroad = byHome ? [[byHome.country, [L.homeChannel(byHome, m.home.name)].filter(Boolean)]] : rights ? rights.countries.filter(([c]) => !((usTv || us) && /^(united states|usa)$/i.test(c))).sort((a, b) => rank(a) - rank(b) || a[0].localeCompare(b[0])) : [];
     const row = (country, channels) => { const f = L.flagFor(country); return `<tr data-country="${esc(country.toLowerCase())}"><th><span aria-hidden="true">${f || "🌐"}</span> ${esc(country)}</th><td>${channels}</td></tr>`; };
-    let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", usTv || '<span class="muted">None listed</span>')}</tbody></table><p class="muted small">The US channels are ESPN's listing for this game.</p>`;
+    let watch = `<h4>Live broadcasts</h4><table class="sc-watch"><thead><tr><th>Country</th><th>Channels</th></tr></thead><tbody>${row("United States", usTv || (us ? `${esc(us.names.join(", "))} <span class="muted small">(season rights)</span>` : '<span class="muted">None listed</span>'))}</tbody></table><p class="muted small">${usTv || !us ? "The US channels are ESPN's listing for this game." : `ESPN lists no channel for this game; the US row is the league's season rights holder (<a href="${esc(us.url)}" target="_blank" rel="noopener">${esc(us.source)}</a>).`}</p>`;
     if (abroad.length) {
       const read = EXTRAS.tvAt ? `, read ${new Date(EXTRAS.tvAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}` : "";
-      const caveat = rights.from ? `These are the rights from the ${rights.from} season; Wikipedia has no list for this season yet.`
+      const caveat = byHome ? `In ${byHome.country} the channel goes by the home club: ${[...byHome.clubs.map(([club, ch]) => `${club} home games on ${ch}`), byHome.other ? `the rest on ${byHome.other}` : ""].filter(Boolean).join(", ")}. Wikipedia lists no rights abroad for this league.`
+        : rights.from ? `These are the rights from the ${rights.from} season; Wikipedia has no list for this season yet.`
         : `Who holds the competition in each country this season. A holder may not show every match${rights.home || m.league.startsWith("uefa.") || m.league === "usa.1" ? "" : "; the article lists rights abroad, not in the league's home country"}.`;
       watch += `<h4>International coverage${rights.from ? ` from ${esc(rights.from)}` : ""}</h4>${abroad.length > 8 ? '<input type="search" class="sc-tvfind" data-tvfind placeholder="Find a country" aria-label="Find a country">' : ""}<table class="sc-watch sc-intl"><thead><tr><th>Country</th><th>Rights holder</th></tr></thead><tbody>${abroad.map(([c, names]) => row(c, names.map(esc).join(", "))).join("")}</tbody></table>
         <p class="muted small">${esc(caveat)} From Wikipedia's <a href="${esc(L.wikiLink(rights.page))}" target="_blank" rel="noopener noreferrer">${esc(rights.page)}</a> (CC BY-SA 4.0)${esc(read)}.</p>`;
-    } else if (soccer) watch += `<p class="muted small">Coverage abroad is listed for the Premier League, La Liga, Serie A, MLS and the UEFA club competitions.</p>`;
+    } else if (soccer) watch += `<p class="muted small">Coverage abroad is listed for the Premier League, La Liga, Serie A, MLS and the UEFA club competitions; Portugal's channel for its own league.</p>`;
     tabs.push(["Watch", watch]);
 
     if (d.moments.length) {

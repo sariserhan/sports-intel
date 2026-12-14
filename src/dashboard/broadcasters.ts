@@ -25,7 +25,7 @@ const UEFA = "List of UEFA Champions League, Europa League, Conference League, a
  * is for 2027-31 only (checked against the article's history on 13 Dec 2026), so it is shown with
  * `from`, as rights that start then.
  */
-export const BROADCAST_PAGES: Readonly<Record<string, { page: string; section?: string; home?: { page: string; country: string }; from?: string; layout?: "contracts" }>> = {
+export const BROADCAST_PAGES: Readonly<Record<string, { page: string; section?: string; home?: { page: string; country: string }; from?: string; layout?: "contracts" | "home-club"; country?: string }>> = {
   "eng.1": { page: "List of Premier League overseas broadcasters", home: { page: "List of Premier League broadcasters", country: "United Kingdom" } },
   "esp.1": { page: "List of La Liga broadcasters", home: { page: "List of La Liga broadcasters", country: "Spain" } },
   "ita.1": { page: "List of Serie A broadcasters", home: { page: "List of Serie A broadcasters", country: "Italy" } },
@@ -34,10 +34,15 @@ export const BROADCAST_PAGES: Readonly<Record<string, { page: string; section?: 
   "uefa.europa.conf": { page: UEFA, section: "UEFA Europa League", from: "2027-28" },
   // MLS has no list by country: its contracts are a worldwide one, Canada's and a few others.
   "usa.1": { page: "Major League Soccer on television", layout: "contracts" },
+  // Portugal only, and by the home club: Benfica's home games on its own BTV, Moreirense's on TVI,
+  // every other game on Sport TV. Wikipedia lists no rights abroad for the league.
+  "por.1": { page: "Primeira Liga", section: "Media coverage", layout: "home-club", country: "Portugal" },
 };
 
 /** `home` is the country whose row came from the domestic table; `from` marks rights not yet started. */
-export type Coverage = { page: string; revision: number | null; countries: [string, string[]][]; home?: string; from?: string };
+/** `byHome`: in that country the channel goes by the home club (club, channel), `other` for every other game. */
+export type ByHome = { country: string; clubs: [string, string][]; other: string | null };
+export type Coverage = { page: string; revision: number | null; countries: [string, string[]][]; home?: string; from?: string; byHome?: ByHome };
 export type Broadcasters = { fetched: string; leagues: Record<string, Coverage>; faults: string[] };
 
 /** Text inside the outermost {{...}} that starts at `i`, and where it ends. */
@@ -246,6 +251,25 @@ export function contracts(wikitext: string): [string, string[]][] {
   return out.filter(([c, names]) => c && names.length);
 }
 
+/**
+ * A country's list where each line names a channel and whose home games it has: "*[[Benfica TV|BTV]]
+ * (SL Benfica home matches)", and one for "every match, excluding ..." (the Primeira Liga article).
+ */
+export function homeClub(wikitext: string, country: string): ByHome | null {
+  const clubs: [string, string][] = [];
+  let other: string | null = null;
+  for (const line of section(wikitext, country).split("\n")) {
+    const m = /^\*\s*(.+?)\s*\(([^)]*)\)\s*$/.exec(line.trim());
+    if (!m) continue;
+    const channel = plain(m[1]!), note = plain(m[2]!);
+    // "every match, excluding X and Y home matches" also ends in "home matches": read it first.
+    if (/^(every|all) (match|game)/i.test(note)) { other = channel; continue; }
+    const club = /^(.+?)\s+home (?:matches|games)$/i.exec(note);
+    if (club) clubs.push([club[1]!.trim(), channel]);
+  }
+  return clubs.length || other ? { country, clubs, other } : null;
+}
+
 const json = (body: Uint8Array) => JSON.parse(new TextDecoder().decode(body)) as Record<string, any>;
 
 /** Reads each article once, in series, and writes the countries for every league that parsed. */
@@ -267,9 +291,14 @@ export async function fetchBroadcasters(sql: Sql, { path = BROADCASTERS_PATH, no
     try {
       const { wikitext, revision } = await read(page);
       const part = heading ? section(wikitext, heading) : wikitext;
-      let countries = layout === "contracts" ? contracts(part) : coverage(part);
-      if (countries.length < (layout === "contracts" ? 1 : 5)) throw new Error(`only ${countries.length} countries parsed`);
+      const byHome = layout === "home-club" ? homeClub(part, BROADCAST_PAGES[code]!.country!) : null;
+      if (layout === "home-club" && !byHome?.other) throw new Error("no channel for every other game");
+      let countries: [string, string[]][] = byHome
+        ? [[byHome.country, [...byHome.clubs.map(([club, ch]) => `${ch} (${club} home games)`), `${byHome.other} (every other game)`]]]
+        : layout === "contracts" ? contracts(part) : coverage(part);
+      if (!byHome && countries.length < (layout === "contracts" ? 1 : 5)) throw new Error(`only ${countries.length} countries parsed`);
       const entry: Coverage = { page, revision, countries };
+      if (byHome) Object.assign(entry, { byHome, home: byHome.country });
       if (from) entry.from = from;
       if (home) {
         // The home country is a bonus: without it the rights abroad still stand.

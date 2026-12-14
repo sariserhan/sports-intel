@@ -9,6 +9,8 @@ const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
   etDay(at: number | string): string; shiftDay(day: string, n: number): string; toInput(day: string): string; fromInput(v: string): string | null;
   playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game): string | null;
   visible(games: Game[] | null, liveOnly: boolean, now: number): Game[]; every(day: string, leagues: Record<string, Game[] | null>, now: number): number; safeLink(href: unknown): string | null;
+  usRights(league: string): { names: string[]; source: string; url: string } | null;
+  homeChannel(byHome: { country: string; clubs: [string, string][]; other: string | null }, home: string): string | null;
 };
 const game = (state: string, kickoff: string, hs: number | null = null, as: number | null = null): Game => ({ state, kickoff, home: { name: "Arsenal", short: "Arsenal", score: hs }, away: { name: "Chelsea", short: "Chelsea", score: as } });
 
@@ -81,5 +83,31 @@ describe("the Scores tab", () => {
   it("works on the admin page only", () => {
     expect(renderScores(false)).toContain("admin page only");
     expect(renderScores(true)).toContain('id="sc-date"');
+  });
+});
+
+describe("the Watch tab's channel by home club", () => {
+  const portugal = { country: "Portugal", clubs: [["SL Benfica", "BTV"], ["Moreirense", "TVI"]] as [string, string][], other: "Sport TV" };
+  it("gives a club's home games to its own channel, whatever the spelling", () => {
+    expect(L.homeChannel(portugal, "Benfica")).toBe("BTV");
+    expect(L.homeChannel(portugal, "Moreirense FC")).toBe("TVI");
+  });
+  it("gives every other game to the channel for the rest", () => {
+    expect(L.homeChannel(portugal, "SC Braga")).toBe("Sport TV");
+    expect(L.homeChannel(portugal, "FC Porto")).toBe("Sport TV");
+  });
+});
+
+describe("the Watch tab's US season rights", () => {
+  it("names beIN for the leagues it holds in the US, each with an https source", () => {
+    for (const league of ["por.1", "fra.1", "fra.2", "tur.1"]) {
+      const r = L.usRights(league)!;
+      expect(r.names).toContain("beIN SPORTS CONNECT");
+      expect(r.url).toMatch(/^https:\/\//);
+    }
+  });
+  it("has nothing for leagues ESPN covers itself", () => {
+    expect(L.usRights("eng.1")).toBeNull();
+    expect(L.usRights("esp.1")).toBeNull();
   });
 });

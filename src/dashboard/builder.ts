@@ -108,6 +108,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <button type="button" class="slip-tab" id="bs-tab" aria-expanded="false" aria-controls="bs-body"><span class="slip-tab-t">Your slip</span><b id="bs-tab-n">0</b><span id="bs-tab-p"></span></button>
         <div class="slip-body" id="bs-body">
         <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span><button type="button" class="slip-close" id="bs-collapse" aria-label="Collapse the slip" title="Collapse">⟩</button></div>
+        <p class="small bs-track">Adding a game here places no bet: the slip is for building and tracking your own picks. To bet, place it yourself at your bookmaker, then use Save as placed to record it on My bets.</p>
         <ol class="bs-legs" id="bs-legs"></ol>
         <p class="muted small bs-note" id="bs-note" role="status"></p>
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b><span class="muted small" id="bs-price-at"></span></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
@@ -216,7 +217,7 @@ main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){ma
 @media (min-width:901px) and (max-width:1199px){.bs-slip{width:320px}body.slip-open main:has(#build:not([hidden])){padding-right:348px}}
 @media (min-width:1200px){body.slip-open main:has(#build:not([hidden])){padding-right:392px}}
 .bs-odd{max-width:100%}.bs-odd-t{overflow-wrap:anywhere}.bs-game-head{flex-wrap:wrap}.bs-game-head>*{min-width:0}.bs-leg>div{min-width:0;overflow-wrap:anywhere}
-.bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
+.bs-track{margin:0 0 8px;padding:6px 9px;border-radius:8px;background:var(--raised);color:var(--text2);line-height:1.35}.bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}

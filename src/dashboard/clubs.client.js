@@ -270,7 +270,7 @@ const CLUBS_LOGIC = (() => {
     const g = boardOf(f, league);
     const name = (s) => `<span class="${ranks.has(f[s].slug) ? "tp-top" : ""}">${clubLink(f[s].slug, f[s].name)}</span>`;
     const open = top.open.has(f.id);
-    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}">${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
+    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}" title="Add a leg of this game to your slip to track it. It places no bet.">${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
       : `<button type="button" class="tp-btn tp-slip" disabled title="Not on this week's priced board, so it cannot go in the slip">+ Slip</button>`;
     const fl = fiveOf(moodOf(f, l)?.form, false), fr = fiveOf(moodOf(f, r)?.form, true);
     const five = fl || fr ? `<span class="tp-f l">${fl}</span><span class="tp-f r">${fr}</span>` : "";
@@ -300,7 +300,7 @@ const CLUBS_LOGIC = (() => {
     if (!g) return `<p class="muted small">Not on this week's priced board, so it cannot go in the slip. The board prices the games the morning run found bookmaker prices for.</p>`;
     const gone = S.started(g);
     return `${C.legGroups(g).map((x) => `<div class="tp-market"><span class="muted small">${esc(x.title)}</span>${x.legs.map((leg) => { const k = S.key(g, leg), on = S.has(k), price = S.price(leg); return `<button type="button" class="tp-leg" data-key="${esc(k)}" aria-pressed="${on}"${gone ? " disabled" : ""}><span>${on ? "✓ " : ""}${esc(leg.t)}</span><span class="muted small">${esc(Math.round(leg.c * 100))}% chance${price ? ` · ${esc(price)}` : ""}</span></button>`; }).join("")}</div>`).join("")}
-      <p class="muted small">${gone ? "This game has started, so its legs cannot be added." : "One leg a game: picking another swaps it. The chance is the engine's; the price is the best of your books on Build a slip. Evaluate the slip there."}</p>${g.hold?.total?.length ? `<p class="small tp-hold">Totals held back: ${esc(g.hold.total.join("; "))}</p>` : ""}`;
+      <p class="muted small">${gone ? "This game has started, so its legs cannot be added." : "Adding a leg places no bet: the slip is only for building and tracking your picks; place a bet yourself at your bookmaker. One leg a game: picking another swaps it. The chance is the engine's; the price is the best of your books on Build a slip. Evaluate the slip there."}</p>${g.hold?.total?.length ? `<p class="small tp-hold">Totals held back: ${esc(g.hold.total.join("; "))}</p>` : ""}`;
   }
   function meetingsHtml(E, us) {
     const met = E.meetings || [];

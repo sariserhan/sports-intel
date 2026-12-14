@@ -41,6 +41,7 @@ export function renderTop(leaguesAction: string | null, teamAction: string | nul
       <span><span class="wl f5"><i class="rW">W</i><i class="rD">D</i><i class="rL now">L</i></span> last five, won, drawn, lost; the underlined one is the latest, beside the "v"</span>
       <span><b class="tp-live">LIVE</b> in play now</span>
       <span><b class="lg-star">★</b> league starred on Matchday</span>
+      <span><b>+ Slip</b> adds a game to your slip to build and track your picks; it places no bet</span>
     </div>
     <div id="tp-body"><p class="muted">Loading…</p></div></div>`;
 }

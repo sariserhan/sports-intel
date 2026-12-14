@@ -43,17 +43,18 @@ describe("live scores on the page", () => {
     expect(LIVE_SCORES_SCRIPT).toContain('ev.state==="in")live=true');
   });
 
-  it("pops a score that went up and shows GOAL with the scorer for 5 seconds", () => {
+  it("shows GOAL on the scorer's side for 8 seconds, and a struck-through NO GOAL when a score is taken back", () => {
     vi.useFakeTimers();
     const body = /\/\*scored\*\/(function scored[\s\S]*?)\/\*end\*\//.exec(LIVE_SCORES_SCRIPT)![1]!;
-    type El = { className: string; textContent: string; removed: boolean; classList: { list: Set<string>; add(c: string): void; remove(c: string): void }; setAttribute(): void; remove(): void; after(e: El): void; querySelector(): El | null };
+    type El = { className: string; textContent: string; innerHTML: string; removed: boolean; at: string; classList: { list: Set<string>; add(c: string): void; remove(c: string): void }; setAttribute(): void; remove(): void; after(e: El): void; before(e: El): void; querySelector(): El | null };
     const make = (): El => {
       const list = new Set<string>();
-      return { className: "", textContent: "", removed: false, classList: { list, add: (c) => list.add(c), remove: (c) => list.delete(c) }, setAttribute() {}, remove() { this.removed = true; }, after() {}, querySelector: () => null };
+      return { className: "", textContent: "", innerHTML: "", removed: false, at: "", classList: { list, add: (c) => list.add(c), remove: (c) => list.delete(c) }, setAttribute() {}, remove() { this.removed = true; }, after(e) { e.at = "after"; }, before(e) { e.at = "before"; }, querySelector: () => null };
     };
     const made: El[] = [];
     const document = { createElement: () => { const el = make(); made.push(el); return el; } };
-    const scored = new Function("document", `${body};return scored;`)(document) as (box: El, before: string | undefined, ev: object, sport: string) => void;
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (m) => "&#" + m.charCodeAt(0) + ";");
+    const scored = new Function("document", "esc", `${body};return scored;`)(document, esc) as (box: El, before: string | undefined, ev: object, sport: string) => void;
     const bold = make();
     const box = { ...make(), querySelector: () => bold };
     const ev = (hs: number, as: number) => ({ hs, as, home: "Arsenal", away: "Chelsea" });
@@ -63,18 +64,27 @@ describe("live scores on the page", () => {
     expect(made).toHaveLength(0);
     scored(box, "1-0", ev(1, 1), "soccer");
     expect(made[0]!.textContent).toBe("GOAL! Chelsea");
+    expect(made[0]!.at).toBe("after"); // the away side is right of the score
     expect(bold.classList.list.has("lv-pop")).toBe(true);
-    vi.advanceTimersByTime(4999);
+    vi.advanceTimersByTime(7999);
     expect(made[0]!.removed).toBe(false);
     vi.advanceTimersByTime(1);
     expect(made[0]!.removed).toBe(true);
     expect(bold.classList.list.has("lv-pop")).toBe(false);
-    scored(box, "1-1", ev(2, 2), "hockey"); // both went up between checks: no single scorer
-    expect(made[1]!.textContent).toBe("GOAL!");
+    scored(box, "1-1", ev(2, 1), "soccer");
+    expect(made[1]!.at).toBe("before"); // the home side is left of it
+    scored(box, "2-1", ev(1, 1), "soccer"); // VAR took it back
+    expect(made[2]!.className).toBe("lv-goal off");
+    expect(made[2]!.innerHTML).toBe("NO <s>GOAL</s> Arsenal");
+    expect(made[2]!.at).toBe("before");
+    expect(bold.classList.list.has("lv-drop")).toBe(true);
+    scored(box, "1-1", ev(2, 2), "hockey"); // both went up between checks: one banner each side
+    expect(made.slice(3).map((m) => m.textContent)).toEqual(["GOAL! Arsenal", "GOAL! Chelsea"]);
     scored(box, "7-3", ev(14, 3), "football");
-    expect(made[2]!.textContent).toBe("SCORE! Arsenal");
+    expect(made[5]!.textContent).toBe("SCORE! Arsenal");
     scored(box, "88-80", ev(90, 80), "basketball"); // pops only
-    expect(made).toHaveLength(3);
+    scored(box, "90-80", ev(88, 80), "basketball");
+    expect(made).toHaveLength(6);
     vi.useRealTimers();
   });
 

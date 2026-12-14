@@ -7,7 +7,7 @@ type Game = { state: string; kickoff: string; home: Side; away: Side };
 const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
   ago(iso: string, now: number): string; week(day: string): string[];
   etDay(at: number | string): string; shiftDay(day: string, n: number): string; toInput(day: string): string; fromInput(v: string): string | null;
-  playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game): string | null;
+  playing(g: Game, now: number): boolean; scored(before: Game | undefined, after: Game): string | null; cancelled(before: Game | undefined, after: Game): string | null; banner(sport: string, side: string | null, g: Game, off?: boolean): string | null;
   visible(games: Game[] | null, liveOnly: boolean, now: number): Game[]; every(day: string, leagues: Record<string, Game[] | null>, now: number): number; safeLink(href: unknown): string | null;
   usRights(league: string): { names: string[]; part?: boolean; source: string; url: string } | null;
   usStreams(league: string, listed: string): { names: string[]; source: string; url: string } | null;
@@ -63,6 +63,18 @@ describe("the Scores tab", () => {
     expect(L.banner("hockey", "both", now)).toBe("GOAL!");
     expect(L.banner("football", "home", now)).toBe("SCORE! Arsenal");
     expect(L.banner("basketball", "home", now)).toBeNull();
+  });
+
+  it("flags a score taken back (VAR, offside) as NO GOAL on that side", () => {
+    const before = game("in", "x", 2, 1);
+    expect(L.cancelled(undefined, before)).toBeNull();
+    expect(L.cancelled(before, game("in", "x", 2, 1))).toBeNull();
+    expect(L.cancelled(before, game("in", "x", 1, 1))).toBe("home");
+    expect(L.cancelled(before, game("in", "x", 2, 2))).toBeNull();
+    const now = game("in", "x", 1, 1);
+    expect(L.banner("soccer", "home", now, true)).toBe("NO GOAL Arsenal");
+    expect(L.banner("football", "away", now, true)).toBe("NO SCORE Chelsea");
+    expect(L.banner("basketball", "home", now, true)).toBeNull();
   });
 
   it("shows a week of days around the chosen one, and how old a story is", () => {

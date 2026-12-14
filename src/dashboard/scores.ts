@@ -90,8 +90,26 @@ export const SCORES_STYLE = `
 .sc-live{color:var(--critical);font-weight:700}.sc-live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--critical);margin-right:5px;vertical-align:1px;animation:sc-blink 1.6s infinite}
 @keyframes sc-blink{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.sc-live::before{animation:none}}
 .sc-ft{color:var(--text2);font-weight:600}.sc-ko{color:var(--text2)}.sc-off{color:var(--warning);font-weight:600}
-.sc-left,.sc-right{display:flex;align-items:center;gap:7px;min-width:0}.sc-left{justify-content:flex-end;text-align:right}
+.sc-left,.sc-right{position:relative;display:flex;align-items:center;gap:7px;min-width:0}.sc-left{justify-content:flex-end;text-align:right}
 .sc-left.won,.sc-right.won{font-weight:800}
+/* GOAL over the scoring side's team for 8 s; NO GOAL (struck through, shaken, red) when a score is taken back. */
+.sc-gbanner{position:absolute;inset:-5px 0;z-index:2;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px;border-radius:8px;background:var(--good,#1a7f37);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none;overflow:hidden;animation:sc-goal-in-l 8s ease forwards}
+.sc-gbanner.from-r{animation-name:sc-goal-in-r}
+.sc-gbanner b{flex:none;font-size:16px;font-weight:900;letter-spacing:.08em;line-height:1}
+.sc-gbanner small{min-width:0;font-size:13px;font-weight:700;opacity:.95;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-gbanner::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:sc-shine 1.6s .3s ease-in-out 3}
+.sc-gbanner.off{background:var(--critical,#c62828);animation-name:sc-nogoal}
+.sc-gbanner.off::before{display:none}
+.sc-gbanner.off .no{display:inline-block;opacity:0;animation:sc-no-in .3s 1.1s ease-out forwards}
+.sc-gbanner.off .w{position:relative;display:inline-block}
+.sc-gbanner.off .w::after{content:"";position:absolute;left:-6%;right:-6%;top:52%;height:3px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;animation:sc-strike .45s .6s ease-out forwards}
+@keyframes sc-goal-in-l{0%{opacity:0;transform:translateX(-40%) scale(.9)}5%{opacity:1;transform:translateX(0) scale(1.06)}9%{transform:scale(1)}20%,40%,60%{filter:brightness(1.2)}30%,50%,70%{filter:none}92%{opacity:1}100%{opacity:0}}
+@keyframes sc-goal-in-r{0%{opacity:0;transform:translateX(40%) scale(.9)}5%{opacity:1;transform:translateX(0) scale(1.06)}9%{transform:scale(1)}20%,40%,60%{filter:brightness(1.2)}30%,50%,70%{filter:none}92%{opacity:1}100%{opacity:0}}
+@keyframes sc-nogoal{0%{opacity:0;transform:scale(.85)}4%{opacity:1;transform:scale(1.05)}7%{transform:none}17%,21%,25%{transform:translateX(-5px)}19%,23%{transform:translateX(5px)}27%{transform:none}92%{opacity:1}100%{opacity:0}}
+@keyframes sc-strike{to{transform:scaleX(1)}}
+@keyframes sc-no-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes sc-shine{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sc-gbanner,.sc-gbanner::before,.sc-gbanner.off .w::after,.sc-gbanner.off .no{animation:none}.sc-gbanner.off .no{opacity:1}.sc-gbanner.off .w::after{transform:none}}
 .sc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-logo{width:18px;height:18px;object-fit:contain;display:inline-block;flex:none}
 .sc-mid{display:flex;justify-content:center;align-items:center;gap:4px;font-variant-numeric:tabular-nums;background:var(--neutral-bg);border-radius:6px;padding:2px 0}

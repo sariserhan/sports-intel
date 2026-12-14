@@ -43,10 +43,15 @@ export const LIVE_SCORES_STYLE = `
 .lv{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface2,#eef);color:var(--text2)}
 .lv.on{background:var(--critical);color:#fff}.lv-new{font-size:11px;color:var(--text3)}
 .lv-pop{display:inline-block;animation:lv-pop 1.2s ease-out 2}
-.lv-goal{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--good,#1a7f37);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;animation:lv-goal 5s ease forwards}
+.lv-drop{display:inline-block;animation:lv-drop 1.2s ease-out 2}
+.lv-goal{display:inline-block;margin:0 6px;padding:2px 9px;border-radius:999px;background:var(--good,#1a7f37);color:#fff;font-size:12px;font-weight:800;letter-spacing:.04em;box-shadow:0 1px 6px rgba(0,0,0,.2);animation:lv-goal 8s ease forwards}
+.lv-goal.off{background:var(--critical,#c62828);animation-name:lv-nogoal}
+.lv-goal.off s{text-decoration-thickness:2px}
 @keyframes lv-pop{0%{transform:scale(1)}20%{transform:scale(1.5);color:var(--good,#1a7f37)}100%{transform:scale(1)}}
-@keyframes lv-goal{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:scale(1.15)}14%{transform:scale(1)}20%,40%,60%{filter:brightness(1.35)}30%,50%,70%{filter:none}88%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.lv-pop{animation:none}.lv-goal{animation:none}}
+@keyframes lv-drop{0%{transform:scale(1)}20%{transform:scale(1.4);color:var(--critical,#c62828)}100%{transform:scale(1)}}
+@keyframes lv-goal{0%{opacity:0;transform:scale(.6)}5%{opacity:1;transform:scale(1.15)}9%{transform:scale(1)}20%,40%,60%{filter:brightness(1.35)}30%,50%,70%{filter:none}92%{opacity:1}100%{opacity:0}}
+@keyframes lv-nogoal{0%{opacity:0;transform:scale(.6)}5%{opacity:1;transform:scale(1.1)}8%{transform:none}14%,18%,22%{transform:translateX(-4px)}16%,20%{transform:translateX(4px)}24%{transform:none}92%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.lv-pop,.lv-drop,.lv-goal{animation:none}}
 `;
 
 // Settlement mirrors settleLeg in bettors.ts (tested together in tests/unit/live-scores.test.ts).
@@ -86,13 +91,20 @@ function show(g,ev){const score=ev.hs+"-"+ev.as,tag=ev.done?(ev.detail||"FT"):(e
   if(el.classList.contains("bt-leg")&&st!=="live"){el.classList.remove("todo");el.classList.add(st);const mark=el.querySelector(".bt-mark");if(mark)mark.textContent=st==="won"?"✓":st==="lost"?"✕":"–"}
   const badge=el.querySelector("[data-leg-out]");if(badge){badge.className="badge "+BADGE[st][0];badge.textContent=BADGE[st][1];badge.title=st==="live"?"":NOTE}}
 // A score that went up since the last check, while the page is open: the score pops and a banner
-// (GOAL in football and hockey) shows for 5 seconds. Basketball scores move every minute, so they only pop.
-/*scored*/function scored(box,before,ev,sport){if(!before)return;const [h,a]=before.split("-").map(Number);if(!(ev.hs>h||ev.as>a))return;
-  const b=box.querySelector("b");if(b)b.classList.add("lv-pop");if(sport==="basketball")return;
-  const who=ev.hs>h&&!(ev.as>a)?ev.home:ev.as>a&&!(ev.hs>h)?ev.away:"";
-  const word=sport==="soccer"||sport==="hockey"?"GOAL!":sport==="baseball"?"RUN!":"SCORE!";
-  const flag=document.createElement("span");flag.className="lv-goal";flag.textContent=word+(who?" "+who:"");flag.setAttribute("role","status");
-  (b||box).after(flag);setTimeout(()=>{flag.remove();if(b)b.classList.remove("lv-pop")},5000)}/*end*/
+// (GOAL in football and hockey) shows for 8 seconds on the scorer's side of the score: before it for the
+// home side, after it for the away side. A score that went down (VAR, offside, a correction) gets a red
+// NO GOAL banner, GOAL struck through. Basketball scores move every minute, so they only pop.
+/*scored*/function scored(box,before,ev,sport){if(!before)return;const [h,a]=before.split("-").map(Number);
+  const up=ev.hs>h||ev.as>a,down=ev.hs<h||ev.as<a;if(!up&&!down)return;
+  const b=box.querySelector("b"),pop=up?"lv-pop":"lv-drop";if(b)b.classList.add(pop);
+  const done=[];if(sport!=="basketball"){
+  const word=sport==="soccer"||sport==="hockey"?"GOAL":sport==="baseball"?"RUN":"SCORE";
+  for(const [side,hit] of [["home",up?ev.hs>h:ev.hs<h],["away",up?ev.as>a:ev.as<a]]){if(!hit)continue;
+    const flag=document.createElement("span");flag.className="lv-goal"+(up?"":" off");flag.setAttribute("role","status");
+    const who=side==="home"?ev.home:ev.away;
+    if(up)flag.textContent=word+"! "+who;else flag.innerHTML="NO <s>"+esc(word)+"</s> "+esc(who);
+    if(b&&side==="home")b.before(flag);else (b||box).after(flag);done.push(flag)}}
+  setTimeout(()=>{for(const f of done)f.remove();if(b)b.classList.remove(pop)},8000)}/*end*/
 function tickets(){for(const t of document.querySelectorAll("[data-ticket]")){const legs=[...t.querySelectorAll("[data-leg]")];if(!legs.some((l)=>(l.dataset.final&&!l.dataset.kept)||l.dataset.state==="live"))continue;
   const states=legs.map((l)=>l.dataset.state||"");const out=t.querySelector("[data-ticket-out]");if(!out)continue;
   if(states.includes("lost")){out.className="badge critical";out.textContent="✕ Lost · just in";out.title=NOTE}

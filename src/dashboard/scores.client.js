@@ -29,9 +29,15 @@ const SCORES_LOGIC = (() => {
     const h = after.home.score > before.home.score, a = after.away.score > before.away.score;
     return h && a ? "both" : h ? "home" : a ? "away" : null;
   };
+  /** The side whose score went down since the last read (a goal taken back by VAR, offside or a correction), "both" or null. */
+  const cancelled = (before, after) => {
+    if (!before || before.home.score === null || after.home.score === null) return null;
+    const h = after.home.score < before.home.score, a = after.away.score < before.away.score;
+    return h && a ? "both" : h ? "home" : a ? "away" : null;
+  };
   const WORD = { soccer: "GOAL!", hockey: "GOAL!", football: "SCORE!", baseball: "RUN!" };
-  /** The banner for a score that went up, or null where scores move too often to flag (basketball). */
-  const banner = (sport, side, g) => (!side || !WORD[sport] ? null : WORD[sport] + (side === "both" ? "" : ` ${g[side].short || g[side].name}`));
+  /** The banner for a score that went up (or, with off, was taken back), or null where scores move too often to flag (basketball). */
+  const banner = (sport, side, g, off = false) => (!side || !WORD[sport] ? null : (off ? `NO ${WORD[sport].replace("!", "")}` : WORD[sport]) + (side === "both" ? "" : ` ${g[side].short || g[side].name}`));
   /** One league's games to show, all or only those in play, in kickoff order. */
   const visible = (games, liveOnly, now) => (games ?? [])
     .filter((g) => !liveOnly || playing(g, now))
@@ -154,7 +160,7 @@ const SCORES_LOGIC = (() => {
   const readStars = (raw) => { try { const v = JSON.parse(raw ?? "[]"); return new Set(Array.isArray(v) ? v.filter((k) => typeof k === "string" && k.length < 80) : []); } catch { return new Set(); } };
   /** Which team is drawn on the left, then the right: home first in football, away first ("X @ Y") in the US sports. */
   const sides = (sport) => (sport === "soccer" ? ["home", "away"] : ["away", "home"]);
-  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, homeChannel, usRights, usStreams, wikiLink, pinFirst, readStars };
+  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, cancelled, banner, visible, every, safeLink, clubKey, coachFor, flagFor, homeChannel, usRights, usStreams, wikiLink, pinFirst, readStars };
 })();
 
 (() => {
@@ -195,9 +201,9 @@ const SCORES_LOGIC = (() => {
     const cup = g.note && !/league|liga|serie|bundesliga|ligue|premier|eredivisie|primeira|super lig|championship/i.test(g.note) ? `<span class="sc-note">${esc(g.note)}</span>` : "";
     return `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}${mine(g) ? " sc-mine" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
       <span class="sc-when">${status(g)}</span>
-      <span class="sc-left${won(g, l) ? " won" : ""}"><span class="sc-name">${esc(g[l].name)}</span>${crest(g[l])}</span>
+      <span class="sc-left${won(g, l) ? " won" : ""}" data-team="${l}"><span class="sc-name">${esc(g[l].name)}</span>${crest(g[l])}</span>
       <span class="sc-mid">${started ? `<b class="sc-score" data-side="${l}">${esc(g[l].score)}</b><span class="sc-dash">-</span><b class="sc-score" data-side="${r}">${esc(g[r].score)}</b>` : `<span class="sc-vs">${l === "away" ? "@" : "vs"}</span>`}</span>
-      <span class="sc-right${won(g, r) ? " won" : ""}">${crest(g[r])}<span class="sc-name">${esc(g[r].name)}</span></span>
+      <span class="sc-right${won(g, r) ? " won" : ""}" data-team="${r}">${crest(g[r])}<span class="sc-name">${esc(g[r].name)}</span></span>
       <span class="sc-tv">${tvChips(g.tv || [])}</span>
       ${ml || mr || cup ? `<span class="sc-mk h">${ml}</span><span class="sc-mk a">${mr}</span><span class="sc-mk n">${cup}</span>` : ""}
     </button>`;
@@ -255,20 +261,32 @@ const SCORES_LOGIC = (() => {
     }
   }
 
-  // A score that went up since the last read: the score pops and a banner shows for 5 seconds.
+  // A score that went up since the last read: the score pops and a GOAL banner covers the scoring side's
+  // team for 8 seconds. A score that went down (VAR, offside, a correction) gets a NO GOAL banner instead:
+  // GOAL struck through, shaken, in red.
+  const SHOW = 8000;
   function flash(changes) {
-    for (const [key, side, word] of changes) {
+    for (const [key, side, kind, g] of changes) {
       const r = root.querySelector(`.sc-row[data-key="${CSS.escape(key)}"]`);
       if (!r) continue;
+      const off = kind === "off", pop = off ? "lv-drop" : "lv-pop";
       for (const s of side === "both" ? ["home", "away"] : [side]) {
         const b = r.querySelector(`.sc-score[data-side="${s}"]`);
-        if (b) { b.classList.add("lv-pop"); setTimeout(() => b.classList.remove("lv-pop"), 5000); }
+        if (b) { b.classList.add(pop); setTimeout(() => b.classList.remove(pop), SHOW); }
+        const word = L.banner(g.sport, s, g, off);
+        const cell = r.querySelector(`[data-team="${s}"]`);
+        if (!word || !cell) continue;
+        const team = g[s].short || g[s].name, head = word.slice(0, word.length - team.length - 1);
+        const flag = document.createElement("span");
+        flag.className = `sc-gbanner ${cell.classList.contains("sc-left") ? "from-l" : "from-r"}${off ? " off" : ""}`;
+        flag.setAttribute("role", "status");
+        if (off) flag.title = "Taken back: VAR, offside or a correction";
+        flag.innerHTML = off
+          ? `<b><span class="no">NO</span> <span class="w">${esc(head.replace(/^NO /, ""))}</span></b><small>${esc(team)}</small>`
+          : `<b>${esc(head)}</b><small>${esc(team)}</small>`;
+        cell.append(flag);
+        setTimeout(() => flag.remove(), SHOW);
       }
-      if (!word) continue;
-      const flag = document.createElement("span");
-      flag.className = "lv-goal sc-goal"; flag.textContent = word; flag.setAttribute("role", "status");
-      r.querySelector(".sc-when").append(flag);
-      setTimeout(() => flag.remove(), 5000);
     }
   }
 
@@ -285,8 +303,10 @@ const SCORES_LOGIC = (() => {
       const changes = [];
       for (const games of Object.values(data.leagues)) for (const g of games || []) {
         const key = rowKey(g);
-        const side = quiet ? L.scored(state.scores.get(key), g) : null;
-        if (side) changes.push([key, side, L.banner(g.sport, side, g)]);
+        const was = quiet ? state.scores.get(key) : null;
+        const up = was && L.scored(was, g), down = was && L.cancelled(was, g);
+        if (up) changes.push([key, up, "goal", g]);
+        if (down) changes.push([key, down, "off", g]);
         state.scores.set(key, g);
       }
       state.data = data;

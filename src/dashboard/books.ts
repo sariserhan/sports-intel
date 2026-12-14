@@ -49,24 +49,29 @@ const KICKOFF_TOLERANCE_MS = 3 * 3_600_000;
 export type Lines = { at: string; h2h?: { home?: number; away?: number; draw?: number }; totals?: Array<{ line: number; over: number; under: number }>; spreads?: Array<{ line: number; home: number; away: number }> };
 export type BookEvent = { home: string; away: string; commence: string; books: Partial<Record<Bookmaker, Lines>> };
 export type Priced = { at: string; markets: string[]; events: BookEvent[] };
+/** One game's 1X2 (or money line) at every bookmaker the stored file carries, for the Odds tab. */
+export type WideEvent = { home: string; away: string; commence: string; books: Record<string, { home?: number; draw?: number; away?: number }> };
+export type WidePriced = { at: string; events: WideEvent[] };
 export type Books = {
   fetched: string;
   sports: Record<string, Priced>;
   soccer: Record<string, Priced>;
   credits: { used: number | null; allowance: number; spent: number; today: string; spentToday: number } | null;
   note: string | null;
+  /** Soccer's money line at every bookmaker in the stored files (about 30, US and Europe), by league. Older files lack it. */
+  wide?: Record<string, WidePriced>;
 };
 
 type RawEvent = { home_team: string; away_team: string; commence_time: string; bookmakers?: Array<{ key: string; last_update?: string; markets: Array<{ key: string; last_update?: string; outcomes: Array<{ name: string; price: number; point?: number }> }> }> };
 
 /** The Odds API's events, cut to the three books and the money line, totals and spreads. */
-export function parseBookEvents(body: string | Uint8Array, keep: readonly string[] = [...BOOKMAKERS, SHARP]): BookEvent[] {
+export function parseBookEvents(body: string | Uint8Array, keep: readonly string[] | null = [...BOOKMAKERS, SHARP]): BookEvent[] {
   const rows: unknown = JSON.parse(typeof body === "string" ? body : new TextDecoder().decode(body));
   if (!Array.isArray(rows)) throw new Error("The Odds API did not return a list.");
   return (rows as RawEvent[]).filter((r) => r && typeof r.home_team === "string" && typeof r.away_team === "string").map((r) => {
     const books: BookEvent["books"] = {};
     for (const b of r.bookmakers ?? []) {
-      if (!keep.includes(b.key)) continue;
+      if (keep && !keep.includes(b.key)) continue;
       const lines: Lines = { at: b.markets[0]?.last_update ?? b.last_update ?? "" };
       for (const m of b.markets) {
         const ok = m.outcomes.filter((o) => typeof o.price === "number" && o.price > 1);
@@ -163,15 +168,25 @@ async function soccerFromStore(sql: Sql, now: Date) {
     select distinct on (split_part(logical_path, '/', 1)) logical_path as path, body, first_fetched_at as at
     from source_artifacts where source_id = ${ODDS_SOURCE_ID} and first_fetched_at >= ${since}
     order by split_part(logical_path, '/', 1), first_fetched_at desc`;
-  const out: Record<string, Priced> = {};
+  const out: Record<string, Priced> = {}, wide: Record<string, WidePriced> = {};
   for (const row of rows) {
     try {
-      out[row.path.split("/")[0]!] = { at: row.at.toISOString(), markets: ["h2h"], events: parseBookEvents(row.body) };
+      const code = row.path.split("/")[0]!;
+      out[code] = { at: row.at.toISOString(), markets: ["h2h"], events: parseBookEvents(row.body) };
+      wide[code] = { at: row.at.toISOString(), events: widen(parseBookEvents(row.body, null)) };
     } catch {
       // An unreadable file leaves that league without other books' prices; the page still builds.
     }
   }
-  return out;
+  return { soccer: out, wide };
+}
+
+/** Every bookmaker's money line only: the Odds tab compares one market. */
+export function widen(events: BookEvent[]): WideEvent[] {
+  return events.map((ev) => ({
+    home: ev.home, away: ev.away, commence: ev.commence,
+    books: Object.fromEntries(Object.entries(ev.books).flatMap(([k, lines]) => (lines?.h2h && (lines.h2h.home || lines.h2h.away) ? [[k, lines.h2h]] : []))),
+  }));
 }
 
 /**
@@ -182,7 +197,7 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
   const previous = loadBooks(path);
   const today = now.toISOString().slice(0, 10);
   const books: Books = {
-    fetched: now.toISOString(), sports: stillAhead(previous?.sports ?? {}, now), soccer: await soccerFromStore(sql, now),
+    fetched: now.toISOString(), sports: stillAhead(previous?.sports ?? {}, now), ...(await soccerFromStore(sql, now)),
     credits: null, note: null,
   };
   if (!apiKey) books.note = "ODDS_API_KEY is not set, so only the stored soccer prices are shown.";

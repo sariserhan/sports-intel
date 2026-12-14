@@ -270,12 +270,24 @@ const CLUBS_LOGIC = (() => {
     const g = boardOf(f, league);
     const name = (s) => `<span class="${ranks.has(f[s].slug) ? "tp-top" : ""}">${clubLink(f[s].slug, f[s].name)}</span>`;
     const open = top.open.has(f.id);
-    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}" title="Add a leg of this game to your slip to track it. It places no bet.">${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
+    const quick = quickLeg(f, g, ranks);
+    const slipTip = inSlip(g) ? "In your slip: click to take it out" : quick ? `Adds ${quick.t} to your slip to track it. It places no bet. Other bets are under Add to slip in the details.` : "Open the details to pick a leg";
+    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}" title="${esc(slipTip)}"${SL()?.started(g) ? " disabled" : ""}>${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
       : `<button type="button" class="tp-btn tp-slip" disabled title="Not on this week's priced board, so it cannot go in the slip">+ Slip</button>`;
     const fl = fiveOf(moodOf(f, l)?.form, false), fr = fiveOf(moodOf(f, r)?.form, true);
     const five = fl || fr ? `<span class="tp-f l">${fl}</span><span class="tp-f r">${fr}</span>` : "";
     return `<div class="tp-game${C.clash(f, ranks) ? " tp-clash" : ""}${open ? " open" : ""}"><div class="lg-fx tp-fx" data-row="${esc(f.id)}" title="${open ? "Close" : "Open"} the details"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${showLeague ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], d[l], ranks)}${name(l)}${tempIcon(moodOf(f, l))}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${tempIcon(moodOf(f, r))}${name(r)}${rankTag(f[r], d[r], ranks)}</span>${five}
       <span class="tp-acts"><button type="button" class="tp-btn" data-open="${esc(f.id)}" aria-expanded="${open}">Details ${open ? "▴" : "▾"}</button>${slipBtn}</span></div>${open ? detailHtml(f, sport, league, g) : ""}</div>`;
+  }
+  /**
+   * The leg + Slip adds in one click: the top-three side to win (both in the top three: the one the
+   * engine rates likelier). Null where the board has no winner leg for them.
+   */
+  function quickLeg(f, g, ranks) {
+    if (!g) return null;
+    const mine = ["home", "away"].filter((s) => ranks.has(f[s].slug));
+    const legs = g.legs.filter((l) => l.m === "winner" && (mine.length ? mine : ["home", "away"]).includes(l.s));
+    return legs.sort((a, b) => b.c - a.c)[0] || null;
   }
   /** One side's card: place and venue record from LeagueCred; last five, hot or cold and injuries from ESPN; rest, players out and hold-backs from the board. */
   function sideCard(f, s, g, E, sportKey) {
@@ -440,7 +452,16 @@ const CLUBS_LOGIC = (() => {
     if (t.dataset.open) return toggle(t.dataset.open);
     if (t.dataset.retry) { top.espn.delete(t.dataset.retry); espnFor(t.dataset.retry); return drawTop(); }
     if (t.dataset.slip) {
-      // Opens the game's legs to pick from; the slip itself is Build a slip's, on every tab.
+      // One click adds the top-three side to win (or takes the game's leg out); the slip is Build a slip's, on every tab.
+      const S = SL(), found = gameOf(t.dataset.slip);
+      if (S && found) {
+        const g = boardOf(found.f, found.w.league);
+        const held = g?.legs.find((l) => S.has(S.key(g, l)));
+        if (held) return S.toggle(S.key(g, held));
+        const leg = quickLeg(found.f, g, C.ranksOf(found.w.top));
+        if (leg) return S.toggle(S.key(g, leg));
+      }
+      // No leg to add in one click: open the game's legs to pick from.
       top.open.add(t.dataset.slip); espnFor(t.dataset.slip); drawTop();
       const bet = document.getElementById(`tp-bet-${t.dataset.slip}`);
       bet?.scrollIntoView({ block: "nearest", behavior: "smooth" }); bet?.querySelector(".tp-leg:not([disabled])")?.focus({ preventScroll: true });
@@ -449,6 +470,11 @@ const CLUBS_LOGIC = (() => {
     if (t.dataset.key && SL()) return SL().toggle(t.dataset.key);
     if (t.dataset.team) { openTab("teams"); return openTeam(t.dataset.team); }
   });
+  /** A game of the list and its league, by LeagueCred's fixture id. */
+  function gameOf(id) {
+    for (const w of top.view?.leagues || []) { const f = w.games.find((x) => x.id === id); if (f) return { f, w }; }
+    return null;
+  }
   /** Starts reading ESPN's summary for a game of the list, by LeagueCred's fixture id. */
   function espnFor(id) {
     for (const w of top.view?.leagues || []) { const f = w.games.find((x) => x.id === id); if (f) { readEspn(f, w.league, boardOf(f, w.league)); return; } }

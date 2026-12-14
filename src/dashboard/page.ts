@@ -13,7 +13,7 @@ import type { Exchanges } from "./exchanges.js";
 import { FOLLOW_STYLE, renderFollowing } from "./follow.js";
 import { SCORES_SCRIPT, SCORES_STYLE, renderScores } from "./scores.js";
 import { SPORT_NAMES_SCRIPT } from "./sport-names.js";
-import { CLUBS_SCRIPT, CLUBS_STYLE, renderLeagues, renderTeams } from "./clubs.js";
+import { CLUBS_SCRIPT, CLUBS_STYLE, renderLeagues, renderTeams, renderTop } from "./clubs.js";
 import { ODDS_COMPARE_SCRIPT, ODDS_COMPARE_STYLE, renderOddsCompare } from "./odds-compare.js";
 import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
 import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
@@ -500,7 +500,7 @@ const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
 `;
 
-const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["leagues", "Leagues"], ["teams", "Teams"], ["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Simulation"], ["system", "System"]] as const;
+const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["picks", "Picks"], ["analyst", "Analyst"], ["favs", "Favourites"], ["value", "Value"], ["build", "Build a slip"], ["mybets", "My bets"], ["slips", "Model slips"], ["follow", "Following"], ["predictions", "Predictions"], ["results", "Simulation"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -530,6 +530,7 @@ export function renderDashboard(data: Dashboard, { snapshot = false, runAction =
     odds: renderOddsCompare(books, data.loadedAt),
     leagues: renderLeagues(leaguesAction),
     teams: renderTeams(teamAction, leaguesAction),
+    top: renderTop(leaguesAction, teamAction),
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title><style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}${SCORES_STYLE}${ODDS_COMPARE_STYLE}${CLUBS_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}${matchesAction && matchAction ? ` data-matches="${e(matchesAction)}" data-match="${e(matchAction)}"${newsAction ? ` data-news="${e(newsAction)}"` : ""}` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>

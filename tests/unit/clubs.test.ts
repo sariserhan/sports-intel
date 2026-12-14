@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CLUBS_SCRIPT, renderLeagues, renderTeams } from "../../src/dashboard/clubs.js";
+import { CLUBS_SCRIPT, renderLeagues, renderTeams, renderTop } from "../../src/dashboard/clubs.js";
 
 type Game = { sport: string; home: { id?: string | null; name: string }; away: { id?: string | null; name: string } };
 type Star = { slug: string; name: string; logo: string | null; sport: string | null; espnId: string | null };
@@ -10,7 +10,31 @@ const C = new Function(`${CLUBS_SCRIPT}; return CLUBS_LOGIC;`)() as {
   ordinal(n: number): string; resultOf(a: number | null, b: number | null): string | null;
   byDay<T extends { kickoff: string }>(list: T[]): Array<{ day: string; items: T[] }>;
   sides(sport: string): string[]; mineOf(game: Game, teams: Star[]): boolean;
+  ranksOf(top: Array<{ slug: string | null; rank: number }>): Map<string, { rank: number }>;
+  weekGames(leagues: Array<{ league: { slug: string }; top: Array<{ slug: string | null; rank: number }>; games: Array<{ kickoff: string }> }>): Array<{ kickoff: string; league: { slug: string } }>;
+  clash(game: { home: { slug: string }; away: { slug: string } }, ranks: Map<string, unknown>): boolean;
 };
+
+describe("the Top 3 tab's logic", () => {
+  const top = [{ slug: "arsenal", rank: 1 }, { slug: "man-city", rank: 2 }, { slug: null, rank: 3 }];
+  it("ranks the top three by slug, skipping a club LeagueCred does not know", () => {
+    const ranks = C.ranksOf(top);
+    expect([...ranks.keys()]).toEqual(["arsenal", "man-city"]);
+    expect(C.clash({ home: { slug: "arsenal" }, away: { slug: "man-city" } }, ranks)).toBe(true);
+    expect(C.clash({ home: { slug: "arsenal" }, away: { slug: "fulham" } }, ranks)).toBe(false);
+  });
+  it("merges every league's week in kickoff order for By day", () => {
+    const week = C.weekGames([
+      { league: { slug: "premier-league" }, top, games: [{ kickoff: "2026-12-20T15:00:00Z" }] },
+      { league: { slug: "nba" }, top: [], games: [{ kickoff: "2026-12-19T00:00:00Z" }, { kickoff: "2026-12-21T00:00:00Z" }] },
+    ]);
+    expect(week.map((g) => g.league.slug)).toEqual(["nba", "premier-league", "nba"]);
+  });
+  it("works on the admin page only", () => {
+    expect(renderTop(null, null)).toContain("admin page only");
+    expect(renderTop("/admin/sports-intel/leagues", "/admin/sports-intel/team")).toContain('id="tp"');
+  });
+});
 
 describe("the Leagues and Teams tabs' logic", () => {
   it("reads only well-formed starred clubs", () => {

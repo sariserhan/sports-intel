@@ -1,4 +1,4 @@
-// The Leagues and Teams tabs, drawn in the browser from LeagueCred's admin routes (clubs.ts).
+// The Leagues, Teams and Top 3 tabs, drawn in the browser from LeagueCred's admin routes (clubs.ts).
 // CLUBS_LOGIC holds the parts with no page in them, so the unit tests can run them.
 const CLUBS_LOGIC = (() => {
   const STAR_LEAGUES = "sports-intel:scores:starred";
@@ -24,7 +24,13 @@ const CLUBS_LOGIC = (() => {
   const sides = (sport) => (sport === "soccer" ? ["home", "away"] : ["away", "home"]);
   /** Matchday rows to highlight: a starred club is matched on its sport and ESPN id, else on its name. */
   const mineOf = (game, teams) => teams.some((t) => (t.sport === null || t.sport === game.sport) && ["home", "away"].some((s) => (t.espnId && game[s]?.id === t.espnId) || (!t.espnId && game[s]?.name === t.name)));
-  return { STAR_LEAGUES, STAR_TEAMS, readTeams, orderLeagues, ordinal, resultOf, etDay, byDay, sides, mineOf };
+  /** Top 3: a league's clubs by slug, each with its rank and table (conference or group). */
+  const ranksOf = (top) => new Map(top.filter((t) => t.slug).map((t) => [t.slug, t]));
+  /** Every league's games for the week in kickoff order, each carrying its league, for the By day view. */
+  const weekGames = (leagues) => leagues.flatMap((w) => w.games.map((g) => ({ ...g, league: w.league, ranks: ranksOf(w.top) }))).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
+  /** True when both sides of a game are among the league's top three. */
+  const clash = (game, ranks) => ranks.has(game.home.slug) && ranks.has(game.away.slug);
+  return { STAR_LEAGUES, STAR_TEAMS, readTeams, orderLeagues, ordinal, resultOf, etDay, byDay, sides, mineOf, ranksOf, weekGames, clash };
 })();
 
 (() => {
@@ -184,4 +190,52 @@ const CLUBS_LOGIC = (() => {
   };
   for (const el of [lg, tm]) new MutationObserver(show).observe(panel(el), { attributes: true, attributeFilter: ["hidden"] });
   show();
+
+  // ---- Top 3 ----
+  const tp = document.getElementById("tp");
+  if (!tp) return;
+  const top = { view: null, mode: storage.get("sports-intel:top:mode") === "day" ? "day" : "league", asked: null };
+  const rankTag = (side, ranks) => { const r = ranks.get(side.slug); return r ? `<span class="tp-rank" title="${esc(r.table ? `${C.ordinal(r.rank)} in the ${r.table}` : `${C.ordinal(r.rank)} in the table`)}">${esc(r.rank)}</span>` : ""; };
+  function topRow(f, sport, ranks, league) {
+    const [l, r] = C.sides(sport);
+    const live = f.status === "live";
+    const name = (s) => `<span class="${ranks.has(f[s].slug) ? "tp-top" : ""}">${clubLink(f[s].slug, f[s].name)}</span>`;
+    return `<div class="lg-fx tp-fx${C.clash(f, ranks) ? " tp-clash" : ""}"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${league ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], ranks)}${name(l)}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${name(r)}${rankTag(f[r], ranks)}</span></div>`;
+  }
+  const days = (list, draw) => C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map(draw).join("")}`).join("");
+  function drawTop() {
+    const v = top.view, body = tp.querySelector("#tp-body");
+    if (!v) return;
+    const stars = leagueStars();
+    const leagues = C.orderLeagues(v.leagues.map((w) => ({ ...w, games: [...w.games].sort((a, b) => a.kickoff.localeCompare(b.kickoff)), sport: w.league.sport, code: w.league.code })), stars);
+    const playing = leagues.filter((w) => w.games.length), idle = leagues.filter((w) => !w.games.length);
+    const modes = `<div class="lg-tabs" role="tablist">${[["league", "By league"], ["day", "By day"]].map(([k, t]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${k === top.mode}">${t}</button>`).join("")}</div>`;
+    let html;
+    if (!playing.length) html = `<p class="empty">No top-three club has a league game in the next ${esc(v.days)} days.</p>`;
+    else if (top.mode === "day") html = `<div class="lg-card">${days(C.weekGames(playing), (g) => topRow(g, g.league.sport, g.ranks, g.league))}</div>`;
+    else html = playing.map((w) => {
+      const ranks = C.ranksOf(w.top);
+      const tables = [...new Set(w.top.map((t) => t.table))];
+      const podium = tables.map((name) => `<div class="tp-podium">${name ? `<span class="muted small">${esc(name)}</span>` : ""}${w.top.filter((t) => t.table === name).map((t) => `<span class="tp-club"><span class="tp-rank">${esc(t.rank)}</span>${img(t.logo)}${clubLink(t.slug, t.team)}</span>`).join("")}</div>`).join("");
+      return `<div class="lg-card"><div class="tp-head">${img(w.league.logo)}<h3>${esc(w.league.name)}${stars.has(`${w.league.sport}/${w.league.code}`) ? ' <span class="lg-star" title="Starred on Matchday">★</span>' : ""}</h3></div>${podium}${days(w.games, (g) => topRow(g, w.league.sport, ranks, null))}</div>`;
+    }).join("");
+    body.innerHTML = `${modes}${html}${idle.length ? `<p class="muted small">No league game this week for the top three of ${esc(idle.map((w) => w.league.name).join(", "))}.</p>` : ""}${v.noTable.length ? `<p class="muted small">No table to rank: ${esc(v.noTable.join(", "))}.</p>` : ""}<p class="muted small">The next ${esc(v.days)} days, times US Eastern (ET). Ranks from ESPN's tables (each conference or group apart); games from LeagueCred's fixtures. A game between two of the top three is marked.</p>`;
+  }
+  async function loadTop() {
+    const body = tp.querySelector("#tp-body");
+    if (top.asked && Date.now() - top.asked < 5 * 60 * 1000) return;
+    top.asked = Date.now();
+    if (!top.view) body.innerHTML = `<p class="muted">Reading every league's table…</p>`;
+    try { top.view = await post(LG_ACTION, { top: true }); } catch { top.asked = null; if (!top.view) body.innerHTML = `<p class="empty">Could not reach LeagueCred. Try again in a minute.</p>`; return; }
+    drawTop();
+  }
+  tp.addEventListener("click", (event) => {
+    const t = event.target.closest("button");
+    if (!t || !tp.contains(t)) return;
+    if (t.dataset.mode) { top.mode = t.dataset.mode; storage.set("sports-intel:top:mode", top.mode); return drawTop(); }
+    if (t.dataset.team) { openTab("teams"); return openTeam(t.dataset.team); }
+  });
+  const showTop = () => { if (!panel(tp).hidden) loadTop(); };
+  new MutationObserver(showTop).observe(panel(tp), { attributes: true, attributeFilter: ["hidden"] });
+  showTop();
 })();

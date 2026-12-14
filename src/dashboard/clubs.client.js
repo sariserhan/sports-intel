@@ -322,16 +322,26 @@ const CLUBS_LOGIC = (() => {
     if (!card) return null;
     const body = card.querySelector(".an-body")?.cloneNode(true);
     // Top 3 shows its own meetings and every source's chances, so the card's copies go.
-    for (const x of body ? body.querySelectorAll(".an-hist, .an-probs") : []) x.remove();
+    for (const x of body ? body.querySelectorAll(".an-hist, .an-probs, .an-why") : []) x.remove();
+    // The numbers line becomes tiles, as on the Teams tab.
+    const st = body?.querySelector(".an-stats");
+    if (st?.dataset.xg) {
+      const tiles = [[st.dataset.xg, "expected goals"], [st.dataset.o25, "over 2.5 goals"], [st.dataset.btts, "both teams score"], [`${st.dataset.score} (${st.dataset.scorep})`, "likeliest score"]];
+      st.outerHTML = `<div class="tm-nums tp-an-nums">${tiles.map(([b, t]) => `<div class="tm-num"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join("")}</div>`;
+    }
     return { badges: [...card.querySelectorAll(".an-teams .badge")].map((b) => b.outerHTML).join(""), body: body ? body.innerHTML : "" };
   }
-  const chanceText = (x) => `<b${x > 0.75 ? ' class="an-sure"' : ""}>${esc(Math.round(x * 100))}%</b>`;
   /** One source's chances in the row's order (left side, draw where there is one, right side). */
-  const threeWay = (label, parts, note) => `<div class="tp-prob"><span class="tp-src">${esc(label)}${note ? ` <span class="muted small">${esc(note)}</span>` : ""}</span><span class="an-3">${parts.filter(([, x]) => x != null).map(([t, x]) => `<span>${chanceText(x)} <span class="muted small">${esc(t)}</span></span>`).join("")}</span></div>`;
+  /** One source's chances as a bar in the page's home, draw and away colours, each share sized to its chance; the likeliest in bold. */
+  const threeWay = (label, parts, note) => {
+    const shown = parts.filter(([, , x]) => x != null && x > 0);
+    const top = Math.max(...shown.map(([, , x]) => x));
+    return `<div class="tp-prob"><span class="tp-src">${esc(label)}${note ? `<span class="muted small">${esc(note)}</span>` : ""}</span><div class="tp-pbar">${shown.map(([side, t, x]) => `<i class="${side}${x === top ? " top" : ""}" style="flex:${x.toFixed(4)}" title="${esc(`${t} ${Math.round(x * 100)}%`)}">${x >= 0.09 ? `${esc(Math.round(x * 100))}%` : ""}</i>`).join("")}</div></div>`;
+  };
   /** Every chance the page has for the result: the Analyst, the bookmakers without their margin, the engine and ESPN. */
   function probHtml(f, g, E, l, r, soccer) {
     const rows = [];
-    const order = (h, d, a) => { const by = { home: h, away: a }; return [[f[l].name, by[l]], ["Draw", d], [f[r].name, by[r]]]; };
+    const order = (h, d, a) => { const by = { home: h, away: a }; return [[l, f[l].name, by[l]], ["draw", "Draw", d], [r, f[r].name, by[r]]]; };
     if (g?.an) rows.push(threeWay("Analyst", order(g.an.p[0], g.an.p[1], g.an.p[2]), g.an.c ? "line-ups confirmed" : "price-free"));
     if (g?.ua) rows.push(threeWay("Analyst", order(g.ua.p, null, 1 - g.ua.p), "price-free, from winning margins"));
     const win = (k, side) => g?.legs.find((x) => x.m === "winner" && x.s === side)?.[k] ?? null;
@@ -341,7 +351,10 @@ const CLUBS_LOGIC = (() => {
     else if (!soccer && marketHome(g) != null) rows.push(threeWay("Bookmakers", order(marketHome(g), null, 1 - marketHome(g)), "DraftKings, margin out"));
     if (g && win("c", "home") != null) rows.push(threeWay("Engine", three("c"), "this morning"));
     if (E?.winChance != null) rows.push(threeWay("ESPN", order(E.winChance / 100, null, 1 - E.winChance / 100), "win chance"));
-    return rows.length ? rows.join("") : `<p class="muted small">No chance to show: the game is not on this week's priced board${MATCH_ACTION ? " and ESPN gives none" : ""}.</p>`;
+    // The key once, above the bars: which colour is which side.
+    const draws = soccer;
+    const key = `<div class="tp-pkey"><span><i class="${l}"></i>${esc(f[l].name)}</span>${draws ? `<span><i class="draw"></i>Draw</span>` : ""}<span><i class="${r}"></i>${esc(f[r].name)}</span></div>`;
+    return rows.length ? key + rows.join("") : `<p class="muted small">No chance to show: the game is not on this week's priced board${MATCH_ACTION ? " and ESPN gives none" : ""}.</p>`;
   }
   /** Hot or cold for each side, then the Analyst's badges (key players out, line-ups, where it parts from the bookmakers). */
   /** The bookmakers' home-win chance without margin (two-way games): Pinnacle's, else the board's price. */

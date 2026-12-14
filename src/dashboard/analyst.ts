@@ -173,12 +173,13 @@ function eleven(side: Eleven, team: string) {
   const c = side.confirmed;
   const list = (c ?? side).players.map(([name, pos]) => `<li><span class="pos">${e(pos)}</span>${e(name)}</li>`).join("");
   const changes = c ? `${c.in.length ? `<p class="small"><b>In:</b> ${e(c.in.map(([n]) => n).join(", "))}</p>` : ""}${c.dropped.length ? `<p class="small"><b>Expected but not starting:</b> ${e(c.dropped.map(([n]) => n).join(", "))}</p>` : ""}${!c.in.length && !c.dropped.length ? `<p class="muted small">As expected.</p>` : ""}` : "";
-  const key = (side.key ?? []).length ? `<p class="small"><b>Key players</b> <span class="muted">(goals a game they add over an average player, chances made and allowed)</span>: ${side.key!.map((k) => `${k.missing ? `<s>${e(k.name)}</s>` : e(k.name)} +${k.impact.toFixed(2)}${k.missing ? ` <span class="badge critical">missing</span>` : k.doubt ? ` <span class="badge warning">doubtful</span>` : ""}`).join(" · ")}</p>
-    ${side.key!.filter((k) => k.missing || k.doubt).map((k) => `<p class="muted small">${e(k.name)}: ${e(k.missing || k.doubt)}</p>`).join("")}` : "";
+  // Each key player in its own span (Top 3 draws them as chips), the reason for a missing or doubtful one as its tooltip too.
+  const key = (side.key ?? []).length ? `<p class="small an-key"><b>Key players</b>: <span class="muted">(goals a game they add over an average player, chances made and allowed)</span> <span class="an-keys">${side.key!.map((k) => `<span class="an-kp${k.missing ? " miss" : k.doubt ? " doubt" : ""}"${k.missing || k.doubt ? ` title="${e(k.missing || k.doubt)}"` : ""}>${k.missing ? `<s>${e(k.name)}</s>` : e(k.name)} <span class="an-imp">+${k.impact.toFixed(2)}</span>${k.missing ? ` <span class="badge critical">missing</span>` : k.doubt ? ` <span class="badge warning">doubtful</span>` : ""}</span>`).join(" · ")}</span></p>
+    ${side.key!.filter((k) => k.missing || k.doubt).map((k) => `<p class="muted small an-why">${e(k.name)}: ${e(k.missing || k.doubt)}</p>`).join("")}` : "";
   const hurt = (side.injured ?? []).filter((x) => !(side.key ?? []).some((k) => k.name === x.name && k.missing));
   const injured = hurt.length ? `<p class="small"><b>Reported out:</b> ${hurt.map((x) => `${e(x.name)} <a class="muted small" href="${e(/^https?:\/\//.test(x.u) ? x.u : "#")}" target="_blank" rel="noopener noreferrer">${e(x.p)}, ${e(x.at.slice(0, 10))}</a>`).join(" · ")}</p>` : "";
-  return `<div class="an-xi">${key}${injured}<h4>${e(team)} <span class="muted small">${e((c?.formation ?? side.formation) || "formation unknown")} · ${c ? "confirmed" : "expected"}</span></h4>
-    <ol>${list}</ol>${changes}${side.out.length ? `<p class="muted small">Suspended (sent off last game): ${e(side.out.map(([n]) => n).join(", "))}</p>` : ""}</div>`;
+  return `<div class="an-xi">${key}${injured}<h4 class="an-xi-head">${e(team)} <span class="muted small">${e((c?.formation ?? side.formation) || "formation unknown")} · ${c ? "confirmed" : "expected"}</span></h4>
+    <ol class="an-ol">${list}</ol>${changes}${side.out.length ? `<p class="muted small">Suspended (sent off last game): ${e(side.out.map(([n]) => n).join(", "))}</p>` : ""}</div>`;
 }
 
 function styleTable(g: AnalystGame) {
@@ -210,7 +211,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
       <div class="an-probs"><p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}</div>
       ${shift}
-      <p class="small">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
+      <p class="small an-stats" data-xg="${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)}" data-o25="${pct(f.over25)}" data-btts="${pct(f.btts)}" data-score="${e(f.score)}" data-scorep="${pct(f.score_p)}">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
       <div class="an-xis">${eleven(g.xi.home, g.home)}${eleven(g.xi.away, g.away)}</div>
       <h4>How they play</h4>${styleTable(g)}
     </div></details>`;

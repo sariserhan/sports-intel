@@ -7,6 +7,7 @@ import { SCORES_SCRIPT, renderScores, scoreExtras } from "../../src/dashboard/sc
 const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
   clubKey(name: string): string; coachFor(name: string, clubs: [string[], string][]): string | null;
   flagFor(country: string): string; wikiLink(title: string): string;
+  pinFirst<T extends { s: string; l: string }>(leagues: T[], starred: Set<string>): T[]; readStars(raw: string | null): Set<string>;
 };
 
 // Shaped like the Premier League and Champions League articles: rowspans across countries,
@@ -151,5 +152,21 @@ describe("the Watch tab's countries", () => {
     const json = /<script type="application\/json" id="sc-extras">(.*?)<\/script>/.exec(html)![1]!;
     expect(json).not.toContain("</");
     expect(JSON.parse(json)).toEqual(scoreExtras({ fetched: "2026-12-13T05:00:00Z", faults: [], leagues: { "ita.1": { page: "P", revision: 1, countries: [["Italy", ["</script><b>x"]]] } } }, { fetched: "", faults: [], clubs: [{ names: ["Napoli"], coach: "Allegri", since: null }] }));
+  });
+});
+
+describe("starred leagues", () => {
+  const leagues = [{ s: "soccer", l: "eng.1" }, { s: "soccer", l: "esp.1" }, { s: "basketball", l: "nba" }, { s: "soccer", l: "ita.1" }];
+  it("puts the starred leagues first, each group in the page's order", () => {
+    const keys = L.pinFirst(leagues, new Set(["soccer/ita.1", "basketball/nba"])).map((l) => l.l);
+    expect(keys).toEqual(["nba", "ita.1", "eng.1", "esp.1"]);
+    expect(L.pinFirst(leagues, new Set()).map((l) => l.l)).toEqual(["eng.1", "esp.1", "nba", "ita.1"]);
+  });
+  it("reads only a saved list of names, and nothing from anything else", () => {
+    expect([...L.readStars('["soccer/eng.1","basketball/nba"]')]).toEqual(["soccer/eng.1", "basketball/nba"]);
+    expect(L.readStars(null).size).toBe(0);
+    expect(L.readStars("not json").size).toBe(0);
+    expect(L.readStars('{"a":1}').size).toBe(0);
+    expect([...L.readStars('["soccer/eng.1", 3, null]')]).toEqual(["soccer/eng.1"]);
   });
 });

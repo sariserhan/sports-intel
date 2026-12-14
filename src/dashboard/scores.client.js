@@ -103,7 +103,11 @@ const SCORES_LOGIC = (() => {
   };
   /** A Wikipedia article's address from its title. */
   const wikiLink = (title) => `https://en.wikipedia.org/wiki/${encodeURIComponent(String(title).replace(/ /g, "_"))}`;
-  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink };
+  /** The leagues with the starred ones first, each group in the page's own order. */
+  const pinFirst = (leagues, starred) => [...leagues.filter((l) => starred.has(`${l.s}/${l.l}`)), ...leagues.filter((l) => !starred.has(`${l.s}/${l.l}`))];
+  /** The starred leagues as saved in the browser: unreadable or foreign entries are dropped. */
+  const readStars = (raw) => { try { const v = JSON.parse(raw ?? "[]"); return new Set(Array.isArray(v) ? v.filter((k) => typeof k === "string" && k.length < 80) : []); } catch { return new Set(); } };
+  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink, pinFirst, readStars };
 })();
 
 (() => {
@@ -151,6 +155,11 @@ const SCORES_LOGIC = (() => {
     </button>`;
   };
   const anchor = (key) => `sc-lg-${key.replace(/[^a-z0-9]+/gi, "-")}`;
+  // Starred leagues sit on top; kept in this browser only.
+  const STARS_KEY = "sports-intel:scores:starred";
+  let stars = new Set();
+  try { stars = L.readStars(localStorage.getItem(STARS_KEY)); } catch { /* storage blocked: stars last until the page closes */ }
+  const saveStars = () => { try { localStorage.setItem(STARS_KEY, JSON.stringify([...stars])); } catch { /* as above */ } };
 
   function drawDay() {
     const box = $("#sc-list");
@@ -158,8 +167,9 @@ const SCORES_LOGIC = (() => {
     if (!state.data) { box.innerHTML = `<p class="empty">${state.loading ? "Reading the day's games from ESPN…" : "No games read yet."}</p>`; $("#sc-comps").innerHTML = ""; return; }
     let shown = 0, live = 0, failed = 0;
     const parts = [], comps = [];
-    for (const lg of LEAGUES) {
+    for (const lg of L.pinFirst(LEAGUES, stars)) {
       const key = `${lg.s}/${lg.l}`;
+      const starred = stars.has(key);
       const games = state.data.leagues[key];
       if (games === null) failed++;
       if (state.sport !== "all" && lg.s !== state.sport) continue;
@@ -168,9 +178,9 @@ const SCORES_LOGIC = (() => {
       const inPlay = list.filter((g) => L.playing(g, now)).length;
       live += inPlay; shown += list.length;
       const closed = state.closed.has(key) || (!state.closed.has(`open:${key}`) && list.length > BIG && !inPlay);
-      comps.push(`<li><button type="button" data-jump="${esc(key)}"><span aria-hidden="true">${esc(lg.f)}</span> ${esc(lg.n)}<span class="sc-ccount">${inPlay ? `<b class="sc-livecount">${inPlay} live</b> · ` : ""}${list.length}</span></button></li>`);
-      parts.push(`<section class="sc-league" id="${anchor(key)}" data-league="${esc(key)}">
-        <button type="button" class="sc-lhead" aria-expanded="${!closed}"><span class="sc-flag" aria-hidden="true">${esc(lg.f)}</span><span class="sc-lname">${esc(lg.n)}</span><span class="sc-count">${list.length} game${list.length === 1 ? "" : "s"}${inPlay ? ` · <b class="sc-livecount">${inPlay} live</b>` : ""}</span><span class="sc-caret" aria-hidden="true">▾</span></button>
+      comps.push(`<li${starred ? ` class="sc-pinned"` : ""}><button type="button" data-jump="${esc(key)}"><span aria-hidden="true">${esc(lg.f)}</span> ${esc(lg.n)}${starred ? `<span class="sc-pin" title="Starred">★</span>` : ""}<span class="sc-ccount">${inPlay ? `<b class="sc-livecount">${inPlay} live</b> · ` : ""}${list.length}</span></button></li>`);
+      parts.push(`<section class="sc-league${starred ? " sc-pinned" : ""}" id="${anchor(key)}" data-league="${esc(key)}">
+        <div class="sc-lbar"><button type="button" class="sc-star" data-star="${esc(key)}" aria-pressed="${starred}" title="${starred ? "Unpin" : "Pin to the top"}" aria-label="${starred ? `Unpin ${esc(lg.n)}` : `Pin ${esc(lg.n)} to the top`}">${starred ? "★" : "☆"}</button><button type="button" class="sc-lhead" aria-expanded="${!closed}"><span class="sc-flag" aria-hidden="true">${esc(lg.f)}</span><span class="sc-lname">${esc(lg.n)}</span><span class="sc-count">${list.length} game${list.length === 1 ? "" : "s"}${inPlay ? ` · <b class="sc-livecount">${inPlay} live</b>` : ""}</span><span class="sc-caret" aria-hidden="true">▾</span></button></div>
         <div class="sc-games"${closed ? " hidden" : ""}>${list.map(row).join("")}</div></section>`);
     }
     $("#sc-comps").innerHTML = comps.length ? `<ul class="sc-comps">${comps.join("")}</ul>` : `<p class="muted small">None on this day.</p>`;
@@ -472,11 +482,18 @@ const SCORES_LOGIC = (() => {
       if (sec) { const games = sec.querySelector(".sc-games"); if (games?.hidden) sec.querySelector(".sc-lhead").click(); sec.scrollIntoView({ behavior: "smooth", block: "start" }); }
       return;
     }
+    if (t.dataset.star) {
+      const key = t.dataset.star;
+      if (stars.has(key)) stars.delete(key); else stars.add(key);
+      saveStars(); drawDay();
+      root.querySelector(`[data-star="${CSS.escape(key)}"]`)?.focus();
+      return;
+    }
     if (t.id === "sc-today") return setDay(L.etDay(Date.now()));
     if (t.dataset.sport) { state.sport = t.dataset.sport; for (const b of root.querySelectorAll("[data-sport]")) b.setAttribute("aria-pressed", b === t); loadNews(); return drawDay(); }
     if (t.id === "sc-liveonly") { state.liveOnly = !state.liveOnly; t.setAttribute("aria-pressed", state.liveOnly); return drawDay(); }
     if (t.classList.contains("sc-lhead")) {
-      const key = t.closest(".sc-league").dataset.league, games = t.nextElementSibling, open = games.hidden;
+      const key = t.closest(".sc-league").dataset.league, games = t.closest(".sc-league").querySelector(".sc-games"), open = games.hidden;
       games.hidden = !open; t.setAttribute("aria-expanded", open);
       state.closed.delete(key); state.closed.delete(`open:${key}`); state.closed.add(open ? `open:${key}` : key);
       return;

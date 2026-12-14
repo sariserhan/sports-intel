@@ -41,11 +41,11 @@ export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches 
 }
 
 export function renderScores(enabled: boolean, broadcasters: Broadcasters | null = null, coaches: Coaches | null = null) {
-  if (!enabled) return `<p class="empty">The Scores tab reads ESPN through LeagueCred, so it works on the admin page only.</p>`;
+  if (!enabled) return `<p class="empty">The Matchday tab reads ESPN through LeagueCred, so it works on the admin page only.</p>`;
   // JSON in a script element: "<" is escaped so no name can close the element.
   const extras = JSON.stringify(scoreExtras(broadcasters, coaches)).replace(/</g, "\\u003c");
   return `<div id="sc" data-leagues="${e(JSON.stringify(scoreLeagues()))}"><script type="application/json" id="sc-extras">${extras}</script>
-    <p class="intro">Every game of the day in the competitions this page follows, from ESPN, with where to watch it. Scores update every minute while a game is in play; open a game for its key moments, statistics, line-ups or box score and commentary. Times are US Eastern (ET).</p>
+    <p class="intro">Every game of the day in the competitions this page follows, from ESPN, with where to watch it. Scores update every minute while a game is in play; open a game for its key moments, statistics, line-ups or box score and commentary. Star a league (☆) to keep it at the top; the stars are saved in this browser. Times are US Eastern (ET).</p>
     <div class="sc-daybar">
       <button type="button" class="sc-step" data-shift="-1" aria-label="Previous day">‹</button>
       <div class="sc-days" id="sc-days" role="group" aria-label="Day"></div>
@@ -76,6 +76,11 @@ export const SCORES_STYLE = `
 .sc-league{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
 .sc-lhead{display:flex;width:100%;align-items:center;gap:8px;padding:9px 14px;background:var(--raised);border:0;border-bottom:1px solid var(--line);color:var(--text);cursor:pointer;text-align:left;font:inherit}
 .sc-lhead[aria-expanded=false]{border-bottom:0}.sc-lname{font-weight:700}.sc-count{color:var(--text2);font-size:13px}.sc-livecount{color:var(--critical)}
+.sc-lbar{display:flex;align-items:stretch;background:var(--raised)}.sc-lbar .sc-lhead{flex:1;padding-left:4px}
+.sc-star{flex:none;width:38px;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text3);cursor:pointer;font-size:18px;line-height:1}
+.sc-star:hover,.sc-star:focus-visible{color:var(--accent)}.sc-star[aria-pressed=true]{color:#e0a800}
+.sc-lbar:has(.sc-lhead[aria-expanded=false]) .sc-star{border-bottom:0}
+.sc-league.sc-pinned{border-color:#e0a80066}.sc-pin{color:#e0a800;font-size:12px}
 .sc-caret{margin-left:auto;transition:transform .15s}.sc-lhead[aria-expanded=false] .sc-caret{transform:rotate(-90deg)}
 .sc-row{display:grid;grid-template-columns:64px minmax(0,1fr) 62px minmax(0,1fr) 190px;column-gap:10px;align-items:center;width:100%;padding:7px 12px;background:none;border:0;border-top:1px solid var(--line);color:var(--text);text-align:left;cursor:pointer;font:inherit;font-size:14px}
 .sc-games .sc-row:first-child{border-top:0}.sc-games .sc-row:nth-child(even of .sc-row){background:var(--raised)}

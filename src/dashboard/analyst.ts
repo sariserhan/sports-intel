@@ -178,8 +178,9 @@ function eleven(side: Eleven, team: string) {
     ${side.key!.filter((k) => k.missing || k.doubt).map((k) => `<p class="muted small an-why">${e(k.name)}: ${e(k.missing || k.doubt)}</p>`).join("")}` : "";
   const hurt = (side.injured ?? []).filter((x) => !(side.key ?? []).some((k) => k.name === x.name && k.missing));
   const injured = hurt.length ? `<p class="small"><b>Reported out:</b> ${hurt.map((x) => `${e(x.name)} <a class="muted small" href="${e(/^https?:\/\//.test(x.u) ? x.u : "#")}" target="_blank" rel="noopener noreferrer">${e(x.p)}, ${e(x.at.slice(0, 10))}</a>`).join(" · ")}</p>` : "";
-  return `<div class="an-xi">${key}${injured}<h4 class="an-xi-head">${e(team)} <span class="muted small">${e((c?.formation ?? side.formation) || "formation unknown")} · ${c ? "confirmed" : "expected"}</span></h4>
-    <ol class="an-ol">${list}</ol>${changes}${side.out.length ? `<p class="muted small">Suspended (sent off last game): ${e(side.out.map(([n]) => n).join(", "))}</p>` : ""}</div>`;
+  // Team and line-up first, so both sides line up whatever their notes; key players and who is out below.
+  return `<div class="an-xi"><h4 class="an-xi-head">${e(team)} <span class="muted small">${e((c?.formation ?? side.formation) || "formation unknown")} · ${c ? "confirmed" : "expected"}</span></h4>
+    <ol class="an-ol">${list}</ol>${changes}${side.out.length ? `<p class="muted small">Suspended (sent off last game): ${e(side.out.map(([n]) => n).join(", "))}</p>` : ""}${key}${injured}</div>`;
 }
 
 function styleTable(g: AnalystGame) {
@@ -292,7 +293,7 @@ export const ANALYST_STYLE = `
 .an-3{display:inline-flex;gap:12px;flex-wrap:wrap}.an-sure{color:var(--good);font-weight:700}
 .an-body{padding:4px 0 12px;border-top:1px solid var(--line)}
 .an-xis{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:10px 0}
-.an-xi h4{margin:0 0 6px;font-size:14px}.an-xi ol{margin:0;padding-left:20px;font-size:13px;line-height:1.5}
+.an-xi{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--surface);min-width:0}.an-xi p{margin:0}.an-xi .an-key{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}.an-xi h4{margin:0 0 6px;font-size:14px}.an-xi ol{margin:0;padding-left:20px;font-size:13px;line-height:1.5}
 .an-xi .pos{display:inline-block;min-width:44px;color:var(--text2);font-size:12px}
 .an-style{font-size:13px;width:100%}.an-style th[scope=row]{font-weight:500;color:var(--text2);width:30%}
 .an-us{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;background:var(--surface,transparent)}

@@ -13,6 +13,10 @@ const C = new Function(`${CLUBS_SCRIPT}; return CLUBS_LOGIC;`)() as {
   ranksOf(top: Array<{ slug: string | null; rank: number }>): Map<string, { rank: number }>;
   weekGames(leagues: Array<{ league: { slug: string }; top: Array<{ slug: string | null; rank: number }>; games: Array<{ kickoff: string }> }>): Array<{ kickoff: string; league: { slug: string } }>;
   clash(game: { home: { slug: string }; away: { slug: string } }, ranks: Map<string, unknown>): boolean;
+  words(name: string): string[];
+  boardGameOf(f: { espnId: string | null; kickoff: string; home: { name: string }; away: { name: string } }, code: string, games: Array<{ id: string; competition: string; kickoff: string; home: string; away: string }> | undefined): { id: string } | null;
+  legGroups(g: { legs: Array<{ m: string; s: string }> }): Array<{ m: string; title: string; legs: Array<{ s: string }> }>;
+  tally(meetings: Array<{ home: string; away: string; homeScore: number; awayScore: number }>, slug: string): { won: number; drawn: number; lost: number };
 };
 
 describe("the Top 3 tab's logic", () => {
@@ -29,6 +33,32 @@ describe("the Top 3 tab's logic", () => {
       { league: { slug: "nba" }, top: [], games: [{ kickoff: "2026-12-19T00:00:00Z" }, { kickoff: "2026-12-21T00:00:00Z" }] },
     ]);
     expect(week.map((g) => g.league.slug)).toEqual(["nba", "premier-league", "nba"]);
+  });
+  const board = [
+    { id: "401", competition: "eng.1", kickoff: "2026-12-20T17:30Z", home: "Manchester City", away: "Arsenal" },
+    { id: "402", competition: "eng.1", kickoff: "2026-12-20T17:30Z", home: "Manchester United", away: "Chelsea" },
+    { id: "403", competition: "tur.1", kickoff: "2026-12-19T17:00Z", home: "Fenerbahce", away: "Galatasaray" },
+  ];
+  it("finds a game on the priced board by its ESPN event, else by competition, kickoff and both teams", () => {
+    const f = (espnId: string | null, home: string, away: string, kickoff = "2026-12-20T17:30:00.000Z") => ({ espnId, kickoff, home: { name: home }, away: { name: away } });
+    expect(C.boardGameOf(f("402", "x", "y"), "eng.1", board)?.id).toBe("402");
+    expect(C.boardGameOf(f(null, "Manchester City", "Arsenal"), "eng.1", board)?.id).toBe("401");
+    // LeagueCred's accents and ESPN's plain spelling are the same club.
+    expect(C.boardGameOf(f(null, "Fenerbahçe", "Galatasaray", "2026-12-19T16:00:00.000Z"), "tur.1", board)?.id).toBe("403");
+    expect(C.boardGameOf(f(null, "Arsenal", "Manchester City"), "eng.1", board)).toBeNull();
+    expect(C.boardGameOf(f(null, "Manchester City", "Arsenal", "2026-12-21T17:30:00.000Z"), "eng.1", board)).toBeNull();
+    expect(C.boardGameOf(f(null, "Manchester City", "Arsenal"), "eng.1", undefined)).toBeNull();
+    expect(C.words("FC Bayern München")).toEqual(["bayern", "munchen"]);
+    expect(C.boardGameOf(f(null, "Brighton & Hove Albion", "Chelsea"), "eng.1", [{ id: "9", competition: "eng.1", kickoff: "2026-12-20T17:30Z", home: "Brighton", away: "Chelsea" }])?.id).toBe("9");
+    // A derby the other way round is not this game.
+    expect(C.boardGameOf(f(null, "Manchester United", "Manchester City"), "eng.1", [{ id: "8", competition: "eng.1", kickoff: "2026-12-20T17:30Z", home: "Manchester City", away: "Manchester United" }])).toBeNull();
+  });
+  it("groups a board game's legs by market, result first", () => {
+    const groups = C.legGroups({ legs: [{ m: "total", s: "over" }, { m: "winner", s: "home" }, { m: "winner", s: "away" }, { m: "corners", s: "over" }] });
+    expect(groups.map((g) => [g.m, g.legs.length])).toEqual([["winner", 2], ["total", 1], ["other", 1]]);
+  });
+  it("tallies meetings from one side", () => {
+    expect(C.tally([{ home: "a", away: "b", homeScore: 2, awayScore: 0 }, { home: "b", away: "a", homeScore: 2, awayScore: 2 }, { home: "b", away: "a", homeScore: 1, awayScore: 0 }], "a")).toEqual({ won: 1, drawn: 1, lost: 1 });
   });
   it("works on the admin page only", () => {
     expect(renderTop(null, null)).toContain("admin page only");

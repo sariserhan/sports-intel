@@ -30,7 +30,36 @@ const CLUBS_LOGIC = (() => {
   const weekGames = (leagues) => leagues.flatMap((w) => w.games.map((g) => ({ ...g, league: w.league, ranks: ranksOf(w.top) }))).sort((a, b) => a.kickoff.localeCompare(b.kickoff));
   /** True when both sides of a game are among the league's top three. */
   const clash = (game, ranks) => ranks.has(game.home.slug) && ranks.has(game.away.slug);
-  return { STAR_LEAGUES, STAR_TEAMS, readTeams, orderLeagues, ordinal, resultOf, etDay, byDay, sides, mineOf, ranksOf, weekGames, clash };
+  /** A club's name as words to compare: no accents, case or club-type words ("FC", "Club"). */
+  const STOP = new Set(["fc", "cf", "afc", "sc", "ac", "club", "de", "the", "cd", "sd", "ud", "fk", "sk", "if", "bk"]);
+  const words = (name) => String(name ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w));
+  /** How alike two names are: the words they share over the shorter name's words ("Brighton" and "Brighton & Hove Albion" are 1). */
+  const alike = (a, b) => { const x = new Set(words(a)), y = words(b); return x.size && y.length ? y.filter((w) => x.has(w)).length / Math.min(x.size, y.length) : 0; };
+  /**
+   * The priced board's game for a Top 3 game, so its legs can go in the slip: the same ESPN event,
+   * or else the same competition within 3 hours of kickoff with both teams alike. Null when the
+   * board does not price it, or when more than one game could be it.
+   */
+  const boardGameOf = (f, code, games) => {
+    if (!games?.length) return null;
+    if (f.espnId) { const g = games.find((x) => x.id === f.espnId); if (g) return g; }
+    const kick = Date.parse(f.kickoff);
+    // Both teams alike, and more alike this way round than swapped (Manchester City v United).
+    const hits = games.filter((g) => g.competition === code && Math.abs(Date.parse(g.kickoff) - kick) <= 3 * 3600e3
+      && Math.min(alike(f.home.name, g.home), alike(f.away.name, g.away)) >= 0.5
+      && Math.min(alike(f.home.name, g.home), alike(f.away.name, g.away)) > Math.min(alike(f.home.name, g.away), alike(f.away.name, g.home)));
+    return hits.length === 1 ? hits[0] : null;
+  };
+  const MARKETS = [["winner", "Result"], ["double_chance", "Double chance"], ["total", "Total"], ["handicap", "Handicap"], ["btts", "Both teams to score"]];
+  /** A board game's legs by market, in that order; a market the list does not name comes last. */
+  const legGroups = (g) => {
+    const known = MARKETS.map(([m, t]) => ({ m, title: t, legs: g.legs.filter((l) => l.m === m) }));
+    const other = g.legs.filter((l) => !MARKETS.some(([m]) => m === l.m));
+    return [...known, ...(other.length ? [{ m: "other", title: "Other", legs: other }] : [])].filter((x) => x.legs.length);
+  };
+  /** Past meetings as a tally from one side's view. */
+  const tally = (meetings, slug) => meetings.reduce((t, m) => { const mine = m.home === slug ? m.homeScore : m.awayScore, theirs = m.home === slug ? m.awayScore : m.homeScore; t[mine > theirs ? "won" : mine < theirs ? "lost" : "drawn"]++; return t; }, { won: 0, drawn: 0, lost: 0 });
+  return { STAR_LEAGUES, STAR_TEAMS, readTeams, orderLeagues, ordinal, resultOf, etDay, byDay, sides, mineOf, ranksOf, weekGames, clash, words, boardGameOf, legGroups, tally };
 })();
 
 (() => {
@@ -194,13 +223,64 @@ const CLUBS_LOGIC = (() => {
   // ---- Top 3 ----
   const tp = document.getElementById("tp");
   if (!tp) return;
-  const top = { view: null, mode: storage.get("sports-intel:top:mode") === "day" ? "day" : "league", asked: null };
-  const rankTag = (side, ranks) => { const r = ranks.get(side.slug); return r ? `<span class="tp-rank" title="${esc(r.table ? `${C.ordinal(r.rank)} in the ${r.table}` : `${C.ordinal(r.rank)} in the table`)}">${esc(r.rank)}</span>` : ""; };
-  function topRow(f, sport, ranks, league) {
+  const top = { view: null, mode: storage.get("sports-intel:top:mode") === "day" ? "day" : "league", asked: null, open: new Set() };
+  const SL = () => (typeof window.SI_SLIP === "object" ? window.SI_SLIP : null);
+  const short = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+  const shortYear = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  const placeText = (r) => (r ? `${C.ordinal(r.rank)} of ${r.of}${r.table ? ` in the ${r.table}` : ""}` : "Not in the table");
+  /** A side's place: blue for the league's top three, grey for anyone else. */
+  const rankTag = (side, d, ranks) => (d?.rank ? `<span class="tp-rank${ranks.has(side.slug) ? "" : " opp"}" title="${esc(placeText(d.rank))}">${esc(d.rank.rank)}</span>` : "");
+  const TEMP = { hot: ["🔥", "Hot"], cold: ["🧊", "Cold"] };
+  const tempIcon = (d) => (d?.temp ? `<span class="tp-temp" title="${esc(`${TEMP[d.temp][1]}: ${d.label}`)}">${TEMP[d.temp][0]}</span>` : "");
+  const boardOf = (f, league) => C.boardGameOf(f, league.code, SL()?.games());
+  const inSlip = (g) => !!g && g.legs.some((l) => SL().has(SL().key(g, l)));
+  function topRow(f, sport, ranks, league, showLeague) {
     const [l, r] = C.sides(sport);
     const live = f.status === "live";
+    const d = f.detail || {};
+    const g = boardOf(f, league);
     const name = (s) => `<span class="${ranks.has(f[s].slug) ? "tp-top" : ""}">${clubLink(f[s].slug, f[s].name)}</span>`;
-    return `<div class="lg-fx tp-fx${C.clash(f, ranks) ? " tp-clash" : ""}"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${league ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], ranks)}${name(l)}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${name(r)}${rankTag(f[r], ranks)}</span></div>`;
+    const open = top.open.has(f.id);
+    const slipBtn = g ? `<button type="button" class="tp-btn tp-slip" data-slip="${esc(f.id)}" aria-pressed="${inSlip(g)}">${inSlip(g) ? "✓ In slip" : "+ Slip"}</button>`
+      : `<button type="button" class="tp-btn tp-slip" disabled title="Not on this week's priced board, so it cannot go in the slip">+ Slip</button>`;
+    return `<div class="tp-game${C.clash(f, ranks) ? " tp-clash" : ""}${open ? " open" : ""}"><div class="lg-fx tp-fx"><span class="lg-when">${live ? '<b class="tp-live">LIVE</b>' : esc(when(f.kickoff, false))}${showLeague ? `<span class="tp-lg">${esc(league.short || league.name)}</span>` : ""}</span><span class="l lg-team">${rankTag(f[l], d[l], ranks)}${name(l)}${tempIcon(d[l])}${img(f[l].logo)}</span><span class="s">${live && f.home.score !== null ? `${esc(f[l].score)} - ${esc(f[r].score)}` : l === "away" ? "@" : "v"}</span><span class="lg-team">${img(f[r].logo)}${tempIcon(d[r])}${name(r)}${rankTag(f[r], d[r], ranks)}</span>
+      <span class="tp-acts"><button type="button" class="tp-btn" data-open="${esc(f.id)}" aria-expanded="${open}">Details ${open ? "▴" : "▾"}</button>${slipBtn}</span></div>${open ? detailHtml(f, sport, league, g) : ""}</div>`;
+  }
+  /** One side's card: place, hot or cold, last five, its record at this venue, goals a game, and the board's notes. */
+  function sideCard(f, s, d, g) {
+    const t = f[s];
+    if (!d) return "";
+    const temp = d.temp ? `<span class="tp-chip ${d.temp}">${TEMP[d.temp][0]} ${TEMP[d.temp][1]} · ${esc(d.label)}</span>` : d.label ? `<span class="tp-chip">${esc(d.label)}</span>` : `<span class="tp-chip">No run to speak of</span>`;
+    const form = d.form?.length ? `<span class="tm-form" title="Newest first">${d.form.map((x) => `<i class="${x}">${x}</i>`).join("")}</span>` : "";
+    const last = d.last?.length ? `<div class="tp-last">${d.last.map((x) => `<div><span class="muted">${esc(short(x.kickoff))}</span><span class="muted">${x.home ? "H" : "A"}</span><span class="tp-opp">${img(x.opponentLogo)}${clubLink(x.opponentSlug, x.opponent)} <span class="muted small">${esc(x.league)}</span></span><b>${esc(x.scored)}-${esc(x.conceded)}</b><span class="tm-form"><i class="${x.result}">${x.result}</i></span></div>`).join("")}</div>` : `<p class="muted small">No finished game on record.</p>`;
+    const v = d.venue;
+    const venue = v ? `<div class="small">${s === "home" ? "At home" : "Away"} in this league this season: <b>${v.won}-${v.drawn}-${v.lost}</b> (won-drawn-lost), goals ${v.scored}:${v.conceded}</div>` : "";
+    const avg = d.avg ? `<div class="small">Last ${d.last.length}: scores <b>${d.avg.scored}</b>, concedes <b>${d.avg.conceded}</b> a game</div>` : "";
+    const rest = g?.rest_days?.[s] != null ? `<div class="small">${esc(Math.round(g.rest_days[s]))} days' rest before this game</div>` : "";
+    const out = g?.key_out?.[s]?.length ? `<div class="small">Key players out: <b>${esc(g.key_out[s].join(", "))}</b></div>` : "";
+    const hold = g?.hold?.[s]?.length ? `<div class="small tp-hold">The engine holds this side back: ${esc(g.hold[s].join("; "))}</div>` : "";
+    return `<div class="tp-side"><div class="tp-sidehead">${img(t.logo)}<div><b>${clubLink(t.slug, t.name)}</b><div class="muted small">${esc(placeText(d.rank))}</div></div></div>
+      <div class="tp-temprow">${temp}${form}</div>${last}${venue}${avg}${rest}${out}${hold}</div>`;
+  }
+  function detailHtml(f, sport, league, g) {
+    const [l, r] = C.sides(sport);
+    const d = f.detail || {};
+    const S = SL();
+    let bet;
+    if (!g) bet = `<p class="muted small">Not on this week's priced board, so it cannot go in the slip. The board prices the games the morning run found bookmaker prices for.</p>`;
+    else {
+      const gone = S.started(g);
+      bet = `${C.legGroups(g).map((x) => `<div class="tp-market"><span class="muted small">${esc(x.title)}</span>${x.legs.map((leg) => { const k = S.key(g, leg), on = S.has(k), price = S.price(leg); return `<button type="button" class="tp-leg" data-key="${esc(k)}" aria-pressed="${on}"${gone ? " disabled" : ""}><span>${on ? "✓ " : ""}${esc(leg.t)}</span><span class="muted small">${esc(Math.round(leg.c * 100))}% chance${price ? ` · ${esc(price)}` : ""}</span></button>`; }).join("")}</div>`).join("")}
+        <p class="muted small">${gone ? "This game has started, so its legs cannot be added." : "One leg a game: picking another swaps it. The chance is the engine's; the price is the best of your books on Build a slip. Evaluate the slip there."}</p>${g.hold?.total?.length ? `<p class="small tp-hold">Totals held back: ${esc(g.hold.total.join("; "))}</p>` : ""}`;
+    }
+    const met = d.meetings || [];
+    const t = C.tally(met, f[l].slug);
+    const meetings = met.length ? `<div class="tp-tally"><b>${esc(f[l].name)}</b> ${t.won} win${t.won === 1 ? "" : "s"} · ${t.drawn} draw${t.drawn === 1 ? "" : "s"} · <b>${esc(f[r].name)}</b> ${t.lost} win${t.lost === 1 ? "" : "s"}</div>
+      ${met.map((m) => { const hw = m.homeScore > m.awayScore, aw = m.awayScore > m.homeScore; const nm = (slug) => esc(slug === f.home.slug ? f.home.name : f.away.name); return `<div class="tp-meet"><span class="muted">${esc(shortYear(m.kickoff))}</span><span class="muted small">${esc(m.league)}</span><span class="${hw ? "w" : ""}">${nm(m.home)}</span><b>${esc(m.homeScore)}-${esc(m.awayScore)}</b><span class="${aw ? "w" : ""}">${nm(m.away)}</span></div>`; }).join("")}` : `<p class="muted small">No meeting between them on record.</p>`;
+    return `<div class="tp-detail"><div class="tp-sec tp-bet" id="tp-bet-${esc(f.id)}"><h4>Add to slip</h4>${bet}</div>
+      <div class="tp-sides">${sideCard(f, l, d[l], g)}${sideCard(f, r, d[r], g)}</div>
+      <div class="tp-sec"><h4>Past meetings</h4>${meetings}</div>
+      <p class="muted small">Last five in any competition LeagueCred keeps, newest first. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
   }
   const days = (list, draw) => C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map(draw).join("")}`).join("");
   function drawTop() {
@@ -212,14 +292,14 @@ const CLUBS_LOGIC = (() => {
     const modes = `<div class="lg-tabs" role="tablist">${[["league", "By league"], ["day", "By day"]].map(([k, t]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${k === top.mode}">${t}</button>`).join("")}</div>`;
     let html;
     if (!playing.length) html = `<p class="empty">No top-three club has a league game in the next ${esc(v.days)} days.</p>`;
-    else if (top.mode === "day") html = `<div class="lg-card">${days(C.weekGames(playing), (g) => topRow(g, g.league.sport, g.ranks, g.league))}</div>`;
+    else if (top.mode === "day") html = `<div class="lg-card">${days(C.weekGames(playing), (g) => topRow(g, g.league.sport, g.ranks, g.league, true))}</div>`;
     else html = playing.map((w) => {
       const ranks = C.ranksOf(w.top);
       const tables = [...new Set(w.top.map((t) => t.table))];
       const podium = tables.map((name) => `<div class="tp-podium">${name ? `<span class="muted small">${esc(name)}</span>` : ""}${w.top.filter((t) => t.table === name).map((t) => `<span class="tp-club"><span class="tp-rank">${esc(t.rank)}</span>${img(t.logo)}${clubLink(t.slug, t.team)}</span>`).join("")}</div>`).join("");
-      return `<div class="lg-card"><div class="tp-head">${img(w.league.logo)}<h3>${esc(w.league.name)}${stars.has(`${w.league.sport}/${w.league.code}`) ? ' <span class="lg-star" title="Starred on Matchday">★</span>' : ""}</h3></div>${podium}${days(w.games, (g) => topRow(g, w.league.sport, ranks, null))}</div>`;
+      return `<div class="lg-card"><div class="tp-head">${img(w.league.logo)}<h3>${esc(w.league.name)}${stars.has(`${w.league.sport}/${w.league.code}`) ? ' <span class="lg-star" title="Starred on Matchday">★</span>' : ""}</h3></div>${podium}${days(w.games, (g) => topRow(g, w.league.sport, ranks, w.league, false))}</div>`;
     }).join("");
-    body.innerHTML = `${modes}${html}${idle.length ? `<p class="muted small">No league game this week for the top three of ${esc(idle.map((w) => w.league.name).join(", "))}.</p>` : ""}${v.noTable.length ? `<p class="muted small">No table to rank: ${esc(v.noTable.join(", "))}.</p>` : ""}<p class="muted small">The next ${esc(v.days)} days, times US Eastern (ET). Ranks from ESPN's tables (each conference or group apart); games from LeagueCred's fixtures. A game between two of the top three is marked.</p>`;
+    body.innerHTML = `${modes}${html}${idle.length ? `<p class="muted small">No league game this week for the top three of ${esc(idle.map((w) => w.league.name).join(", "))}.</p>` : ""}${v.noTable.length ? `<p class="muted small">No table to rank: ${esc(v.noTable.join(", "))}.</p>` : ""}<p class="muted small">The next ${esc(v.days)} days, times US Eastern (ET). Ranks from ESPN's tables (each conference or group apart), blue for the top three and grey for their opponents; 🔥 hot and 🧊 cold from the last results; games from LeagueCred's fixtures. A game between two of the top three is marked.</p>`;
   }
   async function loadTop() {
     const body = tp.querySelector("#tp-body");
@@ -233,8 +313,18 @@ const CLUBS_LOGIC = (() => {
     const t = event.target.closest("button");
     if (!t || !tp.contains(t)) return;
     if (t.dataset.mode) { top.mode = t.dataset.mode; storage.set("sports-intel:top:mode", top.mode); return drawTop(); }
+    if (t.dataset.open) { if (top.open.has(t.dataset.open)) top.open.delete(t.dataset.open); else top.open.add(t.dataset.open); return drawTop(); }
+    if (t.dataset.slip) {
+      // Opens the game's legs to pick from; the slip itself is Build a slip's, on every tab.
+      top.open.add(t.dataset.slip); drawTop();
+      const bet = document.getElementById(`tp-bet-${t.dataset.slip}`);
+      bet?.scrollIntoView({ block: "nearest", behavior: "smooth" }); bet?.querySelector(".tp-leg:not([disabled])")?.focus({ preventScroll: true });
+      return;
+    }
+    if (t.dataset.key && SL()) return SL().toggle(t.dataset.key);
     if (t.dataset.team) { openTab("teams"); return openTeam(t.dataset.team); }
   });
+  document.addEventListener("si-slip-changed", () => { if (top.view && !panel(tp).hidden) drawTop(); });
   const showTop = () => { if (!panel(tp).hidden) loadTop(); };
   new MutationObserver(showTop).observe(panel(tp), { attributes: true, attributeFilter: ["hidden"] });
   showTop();

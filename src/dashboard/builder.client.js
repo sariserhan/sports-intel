@@ -1188,7 +1188,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   function syncButtons() {
     document.querySelectorAll(".bs-odd").forEach((b) => b.setAttribute("aria-pressed", slip.includes(b.dataset.key)));
     drawFavs(); drawValue();
+    document.dispatchEvent(new CustomEvent("si-slip-changed"));
   }
+  /**
+   * Other tabs (Top 3) put legs in this same slip: the board's games, a leg's key, whether it is in
+   * the slip, the switch, whether a game has started, and a leg's best price in the chosen books.
+   */
+  window.SI_SLIP = {
+    games: () => D.board.games, key: E.key, has: (k) => slip.includes(k), toggle, started,
+    price: (l) => { const q = bestQuote(l); return q ? quoteText(q) : null; },
+  };
 
   /** The Value tab: legs a book or exchange pays above Pinnacle's fair chance for, biggest edge first. */
   const valState = { sport: "all" };

@@ -7,7 +7,7 @@ import { SCORES_SCRIPT, renderScores, scoreExtras } from "../../src/dashboard/sc
 const L = new Function(`${SCORES_SCRIPT}; return SCORES_LOGIC;`)() as {
   clubKey(name: string): string; coachFor(name: string, clubs: [string[], string][]): string | null;
   flagFor(country: string): string; wikiLink(title: string): string;
-  pinFirst<T extends { s: string; l: string }>(leagues: T[], starred: Set<string>): T[]; readStars(raw: string | null): Set<string>;
+  sides(sport: string): [string, string]; pinFirst<T extends { s: string; l: string }>(leagues: T[], starred: Set<string>): T[]; readStars(raw: string | null): Set<string>;
 };
 
 // Shaped like the Premier League and Champions League articles: rowspans across countries,
@@ -168,5 +168,12 @@ describe("starred leagues", () => {
     expect(L.readStars("not json").size).toBe(0);
     expect(L.readStars('{"a":1}').size).toBe(0);
     expect([...L.readStars('["soccer/eng.1", 3, null]')]).toEqual(["soccer/eng.1"]);
+  });
+});
+
+describe("which team is drawn first", () => {
+  it("puts the home side first in football and the away side first in the US sports (X @ Y)", () => {
+    expect(L.sides("soccer")).toEqual(["home", "away"]);
+    for (const sport of ["basketball", "football", "hockey", "baseball"]) expect(L.sides(sport)).toEqual(["away", "home"]);
   });
 });

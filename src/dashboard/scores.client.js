@@ -107,7 +107,9 @@ const SCORES_LOGIC = (() => {
   const pinFirst = (leagues, starred) => [...leagues.filter((l) => starred.has(`${l.s}/${l.l}`)), ...leagues.filter((l) => !starred.has(`${l.s}/${l.l}`))];
   /** The starred leagues as saved in the browser: unreadable or foreign entries are dropped. */
   const readStars = (raw) => { try { const v = JSON.parse(raw ?? "[]"); return new Set(Array.isArray(v) ? v.filter((k) => typeof k === "string" && k.length < 80) : []); } catch { return new Set(); } };
-  return { ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink, pinFirst, readStars };
+  /** Which team is drawn on the left, then the right: home first in football, away first ("X @ Y") in the US sports. */
+  const sides = (sport) => (sport === "soccer" ? ["home", "away"] : ["away", "home"]);
+  return { sides, ago, week, etDay, shiftDay, toInput, fromInput, dayLabel, kickoff, playing, scored, banner, visible, every, safeLink, clubKey, coachFor, flagFor, wikiLink, pinFirst, readStars };
 })();
 
 (() => {
@@ -143,15 +145,16 @@ const SCORES_LOGIC = (() => {
   const tvChips = (tv) => (tv.length ? `<span class="sc-flagtv" title="United States" aria-label="United States">🇺🇸</span>${tv.slice(0, TV_SHOWN).map((t) => `<span class="sc-chip">${esc(t)}</span>`).join("")}${tv.length > TV_SHOWN ? `<span class="sc-chip more" title="${esc(tv.slice(TV_SHOWN).join(", "))}">+${tv.length - TV_SHOWN}</span>` : ""}` : `<span class="muted small">—</span>`);
   const row = (g) => {
     const started = g.home.score !== null && g.away.score !== null;
-    const mh = marks(g, "home"), ma = marks(g, "away");
+    const [l, r] = L.sides(g.sport);
+    const ml = marks(g, l), mr = marks(g, r);
     const cup = g.note && !/league|liga|serie|bundesliga|ligue|premier|eredivisie|primeira|super lig|championship/i.test(g.note) ? `<span class="sc-note">${esc(g.note)}</span>` : "";
     return `<button type="button" class="sc-row${g.state === "in" ? " is-live" : ""}" data-key="${esc(rowKey(g))}" aria-expanded="${state.open === rowKey(g)}">
       <span class="sc-when">${status(g)}</span>
-      <span class="sc-home${won(g, "home") ? " won" : ""}"><span class="sc-name">${esc(g.home.name)}</span>${crest(g.home)}</span>
-      <span class="sc-mid">${started ? `<b class="sc-score" data-side="home">${esc(g.home.score)}</b><span class="sc-dash">-</span><b class="sc-score" data-side="away">${esc(g.away.score)}</b>` : `<span class="sc-vs">vs</span>`}</span>
-      <span class="sc-away${won(g, "away") ? " won" : ""}">${crest(g.away)}<span class="sc-name">${esc(g.away.name)}</span></span>
+      <span class="sc-left${won(g, l) ? " won" : ""}"><span class="sc-name">${esc(g[l].name)}</span>${crest(g[l])}</span>
+      <span class="sc-mid">${started ? `<b class="sc-score" data-side="${l}">${esc(g[l].score)}</b><span class="sc-dash">-</span><b class="sc-score" data-side="${r}">${esc(g[r].score)}</b>` : `<span class="sc-vs">${l === "away" ? "@" : "vs"}</span>`}</span>
+      <span class="sc-right${won(g, r) ? " won" : ""}">${crest(g[r])}<span class="sc-name">${esc(g[r].name)}</span></span>
       <span class="sc-tv">${tvChips(g.tv || [])}</span>
-      ${mh || ma || cup ? `<span class="sc-mk h">${mh}</span><span class="sc-mk a">${ma}</span><span class="sc-mk n">${cup}</span>` : ""}
+      ${ml || mr || cup ? `<span class="sc-mk h">${ml}</span><span class="sc-mk a">${mr}</span><span class="sc-mk n">${cup}</span>` : ""}
     </button>`;
   };
   const anchor = (key) => `sc-lg-${key.replace(/[^a-z0-9]+/gi, "-")}`;
@@ -277,11 +280,14 @@ const SCORES_LOGIC = (() => {
   };
   function drawGame(d) {
     const m = d.match, home = m.home.short || m.home.name, away = m.away.short || m.away.name, soccer = m.sport === "soccer";
+    const [l, r] = L.sides(m.sport), flip = l === "away";
+    // Stat bars take home then away; in the US sports the away team is drawn on the left.
+    const two = (label, h, a, subH = "", subA = "") => (flip ? dual(label, a, h, subA, subH) : dual(label, h, a, subH, subA));
     const started = m.home.score !== null && m.away.score !== null;
     const big = (side) => `<div class="sc-hteam">${side.logo && /^https:\/\//.test(side.logo) ? `<img src="${esc(side.logo)}" alt="" width="64" height="64">` : '<span class="sc-hlogo"></span>'}<b>${esc(side.name)}</b>${side.record ? `<span class="muted small">${esc(side.record)}</span>` : ""}</div>`;
     const goals = (side) => d.moments.filter((x) => x.side === side && ["goal", "pen", "og"].includes(x.kind)).map((x) => `<div>${esc(x.text)} ${esc(x.clock)}${x.kind === "pen" ? " (pen)" : x.kind === "og" ? " (og)" : ""}</div>`).join("");
     const gh = goals("home"), ga = goals("away");
-    const hero = `<div class="sc-hero${m.state === "in" ? " is-live" : ""}">${big(m.home)}<div class="sc-hscore"><div class="sc-hbig">${started ? `${esc(m.home.score)} - ${esc(m.away.score)}` : "vs"}</div><div class="sc-hclock">${esc(m.state === "pre" ? L.kickoff(m.kickoff) + " ET" : m.detail || "")}</div></div>${big(m.away)}
+    const hero = `<div class="sc-hero${m.state === "in" ? " is-live" : ""}">${big(m[l])}<div class="sc-hscore"><div class="sc-hbig">${started ? `${esc(m[l].score)} - ${esc(m[r].score)}` : flip ? "@" : "vs"}</div><div class="sc-hclock">${esc(m.state === "pre" ? L.kickoff(m.kickoff) + " ET" : m.detail || "")}</div></div>${big(m[r])}
       ${soccer && (gh || ga) ? `<div class="sc-hgoals"><div class="h">${gh}</div><div class="ico" aria-hidden="true">⚽</div><div class="a">${ga}</div></div>` : ""}
       <div class="sc-hmeta">${esc([dateLine(m.kickoff), m.venue].filter(Boolean).join(" · "))}</div></div>`;
     const tabs = [];
@@ -314,7 +320,7 @@ const SCORES_LOGIC = (() => {
       };
       tabs.push(["Events", `<ol class="sc-events">${d.moments.map((x) => {
         const ico = `<span class="sc-eico ${esc(x.kind)}" aria-hidden="true">${MOMENT[x.kind] || "•"}</span>`;
-        return x.side === "away" ? `<li><span></span><span></span><span class="sc-eclock">${esc(x.clock)}</span>${ico}<span class="sc-etext a">${line(x)}</span></li>`
+        return x.side === r ? `<li><span></span><span></span><span class="sc-eclock">${esc(x.clock)}</span>${ico}<span class="sc-etext a">${line(x)}</span></li>`
           : `<li><span class="sc-etext h">${line(x)}</span>${ico}<span class="sc-eclock">${esc(x.clock)}</span><span></span><span></span></li>`;
       }).join("")}</ol>`]);
     }
@@ -339,7 +345,7 @@ const SCORES_LOGIC = (() => {
         if (general.length) html += `<div class="sc-card"><h4>General</h4>${general.map((x) => dual(x.label.replace(/ Kicks$/, "s"), x.home, x.away)).join("")}</div>`;
       }
       const rest = [...by.values()];
-      if (rest.length) html += `<div class="sc-card"><h4>${soccer ? "More" : "Team stats"}</h4>${rest.map((x) => dual(x.label, x.home, x.away)).join("")}</div>`;
+      if (rest.length) html += `<div class="sc-card"><h4>${soccer ? "More" : "Team stats"}</h4>${flip ? `<div class="sc-dnums sc-dteams"><b>${esc(away)}</b><span></span><b>${esc(home)}</b></div>` : ""}${rest.map((x) => two(x.label, x.home, x.away)).join("")}</div>`;
       tabs.push(["Stats", html]);
     }
 
@@ -355,7 +361,7 @@ const SCORES_LOGIC = (() => {
     }
     if (d.box) {
       const table = (b, name) => (b.rows.length ? `<div class="sc-boxwrap"><h4>${esc(name)}</h4><table class="sc-box"><thead><tr><th>Player</th>${b.labels.map((l) => `<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((r) => `<tr${r.starter ? ' class="starter"' : ""}><th>${esc(r.name)}</th>${r.stats.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : "");
-      const body = table(d.box.home, m.home.name) + table(d.box.away, m.away.name);
+      const body = table(d.box[l], m[l].name) + table(d.box[r], m[r].name);
       if (body) tabs.push(["Box score", body]);
     }
     if (d.table?.rows?.length) {
@@ -370,19 +376,21 @@ const SCORES_LOGIC = (() => {
     }
     if (d.commentary.length) tabs.push(["Commentary", `<ol class="sc-comm">${d.commentary.map((c) => `<li><span class="sc-clock">${esc(c.clock)}</span><span>${esc(c.text)}${c.score ? ` <span class="muted small">${esc(c.score)}</span>` : ""}</span></li>`).join("")}</ol>`]);
 
+    const short = { home, away };
     const periods = d.periods && d.periods.home.length > 1 ? `<table class="sc-periods"><thead><tr><th></th>${d.periods.home.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>T</th></tr></thead><tbody>
-      <tr><th>${esc(home)}</th>${d.periods.home.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.home.score ?? "")}</b></td></tr>
-      <tr><th>${esc(away)}</th>${d.periods.away.map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m.away.score ?? "")}</b></td></tr></tbody></table>` : "";
+      ${[l, r].map((s) => `<tr><th>${esc(short[s])}</th>${d.periods[s].map((x) => `<td>${esc(x)}</td>`).join("")}<td><b>${esc(m[s].score ?? "")}</b></td></tr>`).join("")}</tbody></table>` : "";
     const info = [...d.info];
     if (d.winChance !== null && m.state === "in") info.push(["Win chance", `${home} ${Math.round(d.winChance * 100)}% (ESPN)`]);
     if (d.line) info.push(["Line", d.line]);
     if (coachH || coachA) info.push(["Coaches", [coachH && `${home}: ${coachH}`, coachA && `${away}: ${coachA}`].filter(Boolean).join(" · ") + " (Wikidata)"]);
     const infoHtml = info.length ? `<dl class="sc-info">${info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "";
     const formOf = (list) => list.map((r) => `<span class="sc-form ${r === "W" ? "w" : r === "L" ? "l" : "d"}">${esc(r)}</span>`).join("");
-    const form = d.form && (d.form.home.length || d.form.away.length) ? `<div class="sc-two"><div><b>${esc(home)}</b> ${formOf(d.form.home)}</div><div><b>${esc(away)}</b> ${formOf(d.form.away)}</div></div>` : "";
+    // Two columns, one per team, in the order the sport draws them.
+    const pair = (each) => `<div class="sc-two">${[l, r].map((s) => `<div><b>${esc(short[s])}</b>${each(s)}</div>`).join("")}</div>`;
+    const form = d.form && (d.form.home.length || d.form.away.length) ? pair((s) => ` ${formOf(d.form[s])}`) : "";
     const people = (list, fmt) => (list.length ? `<ul class="sc-people">${list.map(fmt).join("")}</ul>` : `<p class="muted small">None listed.</p>`);
-    const leaders = d.leaders ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.leaders.home, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div><div><b>${esc(away)}</b>${people(d.leaders.away, ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)}</div></div>` : "";
-    const injuries = d.injuries ? `<div class="sc-two"><div><b>${esc(home)}</b>${people(d.injuries.home, ([n, st]) => `<li>${esc(n)} <span class="muted">${esc(st)}</span></li>`)}</div><div><b>${esc(away)}</b>${people(d.injuries.away, ([n, st]) => `<li>${esc(n)} <span class="muted">${esc(st)}</span></li>`)}</div></div>` : "";
+    const leaders = d.leaders ? pair((s) => people(d.leaders[s], ([c, n, v]) => `<li>${esc(c)}: ${esc(n)} <b>${esc(v)}</b></li>`)) : "";
+    const injuries = d.injuries ? pair((s) => people(d.injuries[s], ([n, st]) => `<li>${esc(n)} <span class="muted">${esc(st)}</span></li>`)) : "";
     const news = d.news.length ? `<ul class="sc-people">${d.news.map((a) => { const href = L.safeLink(a.link); return `<li>${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(a.headline)}</a>` : esc(a.headline)}</li>`; }).join("")}</ul>` : "";
     const espn = L.safeLink(d.link);
     tabs.push(["Info", periods + infoHtml + section("Form, last five", form) + section("Leaders", leaders) + section("Injuries", injuries) + section("League news", news) + (espn ? `<p class="small"><a href="${esc(espn)}" target="_blank" rel="noopener noreferrer">Open on ESPN ↗</a></p>` : "")]);

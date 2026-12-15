@@ -782,7 +782,7 @@ const SLIP_ENGINE = (() => {
 
   /**
    * The least a slip must return per 1 staked, by the engine's chances at the best price on offer,
-   * for Evaluate to call it playable (research/slip.py MIN_RETURN). Since 6 Dec 2026: the 10x slips
+   * for Check my slip to call it playable (research/slip.py MIN_RETURN). Since 6 Dec 2026: the 10x slips
    * before it returned 0.66-0.86 by the engine's own chances.
    */
   const MIN_RETURN = 1;
@@ -963,7 +963,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const tagged = [...new Set(items.flatMap((it) => it.tags))].map((t) => TAG_NAME[t] || t);
     return `<details class="bs-press"><summary>Local press · ${items.length} headline${items.length === 1 ? "" : "s"}${tagged.length ? ` · <b>${esc(tagged.join(", "))}</b>` : ""}</summary>${pressList(items)}</details>`;
   }
-  /** Evaluate: what the papers in each slip game's country said in the week before it. */
+  /** Check my slip: what the papers in each slip game's country said in the week before it. */
   function pressCard(r) {
     if (!D.press) return "";
     const games = [...new Map(r.legs.map((x) => [x.g.id, x.g])).values()];
@@ -1397,7 +1397,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const sb = sideBook();
     $("bs-save-msg").textContent = "";
     if (await record(sb, slip.map((k) => byKey.get(k)), { slip: typed.slip[sb], stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
-    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += ` ${E.BOOKS[sb].other ? "There is" : `${E.BOOKS[sb].name} had`} no price for it this morning: press Evaluate and type it under Placed it?.`;
+    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += ` ${E.BOOKS[sb].other ? "There is" : `${E.BOOKS[sb].name} had`} no price for it this morning: press Check my slip and type it under Placed it?.`;
     drawStake();
   });
 
@@ -1417,7 +1417,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   /** What the live check found, leg by leg, or why there was none. */
   function liveCard(r) {
     const L = r.live || {};
-    if (L.local) return `<p class="notice neutral">Prices, form and absences are from this morning's build (${esc(clock(D.built))}). On the live site, Evaluate first checks every game on the slip with ESPN.</p>`;
+    if (L.local) return `<p class="notice neutral">Prices, form and absences are from this morning's build (${esc(clock(D.built))}). On the live site, Check my slip first checks every game on the slip with ESPN.</p>`;
     if (L.error) return `<p class="notice warning">The live check failed (${esc(L.error)}), so this uses this morning's prices and absences.</p>`;
     const changed = r.legs.filter((x) => x.changes?.length);
     const rows = changed.map((x) => `<li><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</span><ul class="check">${x.changes.map((c) => `<li class="c-${c.kind === "price" && x.l.c >= x.before.c ? "for" : c.kind === "back" ? "for" : "against"}"><span class="mark" aria-hidden="true">${c.kind === "price" ? (x.l.c >= x.before.c ? "▲" : "▼") : c.kind === "back" ? "✓" : "!"}</span><span>${esc(c.text)}</span></li>`).join("")}</ul></li>`).join("");
@@ -1673,7 +1673,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (!D.live) return null;
     const games = [...new Map(picks.map((x) => [x.g.id, { id: x.g.id, sport: x.g.sport, league: x.g.competition }])).values()].slice(0, 40);
     const response = await fetch(D.live, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ games }) });
-    if (response.status === 401 || response.status === 403) throw new Error("you seem to be signed out; sign in again and press Evaluate");
+    if (response.status === 401 || response.status === 403) throw new Error(response.status === 403 ? "the live check is for Supporters; these figures are from this morning's prices" : "you seem to be signed out; sign in again and press Check my slip");
     if (!response.ok) throw new Error(`the site answered ${response.status}`);
     // A login page or an error page is HTML, not the live data: say so in words, not a parser's message.
     try { return await response.json(); } catch { throw new Error("the site sent a page instead of live data, often a sign-in page; reload and try again"); }
@@ -1683,19 +1683,25 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const button = $("bs-eval");
     let picks = slip.map((k) => byKey.get(k));
     let live = null; let liveError = null;
-    button.disabled = true; button.textContent = D.live ? "Checking live prices…" : "Evaluating…";
+    button.disabled = true; button.textContent = D.live ? "Checking live prices…" : "Checking…";
     try { live = await fetchLive(picks); } catch (error) { liveError = String(error.message || error); }
     if (live) picks = picks.map((x) => E.liveLeg(x, live.games[x.g.id], D.markets, D.board.history));
     const r = E.evaluate(picks, { rules, history: D.board.history, now: now(), cands, cap: rules.cap_mix, maxLegs: rules.max_legs, name });
     if (r) r.live = { checkedAt: live?.checkedAt || null, error: liveError, local: !D.live };
     evaluated = r;
-    button.textContent = "Evaluate"; button.disabled = !slip.length;
+    button.textContent = "Check my slip"; button.disabled = !slip.length;
     $("bs-stale").hidden = true;
     $("bs-report").innerHTML = r ? report(r) : "";
-    // The report is on Build a slip: go there from any tab, and on a phone fold the slip away to read it.
-    if ($("build").hidden) document.querySelector('[role=tab][aria-controls="build"]')?.click();
+    // The report opens in a window over whichever tab the slip is on; on a phone the slip folds away under it.
+    if (!r) return;
     if (phone()) setOpen(false);
-    $("bs-report").scrollIntoView({ behavior: "smooth", block: "start" });
+    const dlg = $("bs-dlg");
+    if (!dlg.open) {
+      const tip = document.getElementById("tip");
+      if (tip && tip.parentElement !== dlg) { tipHome = tip.parentElement; dlg.append(tip); }
+      dlg.showModal();
+    }
+    dlg.scrollTop = 0;
   }
 
   function order() { slip.sort((a, b) => byKey.get(a).g.kickoff.localeCompare(byKey.get(b).g.kickoff)); }
@@ -1728,23 +1734,32 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   $("bs-clear").addEventListener("click", () => { setSlip([]); });
   $("bs-sure").addEventListener("click", () => {
     setSlip(D.sure || []);
-    note = slip.length ? `Loaded the ${slip.length} surest winners across every league this week. Swap any leg, then evaluate.` : "No winner at 70% or more has a price yet this week.";
+    note = slip.length ? `Loaded the ${slip.length} surest winners across every league this week. Swap any leg, then check it.` : "No winner at 70% or more has a price yet this week.";
     drawSlip();
   });
   $("bs-ten").addEventListener("click", () => {
     setSlip(D.ten || []);
-    note = (D.ten || []).length ? "Loaded the engine's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then evaluate." : "The engine has no 10× slip this week.";
+    note = (D.ten || []).length ? "Loaded the engine's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then check it." : "The engine has no 10× slip this week.";
     drawSlip();
   });
   $("bs-value").addEventListener("click", () => {
     const top = E.valueStart(D.board.games, { now: now(), books: allChosen() ? null : chosen });
     setSlip(top.map((v) => v.key));
-    note = top.length ? `Loaded the ${top.length === 1 ? "best value bet" : `${top.length} best value bets`} from different games: ${top.map((v) => `${v.l.t} +${(v.edge * 100).toFixed(1)}% at ${offerText(v.best)}`).join(", ")}. Best placed as singles; evaluate to see them as a slip.`
+    note = top.length ? `Loaded the ${top.length === 1 ? "best value bet" : `${top.length} best value bets`} from different games: ${top.map((v) => `${v.l.t} +${(v.edge * 100).toFixed(1)}% at ${offerText(v.best)}`).join(", ")}. Best placed as singles; check them to see them as a slip.`
       : "No value bet right now: no book or exchange pays above Pinnacle's fair chance. The midday refresh checks again.";
     drawSlip();
   });
   $("bs-eval").addEventListener("click", evaluate);
   $("bs-stale-btn").addEventListener("click", evaluate);
+  $("bs-dlg-x").addEventListener("click", () => $("bs-dlg").close());
+  // A click on the dimmed page around the window closes it too (outside its box, not in its margins).
+  $("bs-dlg").addEventListener("click", (ev) => {
+    const b = $("bs-dlg").getBoundingClientRect();
+    if (ev.target === $("bs-dlg") && (ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom)) $("bs-dlg").close();
+  });
+  // The page's tooltip box would sit under the window: it moves into the window while it is open.
+  let tipHome = null;
+  $("bs-dlg").addEventListener("close", () => { const tip = document.getElementById("tip"); if (tip && tipHome) { tipHome.append(tip); tipHome = null; } });
   $("bs-report").addEventListener("input", (ev) => {
     const t = ev.target;
     if (t.classList?.contains("bs-in")) {

@@ -9,7 +9,7 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Similar, type Weekly } fro
 
 /**
  * The Build a slip tab: every priced game of the week with every leg, which the reader picks to
- * make a slip, and an Evaluate button that gives the engine's opinion of it. The page is a saved
+ * make a slip, and a Check my slip button that gives the engine's opinion of it in a window over the page. The page is a saved
  * snapshot, so the picking and the evaluation run in the browser (builder.client.js) from the
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
@@ -26,7 +26,7 @@ export type TechTeam = {
 export type BoardGame = {
   id: string; sport: string; competition: string; kickoff: string; home: string; away: string;
   hold: { home: string[]; away: string[]; total: string[] }; open?: Record<string, number>; legs: BoardLeg[];
-  /** The two teams' recent games, venue records and meetings (research/matchup.py), read on Evaluate. */
+  /** The two teams' recent games, venue records and meetings (research/matchup.py), read on Check my slip. */
   tech?: { home?: TechTeam; away?: TechTeam; h2h?: Array<[string, number, number, number, string?]>; sim?: Similar };
   [context: string]: unknown;
 };
@@ -51,7 +51,7 @@ function mgmLegend(books: BoardBooks | null) {
 const legKey = (leg: { id: string; market: string; side: string; line: number | null }) => `${leg.id}|${leg.market}|${leg.side}|${leg.line}`;
 
 /**
- * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
+ * liveAction is where Check my slip asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
  * betAction is where a placed bet is saved (BetMGM's for research/clv.py on the owner's dashboard); without one, saving is off.
  * placeBooks lists the books the Placed it? card offers; the public site passes PUBLIC_PLACE_BOOKS.
@@ -96,7 +96,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
-  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games into the slip on the right, then press Evaluate for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
+  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games into the slip on the right, then press Check my slip for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
     <div class="bs">
       <div class="bs-main">
         <div class="bs-sports" id="bs-sports" role="group" aria-label="Sport"></div>
@@ -120,16 +120,20 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b><span class="muted small" id="bs-price-at"></span></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <div class="bs-stake"><label class="bs-field"><span>Stake $</span><input id="bs-stake" inputmode="decimal" autocomplete="off" placeholder="10" aria-label="Stake on this slip, in dollars"></label><span class="small" id="bs-win" role="status"></span></div>
-        <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
+        <button type="button" class="primary bs-eval" id="bs-eval" disabled>Check my slip</button>
+        <p class="small muted bs-eval-what" id="bs-eval-what">The engine's chance the slip wins, the legs it would drop and why, swaps that raise the chance, and its own slip at the same payout.</p>
         <label class="bs-field bs-at" id="bs-at" hidden><span>Placed at</span><select id="bs-at-book" aria-label="The sportsbook you placed it at"></select></label>
         <button type="button" class="bs-save" id="bs-save" disabled>Save as placed at BetMGM</button>
         <p class="small bs-save-msg" id="bs-save-msg" role="status"></p>
         <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-sure">Load the 5 surest winners</button><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
         </div>
+        <dialog class="bs-dlg" id="bs-dlg" aria-labelledby="bs-dlg-h">
+          <div class="bs-dlg-head"><h2 id="bs-dlg-h">Your slip, checked</h2><button type="button" class="slip-close" id="bs-dlg-x" aria-label="Close">✕</button></div>
+          <p class="notice warning" id="bs-stale" hidden>The slip has changed since this check. <button type="button" class="bs-link" id="bs-stale-btn">Check it again</button></p>
+          <section class="bs-report" id="bs-report" aria-live="polite"></section>
+        </dialog>
       </aside>
     </div>
-    <p class="notice warning" id="bs-stale" hidden>The slip has changed since this evaluation. <button type="button" class="bs-link" id="bs-stale-btn">Evaluate again</button></p>
-    <section class="bs-report" id="bs-report" aria-live="polite"></section>
     <script type="application/json" id="bs-data">${embed(data)}</script>`;
 }
 
@@ -140,7 +144,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
  */
 export function renderFavourites(weekly: Weekly | null) {
   if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
-  return `<p class="intro">The two likeliest winners in every competition each day this week, ranked by the engine's chance, with both teams' last five league results. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Evaluate checks them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
+  return `<p class="intro">The two likeliest winners in every competition each day this week, ranked by the engine's chance, with both teams' last five league results. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Check my slip rates them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
     <div class="bs-sports" id="fav-sports" role="group" aria-label="Sport"></div>
     <div id="fav-list"></div>`;
 }
@@ -248,6 +252,12 @@ main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){ma
 @media (max-width:640px){.bs-placed thead{display:none}.bs-placed tr{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--line)}.bs-placed td{border:0;padding:0}.bs-placed td.n{text-align:left}
 .bs-placed .bs-pick,.bs-placed td[data-label=Compared]{grid-column:1/-1}.bs-placed td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}}
 #bs-stale{display:flex;gap:10px;align-items:center}#bs-stale[hidden]{display:none}
+/* Check my slip's report: a window over the page, whatever tab the slip is on. */
+.bs-dlg{width:min(1100px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--bg,var(--surface));color:var(--text);box-shadow:0 20px 60px rgb(0 0 0 / .3)}
+.bs-dlg::backdrop{background:rgb(0 0 0 / .45)}
+.bs-dlg-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;background:var(--surface);border-bottom:1px solid var(--line)}.bs-dlg-head h2{margin:0;font-size:18px}
+.bs-dlg>#bs-stale,.bs-dlg>.bs-report{margin:14px 18px}.bs-dlg>.bs-report{margin-top:14px;padding-bottom:6px}
+.bs-eval-what{margin:-2px 0 0;font-size:12px;line-height:1.35}
 @media (max-width:640px){.bs-table thead,.bs-table .bs-num{display:none}.bs-table tr:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.bs-table tr.why-row:not([hidden]){display:block;padding-top:0}
 .bs-table td{border:0;padding:0}.bs-table td.n{text-align:left}.bs-table td[data-label]::before{content:attr(data-label);display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}.bs-table .bs-pick,.bs-table .bs-eng,.bs-table .bs-without{grid-column:1/-1}.bs-table .why-row td:first-child{display:none}}
 @media (max-width:900px){.bs-mkt{grid-template-columns:1fr}.bs-mkt .mkt{padding-top:0}

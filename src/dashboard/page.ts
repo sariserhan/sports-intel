@@ -531,7 +531,7 @@ const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predict
 /**
  * runAction is where the Run now button posts: this machine's /run, or LeagueCred's own route
  * for the saved copy. The button asks first, because a run spends odds credits. liveAction is
- * where Build a slip's Evaluate button asks for the slip's games as they are now; LeagueCred's
+ * where Build a slip's Check my slip button asks for the slip's games as they are now; LeagueCred's
  * route answers for the saved copy, and without one the tab uses the morning's numbers.
  */
 /** Each board game's last meetings and records against similar sides by game id, for tabs drawn from other files (the Analyst). */

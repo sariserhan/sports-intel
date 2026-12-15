@@ -133,7 +133,7 @@ export function stakeGuide() {
 export function renderMyBets(data: MyBets | null) {
   if (!data || !data.bets.length) {
     return `<p class="intro">Bets you record are tracked here: whether the prices you took beat the market's closing price, which is the clearest early sign of an edge, and how each leg finished.</p>
-      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Evaluate, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here straight away, and the next refresh follows each leg to its result.</p>
+      <p class="empty">No bets saved yet. On Build a slip, pick your legs, press Check my slip, then use <b>Placed it?</b> to record the bet at BetMGM, Kalshi or Polymarket. It shows here straight away, and the next refresh follows each leg to its result.</p>
       <div id="mb-local" data-built=""></div>
       ${stakeGuide()}`;
   }

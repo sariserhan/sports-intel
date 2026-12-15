@@ -1699,6 +1699,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (!dlg.open) {
       const tip = document.getElementById("tip");
       if (tip && tip.parentElement !== dlg) { tipHome = tip.parentElement; dlg.append(tip); }
+      // The page under the window does not scroll while it is open.
+      document.documentElement.style.overflow = "hidden";
       dlg.showModal();
     }
     dlg.scrollTop = 0;
@@ -1759,7 +1761,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   });
   // The page's tooltip box would sit under the window: it moves into the window while it is open.
   let tipHome = null;
-  $("bs-dlg").addEventListener("close", () => { const tip = document.getElementById("tip"); if (tip && tipHome) { tipHome.append(tip); tipHome = null; } });
+  $("bs-dlg").addEventListener("close", () => {
+    document.documentElement.style.overflow = "";
+    const tip = document.getElementById("tip"); if (tip && tipHome) { tipHome.append(tip); tipHome = null; }
+  });
   $("bs-report").addEventListener("input", (ev) => {
     const t = ev.target;
     if (t.classList?.contains("bs-in")) {

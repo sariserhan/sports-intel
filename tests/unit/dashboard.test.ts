@@ -204,7 +204,7 @@ describe("betting slips", () => {
     expect(page).toContain("Eredivisie");
     expect(page).toContain("Not collected yet");
     expect(page).toContain("Results behind");
-    expect(page).toContain("Waiting for its next round");
+    expect(page).toContain("Between rounds");
   });
 
   it("says so when no match is still to be played", () => {

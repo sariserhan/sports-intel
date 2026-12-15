@@ -20,7 +20,7 @@ import clv
 LOG=os.path.join(HERE,"out","value_log.json")
 OUT=os.path.join(HERE,"out","value_record.json")
 BOOK_NAMES={"draftkings":"DraftKings","betmgm":"BetMGM","fanduel":"FanDuel","betrivers":"BetRivers","espnbet":"theScore Bet","hardrockbet":"Hard Rock Bet","ballybet":"Bally Bet","betparx":"betPARX","kalshi":"Kalshi","polymarket":"Polymarket"}
-SPORT_NAMES={"soccer":"Football","basketball":"Basketball","football":"American football","hockey":"Ice hockey","baseball":"Baseball"}
+SPORT_NAMES={"soccer":"Football","basketball":"Basketball","football":"American football","hockey":"Hockey","baseball":"Baseball"}
 
 def scored(entries,close):
     """Each logged bet with clv, closing chance and result where the game has them."""

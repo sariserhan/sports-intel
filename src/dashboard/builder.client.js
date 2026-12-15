@@ -9,7 +9,7 @@
 // the tab and only runs in a browser that has the tab's data on the page.
 
 const SLIP_ENGINE = (() => {
-  const SPORT = { soccer: "football", basketball: "basketball", hockey: "ice hockey", football: "American football", baseball: "baseball" };
+  const SPORT = { soccer: "football", basketball: "basketball", hockey: "hockey", football: "American football", baseball: "baseball" };
   const MARKET = { winner: "winners", double_chance: "double-chance picks", handicap: "handicap picks", total: "totals", btts: "both-teams-to-score picks" };
   const pct = (x) => `${Math.round(x * 100)}%`;
   const exact = (x) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;

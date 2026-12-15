@@ -7,7 +7,7 @@ rule held it back or why none did. Every sentence comes from a number the engine
 added that it did not look at."""
 from markets import BUCKETS
 
-SPORT={"soccer":"football","basketball":"basketball","hockey":"ice hockey","football":"American football","baseball":"baseball"}
+SPORT={"soccer":"football","basketball":"basketball","hockey":"hockey","football":"American football","baseball":"baseball"}
 MARKET={"winner":"winners","double_chance":"double-chance picks","handicap":"handicap picks","total":"totals"}
 RESULT={"W":"won","D":"drew","L":"lost","T":"tied"}
 

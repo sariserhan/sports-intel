@@ -92,7 +92,7 @@ const info = (tip: string) => `<span class="info" tabindex="0" role="note" aria-
 /** "1 in 11": how often a slip with this chance comes in, the easiest way to read a small chance. */
 export const oneIn = (chance: number) => (chance <= 0 ? "never" : chance >= 0.5 ? `${whole(chance)} of weeks` : `1 week in ${Math.round(1 / chance)}`);
 
-export const SPORT_NAMES: Record<string, string> = { soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
+export const SPORT_NAMES: Record<string, string> = { soccer: "Football", basketball: "Basketball", hockey: "Hockey", football: "American football", baseball: "Baseball" };
 const MARKET_NAMES: Record<WeeklyLeg["market"], string> = { winner: "Winner", double_chance: "Double chance", handicap: "Handicap", total: "Total" };
 export const COMPETITIONS: Record<string, string> = {
   "eng.1": "Premier League", "eng.2": "Championship", "eng.3": "League One", "eng.4": "League Two", "eng.5": "National League",
@@ -460,7 +460,7 @@ function lossReview(l: Losses) {
 /** A slip's kind in the record: the 10× and long slips before 6 Dec 2026, then by size. */
 const KIND_NAMES: Record<string, string> = { ten: "10× slip", long: "long slip", single: "single", double: "double", treble: "treble" };
 const kindName = (kind: string) => KIND_NAMES[kind] ?? (kind.startsWith("surest ") ? `surest ${kind.slice(7)} winners` : kind);
-const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Ice hockey", football: "American football", baseball: "Baseball" };
+const TAB_NAMES: Record<string, string> = { mix: "All sports", soccer: "Football", basketball: "Basketball", hockey: "Hockey", football: "American football", baseball: "Baseball" };
 const tabName = (tab: string) => sportTag(tab, TAB_NAMES[tab] ?? tab);
 
 /** Slips won against expected, each distinct slip once; an older review without the count adds up the pages. */

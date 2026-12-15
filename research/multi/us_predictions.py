@@ -1,4 +1,4 @@
-"""Basketball, ice hockey and American football forecasts for the Predictions tab: three chances per game, kept
+"""Basketball, hockey and American football forecasts for the Predictions tab: three chances per game, kept
 from before kickoff and scored once the game is played.
 
 usage: us_predictions.py [--board research/out/weekly.json] [--log research/out/us_forecasts.json]

@@ -32,7 +32,7 @@ APPROVED=rules.approved()
 
 MIN_LEG=0.60; MIN_PRICE=1.05; CAP_MIX=4; CAP_SPORT=8; LIST_FLOOR=0.55
 TABS=[("mix","All sports",None),("soccer","Football",{"soccer"}),("basketball","Basketball",{"basketball"}),
-      ("hockey","Ice hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
+      ("hockey","Hockey",{"hockey"}),("football","American football",{"football"}),("baseball","Baseball",{"baseball"})]
 NAMES={"winner":"Winner","double_chance":"Double chance","handicap":"Handicap","total":"Total",
        "double_chance_est":"Double chance (estimated)","btts_est":"Both teams to score (estimated)","total_est":"Total (estimated)"}
 GAME_KEYS=("id","sport","competition","kind","kickoff","home","away","form","rank","key_out","key_players","rest_days","can_go_to_extra_time","tech")

@@ -416,7 +416,7 @@ nav button{background:none;border:0;border-bottom:2px solid transparent;padding:
 .slip.held{border-style:dashed}
 .tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--warning);background:var(--warning-bg);padding:1px 6px;border-radius:4px}
 .leg-chance{text-align:right;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:flex-end}.leg-chance .small{font-weight:400;white-space:nowrap}
-details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--text2);width:max-content}summary:hover{color:var(--text)}
+details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--text2);width:max-content;max-width:100%}summary:hover{color:var(--text)}
 .why{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text2)}.why li{margin:3px 0}
 .muted{color:var(--text3)}.small{font-size:12px}.nowrap{white-space:nowrap}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}

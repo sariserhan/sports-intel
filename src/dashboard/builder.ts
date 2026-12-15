@@ -53,11 +53,15 @@ const legKey = (leg: { id: string; market: string; side: string; line: number | 
 /**
  * liveAction is where Evaluate asks for the slip's games as they are now (LeagueCred's admin
  * route for the saved copy). Without one, as on the local preview, it uses the morning's numbers.
- * betAction is where a bet placed at BetMGM is saved, for research/clv.py; without one, saving is off.
+ * betAction is where a placed bet is saved (BetMGM's for research/clv.py on the owner's dashboard); without one, saving is off.
+ * placeBooks lists the books the Placed it? card offers; the public site passes PUBLIC_PLACE_BOOKS.
  * slipAction is where the slip panel is kept per admin; without one, it stays in this browser only.
  * followAction is where followed slips are kept per admin; without one, following is off.
  */
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null) {
+/** The books a ScoreVane member can say they placed a slip at (ScoreVane's src/intel/member/books.ts). */
+export const PUBLIC_PLACE_BOOKS = ["draftkings", "fanduel", "betmgm", "betrivers", "espnbet", "hardrockbet", "ballybet", "betparx", "other", "kalshi", "polymarket"] as const;
+
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null, placeBooks: readonly string[] | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const codes = new Set(board.games.map((game) => game.competition));
@@ -73,6 +77,8 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     live: liveAction,
     // Where "Save as placed" sends a bet (LeagueCred's admin route); none on the local preview.
     bets: betAction,
+    // The books Placed it? offers; null keeps the owner's (BetMGM, Kalshi, Polymarket).
+    placeBooks,
     // Where the slip is kept per admin, so every device shows the same one; none on the local preview.
     slip: slipAction,
     // Where followed slips are kept per admin (the Following tab); none on the local preview.
@@ -115,6 +121,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <div class="bs-stake"><label class="bs-field"><span>Stake $</span><input id="bs-stake" inputmode="decimal" autocomplete="off" placeholder="10" aria-label="Stake on this slip, in dollars"></label><span class="small" id="bs-win" role="status"></span></div>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Evaluate</button>
+        <label class="bs-field bs-at" id="bs-at" hidden><span>Placed at</span><select id="bs-at-book" aria-label="The sportsbook you placed it at"></select></label>
         <button type="button" class="bs-save" id="bs-save" disabled>Save as placed at BetMGM</button>
         <p class="small bs-save-msg" id="bs-save-msg" role="status"></p>
         <div class="bs-actions"><span class="bs-starts"><button type="button" class="bs-link" id="bs-sure">Load the 5 surest winners</button><button type="button" class="bs-link" id="bs-value">Start from the best value bets</button><button type="button" class="bs-link" id="bs-ten">Load the 10× slip</button></span><button type="button" class="bs-link" id="bs-clear" disabled>Clear</button></div>
@@ -222,6 +229,7 @@ main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){ma
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}
 .bs-totals{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bs-totals div{display:grid}.bs-totals b{font-size:22px;font-variant-numeric:tabular-nums}
 .bs-stake{display:flex;gap:10px;align-items:flex-end}.bs-stake .bs-field{flex:0 0 96px}.bs-stake input{width:100%}.bs-stake #bs-win{padding-bottom:6px;font-variant-numeric:tabular-nums}
+.bs-at{margin:8px 0 0}.bs-at[hidden]{display:none}.bs-at select{width:100%}
 .bs-save{width:100%;padding:8px;font-weight:700}.bs-save:disabled{opacity:.55;cursor:not-allowed}.bs-save-msg{margin:0}.bs-save-msg:empty{display:none}
 .bs-eval{width:100%;padding:10px;font-weight:700;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.bs-eval:disabled{opacity:.5;cursor:not-allowed}.bs-eval:hover:not(:disabled){filter:brightness(1.08);border-color:var(--accent)}
 .bs-actions{display:flex;justify-content:space-between;gap:8px}.bs-starts{display:flex;flex-direction:column;gap:4px;align-items:flex-start}.bs-link{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}.bs-link:disabled{color:var(--text3);cursor:default}

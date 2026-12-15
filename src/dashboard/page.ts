@@ -16,7 +16,7 @@ import { SPORT_NAMES_SCRIPT } from "./sport-names.js";
 import { CLUBS_SCRIPT, CLUBS_STYLE, renderLeagues, renderTeams, renderTop } from "./clubs.js";
 import { ODDS_COMPARE_SCRIPT, ODDS_COMPARE_STYLE, renderOddsCompare } from "./odds-compare.js";
 import { FLAG_STYLE, flagCrest, flagOf } from "./flags.js";
-import { BUILDER_SCRIPT, BUILDER_STYLE, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
+import { BUILDER_SCRIPT, BUILDER_STYLE, PUBLIC_PLACE_BOOKS, renderBuilder, type BoardGame, renderFavourites, renderValue, type ValueRecord } from "./builder.js";
 import { COMPETITIONS, followButton, renderWeekly, WEEKLY_SCRIPT, WEEKLY_STYLE, type Meeting, type Review, type Similar, type Weekly } from "./weekly.js";
 import { ordinal, type Standing } from "./standings.js";
 import { renderUsPredictions, US_PREDICTIONS_SCRIPT, US_PREDICTIONS_STYLE, type UsPredictions } from "./us-predictions.js";
@@ -615,7 +615,7 @@ export function renderSiteSections(data: Dashboard, input: SiteInput) {
     analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games),
     favs: renderFavourites(weekly),
     slips: slips(data, games),
-    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst),
+    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst, PUBLIC_PLACE_BOOKS),
     mybets: renderMyBets(input.myBets),
     follow: renderFollowing(),
   };

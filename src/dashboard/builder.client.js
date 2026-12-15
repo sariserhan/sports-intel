@@ -61,7 +61,16 @@ const SLIP_ENGINE = (() => {
    * when typed, replaces the estimate.
    */
   const BOOKS = {
+    draftkings: { name: "DraftKings", exchange: false },
+    fanduel: { name: "FanDuel", exchange: false },
     betmgm: { name: "BetMGM", exchange: false },
+    betrivers: { name: "BetRivers", exchange: false },
+    espnbet: { name: "theScore Bet", exchange: false },
+    hardrockbet: { name: "Hard Rock Bet", exchange: false },
+    ballybet: { name: "Bally Bet", exchange: false },
+    betparx: { name: "betPARX", exchange: false },
+    // Any other sportsbook: its prices start from DraftKings' and are typed as it shows them.
+    other: { name: "Another book", exchange: false, other: true },
     kalshi: { name: "Kalshi", exchange: true, taker: 0.07, maker: 0.0175 },
     // Polymarket US (docs.polymarket.us/fees, 3 Dec 2026): app and web takers pay 0.11 x C x p x (1 - p)
     // at the lowest 30-day volume tier (0.0695 at the highest and for API traders); makers pay nothing.
@@ -120,7 +129,7 @@ const SLIP_ENGINE = (() => {
         market: x.l.m, side: x.l.s, line: x.l.l, pick: x.l.t, dk: { price: x.l.p, chance: Number(x.l.f.toFixed(4)), estimated: !!x.l.e } };
       if (!B.exchange) {
         const p = readPrice(t.price);
-        if (!p) return { error: `Type BetMGM's price for ${x.l.t}, as it shows it (for example +120 or -450).` };
+        if (!p) return { error: `Type ${B.other ? "your book" : B.name}'s price for ${x.l.t}, as it shows it (for example +120 or -450).` };
         legs.push({ ...base, shown: p.american, price: Number(p.price.toFixed(4)), net: Number(p.price.toFixed(4)) });
         continue;
       }
@@ -1024,13 +1033,23 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
    * What was typed in the "Placed it?" card, per book and leg ({price, spent, fee}), plus each
    * sportsbook's slip price and the exchanges' maker box. Kept in this browser until the bet is saved.
    */
-  const fresh = () => ({ betmgm: {}, kalshi: {}, polymarket: {}, slip: {}, maker: {} });
+  /**
+   * The books the Placed it? card offers (D.placeBooks): the owner's dashboard keeps BetMGM and the two
+   * exchanges, the public site lists the US sportsbooks too, so a member names their own.
+   */
+  const PLACE = (Array.isArray(D.placeBooks) ? D.placeBooks : ["betmgm", "kalshi", "polymarket"]).filter((k) => E.BOOKS[k]);
+  const SPORTSBOOKS = PLACE.filter((k) => !E.BOOKS[k].exchange);
+  const fresh = () => ({ ...Object.fromEntries(PLACE.map((k) => [k, {}])), slip: {}, maker: {} });
   let typed = fresh();
   try { const t = JSON.parse(localStorage.getItem("bs-typed2") || "null"); if (t && typeof t === "object" && t.slip) typed = { ...fresh(), ...t }; } catch { typed = fresh(); }
   const saveTyped = () => { try { localStorage.setItem("bs-typed2", JSON.stringify(typed)); } catch {} };
-  let book = "betmgm";
-  try { const b = localStorage.getItem("bs-book"); if (b && E.BOOKS[b]) book = b; } catch {}
-  /** A price as BetMGM shows it; 1.00 has no American form, so it stays decimal. */
+  let book = PLACE[0];
+  try { const b = localStorage.getItem("bs-book"); if (b && PLACE.includes(b)) book = b; } catch {}
+  /** The sportsbook the side slip saves at: the chosen book when it is one, else the first listed. */
+  const sideBook = () => (E.BOOKS[book].exchange ? SPORTSBOOKS[0] : book);
+  /** "BetMGM", or "your book" for another book, in a sentence. */
+  const bookWord = (bk = book) => (E.BOOKS[bk].other ? "your book" : E.BOOKS[bk].name);
+  /** A price as a sportsbook shows it; 1.00 has no American form, so it stays decimal. */
   const us = (p) => E.americanOf(p) || p.toFixed(2);
 
   /**
@@ -1085,14 +1104,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
    */
   // An estimated (≈) price is no book's price, so a leg with only that is left to type.
   const autoPrice = (x, bk = book) => {
-    const p = E.BOOKS[bk].exchange ? null : (bk === "betmgm" && mgm(x.l)) || (x.l.e ? null : x.l.p);
+    const p = E.BOOKS[bk].exchange ? null : priceAt(x.l, bk) || (x.l.e ? null : x.l.p);
     return p ? us(p) : "";
   };
 
   /** The book names books.ts sends with the prices (leg.x), for the Value tab's offers. */
   const bookNames = (D.books && D.books.names) || {};
-  /** BetMGM's price this morning, where the owner bets: filled in on the Placed it? card. */
-  const mgm = (l) => (l.x && l.x.betmgm) || null;
   const exAt = () => (D.exchanges?.fetched ? `${shortDay(D.exchanges.fetched)} ${clock(D.exchanges.fetched)}` : "");
   const pricedAt = (g) => (g.xat ? `${shortDay(g.xat)} ${clock(g.xat)}` : "");
   /** A game card button's price: the best among the chosen books, and whose it is when more than one book is chosen. */
@@ -1245,7 +1262,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const p = E.problems(x.g, x.l, rules);
     const st = status(x);
     const badge = st === "ok" ? `<span class="badge good" title="Passed every check, so the engine can put it on a slip">✓ Passed every check</span>`
-      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral" tabindex="0" data-tip="ESPN does not price this bet, so the price is the engine's estimate from the winner and goals markets. Check BetMGM's real price before adding it.">≈ Estimated price</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
+      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral" tabindex="0" data-tip="ESPN does not price this bet, so the price is the engine's estimate from the winner and goals markets. Check your bookmaker's real price before adding it.">≈ Estimated price</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
     const why = st === "held" ? `<div class="muted small">${esc(heldReasons(x).join("; "))}</div>` : "";
     const on = slip.includes(x.key);
     const team = x.l.m === "winner" || x.l.m === "handicap";
@@ -1343,19 +1360,23 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   /**
    * The side slip's stake (kept with what is typed, and the same box as the Placed it? card's), what
-   * it returns at BetMGM's prices (filled in as on that card), and its save button. A slip once
+   * it returns at the chosen sportsbook's prices (filled in as on that card), and its save button. A slip once
    * saved shows Saved until a leg changes, so it is not saved twice by accident.
    */
   let savedSlip = "";
   function drawStake() {
     const picks = slip.map((k) => byKey.get(k));
     const st = E.money(typed.stake) || 0;
-    const at = picks.length ? picks.reduce((a, x) => a * (E.readPrice(entry(x.key, "betmgm").price)?.price || 0), 1) : 0;
-    $("bs-win").textContent = !(at > 1) ? "" : st > 0 ? `Returns $${(st * at).toFixed(2)} if it wins (${us(at)} at BetMGM)` : `${us(at)} at BetMGM`;
+    const sb = sideBook();
+    const at = picks.length ? picks.reduce((a, x) => a * (E.readPrice(entry(x.key, sb).price)?.price || 0), 1) : 0;
+    const where = E.BOOKS[sb].other ? "" : ` at ${E.BOOKS[sb].name}`;
+    $("bs-win").textContent = !(at > 1) ? "" : st > 0 ? `Returns $${(st * at).toFixed(2)} if it wins (${us(at)}${where})` : `${us(at)}${where}`;
     const done = picks.length > 0 && savedSlip === slip.join(",");
     const button = $("bs-save");
     button.disabled = !D.bets || !picks.length || done || picks.some((x) => started(x.g));
-    button.textContent = done ? "Saved" : "Save as placed at BetMGM";
+    button.textContent = done ? "Saved" : SPORTSBOOKS.length > 1 ? "Save as placed" : `Save as placed at ${E.BOOKS[sb].name}`;
+    const pickAt = $("bs-at-book");
+    if (pickAt) { $("bs-at").hidden = SPORTSBOOKS.length < 2; if (pickAt.value !== sb) pickAt.value = sb; }
     button.title = D.bets ? "" : "Saving works on the live site";
   }
   $("bs-stake").value = typed.stake || "";
@@ -1364,11 +1385,19 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if ($("bs-stake-in")) $("bs-stake-in").value = typed.stake;
     drawStake();
   });
+  if ($("bs-at-book")) {
+    $("bs-at-book").innerHTML = SPORTSBOOKS.map((k) => `<option value="${k}">${esc(E.BOOKS[k].name)}</option>`).join("");
+    $("bs-at-book").addEventListener("change", () => {
+      book = $("bs-at-book").value; try { localStorage.setItem("bs-book", book); } catch {}
+      savedSlip = ""; drawStake(); drawPlaced();
+    });
+  }
   $("bs-save").addEventListener("click", async () => {
     const keys = slip.join(",");
+    const sb = sideBook();
     $("bs-save-msg").textContent = "";
-    if (await record("betmgm", slip.map((k) => byKey.get(k)), { slip: typed.slip.betmgm, stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
-    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += " BetMGM had no price for it this morning: press Evaluate and type it under Placed it?.";
+    if (await record(sb, slip.map((k) => byKey.get(k)), { slip: typed.slip[sb], stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
+    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += ` ${E.BOOKS[sb].other ? "There is" : `${E.BOOKS[sb].name} had`} no price for it this morning: press Evaluate and type it under Placed it?.`;
     drawStake();
   });
 
@@ -1490,17 +1519,17 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const all = legs.length === r.legs.length ? legs.reduce((a, [, q]) => a * q.net, 1) : null;
     const own = E.readPrice(typed.slip[book]);
     const pays = own ? own.price : all;
-    if (!pays) return "Type every leg's price to see what the slip is worth at BetMGM.";
+    if (!pays) return `Type every leg's price to see what the slip is worth at ${bookWord()}.`;
     const fair = r.legs.reduce((a, x) => a * x.l.f, 1);
-    const at = own ? `BetMGM's slip price ${own.price.toFixed(2)} (${own.american})${all ? `; its legs multiply to ${all.toFixed(2)}` : ""}` : `The legs multiply to ${all.toFixed(2)} (${us(all)}) at BetMGM`;
+    const at = own ? `${E.BOOKS[book].other ? "Your book" : E.BOOKS[book].name}'s slip price ${own.price.toFixed(2)} (${own.american})${all ? `; its legs multiply to ${all.toFixed(2)}` : ""}` : `The legs multiply to ${all.toFixed(2)} (${us(all)}) at ${bookWord()}`;
     return `${at}, against ${r.price.toFixed(2)} at DraftKings. That is worth ${signed(fair * pays - 1)} per $1 staked (${signed(fair * r.price - 1)} at DraftKings).`;
   }
   function placedInner(r) {
     const ex = B().exchange;
-    const tabs = Object.entries(E.BOOKS).map(([k, b]) => `<button type="button" class="bs-book" data-book="${k}" aria-pressed="${k === book}">${esc(b.name)}</button>`).join("");
+    const tabs = PLACE.map((k) => [k, E.BOOKS[k]]).map(([k, b]) => `<button type="button" class="bs-book" data-book="${k}" aria-pressed="${k === book}">${esc(b.name)}</button>`).join("");
     const how = ex
       ? `${esc(B().name)} sells a contract that pays $1 if the leg wins. Type the price you paid in cents (72 or 72¢). The fee is estimated from ${esc(B().name)}'s fee formula; add what you spent and the fee from your fill to make it exact.`
-      : "Each price is filled in from this morning: BetMGM's where it had one, DraftKings' where not. Change any that moved before you save, as BetMGM shows it: +120 or -450 (1.40 works too).";
+      : `Each price is filled in from this morning: ${B().other || book === "draftkings" ? "DraftKings'" : `${B().name}'s where it had one, DraftKings' where not`}. Change any that moved before you save, as ${bookWord()} shows it: +120 or -450 (1.40 works too).`;
     const rows = r.legs.map((x) => {
       const t = entry(x.key);
       const dk = ex ? `${cents(x.l.f)}<div class="muted small">fair · ${x.l.p.toFixed(2)}</div>` : `${x.l.e ? "≈" : ""}${x.l.p.toFixed(2)}<div class="muted small">${esc(us(x.l.p))}</div>`;
@@ -1508,12 +1537,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
       return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
         <td class="n" data-label="DraftKings">${dk}</td>
-        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(mgm(x.l) || x.l.p))}" value="${esc(t.price || "")}">${!ex && mgm(x.l) ? `<div class="muted small">BetMGM this morning</div>` : !ex ? `<div class="muted small">DraftKings' price: BetMGM had none</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(priceAt(x.l, book) || x.l.p))}" value="${esc(t.price || "")}">${!ex && priceAt(x.l, book) ? `<div class="muted small">${esc(B().name)} this morning</div>` : !ex && !B().other ? `<div class="muted small">DraftKings' price: ${esc(B().name)} had none</div>` : !ex ? `<div class="muted small">DraftKings' price</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
         ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
     }).join("");
     const foot = ex
       ? `<label class="toggle"><input type="checkbox" id="bs-maker"${typed.maker[book] ? " checked" : ""}> My orders were my own resting prices (maker), not taking the price on offer</label>`
-      : `<label class="bs-field"><span>BetMGM's slip price, if it differs</span><input id="bs-slip-in" autocomplete="off" spellcheck="false" placeholder="${esc(us(r.price))}" value="${esc(typed.slip[book] || "")}"></label>
+      : `<label class="bs-field"><span>${esc(B().other ? "Your book" : B().name)}'s slip price, if it differs</span><input id="bs-slip-in" autocomplete="off" spellcheck="false" placeholder="${esc(us(r.price))}" value="${esc(typed.slip[book] || "")}"></label>
         <label class="bs-field"><span>Stake $ (optional)</span><input id="bs-stake-in" inputmode="decimal" autocomplete="off" value="${esc(typed.stake || "")}"></label>`;
     return `<h3>Placed it? Record where you bet</h3>
       <div class="bs-books" role="group" aria-label="Where you placed it">${tabs}</div>
@@ -1542,7 +1571,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       if (!response.ok) throw new Error(body.error || `the site answered ${response.status}`);
       const n = made.bet.legs.length; const at = new Date(body.placedAt || Date.now()).toISOString();
       keepSaved(made.bet, at);
-      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.`;
+      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].other ? "another book" : E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.`;
       button.textContent = "Saved";
       for (const x of picks) delete typed[bk][x.key];
       delete typed.slip[bk]; saveTyped();
@@ -1582,12 +1611,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       ? { k, n, bets: 1, allWin: r.price, any: r.chance, profit: r.chance, avg: r.expected }
       : E.roundRobin(legs, k, { trials })));
     const money = (x) => `$${(10 * x).toFixed(2)}`;
-    return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("BetMGM's round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses the engine's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
+    return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("A round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses the engine's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
       <p class="muted small">$10 in total on the same ${n} legs, split evenly over the slips. Chances are simulated from the engine's chance for each leg.</p>
       <div class="scroll"><table class="robin"><thead><tr><th>How</th><th class="n">Slips</th><th class="n">Pays if all win</th><th class="n">Chance of any return</th><th class="n">Chance of a profit</th><th class="n">Average back</th></tr></thead><tbody>
       ${rows.map((x) => `<tr><td>${x.k === n ? `<b>All ${n} on one slip</b>` : `Every ${x.k} of the ${n}`}</td><td class="n">${x.bets}${x.bets > 1 ? ` <span class="muted small">at ${money(1 / x.bets)}</span>` : ""}</td>
         <td class="n">${money(x.allWin)}</td><td class="n">${exact(x.any)}</td><td class="n"><b>${exact(x.profit)}</b></td><td class="n">${money(x.avg)}</td></tr>`).join("")}</tbody></table></div>
-      <p class="muted small">Smaller slips win something more often but pay less at best; the average back stays below $10, because every slip pays the bookmakers' cut. Check the round robin sizes BetMGM offers for your legs.</p></div>`;
+      <p class="muted small">Smaller slips win something more often but pay less at best; the average back stays below $10, because every slip pays the bookmakers' cut. Check the round robin sizes your sportsbook offers for your legs.</p></div>`;
   }
 
   function report(r) {

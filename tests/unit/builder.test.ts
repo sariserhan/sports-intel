@@ -309,8 +309,9 @@ describe("the Build a slip tab", () => {
     expect(page).toContain('data-panel="build"');
     expect(page).toContain('id="bs-eval"');
     expect(BUILDER_SCRIPT).not.toMatch(/<\/script/i);
-    // Placed it? fills each sportsbook price in (BetMGM's, else DraftKings'), and the side slip has a stake and a save button.
-    expect(BUILDER_SCRIPT).toContain('(bk === "betmgm" && mgm(x.l)) || (x.l.e ? null : x.l.p)');
+    // Placed it? fills each sportsbook price in (that book's, else DraftKings'), and the side slip has a book picker, a stake and a save button.
+    expect(BUILDER_SCRIPT).toContain("priceAt(x.l, bk) || (x.l.e ? null : x.l.p)");
+    expect(page).toContain('id="bs-at-book"');
     expect(BUILDER_SCRIPT).toContain('return "price" in t || !x ? t : { ...t, price: autoPrice(x, bk) };');
     expect(BUILDER_SCRIPT).toContain('localStorage.setItem("mb-saved"');
     // Favourites, Value and Build a slip draw each game's last meetings from the board's tech.h2h.

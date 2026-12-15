@@ -13,6 +13,7 @@ import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src
 import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
 import { pageOf, publishDashboard } from "../../src/dashboard/publish.js";
+import { gunzipSync } from "node:zlib";
 import { activateViewer } from "../../src/dashboard/viewer.js";
 import { exportPlacedBets } from "../../src/dashboard/bets.js";
 import { exportBettorSettings, loadBettorSettings } from "../../src/dashboard/bettors.js";
@@ -169,6 +170,33 @@ describe("the dashboard", () => {
     expect(data.leagues.map((entry) => entry.code)).toContain("nl.1");
     expect(data.predictions.find((match) => match.home === "Arsenal FC")).toMatchObject({ lightgbm: expect.any(Object), decision: { bet: true } });
     expect(renderDashboard(data)).toContain("CHANGED");
+  });
+});
+
+describe("the public site's parts", () => {
+  it("publishes a whole run beside the dashboard, readable as one set by its built_at", async () => {
+    await world();
+    const published = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    expect("error" in published.site).toBe(false);
+    const [meta] = await sql<{ body_gz: Buffer; built_at: Date }[]>`select body_gz, built_at from site_sections where kind = 'meta' order by built_at desc limit 1`;
+    const parts = await sql<{ kind: string; body_gz: Buffer }[]>`select kind, body_gz from site_sections where built_at = ${meta!.built_at}`;
+    expect(parts.map((p) => p.kind)).toContain("tab:predictions");
+    expect(parts).toHaveLength(14);
+    const predictions = gunzipSync(parts.find((p) => p.kind === "tab:predictions")!.body_gz).toString("utf8");
+    expect(predictions).toContain("Arsenal");
+    expect(predictions).not.toMatch(/<img\b/i);
+    expect(JSON.parse(gunzipSync(meta!.body_gz).toString("utf8"))).toMatchObject({ tabs: expect.arrayContaining(["predictions", "build"]) });
+  });
+
+  it("deletes parts older than 2 days, keeps the rest append-only, and lets only scorevane_viewer read", async () => {
+    await world();
+    await sql`insert into site_sections (kind, body_gz, bytes, built_at) values ('meta', ${Buffer.from("x")}, 1, now() - interval '3 days'), ('meta', ${Buffer.from("y")}, 1, now() - interval '1 day')`;
+    const published = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
+    expect(published.site).toMatchObject({ pruned: 1 });
+    await expect(sql`delete from site_sections where bytes = 1`).rejects.toThrow(/append-only: DELETE rejected/);
+    await expect(sql`update site_sections set bytes = 2 where bytes = 1`).rejects.toThrow(/append-only: UPDATE rejected/);
+    const grants = await sql<{ table_name: string }[]>`select table_name from information_schema.role_table_grants where grantee = 'scorevane_viewer'`;
+    expect(grants.map((g) => g.table_name)).toEqual(["site_sections"]);
   });
 });
 

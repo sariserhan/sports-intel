@@ -380,7 +380,7 @@ function system({ runs, paper, transfer, forward }: Dashboard) {
   </div>`;
 }
 
-const STYLE = `
+export const STYLE = `
 :root{color-scheme:light;--win:#1f8a3c;--loss:#c93c3c;--drawn:#8a8984;--page:#f4f3f0;--surface:#fcfcfb;--raised:#ffffff;--text:#0b0b0b;--text2:#52514e;--text3:#6f6e69;--line:#e6e5e0;--line2:#c9c7c0;--series:#2a78d6;--home:#2a78d6;--draw:#b9b7b0;--away:#eb6834;--accent:#1f66bd;--good:#006300;--warning:#7a5200;--critical:#b02a2a;--good-bg:#e5f3e5;--warning-bg:#fbf0d6;--critical-bg:#fae4e4;--neutral-bg:#ecebe7;--on-accent:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--win:#2a9a4a;--loss:#d04848;--drawn:#77766f;--page:#111110;--surface:#1a1a19;--raised:#222220;--text:#f0efec;--text2:#c3c2b7;--text3:#9a998f;--line:#2c2c2a;--line2:#4a4945;--series:#3987e5;--home:#3987e5;--draw:#6e6d68;--away:#d95926;--accent:#6aa6ee;--good:#7fd67f;--warning:#fab219;--critical:#f09a9a;--good-bg:#1c2f1c;--warning-bg:#33290f;--critical-bg:#3a1f1f;--neutral-bg:#2a2a28;--on-accent:#111110}}
 :root[data-theme=dark]{color-scheme:dark;--win:#2a9a4a;--loss:#d04848;--drawn:#77766f;--page:#111110;--surface:#1a1a19;--raised:#222220;--text:#f0efec;--text2:#c3c2b7;--text3:#9a998f;--line:#2c2c2a;--line2:#4a4945;--series:#3987e5;--home:#3987e5;--draw:#6e6d68;--away:#d95926;--accent:#6aa6ee;--good:#7fd67f;--warning:#fab219;--critical:#f09a9a;--good-bg:#1c2f1c;--warning-bg:#33290f;--critical-bg:#3a1f1f;--neutral-bg:#2a2a28;--on-accent:#111110}
@@ -453,23 +453,14 @@ a{color:inherit}figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}
 @media (max-width:600px){.results figure{overflow-x:auto}.results figure svg{min-width:560px}main{padding:16px 16px 56px}.hero-value{font-size:30px}th,td{padding-right:10px}.split{width:104px}}
 `;
 
-const SCRIPT = `
-document.querySelectorAll("[data-confirm]").forEach((button)=>button.closest("form").addEventListener("submit",(event)=>{if(!confirm(button.dataset.confirm))event.preventDefault()}));
-const notices={started:"Daily run started. It takes about 10 minutes; press Refresh afterwards.",busy:"A run is already going or queued, so none was started.","too-soon":"A run was started in the last 10 minutes, so none was started.",failed:"The run could not be started. The terminal or log has the reason.",unconfigured:"Running from here is not set up."};
-const state=new URLSearchParams(location.search).get("run");
-if(state&&notices[state]){const notice=document.getElementById("run-notice");notice.textContent=notices[state];notice.hidden=false;notice.className="notice "+(state==="started"?"good":"warning");history.replaceState(null,"",location.pathname)}
+/** Tooltips, the league filters and the day folds: everything the page script does that a tab needs on its own (the public site). */
+export const COMMON_SCRIPT = `
 const tip=document.getElementById("tip");
 const show=(target,x,y)=>{tip.textContent=target.dataset.tip;tip.style.display="block";tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+"px";tip.style.top=Math.max(8,y-tip.offsetHeight-10)+"px"};
 const hide=()=>{tip.style.display="none"};
 document.addEventListener("mousemove",(event)=>{const target=event.target.closest?.("[data-tip]");target?show(target,event.clientX,event.clientY):hide()});
 document.addEventListener("focusin",(event)=>{const target=event.target.closest?.("[data-tip]");if(target){const box=target.getBoundingClientRect();show(target,box.left,box.top)}});
 document.addEventListener("focusout",hide);
-const remember=(id)=>{try{localStorage.setItem("tab",id)}catch{}};
-const tabs=[...document.querySelectorAll("[role=tab][data-panel]")];
-const open=(id)=>{tabs.forEach((tab)=>{const on=tab.dataset.panel===id;tab.setAttribute("aria-selected",on);document.getElementById(tab.dataset.panel).hidden=!on});remember(id)};
-tabs.forEach((tab)=>tab.addEventListener("click",()=>open(tab.dataset.panel)));
-// Always opens on Matchday, the first tab (the owner's choice, 14 Dec), not the tab used last.
-open(tabs[0].dataset.panel);
 const filters=[...document.querySelectorAll(".filter")];
 filters.forEach((button)=>button.addEventListener("click",()=>{const league=button.dataset.league;filters.forEach((other)=>other.setAttribute("aria-pressed",other===button));
   document.querySelectorAll("#predictions tr[data-league]").forEach((row)=>{row.hidden=league!=="all"&&row.dataset.league!==league});
@@ -500,6 +491,20 @@ filters.forEach((button)=>button.addEventListener("click",()=>{const league=butt
 })();
 const more=document.getElementById("more");
 if(more)more.addEventListener("change",()=>document.getElementById("predictions").classList.toggle("wide",more.checked));
+`;
+
+const SCRIPT = `
+document.querySelectorAll("[data-confirm]").forEach((button)=>button.closest("form").addEventListener("submit",(event)=>{if(!confirm(button.dataset.confirm))event.preventDefault()}));
+const notices={started:"Daily run started. It takes about 10 minutes; press Refresh afterwards.",busy:"A run is already going or queued, so none was started.","too-soon":"A run was started in the last 10 minutes, so none was started.",failed:"The run could not be started. The terminal or log has the reason.",unconfigured:"Running from here is not set up."};
+const state=new URLSearchParams(location.search).get("run");
+if(state&&notices[state]){const notice=document.getElementById("run-notice");notice.textContent=notices[state];notice.hidden=false;notice.className="notice "+(state==="started"?"good":"warning");history.replaceState(null,"",location.pathname)}
+const remember=(id)=>{try{localStorage.setItem("tab",id)}catch{}};
+const tabs=[...document.querySelectorAll("[role=tab][data-panel]")];
+const open=(id)=>{tabs.forEach((tab)=>{const on=tab.dataset.panel===id;tab.setAttribute("aria-selected",on);document.getElementById(tab.dataset.panel).hidden=!on});remember(id)};
+tabs.forEach((tab)=>tab.addEventListener("click",()=>open(tab.dataset.panel)));
+// Always opens on Matchday, the first tab (the owner's choice, 14 Dec), not the tab used last.
+open(tabs[0].dataset.panel);
+${COMMON_SCRIPT}
 `;
 
 /** The saved theme, applied before the page draws so it never flashes the other one; Auto follows the device. */
@@ -577,4 +582,48 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
   </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
+}
+
+/**
+ * The research tabs as the public site (ScoreVane) shows them: one HTML part per tab, plus the shared
+ * style and scripts, drawn from the same data and renderers as the private page. What differs:
+ * - no crest or logo images (the site shows none), no exchange prices (their terms are not settled
+ *   for public display), and no private parts (run controls, Simulation, System);
+ * - the slip, placed bets and follows go to the site's own per-user routes (actions);
+ * - the tabs that put legs on a slip need Build a slip's data and floating slip on their page, so
+ *   the site sends that part with them (SITE_SLIP_TABS).
+ */
+export const SITE_TABS = ["predictions", "odds", "value", "picks", "analyst", "favs", "slips", "build", "mybets", "follow"] as const;
+export type SiteTab = (typeof SITE_TABS)[number];
+export const SITE_SLIP_TABS: readonly SiteTab[] = ["value", "picks", "analyst", "favs", "slips", "build"];
+export type SiteActions = { live: string; bets: string; slip: string; follows: string };
+export type SiteInput = {
+  weekly: Weekly | null; review: Review | null; books: Books | null; usPredictions: UsPredictions | null; footballPredictions: FootballPredictions | null;
+  valueRecord: ValueRecord | null; press: Press | null; analyst: Analyst | null; usAnalyst: UsAnalyst | null; myBets: MyBets | null; actions: SiteActions;
+};
+/** Every image tag goes: crests and logos are trademarks the public site does not show. */
+export const withoutImages = (html: string) => html.replace(/<img\b[^>]*>/gi, "");
+
+export function renderSiteSections(data: Dashboard, input: SiteInput) {
+  const { weekly, review, books, analyst, usAnalyst, press, actions } = input;
+  const games = weekly?.board?.games ?? [];
+  const tabs: Record<SiteTab, string> = {
+    predictions: predictions(data, input.footballPredictions) + renderUsPredictions(input.usPredictions),
+    odds: renderOddsCompare(books, data.loadedAt),
+    value: renderValue(weekly, input.valueRecord),
+    picks: renderWeekly(weekly, review),
+    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games),
+    favs: renderFavourites(weekly),
+    slips: slips(data, games),
+    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst),
+    mybets: renderMyBets(input.myBets),
+    follow: renderFollowing(),
+  };
+  return {
+    builtAt: data.loadedAt.toISOString(),
+    tabs: Object.fromEntries(SITE_TABS.map((tab) => [tab, withoutImages(tabs[tab])])) as Record<SiteTab, string>,
+    style: `${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}${ODDS_COMPARE_STYLE}`,
+    // Two scripts, as on the private page: the builder declares names the others also use.
+    scripts: [`${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${COMMON_SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}`, BUILDER_SCRIPT],
+  };
 }

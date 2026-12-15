@@ -259,9 +259,13 @@ async function main() {
       case "storage:prune":
         console.info(await pruneStorage(sql));
         break;
-      case "dashboard:publish":
-        console.info(await publishDashboard(sql, "research/baselines/m5-ledger.json"));
+      case "dashboard:publish": {
+        const published = await publishDashboard(sql, "research/baselines/m5-ledger.json");
+        console.info(published);
+        // The private page is saved either way; the public site's parts are reported, not fatal.
+        if ("error" in published.site) console.warn(`::warning::The public site's parts were not saved: ${published.site.error}`);
         break;
+      }
       case "viewer:activate":
         if (!args[0]) throw new Error("Name a file for the connection string.");
         console.info(await activateViewer(sql, access.url, args[0]));

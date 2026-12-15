@@ -34,7 +34,7 @@ export function scoreLeagues() {
  */
 export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches | null) {
   return {
-    tv: Object.fromEntries(Object.entries(broadcasters?.leagues ?? {}).map(([code, c]) => [code, { page: c.page, countries: c.countries, home: c.home ?? null, from: c.from ?? null }])),
+    tv: Object.fromEntries(Object.entries(broadcasters?.leagues ?? {}).map(([code, c]) => [code, { page: c.page, countries: c.countries, home: c.home ?? null, from: c.from ?? null, byHome: c.byHome ?? null }])),
     tvAt: broadcasters?.fetched ?? null,
     coaches: (coaches?.clubs ?? []).map((c) => [c.names, c.coach] as const),
   };

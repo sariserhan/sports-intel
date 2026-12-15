@@ -153,6 +153,12 @@ describe("the Watch tab's countries", () => {
     expect(json).not.toContain("</");
     expect(JSON.parse(json)).toEqual(scoreExtras({ fetched: "2026-12-13T05:00:00Z", faults: [], leagues: { "ita.1": { page: "P", revision: 1, countries: [["Italy", ["</script><b>x"]]] } } }, { fetched: "", faults: [], clubs: [{ names: ["Napoli"], coach: "Allegri", since: null }] }));
   });
+  it("passes Portugal's channel by home club to the page", () => {
+    const byHome = { country: "Portugal", clubs: [["SL Benfica", "BTV"]] as [string, string][], other: "Sport TV" };
+    const out = scoreExtras({ fetched: "x", faults: [], leagues: { "por.1": { page: "Primeira Liga", revision: 1, countries: [["Portugal", ["BTV (SL Benfica home games)"]]], home: "Portugal", byHome } } }, null);
+    expect(out.tv["por.1"]!.byHome).toEqual(byHome);
+  });
+
 });
 
 describe("starred leagues", () => {

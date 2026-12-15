@@ -233,4 +233,7 @@ jobs:
           exit 1
 
       - name: Publish the page
+        env:
+          SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
+          SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
         run: pnpm --silent intel dashboard:publish

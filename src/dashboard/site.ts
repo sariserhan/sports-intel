@@ -41,3 +41,18 @@ export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput) {
   const pruned = await sql`delete from site_sections where built_at < now() - interval '2 days'`;
   return { builtAt, parts: rows.length, bytes: rows.reduce((n, r) => n + Buffer.byteLength(r.body), 0), pruned: pruned.count };
 }
+
+/**
+ * Tells ScoreVane a new run is ready, so its research tabs move to it at once rather than when their
+ * cache window ends (at most 15 minutes later). Off unless both variables are set; never fatal.
+ */
+export async function notifyScoreVane(env: Record<string, string | undefined> = process.env, request: typeof fetch = fetch): Promise<string> {
+  const url = env.SCOREVANE_REVALIDATE_URL?.trim(); const secret = env.SCOREVANE_REVALIDATE_SECRET?.trim();
+  if (!url || !secret) return "skipped: SCOREVANE_REVALIDATE_URL or SCOREVANE_REVALIDATE_SECRET is not set";
+  try {
+    const response = await request(url, { method: "POST", headers: { Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(15_000) });
+    return response.ok ? "ok" : `ScoreVane answered ${response.status}`;
+  } catch (error) {
+    return `ScoreVane could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}

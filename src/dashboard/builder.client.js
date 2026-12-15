@@ -981,7 +981,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   let evaluated = null;
   try { slip = (JSON.parse(localStorage.getItem("bs-slip") || "[]") || []).filter((k) => byKey.has(k)); } catch { slip = []; }
   /**
-   * The slip is kept in this browser and, on LeagueCred's admin page, on the site too (D.slip), so
+   * The slip is kept in this browser and, on a site that keeps it (LeagueCred's admin page, ScoreVane), there too (D.slip), so
    * the phone and the computer show the same one. A change is sent a moment after it is made; the
    * site's copy is read when the page opens and whenever the reader comes back to it. A change not
    * yet sent wins over the site's copy, so nothing picked is lost to a slow connection.
@@ -1356,7 +1356,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const button = $("bs-save");
     button.disabled = !D.bets || !picks.length || done || picks.some((x) => started(x.g));
     button.textContent = done ? "Saved" : "Save as placed at BetMGM";
-    button.title = D.bets ? "" : "Saving works on LeagueCred's admin page";
+    button.title = D.bets ? "" : "Saving works on the live site";
   }
   $("bs-stake").value = typed.stake || "";
   $("bs-stake").addEventListener("input", () => {
@@ -1388,7 +1388,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   /** What the live check found, leg by leg, or why there was none. */
   function liveCard(r) {
     const L = r.live || {};
-    if (L.local) return `<p class="notice neutral">Prices, form and absences are from this morning's build (${esc(clock(D.built))}). On LeagueCred's admin page, Evaluate first checks every game on the slip with ESPN.</p>`;
+    if (L.local) return `<p class="notice neutral">Prices, form and absences are from this morning's build (${esc(clock(D.built))}). On the live site, Evaluate first checks every game on the slip with ESPN.</p>`;
     if (L.error) return `<p class="notice warning">The live check failed (${esc(L.error)}), so this uses this morning's prices and absences.</p>`;
     const changed = r.legs.filter((x) => x.changes?.length);
     const rows = changed.map((x) => `<li><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</span><ul class="check">${x.changes.map((c) => `<li class="c-${c.kind === "price" && x.l.c >= x.before.c ? "for" : c.kind === "back" ? "for" : "against"}"><span class="mark" aria-hidden="true">${c.kind === "price" ? (x.l.c >= x.before.c ? "▲" : "▼") : c.kind === "back" ? "✓" : "!"}</span><span>${esc(c.text)}</span></li>`).join("")}</ul></li>`).join("");
@@ -1521,7 +1521,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       <div class="scroll"><table><thead><tr><th>Pick</th><th class="n">DraftKings</th><th>${esc(B().name)}</th>${ex ? "<th>Spent $</th><th>Fee $</th>" : ""}<th>Compared</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="small" id="bs-sum">${esc(summary(r))}</p>
       <div class="bs-placed-foot">${foot}<button type="button" class="primary" id="bs-place"${D.bets ? "" : " disabled"}>Save as placed at ${esc(B().name)}</button></div>
-      <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on LeagueCred's admin page; this preview has no site behind it."}</p>
+      <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on the live site; this preview has no site behind it."}</p>
       <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My bets tab straight away; the next refresh scores each leg against the closing price and its result once its game finishes.</p>`;
   }
   const placedCard = (r) => `<div class="card bs-placed" id="bs-placed">${placedInner(r)}</div>`;
@@ -1644,7 +1644,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (!D.live) return null;
     const games = [...new Map(picks.map((x) => [x.g.id, { id: x.g.id, sport: x.g.sport, league: x.g.competition }])).values()].slice(0, 40);
     const response = await fetch(D.live, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ games }) });
-    if (response.status === 401 || response.status === 403) throw new Error("you seem to be signed out of LeagueCred; sign in again and press Evaluate");
+    if (response.status === 401 || response.status === 403) throw new Error("you seem to be signed out; sign in again and press Evaluate");
     if (!response.ok) throw new Error(`the site answered ${response.status}`);
     // A login page or an error page is HTML, not the live data: say so in words, not a parser's message.
     try { return await response.json(); } catch { throw new Error("the site sent a page instead of live data, often a sign-in page; reload and try again"); }
@@ -1769,7 +1769,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     drawSlip(); if (phone()) pulse(); else setOpen(true);
   });
   /**
-   * Following (follow.ts): a slip from Picks or Model slips, kept per admin on LeagueCred (D.follows)
+   * Following (follow.ts): a slip from Picks or Model slips, kept per account on the site (D.follows)
    * with each leg whole, so it is shown and settled after its games leave the board. The live scores
    * settle its legs (data-live, data-back for a long look back) and each result is written back.
    */
@@ -1812,7 +1812,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   }
   function drawFollows() {
     const box = $("follow-list"); if (!box) return;
-    if (!D.follows) { box.innerHTML = `<p class="empty">Following works on LeagueCred's admin page, where followed slips are kept.</p>`; return; }
+    if (!D.follows) { box.innerHTML = `<p class="empty">Following works on the live site, where followed slips are kept.</p>`; return; }
     if (follows === null) return;
     const open = follows.filter((f) => !fwDone(f)), done = follows.filter(fwDone);
     const shown = fwShow === "open" ? open : fwShow === "done" ? done : follows;
@@ -1837,6 +1837,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     if (!D.follows) { drawFollows(); return; }
     try {
       const r = await fetch(D.follows, { credentials: "same-origin", cache: "no-store" });
+      if (r.status === 401) { const box = $("follow-list"); if (box) box.innerHTML = `<p class="empty">Sign in to see the slips you follow.</p>`; return; }
       if (!r.ok) throw new Error(String(r.status));
       follows = (await r.json()).follows || [];
     } catch { const box = $("follow-list"); if (box) box.innerHTML = `<p class="empty">The slips you follow could not be read just now. Reload to try again.</p>`; return; }
@@ -1845,13 +1846,14 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest?.(".slip-follow"); if (!b) return;
     if (b.getAttribute("aria-pressed") === "true") { document.querySelector('nav [data-panel="follow"]')?.click(); scrollTo(0, 0); return; }
-    if (!D.follows) { b.textContent = "Following works on LeagueCred's admin page"; b.disabled = true; return; }
+    if (!D.follows) { b.textContent = "Following works on the live site"; b.disabled = true; return; }
     let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
     const legs = keys.map((k) => byKey.get(k)).filter(Boolean).map((x) => ({ k: x.key, sport: x.g.sport, competition: x.g.competition, kickoff: x.g.kickoff, home: x.g.home, away: x.g.away, t: x.l.t, price: x.l.p, chance: x.l.c }));
     if (!legs.length) { b.textContent = "Its games have left the board"; b.disabled = true; return; }
     b.disabled = true; b.textContent = "Following…";
     try {
       const r = await fetch(D.follows, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ source: b.dataset.source, title: b.dataset.title, legs }) });
+      if (r.status === 401) { b.textContent = "Sign in to follow slips"; return; }
       if (!r.ok) throw new Error(String(r.status));
       const { follow } = await r.json();
       follows = [follow, ...(follows || []).filter((f) => f.id !== follow.id)];

@@ -8,6 +8,7 @@ import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/mar
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
 import { publishDashboard } from "./dashboard/publish.js";
+import { notifyScoreVane } from "./dashboard/site.js";
 import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
 import { fetchBroadcasters } from "./dashboard/broadcasters.js";
@@ -264,6 +265,11 @@ async function main() {
         console.info(published);
         // The private page is saved either way; the public site's parts are reported, not fatal.
         if ("error" in published.site) console.warn(`::warning::The public site's parts were not saved: ${published.site.error}`);
+        else {
+          const told = await notifyScoreVane();
+          if (told === "ok" || told.startsWith("skipped")) console.info(`ScoreVane: ${told}`);
+          else console.warn(`::warning::${told}; its tabs move to this run within 15 minutes anyway.`);
+        }
         break;
       }
       case "viewer:activate":

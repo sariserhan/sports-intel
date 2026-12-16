@@ -4,7 +4,7 @@ import type { Sql } from "postgres";
 
 import { assertUse } from "../registry/sources.js";
 import { normalizeTeamName } from "../resolve/teams.js";
-import { COMPETITION_TO_LEAGUE } from "../sources/openfootball/catalog.js";
+import { COMPETITION_TO_LEAGUE, STUDY_COMPETITIONS } from "../sources/openfootball/catalog.js";
 
 /** Matches on or after this date are the final holdout. Mirrors src/evaluation/splits.ts. */
 export const HOLDOUT_FROM = "2025-07-01";
@@ -63,7 +63,7 @@ async function modelingRows(sql: Sql, asOf: Date, from?: string) {
     select natural_key, competition_code as code, season_label as season, round, stage, kickoff_local_date::text as date, kickoff_local_time::text as time,
       home_raw as home, away_raw as away, ft_home, ft_away, ht_home, ht_away
     from training_results(${asOf}, 'ml_training', 'historical_replay')
-    where kickoff_local_date >= ${from ?? "1900-01-01"}
+    where kickoff_local_date >= ${from ?? "1900-01-01"} and competition_code <> all(${sql.array([...STUDY_COMPETITIONS], 25)})
     order by kickoff_local_date, natural_key`;
 
   return rows.map((row) => {

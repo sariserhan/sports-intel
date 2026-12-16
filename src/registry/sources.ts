@@ -113,6 +113,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     supportedLeagues: [
       "en.1", "en.2", "de.1", "es.1", "it.1", "fr.1", "nl.1", "pt.1", "tr.1", "be.1",
       "sco.1", "gr.1", "at.1", "mx.1", "br.1", "ar.1", "mls", "uefa.cl", "copa.l",
+      "en.3", "de.2", "es.2", "it.2", "fr.2",
     ],
     // README claims daily updates; the last commit observed on 2026-11-06 was
     // 2026-09-22. Eight days is the alarm, not a promise the source makes.

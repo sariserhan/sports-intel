@@ -13,7 +13,7 @@ import { FootballTxtAdapter } from "../sources/footballtxt/adapter.js";
 import { GdeltGkgAdapter } from "../sources/gdelt/adapter.js";
 import { LeagueCredContractAdapter, LeagueCredExportAdapter } from "../sources/leaguecred/contract.js";
 import { readExport } from "../sources/leaguecred/export.js";
-import { OpenfootballCatchUpAdapter } from "../sources/openfootball/adapter.js";
+import { OpenfootballCatchUpAdapter, OpenfootballNewCompetitionsAdapter } from "../sources/openfootball/adapter.js";
 import { OpenLigaDbAdapter } from "../sources/openligadb/adapter.js";
 import { WikipediaResultsAdapter } from "../sources/wikipedia/adapter.js";
 import { WikidataClubsAdapter, WikidataSquadsAdapter, resolveWikidataClubs } from "../sources/wikidata/adapter.js";
@@ -51,6 +51,8 @@ export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: s
       },
     },
     { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter()) },
+    // Once per newly mapped competition: its seasons from the last commit read (nothing to do after).
+    { name: "openfootball-new", run: () => runIngest(sql, new OpenfootballNewCompetitionsAdapter()) },
     { name: "licenses", run: () => checkLicenses(sql) },
     { name: "openfootball-country", run: () => runIngest(sql, new FootballTxtAdapter([footballSeason(now)])) },
     { name: "wikipedia-results", run: () => runIngest(sql, new WikipediaResultsAdapter()) },

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { HttpDeps } from "../../src/ingest/http.js";
 import { runIngest, verifyReplay } from "../../src/ingest/pipeline.js";
-import { OpenfootballAdapter } from "../../src/sources/openfootball/adapter.js";
+import { OpenfootballAdapter, OpenfootballNewCompetitionsAdapter } from "../../src/sources/openfootball/adapter.js";
 import { createIntelDatabase } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
@@ -39,7 +39,7 @@ function github(commits: Commit[]): { deps: Partial<HttpDeps>; downloads: string
 
 const FIRST: Commit = { sha: "aaa111", date: "2025-09-01T00:00:00Z", files: {
   "2025-26/en.1.json": [match("A FC", "B FC", { score: { ft: [1, 0], ht: [0, 0] } }), match("C FC", "D FC", { date: "2025-12-01" })],
-  "2025-26/en.3.json": [match("Ignored", "Unmapped")],
+  "2025-26/en.4.json": [match("Ignored", "Unmapped")],
 } };
 const SECOND: Commit = { sha: "bbb222", date: "2025-12-10T00:00:00Z", files: {
   "2025-26/en.1.json": [match("A FC", "B FC", { score: { ft: [1, 0], ht: [0, 0] } }), match("C FC", "D FC", { date: "2025-12-01", score: [2, 2] })],
@@ -156,5 +156,19 @@ describe("openfootball ingestion", () => {
     const [ledger] = await sql<{ count: string; cost: string }[]>`select count(*), sum(cost_usd) as cost from request_ledger`;
     expect(Number(ledger!.count)).toBe(3);
     expect(Number(ledger!.cost)).toBe(0);
+  });
+
+  it("reads a newly mapped competition's files from the last commit once, then plans nothing", async () => {
+    const commit: Commit = { sha: "ccc333", date: "2025-09-01T00:00:00Z", files: { "2025-26/en.1.json": [match("A FC", "B FC", { score: { ft: [1, 0], ht: [0, 0] } })] } };
+    const { deps } = github([commit]);
+    await runIngest(sql, new OpenfootballAdapter(commit.sha), deps);
+    // The same commit held 2. Bundesliga all along; it was not mapped when the commit was read.
+    commit.files["2024-25/de.2.json"] = [match("Hertha BSC", "Schalke 04", { date: "2024-08-02", score: { ft: [2, 1], ht: [1, 0] } })];
+    const first = await runIngest(sql, new OpenfootballNewCompetitionsAdapter(), deps);
+    expect(first).toMatchObject({ status: "succeeded", counts: { planned: 1, fixtureSnapshotsAdded: 1 } });
+    const [row] = await sql<{ competition_code: string; season_label: string }[]>`select competition_code, season_label from fixture_snapshots where home_raw = 'Hertha BSC'`;
+    expect(row).toEqual({ competition_code: "de.2", season_label: "2024-25" });
+    const again = await runIngest(sql, new OpenfootballNewCompetitionsAdapter(), deps);
+    expect(again.counts).toMatchObject({ planned: 0, fixtureSnapshotsAdded: 0 });
   });
 });

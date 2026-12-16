@@ -90,3 +90,29 @@ export class OpenfootballCatchUpAdapter extends OpenfootballAdapter {
     return planned;
   }
 }
+
+/**
+ * A competition newly added to the catalog has every season in each commit's tree, but the catch-up only
+ * reads commits newer than the last one ingested, and upstream can go quiet for months. This reads the
+ * last ingested commit once more for the mapped competitions with nothing stored yet (their paths were
+ * never observed, so the pipeline's ordering guard lets them in), and plans nothing once they are in.
+ */
+export class OpenfootballNewCompetitionsAdapter extends OpenfootballAdapter {
+  constructor() {
+    super("master");
+  }
+
+  override async plan({ http, sql }: AdapterContext): Promise<PlannedArtifact[]> {
+    if (!http) throw new Error("openfootball needs an HTTP client.");
+    const stored = new Set((await sql<{ code: string }[]>`
+      select distinct competition_code as code from fixture_snapshots where source_id = ${SOURCE_ID}`).map((row) => row.code));
+    const missing = new Set(Object.keys(COMPETITION_TO_LEAGUE).filter((code) => !stored.has(code)));
+    if (!missing.size) return [];
+    const [latest] = await sql<{ ref: string }[]>`
+      select o.ref from artifact_observations o join source_artifacts a on a.id = o.artifact_id
+      where a.source_id = ${SOURCE_ID} and o.source_published_at is not null
+      order by o.source_published_at desc limit 1`;
+    const planned = await this.planCommit(http, latest?.ref ?? this.pinnedRef);
+    return planned.filter((p) => missing.has(parsePath(p.logicalPath)?.code ?? ""));
+  }
+}

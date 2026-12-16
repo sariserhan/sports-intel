@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] Build a slip draws only open days (16 Dec): each day's games are drawn when the day is opened, so the tab starts with today's cards (48 instead of about 330 on the test board); a day's count comes from data-count. Lighthouse on ScoreVane's Build a slip was 70 before this; measure again after the next run publishes it.
+
 - [x] ScoreVane's hourly site check runs here now (.github/workflows/scorevane-health.yml, 16 Dec): this public repository's Actions are free, ScoreVane's private one's are billed. Public pages only, no secrets.
 
 - [x] League chips on phones (16 Dec): under 600px each chip group is one row that scrolls sideways instead of wrapping to 500px high.

@@ -1204,11 +1204,25 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     // Each day on its own, and within it the games league by league (by name), each league in kickoff order.
     const byLeague = (gs) => [...gs.reduce((m, g) => m.set(g.competition, [...(m.get(g.competition) || []), g]), new Map())].sort((a, b) => name(a[0]).localeCompare(name(b[0])))
       .map(([c, xs]) => `<h4 class="bs-lg">${league(c)}</h4><div class="bs-games">${xs.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map(gameCard).join("")}</div>`).join("");
-    $("bs-list").innerHTML = games.length ? [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([d, gs]) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3>${byLeague(gs)}</div>`).join("")
+    // Only open days are drawn: each day's games are drawn when it is opened (a Saturday has 300), so the
+    // page shows today's games without first building every card of the week. Its count is on the day.
+    lazy = new Map([...by].map(([d, gs]) => [d, () => byLeague(gs)]));
+    $("bs-list").innerHTML = games.length ? [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([d, gs]) => `<div class="day" data-day="${esc(d)}" data-count="${gs.length}" data-unit="game"><h3>${esc(dayName(d))}</h3><div class="bs-day-body"></div></div>`).join("")
       : `<p class="empty">No game matches these filters.</p>`;
+    setTimeout(fillOpen); // after the folds have chosen which day starts open
   }
 
-  function syncButtons() {
+  let lazy = new Map();
+  /** Draws every open day not drawn yet. The day folds (COMMON_SCRIPT) open and shut days by their class. */
+  function fillOpen() {
+    for (const d of $("bs-list").querySelectorAll(".day:not(.shut)")) {
+      const body = d.querySelector(":scope>.bs-day-body");
+      if (body && !body.dataset.drawn) { body.dataset.drawn = "1"; body.innerHTML = lazy.get(d.dataset.day)?.() ?? ""; }
+    }
+  }
+  if ($("bs-list")) new MutationObserver(fillOpen).observe($("bs-list"), { attributes: true, attributeFilter: ["class"], subtree: true });
+
+    function syncButtons() {
     document.querySelectorAll(".bs-odd").forEach((b) => b.setAttribute("aria-pressed", slip.includes(b.dataset.key)));
     drawFavs(); drawValue();
     document.dispatchEvent(new CustomEvent("si-slip-changed"));

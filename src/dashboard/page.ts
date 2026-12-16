@@ -484,7 +484,7 @@ document.addEventListener("focusout",hide);
   const save=()=>{const today=new Date().toISOString().slice(0,10);for(const k of Object.keys(saved))if(k.slice(-10)<today)delete saved[k];try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}};
   const where=(d)=>{const p=d.parentElement.closest("[id]");return (p?p.id:"")+"|"+(d.dataset.day||"")};
   const UNITS=[[".val-row","value bet"],[".fav-pick","pick"],["[data-kick]:not([hidden])","game"],[".bs-game","game"],["table.matches>tbody>tr:not([hidden])","game"]];
-  const label=(d)=>{for(const [sel,word] of UNITS){const n=d.querySelectorAll(sel).length;if(n)return n+" "+word+(n===1?"":"s")}return ""};
+  const label=(d)=>{if(d.dataset.count){const n=+d.dataset.count,w=d.dataset.unit||"game";return n+" "+w+(n===1?"":"s")}for(const [sel,word] of UNITS){const n=d.querySelectorAll(sel).length;if(n)return n+" "+word+(n===1?"":"s")}return ""};
   const set=(d,open)=>{d.classList.toggle("shut",!open);const b=d.querySelector(":scope>h3>.day-toggle");if(b)b.setAttribute("aria-expanded",String(open))};
   const recount=()=>{for(const d of document.querySelectorAll(".day[data-fold]")){const n=d.querySelector(":scope>h3 .day-n");if(n&&n.textContent!==label(d))n.textContent=label(d)}};
   // Open by default: today, or the next day with games; on a list of past days only, the latest.

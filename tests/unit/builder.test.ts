@@ -320,7 +320,9 @@ describe("the Build a slip tab", () => {
 
   it("puts every list of games under a date heading that folds", () => {
     // Build a slip, Favourites and Value each group by the day a game is played, and tag the group with it.
-    expect(BUILDER_SCRIPT.match(/<div class="day" data-day="\$\{esc\(d\)\}"><h3>/g)).toHaveLength(3);
+    expect(BUILDER_SCRIPT.match(/<div class="day" data-day="\$\{esc\(d\)\}"[^>]*><h3>/g)).toHaveLength(3);
+    // Build a slip draws a day's games only once it is open; the day carries its count for the fold's label.
+    expect(BUILDER_SCRIPT).toContain('data-count="${gs.length}" data-unit="game"><h3>${esc(dayName(d))}</h3><div class="bs-day-body"></div>');
     const page = renderPicksPage(weekly({ games: [game()], history }));
     expect(page).toContain(".day.shut>:not(h3){display:none}");
     expect(page).toContain('localStorage.setItem(KEY');

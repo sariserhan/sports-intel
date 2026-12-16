@@ -1429,6 +1429,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const pickAt = $("bs-at-book");
     if (pickAt) { $("bs-at").hidden = SPORTSBOOKS.length < 2; if (pickAt.value !== sb) pickAt.value = sb; }
     button.title = D.bets ? "" : "Saving works on the live site";
+    if ($("bs-share")) $("bs-share").hidden = !D.share || !picks.length;
   }
   $("bs-stake").value = typed.stake || "";
   $("bs-stake").addEventListener("input", () => {
@@ -1443,6 +1444,27 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       savedSlip = ""; drawStake(); drawPlaced();
     });
   }
+  // Share: the slip's games and picks in a link (ScoreVane's /slip/<code>, src/share/slip-link.ts there),
+  // without stake, book or prices. The phone's share sheet where there is one, otherwise the link is copied.
+  const shareCode = (picks) => {
+    const rows = picks.slice(0, 20).map((x) => [String(x.g.id), x.g.sport, x.g.competition, x.g.kickoff, x.g.home, x.g.away, x.l.m, x.l.s, x.l.l ?? null, x.l.t]);
+    const bytes = new TextEncoder().encode(JSON.stringify(rows));
+    let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  };
+  if ($("bs-share") && D.share) $("bs-share").addEventListener("click", async () => {
+    const picks = slip.map((k) => byKey.get(k)).filter(Boolean);
+    if (!picks.length) return;
+    const url = `${location.origin}${D.share}/${shareCode(picks)}`;
+    const title = picks.length === 1 ? "My pick on ScoreVane" : `My ${picks.length}-leg slip on ScoreVane`;
+    try {
+      if (navigator.share) { await navigator.share({ title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      $("bs-save-msg").textContent = "Link copied: it shows the games and picks, and their scores once they start.";
+    } catch (error) {
+      if (error && error.name !== "AbortError") $("bs-save-msg").textContent = `Could not share: ${url}`;
+    }
+  });
   $("bs-save").addEventListener("click", async () => {
     const keys = slip.join(",");
     const sb = sideBook();

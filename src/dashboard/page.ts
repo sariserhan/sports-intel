@@ -612,7 +612,7 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
 export const SITE_TABS = ["predictions", "odds", "value", "picks", "analyst", "favs", "slips", "build", "mybets", "follow"] as const;
 export type SiteTab = (typeof SITE_TABS)[number];
 export const SITE_SLIP_TABS: readonly SiteTab[] = ["value", "picks", "analyst", "favs", "slips", "build"];
-export type SiteActions = { live: string; bets: string; slip: string; follows: string };
+export type SiteActions = { live: string; bets: string; slip: string; follows: string; share?: string };
 export type SiteInput = {
   weekly: Weekly | null; review: Review | null; books: Books | null; usPredictions: UsPredictions | null; footballPredictions: FootballPredictions | null;
   valueRecord: ValueRecord | null; press: Press | null; analyst: Analyst | null; usAnalyst: UsAnalyst | null; myBets: MyBets | null; actions: SiteActions;
@@ -631,7 +631,7 @@ export function renderSiteSections(data: Dashboard, input: SiteInput) {
     analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games, weekly?.board?.resting),
     favs: renderFavourites(weekly),
     slips: slips(data, games),
-    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst, PUBLIC_PLACE_BOOKS),
+    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst, PUBLIC_PLACE_BOOKS, actions.share ?? null),
     mybets: renderMyBets(input.myBets),
     follow: renderFollowing(),
   };

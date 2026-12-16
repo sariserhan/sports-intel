@@ -6,7 +6,7 @@ import type { Dashboard } from "./data.js";
 import { renderSiteSections, SITE_SLIP_TABS, SITE_TABS, type SiteInput } from "./page.js";
 
 /** Where the public site answers the slip, placed bets, follows and live prices, per signed-in user. */
-export const SCOREVANE_ACTIONS = { live: "/api/intel/live", bets: "/api/intel/bets", slip: "/api/intel/slip", follows: "/api/intel/follows" } as const;
+export const SCOREVANE_ACTIONS = { live: "/api/intel/live", bets: "/api/intel/bets", slip: "/api/intel/slip", follows: "/api/intel/follows", share: "/slip" } as const;
 
 /** The rows a publish writes: one per tab, the shared style and scripts, and a small meta record. */
 export function siteRows(data: Dashboard, input: SiteInput) {

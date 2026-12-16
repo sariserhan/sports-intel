@@ -1444,7 +1444,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       savedSlip = ""; drawStake(); drawPlaced();
     });
   }
-  // Share: the slip's games and picks in a link (ScoreVane's /slip/<code>, src/share/slip-link.ts there),
+  // Share: the slip's games and picks in a link (ScoreVane's /slip?c=<code>, src/share/slip-link.ts there),
   // without stake, book or prices. The phone's share sheet where there is one, otherwise the link is copied.
   const shareCode = (picks) => {
     const rows = picks.slice(0, 20).map((x) => [String(x.g.id), x.g.sport, x.g.competition, x.g.kickoff, x.g.home, x.g.away, x.l.m, x.l.s, x.l.l ?? null, x.l.t]);
@@ -1455,7 +1455,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   if ($("bs-share") && D.share) $("bs-share").addEventListener("click", async () => {
     const picks = slip.map((k) => byKey.get(k)).filter(Boolean);
     if (!picks.length) return;
-    const url = `${location.origin}${D.share}/${shareCode(picks)}`;
+    const url = `${location.origin}${D.share}?c=${shareCode(picks)}`;
     const title = picks.length === 1 ? "My pick on ScoreVane" : `My ${picks.length}-leg slip on ScoreVane`;
     try {
       if (navigator.share) { await navigator.share({ title, url }); return; }

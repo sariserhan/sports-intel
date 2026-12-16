@@ -85,7 +85,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     placeBooks,
     // Where the slip is kept per admin, so every device shows the same one; none on the local preview.
     slip: slipAction,
-    // Where a shared slip opens (ScoreVane's /slip/<code>); without one there is no Share button.
+    // Where a shared slip opens (ScoreVane's /slip?c=<code>); without one there is no Share button.
     share: shareAction,
     // Where followed slips are kept per admin (the Following tab); none on the local preview.
     follows: followAction,

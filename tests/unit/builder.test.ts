@@ -409,7 +409,7 @@ type Placed = {
   readPrice: (text: unknown) => { price: number; american: string } | null;
   readCents: (text: unknown) => { p: number; shown: string } | null;
   exchangePrice: (p: number, rate: number, spent?: number | null, fee?: number | null) => { net: number; fee: number; exact: boolean };
-  placedBet: (book: string, picks: Pick[], typed: Record<string, Record<string, string>>, opts?: { slip?: string; stake?: string; maker?: boolean }) => { error?: string; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
+  placedBet: (book: string, picks: Pick[], typed: Record<string, Record<string, string>>, opts?: { slip?: string; stake?: string; maker?: boolean }) => { error?: string; unknown?: string[]; bet?: { book: string; slip_american: string | null; slip_price: number | null; stake: number | null; legs: Array<Record<string, unknown>> } };
   worth: (price: number, chance: number) => number;
   slipCost: (legs: Array<{ p: number; f: number; e?: number }>) => { back: number; keep: number; perLeg: number; estimated: boolean } | null;
 };
@@ -453,7 +453,12 @@ describe("prices typed on the page", () => {
   it("saves a BetMGM slip with every leg at the typed price beside DraftKings'", () => {
     const a = game({}, [{ p: 1.25, f: 0.78 }]); const b = game({ sport: "basketball", competition: "nba" }, [{ p: 1.5, f: 0.64 }]);
     const picks = [pick(a), pick(b)];
-    expect(placed.placedBet("betmgm", picks, { [picks[0]!.key]: { price: "-450" } }).error).toMatch(/Type BetMGM's price for Home \d+ to win/);
+    // A leg with no price is saved at -1000 rather than stopping the save; one typed wrong still stops it.
+    const blank = placed.placedBet("betmgm", picks, { [picks[0]!.key]: { price: "-450" } });
+    expect(blank.error).toBeUndefined();
+    expect(blank.bet!.legs[1]).toMatchObject({ shown: "-1000", price: 1.1, net: 1.1 });
+    expect(blank.unknown).toEqual([picks[1]!.l.t]);
+    expect(placed.placedBet("betmgm", picks, { [picks[0]!.key]: { price: "-450" }, [picks[1]!.key]: { price: "abc" } }).error).toMatch(/neither \+120-style/);
     const typed = { [picks[0]!.key]: { price: "-450" }, [picks[1]!.key]: { price: "+105" } };
     // A thousands comma is a thousand, a decimal comma a fraction, and the stake box reads them alike.
     expect(placed.placedBet("betmgm", picks, typed, { stake: "1,000" }).bet!.stake).toBe(1000);

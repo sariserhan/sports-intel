@@ -119,17 +119,23 @@ const SLIP_ENGINE = (() => {
    * optional, since a slip usually pays its legs' product. At an exchange each leg with a price is a
    * trade of its own, and `maker` says the orders were the reader's own resting prices.
    */
+  /** The price a sportsbook leg is saved at when none is known or typed: about a 91% favourite. */
+  const UNKNOWN_PRICE = "-1000";
   function placedBet(book, picks, typed, { slip = "", stake = "", maker = false } = {}) {
     const B = BOOKS[book];
     if (!B) return { error: "Choose where you placed it." };
-    const legs = [];
+    const legs = []; const unknown = [];
     for (const x of picks) {
       const t = typed[x.key] || {};
       const base = { id: x.g.id, sport: x.g.sport, league: x.g.competition, kickoff: x.g.kickoff, home: x.g.home, away: x.g.away,
         market: x.l.m, side: x.l.s, line: x.l.l, pick: x.l.t, dk: { price: x.l.p, chance: Number(x.l.f.toFixed(4)), estimated: !!x.l.e } };
       if (!B.exchange) {
-        const p = readPrice(t.price);
-        if (!p) return { error: `Type ${B.other ? "your book" : B.name}'s price for ${x.l.t}, as it shows it (for example +120 or -450).` };
+        // A leg with no price is saved at UNKNOWN_PRICE (-1000) rather than stopping the save: the slip is
+        // mostly kept to follow its games, and a near-certain price barely moves what it says it paid.
+        const blank = !String(t.price ?? "").trim();
+        const p = readPrice(blank ? UNKNOWN_PRICE : t.price);
+        if (!p) return { error: `${x.l.t}: the price reads as neither +120-style nor 1.85-style odds. Fix it, or clear it to save the leg at ${UNKNOWN_PRICE}.` };
+        if (blank) unknown.push(x.l.t);
         legs.push({ ...base, shown: p.american, price: Number(p.price.toFixed(4)), net: Number(p.price.toFixed(4)) });
         continue;
       }
@@ -149,7 +155,7 @@ const SLIP_ENGINE = (() => {
     if (String(slip ?? "").trim() && !own) return { error: "The slip price reads as neither +950-style nor 10.5-style odds." };
     const st = money(stake);
     if (st === false || st === 0) return { error: "The stake should be a positive amount." };
-    return { bet: { book, slip_american: own ? own.american : null, slip_price: own ? Number(own.price.toFixed(4)) : null, stake: st, legs } };
+    return { bet: { book, slip_american: own ? own.american : null, slip_price: own ? Number(own.price.toFixed(4)) : null, stake: st, legs }, unknown };
   }
 
   /** What a price is worth against a margin-free chance: price × chance − 1 (positive beats the market). */
@@ -854,7 +860,7 @@ const SLIP_ENGINE = (() => {
     return out.sort((a, b) => b.edge - a.edge);
   }
 
-  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, money, worth, slipCost, favourites, roundRobin, BOOKS };
+  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (() => {
@@ -1106,7 +1112,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   // An estimated (≈) price is no book's price, so a leg with only that is left to type.
   const autoPrice = (x, bk = book) => {
     const p = E.BOOKS[bk].exchange ? null : priceAt(x.l, bk) || (x.l.e ? null : x.l.p);
-    return p ? us(p) : "";
+    return p > 1 && E.readPrice(us(p)) ? us(p) : "";   // no usable price: left blank, so the leg saves at E.UNKNOWN_PRICE
   };
 
   /** The book names books.ts sends with the prices (leg.x), for the Value tab's offers. */
@@ -1434,7 +1440,6 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const sb = sideBook();
     $("bs-save-msg").textContent = "";
     if (await record(sb, slip.map((k) => byKey.get(k)), { slip: typed.slip[sb], stake: typed.stake }, $("bs-save-msg"), $("bs-save"))) savedSlip = keys;
-    else if ($("bs-save-msg").textContent.startsWith("Type")) $("bs-save-msg").textContent += ` ${E.BOOKS[sb].other ? "There is" : `${E.BOOKS[sb].name} had`} no price for it this morning: press Check my slip and type it under Placed it?.`;
     drawStake();
   });
 
@@ -1574,7 +1579,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
         <td data-label="Fee $"><input class="bs-in bs-in-s" data-key="${esc(x.key)}" data-f="fee" inputmode="decimal" autocomplete="off" aria-label="Fee paid on ${esc(x.l.t)}" placeholder="optional" value="${esc(t.fee || "")}"></td>` : "";
       return `<tr><td class="bs-pick"><span class="pick">${esc(x.l.t)}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</div></td>
         <td class="n" data-label="DraftKings">${dk}</td>
-        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : us(priceAt(x.l, book) || x.l.p))}" value="${esc(t.price || "")}">${!ex && priceAt(x.l, book) ? `<div class="muted small">${esc(B().name)} this morning</div>` : !ex && !B().other ? `<div class="muted small">DraftKings' price: ${esc(B().name)} had none</div>` : !ex ? `<div class="muted small">DraftKings' price</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
+        <td data-label="${esc(B().name)}"><input class="bs-in" data-key="${esc(x.key)}" data-f="price" autocomplete="off" spellcheck="false" aria-label="${esc(B().name)} price for ${esc(x.l.t)}" placeholder="${esc(ex ? cents(x.l.ex?.[book] ?? x.l.f) : autoPrice(x, book) ? us(priceAt(x.l, book) || x.l.p) : `${E.UNKNOWN_PRICE} if blank`)}" value="${esc(t.price || "")}">${!ex && priceAt(x.l, book) ? `<div class="muted small">${esc(B().name)} this morning</div>` : !ex && !B().other ? `<div class="muted small">DraftKings' price: ${esc(B().name)} had none</div>` : !ex ? `<div class="muted small">DraftKings' price</div>` : ex && x.l.ex?.[book] ? `<div class="muted small">this morning ${Math.round(x.l.ex[book] * 100)}¢</div>` : ""}</td>
         ${extra}<td class="small" data-label="Compared" data-cmp="${esc(x.key)}">${compare(x)}</td></tr>`;
     }).join("");
     const foot = ex
@@ -1608,7 +1613,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
       if (!response.ok) throw new Error(body.error || `the site answered ${response.status}`);
       const n = made.bet.legs.length; const at = new Date(body.placedAt || Date.now()).toISOString();
       keepSaved(made.bet, at);
-      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].other ? "another book" : E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.`;
+      const guessed = made.unknown?.length ? ` No price was known for ${made.unknown.length === 1 ? made.unknown[0] : `${made.unknown.length} legs`}, so ${made.unknown.length === 1 ? "it is" : "they are"} saved at ${E.UNKNOWN_PRICE}.` : "";
+      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].other ? "another book" : E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.${guessed}`;
       button.textContent = "Saved";
       for (const x of picks) delete typed[bk][x.key];
       delete typed.slip[bk]; saveTyped();

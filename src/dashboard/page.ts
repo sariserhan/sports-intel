@@ -452,18 +452,23 @@ a{color:inherit}figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}
 .meters{display:grid;gap:14px}.meter-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:5px}.track{position:relative;height:8px;background:var(--neutral-bg);border-radius:4px}.fill{height:100%;background:var(--series);border-radius:4px}.stop{position:absolute;top:-3px;width:2px;height:14px;background:var(--text)}
 .bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:minmax(90px,160px) 1fr 70px;gap:10px;align-items:center;font-size:13px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-track{display:block}.bar-fill{display:block;height:8px;background:var(--series);border-radius:0 4px 4px 0}.bar-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--text2)}
 [tabindex]:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-#tip{position:fixed;z-index:5;max-width:300px;padding:7px 10px;border-radius:8px;background:var(--text);color:var(--surface);font-size:13px;line-height:1.4;pointer-events:none;display:none}
+#tip{position:fixed;z-index:5;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;box-shadow:0 4px 14px rgb(0 0 0/.18);padding:7px 10px;border-radius:8px;background:var(--text);color:var(--surface);font-size:13px;line-height:1.4;pointer-events:none;display:none}
+#tip::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg)}#tip.below::before{top:-5px}#tip.above::before{bottom:-5px}
+.tip-on.info,.info:hover{border-color:var(--text);color:var(--text);background:var(--neutral-bg)}
 @media (max-width:600px){.results figure{overflow-x:auto}.results figure svg{min-width:560px}main{padding:16px 16px 56px}.hero-value{font-size:30px}th,td{padding-right:10px}.split{width:104px}}
 `;
 
 /** Tooltips, the league filters and the day folds: everything the page script does that a tab needs on its own (the public site). */
 export const COMMON_SCRIPT = `
 const tip=document.getElementById("tip");
-const show=(target,x,y)=>{tip.textContent=target.dataset.tip;tip.style.display="block";tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+"px";tip.style.top=Math.max(8,y-tip.offsetHeight-10)+"px"};
-const hide=()=>{tip.style.display="none"};
-document.addEventListener("mousemove",(event)=>{const target=event.target.closest?.("[data-tip]");target?show(target,event.clientX,event.clientY):hide()});
-document.addEventListener("focusin",(event)=>{const target=event.target.closest?.("[data-tip]");if(target){const box=target.getBoundingClientRect();show(target,box.left,box.top)}});
+// The tip sits right under (or, without room, over) the thing it explains, its arrow pointing at it.
+let tipOn=null;
+const show=(target)=>{if(tipOn===target)return;tipOn?.classList.remove("tip-on");tipOn=target;target.classList.add("tip-on");tip.textContent=target.dataset.tip;tip.style.display="block";const box=target.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,mid=box.left+box.width/2,left=Math.max(8,Math.min(mid-w/2,innerWidth-w-8)),below=box.bottom+h+12<=innerHeight||box.top-h-12<0;tip.className=below?"below":"above";tip.style.left=left+"px";tip.style.top=(below?box.bottom+10:box.top-h-10)+"px";tip.style.setProperty("--ax",Math.max(12,Math.min(mid-left,w-12))+"px")};
+const hide=()=>{tipOn?.classList.remove("tip-on");tipOn=null;tip.style.display="none"};
+document.addEventListener("mouseover",(event)=>{const target=event.target.closest?.("[data-tip]");target?show(target):hide()});
+document.addEventListener("focusin",(event)=>{const target=event.target.closest?.("[data-tip]");if(target)show(target)});
 document.addEventListener("focusout",hide);
+addEventListener("scroll",hide,{passive:true});
 // League chips ([data-pick]): All, or as many leagues as you like; each list's choice kept on this device.
 // A change tells the page with an "si-pick" event carrying the chosen leagues (empty: all of them);
 // a chip group with data-target hides that list's rows of the other leagues itself.

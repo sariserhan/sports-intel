@@ -91,7 +91,7 @@ def group(rows):
 def proposals(groups,decided):
     """Rules from groups that lose more than luck explains. Below ENOUGH they wait, with their evidence."""
     out=[]
-    for kind,label in (("market","Hold {v} picks"),("competition","Hold picks in {v}"),("sport","Hold {v} picks"),("band","Hold picks the engine gives {v}")):
+    for kind,label in (("market","Hold {v} picks"),("competition","Hold picks in {v}"),("sport","Hold {v} picks"),("band","Hold picks ScoreVane gives {v}")):
         for v,g in groups[kind].items():
             if not g["settled"] or g["over"]<=0: continue
             rid=f"hold-{kind}-{v}"

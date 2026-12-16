@@ -121,11 +121,11 @@ describe("betting slips", () => {
       home: "Crystal Palace FC", away: "Liverpool FC", facts: { ratingGap: -180, goalsHome: 1.1, goalsAway: 1.7, overChance: 0.5, form: { points: [1.2, 2.2], scored: [1, 2], conceded: [1.4, 0.8] }, rest: [7, 3] },
     });
     const why = reasons({ match: palace, side: "home", model: 0.25, market: 0.17 });
-    expect(why[0]).toBe("Outsider, not the likely result: LightGBM gives it 25% and expects Liverpool (51%). It is here only because the market gives it 17%");
-    expect(why).toContain("Against it: Elo rates Crystal Palace 180 points below Liverpool");
+    expect(why[0]).toBe("Outsider, not the likely result: the Model gives it 25% and expects Liverpool (51%). It is here only because the market gives it 17%");
+    expect(why).toContain("Against it: the team rating puts Crystal Palace 180 points below Liverpool");
     expect(why).toContain("Against it: Squad value: Crystal Palace €603M, Liverpool €1.09B (Transfermarkt, 8 Nov, entered by hand)");
     expect(why).toContain("Crystal Palace has had 4 more days' rest");
-    expect(why.at(-1)).toBe("LightGBM is 8 points above the market's 17%");
+    expect(why.at(-1)).toBe("The Model is 8 points above the market's 17%");
   });
 
   it("builds the table once per match, whichever sources hold it", () => {

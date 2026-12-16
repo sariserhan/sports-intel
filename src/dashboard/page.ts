@@ -31,7 +31,7 @@ import { ANALYST_SCRIPT, ANALYST_STYLE, renderAnalyst, type Analyst, type UsAnal
 
 export { bettingSlips } from "./slips.js";
 
-const NAMES: Record<string, string> = { market: "Market", lightgbm: "LightGBM", elo: "Elo", dixon_coles: "Dixon-Coles" };
+const NAMES: Record<string, string> = { market: "Market", lightgbm: "Model", elo: "Team rating", dixon_coles: "Goals model" };
 const LEAGUES: Record<string, string> = { "en.1": "Premier League", "es.1": "LaLiga", "de.1": "Bundesliga", "it.1": "Serie A", "fr.1": "Ligue 1", "tr.1": "Süper Lig", "nl.1": "Eredivisie", "pt.1": "Primeira Liga", "gr.1": "Super League Greece", "sco.1": "Scottish Premiership" };
 const SCHEDULED_SLOT = { hour: 5, minute: 17 };
 
@@ -195,7 +195,7 @@ function slips({ predictions: matches, loadedAt }: Dashboard, games: readonly Bo
   const built = bettingSlips(matches, new Date(loadedAt));
   const held = heldBack(matches, new Date(loadedAt));
   const body = built.every((slip) => slip.legs.length < 2) && held.length === 0 ? empty("No forecast match is still to be played.") : `<div class="slips">${built.map((slip) => slipCard(slip, games)).join("")}${heldCard(held)}</div>`;
-  return `<p class="intro">Fixed rules over LightGBM's frozen forecasts, for matches still to play, and only where the model and the bookmakers expect the same result. Every pick first passes a pre-match check of the table, home and away records, streaks and team news. Untested until results settle. ${info("Where model and bookmakers disagree the bookmakers usually know something the model cannot, so those matches are left out. The check holds a pick back when the side it backs has a named or club-confirmed absence, is cold, has lost three in a row, or meets a hot opponent. Team news is headlines from the past week, sorted by fixed rules: claims, not an official injury list. The model's own numbers still come from results only. Private to this page: never stored, not a paper bet, part of no study. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
+  return `<p class="intro">Fixed rules over the Model's forecasts (fixed before kickoff), for matches still to play, and only where the model and the bookmakers expect the same result. Every pick first passes a pre-match check of the table, home and away records, streaks and team news. Untested until results settle. ${info("Where model and bookmakers disagree the bookmakers usually know something the model cannot, so those matches are left out. The check holds a pick back when the side it backs has a named or club-confirmed absence, is cold, has lost three in a row, or meets a hot opponent. Team news is headlines from the past week, sorted by fixed rules: claims, not an official injury list. The model's own numbers still come from results only. Private to this page: never stored, not a paper bet, part of no study. A slip's chance is its legs multiplied. Bookmakers pay less than the fair payout.")}</p>${body}`;
 }
 
 /** Each forecast league in one line: why it has predictions, or why not yet. */
@@ -265,17 +265,17 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(side(match, match.decision.selection))} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
   const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome === "draw" ? "draw" : `${side(match, match.outcome)} won`)}</span>` : `<span class="muted">–</span>`;
   const who = (text: string, tip: string) => `<div class="muted small model-who" tabindex="0" data-tip="${e(tip)}">${text}</div>`;
-  const LGBM_TIP = "The frozen LightGBM model, for its ten leagues: its study and record read only these.";
-  const ANALYST_TIP = "The Analyst: the price-free forecast from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
+  const LGBM_TIP = "The Model, for its ten leagues: trained once and left unchanged, so its record is a fair test.";
+  const ANALYST_TIP = "The Analyst: the forecast made without the odds, from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
   const asSides = (p: [number, number, number]) => ({ home: p[0], draw: p[1], away: p[2] });
   const otherName = (code: string) => COMPETITIONS[code] ?? code;
   const otherResult = (r: FootballRow) => r.won === undefined ? `<span class="muted">–</span>` : `<b>${r.hs}-${r.as_}</b> <span class="muted small">${e(r.won === 1 ? "draw" : `${r.won === 0 ? r.home : r.away} won`)}</span>`;
   type Row = { day: string; at: number; html: string };
   const rows: Row[] = [
     ...matches.map((match) => ({ day: match.day, at: match.kickoff?.getTime() ?? 0, html: `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
-        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "LightGBM") : `<span class="muted">none</span>`}${who("LightGBM", LGBM_TIP)}</td>
+        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "Model") : `<span class="muted">none</span>`}${who("Model", LGBM_TIP)}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
-        <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Elo")}</td><td class="extra">${triple(match.dixonColes, "Dixon-Coles")}</td>
+        <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Team rating")}</td><td class="extra">${triple(match.dixonColes, "Goals model")}</td>
         <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
         <td>${bet(match)}</td><td class="nowrap" data-kind="result"${match.outcome ? "" : liveAttrs("soccer", ESPN_CODE[match.code] ?? "", null, match.kickoff, [match.home, match.away])}>${result(match)}</td></tr>` })),
     ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(otherName(r.league))}</div></td>
@@ -296,11 +296,11 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
     ${restingLine(resting, shown, leagues)}
     ${legend}
     <div id="predictions">
-    ${days.map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>Model</th><th>Market</th><th class="extra">Elo</th><th class="extra">Dixon-Coles</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
+    ${days.map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>Model</th><th>Market</th><th class="extra">Team rating</th><th class="extra">Goals model</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
       ${group.sort((a, b) => a.at - b.at).map((row) => row.html).join("")}
     </tbody></table></div></div>`).join("")}
     </div>
-    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Model is the frozen LightGBM model for its ten leagues (with crests) and the Analyst for every other competition; More models shows the ten leagues' others. Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
+    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Model is our trained model for its ten leagues (left unchanged, so its record is a fair test) and the Analyst for every other competition; More models shows the ten leagues' other forecasts (Team rating, Goals model). Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
     ${renderFootballRecord(football)}`;
 }
 
@@ -322,17 +322,17 @@ export function calibrationPanel(who: string, buckets: Dashboard["forecasts"]["c
 
 function forecasting({ forecasts, counts, forward }: Dashboard) {
   const few = (n: number) => (n < MIN_SAMPLE ? ` <span class="few" tabindex="0" data-tip="Fewer than ${MIN_SAMPLE} matches: too few to read">too few</span>` : "");
-  const title = `<h2>Forecast quality ${info("Probability quality only, with no betting. Lower log loss and Brier are better. A model only beats the market if the whole interval of its difference is below zero.")}</h2>`;
+  const title = `<h2>Forecast quality ${info("Probability quality only, with no betting. Lower error scores are better. A model only beats the market if the whole interval of its difference is below zero.")}</h2>`;
   if (forecasts.settled === 0) return `${title}<div class="stats">${stat(`${forward.totals?.predictions ?? 0}`, "forecasts waiting")}${stat(`${counts.usable}`, "comparable with market")}${stat("0", "settled")}</div>${empty("No match is settled yet, so nothing is scored.")}`;
   const interval = (entry: (typeof forecasts.scores)[number]["difference"]) => (!entry ? "" : entry.low === null ? `${entry.mean.toFixed(4)}, under 5 weeks` : `${entry.mean.toFixed(4)} (${entry.low.toFixed(4)} to ${entry.high!.toFixed(4)})`);
   return `${title}
-    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="n">Matches</th><th class="n">Log loss</th><th class="n">Brier</th><th class="n">Log loss minus market</th></tr></thead><tbody>
+    <div class="scroll"><table><thead><tr><th>Forecaster</th><th class="n">Matches</th><th class="n">Error score</th><th class="n">Squared error</th><th class="n">Error score minus market</th></tr></thead><tbody>
       ${forecasts.scores.map((row) => `<tr><td>${e(NAMES[row.who])}</td><td class="n">${row.n}${few(row.n)}</td><td class="n">${row.logLoss.toFixed(4)}</td><td class="n">${row.brier.toFixed(4)}</td><td class="n">${row.difference ? e(interval(row.difference)) : "Baseline"}</td></tr>`).join("")}
     </tbody></table></div>
     <h3>Calibration ${info("Each dot is a group of forecasts. On the diagonal, a stated chance came true exactly that often.")}</h3>
     <div class="panels">${forecasts.calibration.map((entry) => calibrationPanel(entry.who, entry.buckets)).join("")}</div>
     <h3>Underdogs</h3>
-    ${forecasts.underdogs.length ? `<div class="scroll"><table><thead><tr><th>Market probability</th><th class="n">Matches</th><th class="n">Market</th><th class="n">LightGBM</th><th class="n">Elo</th><th class="n">Dixon-Coles</th><th class="n">Observed</th></tr></thead><tbody>
+    ${forecasts.underdogs.length ? `<div class="scroll"><table><thead><tr><th>Market probability</th><th class="n">Matches</th><th class="n">Market</th><th class="n">Model</th><th class="n">Team rating</th><th class="n">Dixon-Coles</th><th class="n">Observed</th></tr></thead><tbody>
       ${forecasts.underdogs.map((row) => `<tr><td>${e(row.bucket)}</td><td class="n">${row.n}${few(row.n)}</td><td class="n">${pct(row.market)}</td><td class="n">${pct(row.lightgbm)}</td><td class="n">${pct(row.elo)}</td><td class="n">${pct(row.dixon_coles)}</td><td class="n">${pct(row.observed)}</td></tr>`).join("")}
     </tbody></table></div>` : empty("No underdog has settled.")}`;
 }

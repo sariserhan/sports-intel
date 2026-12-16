@@ -55,7 +55,7 @@ function recordTable(fp: FootballPredictions) {
   }).join("");
   return `<div class="card us-record">
     <p class="muted small">Played games since ${e((fp.since ?? "").slice(0, 10))}, settled on 90 minutes. "Likeliest came in" is how often each source's likeliest result happened. Log-loss scores the chances themselves: lower is better, best in bold. Each source is scored on the games it forecast, so the counts can differ. Under ${US_ENOUGH} games a gap is mostly luck.</p>
-    <div class="scroll"><table><thead><tr><th>Competition</th><th class="n">Games</th><th class="n">Analyst: likeliest came in</th><th class="n">Market</th><th class="n">Engine</th><th class="n">Analyst: log-loss</th><th class="n">Market</th><th class="n">Engine</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    <div class="scroll"><table><thead><tr><th>Competition</th><th class="n">Games</th><th class="n">Analyst: likeliest came in</th><th class="n">Market</th><th class="n">Calibrated odds</th><th class="n">Analyst: error score</th><th class="n">Market</th><th class="n">Calibrated odds</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /**
@@ -67,5 +67,5 @@ export function renderFootballRecord(fp: FootballPredictions | null) {
   if (!fp) return "";
   const table = recordTable(fp);
   return table ? `<h3 class="us-head">Every other competition: how the forecasts have done</h3>
-    <p class="muted small">The games outside the ten leagues, the Champions League, Europa League and Conference League among them, scored against the result: <em class="us-src">Analyst</em> (their Model above), <em class="us-src">Market</em> (DraftKings without its margin) and <em class="us-src">Engine</em> (the chance the picks use).</p>${table}` : "";
+    <p class="muted small">The games outside the ten leagues, the Champions League, Europa League and Conference League among them, scored against the result: <em class="us-src">Analyst</em> (their Model above), <em class="us-src">Market</em> (DraftKings without its margin) and <em class="us-src">Calibrated odds</em> (the chance the picks use).</p>${table}` : "";
 }

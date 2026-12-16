@@ -42,11 +42,11 @@ def _price_paragraph(leg,game,cal):
     what=f"{SPORT.get(leg['sport'],leg['sport'])} {MARKET.get(leg['market'],leg['market'])}"
     if band: s.append(f"In the last two seasons, {what} priced between {pct(band['from'])} and {pct(band['to'])} won {pct(band['won'])} of {band['n']:,} times.")
     if round(leg["chance"]*100)<round(leg["priced_chance"]*100):
-        s.append(f"Legs of this market have won a little less often than priced overall, so the engine lowers the chance to {pct(leg['chance'])}.")
+        s.append(f"Legs of this market have won a little less often than priced overall, so ScoreVane lowers the chance to {pct(leg['chance'])}.")
     elif band and band["won"]>band["priced"]+0.005:
-        s.append(f"The engine never raises a chance above the price, so it uses {pct(leg['chance'])}.")
+        s.append(f"ScoreVane never raises a chance above the price, so it uses {pct(leg['chance'])}.")
     else:
-        s.append(f"The engine uses {pct(leg['chance'])}.")
+        s.append(f"ScoreVane uses {pct(leg['chance'])}.")
     opening=(game.get("prices") or {}).get("open") or {}
     key={"home":"H","away":"A"}.get(leg["side"]) if leg["market"]=="winner" else None
     if key and opening.get(key):

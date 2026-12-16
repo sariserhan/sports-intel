@@ -13,7 +13,7 @@ import { COMPETITIONS, SPORT_NAMES, type Review, type Similar, type Weekly } fro
  * snapshot, so the picking and the evaluation run in the browser (builder.client.js) from the
  * board research/weekly.py writes; this file only lays out the tab and embeds that data.
  */
-export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is the engine's estimate (markets.estimated). */ e?: number;
+export type BoardLeg = { m: string; s: string; l: number | null; t: string; p: number; f: number; c: number; u: boolean; n?: string; /** 1 when the price is ScoreVane's estimate (markets.estimated). */ e?: number;
   /** The same leg's price at other books (books.ts), such as {betmgm: 2.1}. */ x?: Record<string, number>;
   /** Pinnacle's margin-free chance for a soccer money-line leg (books.ts sharpChance). */ pf?: number;
   /** Kalshi's and Polymarket US's cost of a $1 contract on a winner leg, before fees (exchanges.ts). */ ex?: Record<string, number> };
@@ -104,7 +104,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
     // What Calibration.adjust and verdict need to score a leg at today's price.
     markets: Object.fromEntries(Object.entries(weekly.markets).map(([key, v]) => [key, { usable: v.usable, n: v.n, gap: v.gap ?? 0, why: v.why ?? null }])),
   };
-  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games into the slip on the right, then press Check my slip for the engine's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
+  return `<p class="intro">Pick any legs from this week's ${e(board.games.length)} priced games into the slip on the right, then press Check my slip for ScoreVane's opinion: its chance of the slip winning, which legs it would not play and why, swaps that raise the chance, and its own best slip at the same payout.</p>
     <div class="bs">
       <div class="bs-main">
         <div class="bs-sports" id="bs-sports" role="group" aria-label="Sport"></div>
@@ -116,7 +116,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         </div>
         <div class="filters bs-comps" id="bs-comp" role="group" aria-label="Leagues, choose any" data-pick="builder"></div>
         <div class="bs-rest muted small" id="bs-rest" role="group" aria-label="Leagues not playing this week" tabindex="0" hidden></div>
-        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>
+        <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on ScoreVane's slips</span>${mgmLegend(data.books)}</div>
         <div id="bs-list"></div>
       </div>
       <aside class="bs-slip" id="bs-slip" aria-label="Your slip">
@@ -130,7 +130,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <p class="small bs-cost" id="bs-cost" role="status"></p>
         <div class="bs-stake"><label class="bs-field"><span>Stake $</span><input id="bs-stake" inputmode="decimal" autocomplete="off" placeholder="10" aria-label="Stake on this slip, in dollars"></label><span class="small" id="bs-win" role="status"></span></div>
         <button type="button" class="primary bs-eval" id="bs-eval" disabled>Check my slip</button>
-        <p class="small muted bs-eval-what" id="bs-eval-what">The engine's chance the slip wins, the legs it would drop and why, swaps that raise the chance, and its own slip at the same payout.</p>
+        <p class="small muted bs-eval-what" id="bs-eval-what">ScoreVane's chance the slip wins, the legs it would drop and why, swaps that raise the chance, and its own slip at the same payout.</p>
         <label class="bs-field bs-at" id="bs-at" hidden><span>Placed at</span><select id="bs-at-book" aria-label="The sportsbook you placed it at"></select></label>
         <button type="button" class="bs-save" id="bs-save" disabled>Save as placed at BetMGM</button>
         <button type="button" class="bs-share" id="bs-share" hidden>Share this slip</button>
@@ -154,7 +154,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
  */
 export function renderFavourites(weekly: Weekly | null) {
   if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
-  return `<p class="intro">The two likeliest winners in every competition each day this week, ranked by the engine's chance, with both teams' last five league results. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Check my slip rates them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
+  return `<p class="intro">The two likeliest winners in every competition each day this week, ranked by ScoreVane's chance, with both teams' last five league results. Add the ones you like: they go into your slip on the right, the same slip on every tab, where Check my slip rates them. Strong favourites win often but pay little, so a slip of them needs many legs to pay much, and every leg is a chance to lose.</p>
     <div class="bs-sports" id="fav-sports" role="group" aria-label="Sport"></div>
     <div id="fav-list"></div>`;
 }

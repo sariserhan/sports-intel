@@ -305,7 +305,7 @@ const CLUBS_LOGIC = (() => {
     const inj = E?.injuries?.[s]?.length ? `<div class="small">Injuries: ${E.injuries[s].map(([n, st]) => `<b>${esc(n)}</b> <span class="muted">${esc(st)}</span>`).join(", ")}</div>` : "";
     const rest = g?.rest_days?.[s] != null ? `<div class="small">${esc(Math.round(g.rest_days[s]))} days' rest before this game</div>` : "";
     const out = g?.key_out?.[s]?.length ? `<div class="small">Key players out: <b>${esc(g.key_out[s].join(", "))}</b></div>` : "";
-    const hold = g?.hold?.[s]?.length ? `<div class="small tp-hold">The engine holds this side back: ${esc(g.hold[s].join("; "))}</div>` : "";
+    const hold = g?.hold?.[s]?.length ? `<div class="small tp-hold">Left off slips: ${esc(g.hold[s].join("; "))}</div>` : "";
     return `<div class="tp-side"><div class="tp-sidehead">${img(t.logo)}<div><b>${clubLink(t.slug, t.name)}</b><div class="muted small">${esc(placeText(d.rank))}</div></div></div>
       <div class="tp-temprow">${temp}${form}</div>${last}${avg}${venue}${inj}${rest}${out}${hold}</div>`;
   }
@@ -314,7 +314,7 @@ const CLUBS_LOGIC = (() => {
     if (!g) return `<p class="muted small">Not on this week's priced board, so it cannot go in the slip. The board prices the games the morning run found bookmaker prices for.</p>`;
     const gone = S.started(g);
     return `${C.legGroups(g).map((x) => `<div class="tp-market"><span class="muted small">${esc(x.title)}</span>${x.legs.map((leg) => { const k = S.key(g, leg), on = S.has(k), price = S.price(leg); return `<button type="button" class="tp-leg" data-key="${esc(k)}" aria-pressed="${on}"${gone ? " disabled" : ""}><span>${on ? "✓ " : ""}${esc(leg.t)}</span><span class="muted small">${esc(Math.round(leg.c * 100))}% chance${price ? ` · ${esc(price)}` : ""}</span></button>`; }).join("")}</div>`).join("")}
-      <p class="muted small">${gone ? "This game has started, so its legs cannot be added." : "Adding a leg places no bet: the slip is only for building and tracking your picks; place a bet yourself at your bookmaker. One leg a game: picking another swaps it. The chance is the engine's; the price is the best of your books on Build a slip. Check the slip there."}</p>${g.hold?.total?.length ? `<p class="small tp-hold">Totals held back: ${esc(g.hold.total.join("; "))}</p>` : ""}`;
+      <p class="muted small">${gone ? "This game has started, so its legs cannot be added." : "Adding a leg places no bet: the slip is only for building and tracking your picks; place a bet yourself at your bookmaker. One leg a game: picking another swaps it. The chance is ScoreVane's; the price is the best of your books on Build a slip. Check the slip there."}</p>${g.hold?.total?.length ? `<p class="small tp-hold">Totals held back: ${esc(g.hold.total.join("; "))}</p>` : ""}`;
   }
   function meetingsHtml(E, us) {
     const met = E.meetings || [];
@@ -360,14 +360,14 @@ const CLUBS_LOGIC = (() => {
   function probHtml(f, g, E, l, r, soccer) {
     const rows = [];
     const order = (h, d, a) => { const by = { home: h, away: a }; return [[l, f[l].name, by[l]], ["draw", "Draw", d], [r, f[r].name, by[r]]]; };
-    if (g?.an) rows.push(threeWay("Analyst", order(g.an.p[0], g.an.p[1], g.an.p[2]), g.an.c ? "line-ups confirmed" : "price-free"));
-    if (g?.ua) rows.push(threeWay("Analyst", order(g.ua.p, null, 1 - g.ua.p), "price-free, from winning margins"));
+    if (g?.an) rows.push(threeWay("Analyst", order(g.an.p[0], g.an.p[1], g.an.p[2]), g.an.c ? "line-ups confirmed" : "without the odds"));
+    if (g?.ua) rows.push(threeWay("Analyst", order(g.ua.p, null, 1 - g.ua.p), "without the odds, from winning margins"));
     const win = (k, side) => g?.legs.find((x) => x.m === "winner" && x.s === side)?.[k] ?? null;
     // Football's board often has no draw leg: the draw is then what the two wins leave.
     const three = (k) => { const h = win(k, "home"), a = win(k, "away"); const d = win(k, "draw") ?? (soccer && h != null && a != null ? Math.max(0, 1 - h - a) : null); return order(h, d, a); };
-    if (g && win("pf", "home") != null) rows.push(threeWay("Bookmakers", three("pf"), "Pinnacle, margin out"));
-    else if (!soccer && marketHome(g) != null) rows.push(threeWay("Bookmakers", order(marketHome(g), null, 1 - marketHome(g)), "DraftKings, margin out"));
-    if (g && win("c", "home") != null) rows.push(threeWay("Engine", three("c"), "this morning"));
+    if (g && win("pf", "home") != null) rows.push(threeWay("Bookmakers", three("pf"), "Pinnacle, margin removed"));
+    else if (!soccer && marketHome(g) != null) rows.push(threeWay("Bookmakers", order(marketHome(g), null, 1 - marketHome(g)), "DraftKings, margin removed"));
+    if (g && win("c", "home") != null) rows.push(threeWay("Calibrated odds", three("c"), "bookmakers' price, adjusted by past results"));
     if (E?.winChance != null) rows.push(threeWay("ESPN", order(E.winChance / 100, null, 1 - E.winChance / 100), "win chance"));
     // The key once, above the bars: which colour is which side.
     const draws = soccer;
@@ -414,7 +414,7 @@ const CLUBS_LOGIC = (() => {
       ${A?.play ? sec("How they play", A.play, "tp-an") : ""}
       ${sec("Probability", probHtml(f, g, E, l, r, sportKey === "soccer"))}
       ${sec("Add to slip", betHtml(g), "tp-bet", `tp-bet-${esc(f.id)}`)}
-      <p class="muted small tp-foot">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and hold-backs are from this morning's board." : ""}</p></div>`;
+      <p class="muted small tp-foot">Last five in any competition and past meetings from ESPN${sportKey === "soccer" ? "" : " (in the US sports, this season's series only)"}; place and the venue record from ESPN's table and LeagueCred's results. Hot is four wins in the last five or three in a row; cold is three defeats in the last five, three in a row, or five games without a win.${g ? " Rest, players out and the reasons a side is left off slips are from this morning's list of priced games." : ""}</p></div>`;
   }
   const days = (list, draw) => C.byDay(list).map((g) => `<div class="lg-day">${esc(dayHead(g.day))}</div>${g.items.map(draw).join("")}`).join("");
   function drawTop() {

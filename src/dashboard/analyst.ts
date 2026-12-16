@@ -224,9 +224,9 @@ function recordCard(a: Analyst) {
   const t = a.tested;
   const r = a.record;
   const best = t?.confirmed ?? t?.lineup;
-  const tested = best && t?.bookmakers ? `<p class="small">Tested on ${e(best.games.toLocaleString("en-US"))} past games, each predicted only from earlier ones: with confirmed line-ups the Analyst picked the result ${pct(best.hit_rate)} of the time (log loss ${best.log_loss.toFixed(4)}), the bookmakers' closing prices ${pct(t.bookmakers.hit_rate)} (${t.bookmakers.log_loss.toFixed(4)}). Lower log loss is better: the bookmakers are still ahead, and adding the Analyst to their price did not improve it, so treat it as a second opinion, not a tip.</p>` : "";
+  const tested = best && t?.bookmakers ? `<p class="small">Tested on ${e(best.games.toLocaleString("en-US"))} past games, each predicted only from earlier ones: with confirmed line-ups the Analyst picked the result ${pct(best.hit_rate)} of the time (error score ${best.log_loss.toFixed(4)}), the bookmakers' closing prices ${pct(t.bookmakers.hit_rate)} (${t.bookmakers.log_loss.toFixed(4)}). A lower error score is better: the bookmakers are still ahead, and adding the Analyst to their price did not improve it, so treat it as a second opinion, not a tip.</p>` : "";
   const live = r.head_to_head?.games
-    ? `<p class="small">Since forecasts began, on ${e(r.head_to_head.games)} played games: Analyst ${r.head_to_head.analyst.toFixed(4)}, bookmakers ${r.head_to_head.bookmakers.toFixed(4)} (log loss, lower is better)${r.analyst ? `; it picked the result in ${pct(r.analyst.hit_rate)} of ${e(r.analyst.games)} games` : ""}.</p>`
+    ? `<p class="small">Since forecasts began, on ${e(r.head_to_head.games)} played games: Analyst ${r.head_to_head.analyst.toFixed(4)}, bookmakers ${r.head_to_head.bookmakers.toFixed(4)} (error score, lower is better)${r.analyst ? `; it picked the result in ${pct(r.analyst.hit_rate)} of ${e(r.analyst.games)} games` : ""}.</p>`
     : `<p class="muted small">Its live record starts as these games are played.</p>`;
   return `<div class="card"><h3>Is it beating the bookmakers?</h3>${tested}${live}</div>`;
 }

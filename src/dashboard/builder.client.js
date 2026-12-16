@@ -177,9 +177,9 @@ const SLIP_ENGINE = (() => {
     const out = [];
     if (!l.u) out.push({ kind: "market", hard: true, text: `its market is not used on slips${l.n ? `: ${l.n}` : ""}` });
     const held = heldFor(g, l);
-    if (held.length) out.push({ kind: "held", hard: true, text: `held back: ${held.join("; ")}` });
-    if (l.c < 0.5) out.push({ kind: "outsider", hard: true, text: `the engine gives it ${pct(l.c)}, so it is more likely to lose than win` });
-    else if (l.c < rules.min_leg) out.push({ kind: "low", hard: false, text: `its ${pct(l.c)} chance is under the engine's ${pct(rules.min_leg)} floor` });
+    if (held.length) out.push({ kind: "held", hard: true, text: `left off slips: ${held.join("; ")}` });
+    if (l.c < 0.5) out.push({ kind: "outsider", hard: true, text: `ScoreVane gives it ${pct(l.c)}, so it is more likely to lose than win` });
+    else if (l.c < rules.min_leg) out.push({ kind: "low", hard: false, text: `its ${pct(l.c)} chance is under ScoreVane's ${pct(rules.min_leg)} floor` });
     if (l.p < (rules.min_price || 0)) out.push({ kind: "filler", hard: false, text: `at ${l.p.toFixed(2)} it adds almost nothing to the payout for the risk it adds` });
     return out;
   }
@@ -251,7 +251,7 @@ const SLIP_ENGINE = (() => {
     const team = { home: g.home, away: g.away };
     const what1 = l.m === "total" || l.m === "btts" ? l.t.toLowerCase() : l.t;
     const s = [l.e
-      ? `ESPN carries no price for ${what1}, so the engine estimates it from this game's result and goals prices: a ${pct(l.f)} chance, which a bookmaker would price at about ${l.p.toFixed(2)}. Check the real price before you place it.`
+      ? `ESPN carries no price for ${what1}, so ScoreVane estimates it from this game's result and goals prices: a ${pct(l.f)} chance, which a bookmaker would price at about ${l.p.toFixed(2)}. Check the real price before you place it.`
       : `The bookmakers price ${what1} at ${l.p.toFixed(2)}, which is a ${pct(l.f)} chance once their margin is taken out.`];
     if (l.m === "handicap" && l.l !== null) s.push(handicapWords(team[l.s], l.l));
     if (l.m === "double_chance") s.push(`It wins if ${team[l.s]} win or draw.`);
@@ -260,9 +260,9 @@ const SLIP_ENGINE = (() => {
     const b = band(history, g.sport, calKey(l), l.f);
     const what = `${SPORT[g.sport] || g.sport} ${MARKET[l.m] || l.m}${l.e ? " estimated this way" : ""}`;
     if (b) s.push(`In the last two seasons, ${what} priced between ${pct(b.from)} and ${pct(b.to)} won ${pct(b.won)} of ${b.n.toLocaleString("en-GB")} times.`);
-    else if (l.f < 0.5) s.push("The engine's history only covers legs at 50% or more, the side it would ever pick; this leg is the outsider.");
-    if (Math.round(l.c * 100) < Math.round(l.f * 100)) s.push(`Legs of this market have won a little less often than priced overall, so the engine lowers the chance to ${pct(l.c)}.`);
-    else s.push(`The engine uses ${pct(l.c)}.`);
+    else if (l.f < 0.5) s.push("ScoreVane's history only covers legs at 50% or more, the side it would ever pick; this leg is the outsider.");
+    if (Math.round(l.c * 100) < Math.round(l.f * 100)) s.push(`Legs of this market have won a little less often than priced overall, so ScoreVane lowers the chance to ${pct(l.c)}.`);
+    else s.push(`ScoreVane uses ${pct(l.c)}.`);
     const opening = g.open || {};
     const was = l.m === "winner" ? opening[{ home: "H", draw: "D", away: "A" }[l.s]] : null;
     if (was) {
@@ -284,7 +284,7 @@ const SLIP_ENGINE = (() => {
     const out = g.key_out || {};
     for (const [v, n] of [["home", g.home], ["away", g.away]]) if (out[v] && out[v].length) c.push(`${n} are missing ${out[v].join(", ")}.`);
     const held = heldFor(g, l);
-    if (held.length) c.push(`The engine holds it back: ${held.join("; ")}.`);
+    if (held.length) c.push(`ScoreVane leaves it off slips: ${held.join("; ")}.`);
     else if (l.m === "total") c.push("A total backs neither side, so the form checks do not apply.");
     else {
       const mine = team[l.s]; const theirs = l.s === "home" ? g.away : g.home;
@@ -467,7 +467,7 @@ const SLIP_ENGINE = (() => {
     // A big drift is the market learning something before kickoff: the losses the loss review calls
     // "market knew more". The new price already counts it, but the pick the engine liked is gone.
     const drop = (x.l.f ?? x.l.c) - (l.f ?? l.c);
-    if (l !== x.l && drop >= DRIFT_WARN) changes.push({ kind: "drift", points: Math.round(drop * 100), text: `The market has moved against it: ${pct(x.l.f ?? x.l.c)} this morning, ${pct(l.f ?? l.c)} now. A drop this size usually means news the engine has not seen (an absence, a line-up, weather). Consider dropping it.` });
+    if (l !== x.l && drop >= DRIFT_WARN) changes.push({ kind: "drift", points: Math.round(drop * 100), text: `The market has moved against it: ${pct(x.l.f ?? x.l.c)} this morning, ${pct(l.f ?? l.c)} now. A drop this size usually means news ScoreVane has not seen (an absence, a line-up, weather). Consider dropping it.` });
     return { g, l, key: x.key, before: x.l, changes };
   }
 
@@ -668,7 +668,7 @@ const SLIP_ENGINE = (() => {
     const level = started.length || hard.length >= 2 || (ratio !== null && ratio < 0.5) || chance < 0.005 || (losing && n >= 4) ? "avoid"
       : hard.length || soft.length || crowded.length || (ratio !== null && ratio < 0.85) || losing ? "change" : "play";
     const headline = started.length ? `${started.length === 1 ? "A game has" : `${started.length} games have`} already started`
-      : { play: "The engine would play this slip as it is", change: "Playable, but the engine would change it", avoid: "The engine would not play this slip" }[level];
+      : { play: "ScoreVane would play this slip as it is", change: "Playable, but ScoreVane would change it", avoid: "ScoreVane would not play this slip" }[level];
 
     const say = [];
     const worst = onForm[0];
@@ -677,22 +677,22 @@ const SLIP_ENGINE = (() => {
     else say.push("On form and match-up, no leg stands out: nothing in the teams' recent games argues clearly against any of them.");
     const oneIn = chance >= 0.5 ? `${pct(chance)} of the time` : `about 1 time in ${Math.round(1 / chance)}`;
     const estimates = picks.filter((x) => x.l.e);
-    say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${estimates.length ? "about " : ""}${price.toFixed(2)}× and the engine gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
-      + `On average a slip like this returns ${(chance * price).toFixed(2)} per 1 staked: the bookmakers' margin, paid on every leg, takes about ${pct(Math.max(0, 1 - fair * price))} before the engine's own adjustments.`);
-    if (losing) say.push(`Even at the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by the engine's own chances, so over time it loses money: every leg pays the bookmakers' margin, and ${n > 1 ? `${n} legs multiply it` : "nothing here beats it"}. ${n >= 4 ? "Slips this long are what lost every week until 6 Dec. " : ""}The Value tab lists prices above the fair chance; a single or a double of those returns more than 1.`);
-    else say.push(`At the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by the engine's chances: more than it costs, which is rare. Take those prices, not the first book's.`);
-    if (estimates.length) say.push(`${estimates.length === 1 ? `${estimates[0].l.t} has` : `${estimates.length} legs have`} an estimated price, because ESPN does not price ${estimates.length === 1 ? "that bet" : "those bets"}: the chance is the engine's, tested on past results, but the payout moves with what your bookmaker actually offers. The engine's own slips use real prices only.`);
+    say.push(`Your ${n} leg${n === 1 ? "" : "s"} pay ${estimates.length ? "about " : ""}${price.toFixed(2)}× and ScoreVane gives ${n === 1 ? "it" : "all of them together"} a ${exact(chance)} chance, ${oneIn}. `
+      + `On average a slip like this returns ${(chance * price).toFixed(2)} per 1 staked: the bookmakers' margin, paid on every leg, takes about ${pct(Math.max(0, 1 - fair * price))} before ScoreVane's own adjustments.`);
+    if (losing) say.push(`Even at the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by ScoreVane's own chances, so over time it loses money: every leg pays the bookmakers' margin, and ${n > 1 ? `${n} legs multiply it` : "nothing here beats it"}. ${n >= 4 ? "Slips this long are what lost every week until 6 Dec. " : ""}The Value tab lists prices above the fair chance; a single or a double of those returns more than 1.`);
+    else say.push(`At the best price on offer for each leg, this slip returns ${returns.toFixed(2)} per 1 staked by ScoreVane's chances: more than it costs, which is rare. Take those prices, not the first book's.`);
+    if (estimates.length) say.push(`${estimates.length === 1 ? `${estimates[0].l.t} has` : `${estimates.length} legs have`} an estimated price, because ESPN does not price ${estimates.length === 1 ? "that bet" : "those bets"}: the chance is ScoreVane's, tested on past results, but the payout moves with what your bookmaker actually offers. ScoreVane's own slips use real prices only.`);
     if (started.length) say.push(`${started.map((x) => x.l.t).join(", ")} ${started.length === 1 ? "has" : "have"} kicked off since this page was built, so the slip cannot be placed as it is.`);
     if (hard.length || soft.length) {
       const list = [...hard, ...soft].map((x) => `${x.l.t} (${x.problems.map((p) => p.text).join("; ")})`);
-      say.push(`${list.length === 1 ? "One leg" : `${list.length} legs`} would not make the engine's list: ${list.join("; ")}.`);
-    } else say.push("Every leg passed every check the engine runs: its market held up in history, nothing holds the backed side back, and each chance and price clears the floors.");
-    if (crowded.length) say.push(`${crowded.map(([c, k]) => `${k} legs come from ${ctx.name ? ctx.name(c) : c}`).join(" and ")}; the engine keeps at most ${rules.cap_mix} per competition, so one bad day in one league cannot sink the whole slip.`);
+      say.push(`${list.length === 1 ? "One leg" : `${list.length} legs`} would not make ScoreVane's list: ${list.join("; ")}.`);
+    } else say.push("Every leg passed every check ScoreVane runs: its market held up in history, nothing keeps the backed side off slips, and each chance and price clears the floors.");
+    if (crowded.length) say.push(`${crowded.map(([c, k]) => `${k} legs come from ${ctx.name ? ctx.name(c) : c}`).join(" and ")}; ScoreVane keeps at most ${rules.cap_mix} per competition, so one bad day in one league cannot sink the whole slip.`);
     if (engine) {
-      if (ratio >= 0.97 && (hard.length || soft.length)) say.push(`On chance alone this is level with the engine's best slip at ${price.toFixed(2)}× (${exact(engine.chance)}), but the engine trusts its own list more: the checks your other legs failed look for risks the price does not show.`);
-      else if (ratio >= 0.97) say.push(`At ${price.toFixed(2)}×, the best slip the engine can build from this week's list has a ${exact(engine.chance)} chance; yours is as good as it gets for this payout.`);
-      else say.push(`For the same payout of ${price.toFixed(2)}× or more, the engine's best slip from this week's list has a ${exact(engine.chance)} chance with ${engine.picks.length} legs, ${(engine.chance / chance).toFixed(1)} times yours.`);
-    } else if (price >= 1.01) say.push(`No slip of up to ${rules.max_legs} legs from the engine's list reaches ${price.toFixed(2)}×, so it has nothing to compare at this price.`);
+      if (ratio >= 0.97 && (hard.length || soft.length)) say.push(`On chance alone this is level with ScoreVane's best slip at ${price.toFixed(2)}× (${exact(engine.chance)}), but ScoreVane trusts its own list more: the checks your other legs failed look for risks the price does not show.`);
+      else if (ratio >= 0.97) say.push(`At ${price.toFixed(2)}×, the best slip ScoreVane can build from this week's list has a ${exact(engine.chance)} chance; yours is as good as it gets for this payout.`);
+      else say.push(`For the same payout of ${price.toFixed(2)}× or more, ScoreVane's best slip from this week's list has a ${exact(engine.chance)} chance with ${engine.picks.length} legs, ${(engine.chance / chance).toFixed(1)} times yours.`);
+    } else if (price >= 1.01) say.push(`No slip of up to ${rules.max_legs} legs from ScoreVane's list reaches ${price.toFixed(2)}×, so it has nothing to compare at this price.`);
     if (n > 1) {
       const swapped = legs.filter((x) => x.swap);
       if (weakest.swap) say.push(`The weakest leg is ${weakest.l.t} at ${pct(weakest.l.c)}. ${weakest.swap.l.t} (${pct(weakest.swap.l.c)} at ${weakest.swap.l.p.toFixed(2)}) would lift the slip's chance to ${exact(weakest.swap.chance)} at ${weakest.swap.price.toFixed(2)}×.`);
@@ -992,7 +992,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const rows = games.map((g) => [g, pressItems(g)]).filter(([, items]) => items.length);
     const none = games.length - rows.length;
     return `<div class="card bs-presscard"><h3>Local press on your games</h3>
-      <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))}. Tags mark injuries, bans, the coach, fan unrest and a crisis. In football, fan unrest, a coach under threat or a crisis holds the side it names back from the engine's slips, like a cold run (shown with the leg's other hold-backs); injuries and bans are shown only. No headline changes a chance, and the hold is untested: the track record scores the legs it holds, so it can be dropped if they win as often as their price says.</p>
+      <p class="muted small">Headlines from each league's own papers in the week before kickoff, in their own language, read ${esc(shortDay(D.press.built))} ${esc(clock(D.press.built))}. Tags mark injuries, bans, the coach, fan unrest and a crisis. In football, fan unrest, a coach under threat or a crisis keeps the side it names off ScoreVane's slips, like a cold run (shown with the leg's other reasons); injuries and bans are shown only. No headline changes a chance, and the hold is untested: the track record scores the legs it holds, so it can be dropped if they win as often as their price says.</p>
       ${rows.length ? rows.map(([g, items]) => `<div class="bs-pressgame"><b>${esc(g.home)} v ${esc(g.away)}</b> <span class="muted small">${league(g.competition)}</span>${pressList(items)}</div>`).join("") : `<p class="muted small">No headline named these teams this week.</p>`}
       ${rows.length && none ? `<p class="muted small">${none} other game${none === 1 ? "" : "s"} on the slip had no headline naming either team.</p>` : ""}</div>`;
   }
@@ -1149,7 +1149,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const est = x.l.e ? ". Estimated price: ESPN does not price this bet, so check your bookmaker's" : "";
     const qs = quotes(x.l);
     const at = [pricedAt(x.g) && `books ${pricedAt(x.g)}`, x.l.ex && exAt() && `exchanges ${exAt()}`].filter(Boolean).join(", ");
-    return `${x.l.t}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on the engine's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}. ${qs.length ? `Prices${at ? ` (${at})` : ""}: ${qs.map((q) => `${quoteText(q)}${q.cents ? ` (${q.net.toFixed(2)} after fee)` : ""}`).join(", ")}` : noneText()}`;
+    return `${x.l.t}: ${pct(x.l.c)} chance${est}${p.length ? `. Not on ScoreVane's list: ${p.map((q) => q.text).join("; ")}` : x.l.e ? "" : ". Passed every check"}. ${qs.length ? `Prices${at ? ` (${at})` : ""}: ${qs.map((q) => `${quoteText(q)}${q.cents ? ` (${q.net.toFixed(2)} after fee)` : ""}`).join(", ")}` : noneText()}`;
   };
 
   function toggle(k) {
@@ -1327,8 +1327,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const opp = x.l.s === "home" ? x.g.away : x.g.home;
     const p = E.problems(x.g, x.l, rules);
     const st = status(x);
-    const badge = st === "ok" ? `<span class="badge good" title="Passed every check, so the engine can put it on a slip">✓ Passed every check</span>`
-      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral" tabindex="0" data-tip="ESPN does not price this bet, so the price is the engine's estimate from the winner and goals markets. Check your bookmaker's real price before adding it.">≈ Estimated price</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
+    const badge = st === "ok" ? `<span class="badge good" title="Passed every check, so ScoreVane can put it on a slip">✓ Passed every check</span>`
+      : st === "held" ? `<span class="badge warning">! Held back</span>` : x.l.e ? `<span class="badge neutral" tabindex="0" data-tip="ESPN does not price this bet, so the price is ScoreVane's estimate from the winner and goals markets. Check your bookmaker's real price before adding it.">≈ Estimated price</span>` : `<span class="badge neutral">• ${esc(p[0]?.text || "Below a floor")}</span>`;
     const why = st === "held" ? `<div class="muted small">${esc(heldReasons(x).join("; "))}</div>` : "";
     const on = slip.includes(x.key);
     const team = x.l.m === "winner" || x.l.m === "handicap";
@@ -1395,7 +1395,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
     $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${started(x.g) ? "started" : status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${league(x.g.competition)}</div>${started(x.g) ? `<span class="badge critical">✕ Started: remove it</span>` : legOdds(x.l)}</div>
       <div class="bs-leg-n"><b>${bestQuote(x.l) ? quoteNum(bestQuote(x.l)) : "–"}</b><span class="muted small">${pct(x.l.c)} chance</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
-      || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every check of the engine; amber ones are held back; grey ones fail a rule. You can still pick any of them.</li>`;
+      || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every ScoreVane check; amber ones are left off slips; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length && price ? `${one.est ? "≈" : ""}${times(price)}` : "–";
     $("bs-price-at").textContent = !picks.length ? "" : one ? (chosen.length > 1 ? `at ${bookName(one.book)}` : "") : chosen.length === 1 ? `${bookName(chosen[0])} misses a leg` : "No one book you chose prices every leg";
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
@@ -1509,7 +1509,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const changed = r.legs.filter((x) => x.changes?.length);
     const rows = changed.map((x) => `<li><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)}</span><ul class="check">${x.changes.map((c) => `<li class="c-${c.kind === "price" && x.l.c >= x.before.c ? "for" : c.kind === "back" ? "for" : "against"}"><span class="mark" aria-hidden="true">${c.kind === "price" ? (x.l.c >= x.before.c ? "▲" : "▼") : c.kind === "back" ? "✓" : "!"}</span><span>${esc(c.text)}</span></li>`).join("")}</ul></li>`).join("");
     const drifted = r.legs.filter((x) => x.changes?.some((c) => c.kind === "drift"));
-    const warn = drifted.length ? `<p class="notice warning"><b>The market moved against ${drifted.length} of your legs since this morning:</b> ${esc(drifted.map((x) => `${x.l.t} (−${x.changes.find((c) => c.kind === "drift").points} points)`).join(", "))}. Past drops like these mean news the engine had not seen; consider swapping them out.</p>` : "";
+    const warn = drifted.length ? `<p class="notice warning"><b>The market moved against ${drifted.length} of your legs since this morning:</b> ${esc(drifted.map((x) => `${x.l.t} (−${x.changes.find((c) => c.kind === "drift").points} points)`).join(", "))}. Past drops like these mean news ScoreVane had not seen; consider swapping them out.</p>` : "";
     return `${warn}<div class="card"><h3>Live check <span class="muted small">ESPN at ${esc(L.checkedAt ? clock(L.checkedAt) : "")}</span></h3>
       ${changed.length ? `<p class="small">${changed.length} of ${r.n} leg${r.n === 1 ? "" : "s"} changed since this morning; the verdict uses today's numbers.</p><ul class="legs">${rows}</ul>`
         : `<p class="small">Every game was re-checked: no price, line, kickoff or key-player change since this morning's build. Form and the table are as of this morning's results.</p>`}</div>`;
@@ -1553,7 +1553,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       return `<li class="bs-form-leg${i === 0 && x.tech.risk > 0 ? " worst" : ""}"><div class="leg-row"><div><span class="badge ${t}">${label}</span>${i === 0 && x.tech.risk > 0 ? ` <b class="small">Most likely to break</b>` : ""}
         <div><span class="pick">${esc(x.l.t)}</span> <span class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</span></div></div>
         <div class="leg-chance">${pct(x.l.c)}<span class="muted small">engine</span></div></div>
-        ${(() => { const a = anChance(x.g, x.l); if (a == null) return ""; const gap = a - x.l.c; return `<p class="small${gap <= -0.1 ? " an-low" : ""}">Analyst ${pct(a)}${x.g.an.c ? " with the confirmed line-ups" : ""}${gap <= -0.1 ? `: ${Math.round(-gap * 100)} points below the engine, a reason to look again` : gap >= 0.1 ? `: ${Math.round(gap * 100)} points above the engine` : ""}.</p>`; })()}
+        ${(() => { const a = anChance(x.g, x.l); if (a == null) return ""; const gap = a - x.l.c; return `<p class="small${gap <= -0.1 ? " an-low" : ""}">Analyst ${pct(a)}${x.g.an.c ? " with the confirmed line-ups" : ""}${gap <= -0.1 ? `: ${Math.round(-gap * 100)} points below ScoreVane, a reason to look again` : gap >= 0.1 ? `: ${Math.round(gap * 100)} points above ScoreVane` : ""}.</p>`; })()}
         ${x.tech.note && !x.tech.none ? `<p class="muted small">${esc(x.tech.note)}</p>` : ""}${x.tech.none ? `<p class="muted small">Neither team has recent games on record here, so there is no form to read.</p>` : `${points ? `<ul class="check">${points}</ul>` : `<p class="muted small">Nothing in the recent games argues either way.</p>`}
         <details><summary>The numbers</summary>${numbers(x.g)}</details>`}</li>`;
     }).join("");
@@ -1699,8 +1699,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       ? { k, n, bets: 1, allWin: r.price, any: r.chance, profit: r.chance, avg: r.expected }
       : E.roundRobin(legs, k, { trials })));
     const money = (x) => `$${(10 * x).toFixed(2)}`;
-    return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("A round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses the engine's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
-      <p class="muted small">$10 in total on the same ${n} legs, split evenly over the slips. Chances are simulated from the engine's chance for each leg.</p>
+    return `<div class="card"><h3>As a round robin ${`<span class="info" tabindex="0" role="note" data-tip="${esc("A round robin splits your stake over every slip of a chosen size from your legs. It pays something when that many legs win, so it returns more often, and pays less when every leg wins. The average return uses ScoreVane's chances and is the same bookmaker cut either way.")}">?</span>`}</h3>
+      <p class="muted small">$10 in total on the same ${n} legs, split evenly over the slips. Chances are simulated from ScoreVane's chance for each leg.</p>
       <div class="scroll"><table class="robin"><thead><tr><th>How</th><th class="n">Slips</th><th class="n">Pays if all win</th><th class="n">Chance of any return</th><th class="n">Chance of a profit</th><th class="n">Average back</th></tr></thead><tbody>
       ${rows.map((x) => `<tr><td>${x.k === n ? `<b>All ${n} on one slip</b>` : `Every ${x.k} of the ${n}`}</td><td class="n">${x.bets}${x.bets > 1 ? ` <span class="muted small">at ${money(1 / x.bets)}</span>` : ""}</td>
         <td class="n">${money(x.allWin)}</td><td class="n">${exact(x.any)}</td><td class="n"><b>${exact(x.profit)}</b></td><td class="n">${money(x.avg)}</td></tr>`).join("")}</tbody></table></div>
@@ -1714,12 +1714,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       <div class="stat"><div class="stat-value">${times(r.price)}</div><div class="stat-label">pays</div></div>
       <div class="stat"><div class="stat-value">${exact(r.chance)}</div><div class="stat-label">chance all ${r.n} win${r.chance < 0.5 ? ` · 1 in ${Math.round(1 / r.chance)}` : ""}</div></div>
       <div class="stat"><div class="stat-value">${r.expected.toFixed(2)}</div><div class="stat-label" tabindex="0" data-tip="Chance times payout: what 1 staked returns on average over many slips like this one. Below 1 loses money over time.">returns per 1 staked</div></div>
-      <div class="stat"><div class="stat-value">${passing} / ${r.n}</div><div class="stat-label">legs on the engine's list</div></div>
+      <div class="stat"><div class="stat-value">${passing} / ${r.n}</div><div class="stat-label">legs on ScoreVane's list</div></div>
       <div class="stat"><div class="stat-value">${pct(r.margin)}</div><div class="stat-label" tabindex="0" data-tip="How much of a fair payout the bookmakers keep across all the legs together. It grows with every leg added.">bookmakers' margin on the slip</div></div></div>`;
     const engine = r.engine ? `<p class="muted small">${r.engine.picks.length} legs · pays ${times(r.engine.price)} · ${exact(r.engine.chance)} chance${r.ratio !== null ? ` · ${r.ratio >= 0.97 ? "level with yours" : `${(r.engine.chance / r.chance).toFixed(1)}× your chance`}` : ""}</p>
       <ul class="legs">${r.engine.picks.map((x) => `<li><div class="leg-row"><div><span class="pick">${esc(x.l.t)}</span> <span class="mkt">${esc(marketName[x.l.m])}</span><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${league(x.g.competition)}</div></div><div class="leg-chance">${pct(x.l.c)}<span class="muted small">@ ${x.l.p.toFixed(2)}</span></div></div></li>`).join("")}</ul>
-      <button type="button" class="primary" id="bs-use-engine">Use the engine's slip</button>`
-      : `<p class="muted">No slip of up to ${rules.max_legs} legs from the engine's list pays ${times(r.price)}.</p>`;
+      <button type="button" class="primary" id="bs-use-engine">Use ScoreVane's slip</button>`
+      : `<p class="muted">No slip of up to ${rules.max_legs} legs from ScoreVane's list pays ${times(r.price)}.</p>`;
     const swaps = r.legs.filter((x) => x.swap);
     const rows = r.legs.map((x, i) => {
       const b = x.band;
@@ -1737,22 +1737,22 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const byComp = Object.fromEntries(Object.entries(r.per).map(([c, n]) => [name(c), n]));
     const bandOf = (c) => (c < 0.6 ? "under 60%" : c < 0.7 ? "60%-70%" : c < 0.8 ? "70%-80%" : c < 0.9 ? "80%-90%" : "90%-100%");
     const bands = [...new Set(r.legs.map((x) => bandOf(x.l.c)))];
-    const rec = D.record && bands.some((b) => D.record[b]?.settled) ? `<div class="scroll"><table><thead><tr><th>Engine's chance</th><th class="n">Your legs</th><th class="n">Engine's settled picks</th><th class="n">Won</th><th class="n">Expected</th></tr></thead><tbody>${bands.map((b) => {
+    const rec = D.record && bands.some((b) => D.record[b]?.settled) ? `<div class="scroll"><table><thead><tr><th>ScoreVane's chance</th><th class="n">Your legs</th><th class="n">ScoreVane's settled picks</th><th class="n">Won</th><th class="n">Expected</th></tr></thead><tbody>${bands.map((b) => {
       const t = D.record[b];
       return `<tr><td>${esc(b)}</td><td class="n">${r.legs.filter((x) => bandOf(x.l.c) === b).length}</td><td class="n">${t ? t.settled : 0}</td><td class="n">${t && t.settled ? `${t.won} (${pct(t.won / t.settled)})` : "–"}</td><td class="n">${t && t.settled ? `${t.expected.toFixed(1)} (${pct(t.expected / t.settled)})` : "–"}</td></tr>`;
-    }).join("")}</tbody></table></div>` : `<p class="muted small">The engine's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
+    }).join("")}</tbody></table></div>` : `<p class="muted small">ScoreVane's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
     const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
       ${formCard(r)}${pressCard(r)}${live}${stats}${placedCard(r)}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
-        <div class="card"><h3>The engine's slip at your payout</h3>${engine}</div></div>
+        <div class="card"><h3>ScoreVane's slip at your payout</h3>${engine}</div></div>
       ${robinCard(r)}
-      <div class="card bs-table"><h3>Leg by leg</h3><p class="muted small">Open a pick to read why the engine rates it as it does. History is how often legs of the same sport, market and price won in the last two seasons. Without it: the slip's chance and payout if that leg is dropped.</p>
+      <div class="card bs-table"><h3>Leg by leg</h3><p class="muted small">Open a pick to read why ScoreVane rates it as it does. History is how often legs of the same sport, market and price won in the last two seasons. Without it: the slip's chance and payout if that leg is dropped.</p>
         ${swaps.length > 1 ? `<button type="button" class="primary" id="bs-swap-all">Make all ${swaps.length} swaps</button>` : ""}
-        <div class="scroll"><table><thead><tr><th class="n">#</th><th>Pick</th><th>Kickoff</th><th class="n">Price</th><th class="n">Chance</th><th class="n">History</th><th>Engine</th><th>Without it</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+        <div class="scroll"><table><thead><tr><th class="n">#</th><th>Pick</th><th>Kickoff</th><th class="n">Price</th><th class="n">Chance</th><th class="n">History</th><th>ScoreVane</th><th>Without it</th></tr></thead><tbody>${rows}</tbody></table></div></div>
       <div class="grid2"><div class="card"><h3>Spread</h3><div class="why-head">Sports</div><div class="chips">${spread(bySport)}</div><div class="why-head">Competitions</div><div class="chips">${spread(byComp)}</div><div class="why-head">Days</div><div class="chips">${spread(byDay)}</div>
         ${r.crowded.length ? `<p class="small warning-text">More than ${rules.cap_mix} legs from one competition: ${esc(r.crowded.map(([c, n]) => `${name(c)} ${n}`).join(", "))}.</p>` : ""}</div>
-        <div class="card"><h3>How the engine's own picks have done</h3>${rec}</div></div>
+        <div class="card"><h3>How ScoreVane's own picks have done</h3>${rec}</div></div>
       <p class="foot">Built from prices saved ${esc(shortDay(D.built))} ${esc(clock(D.built))}; prices move. Legs of different games are treated as independent. A chance is an estimate from the bookmakers' prices and two seasons of results, not a promise; most slips lose. Private research, not advice.</p>`;
   }
 
@@ -1851,7 +1851,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   });
   $("bs-ten").addEventListener("click", () => {
     setSlip(D.ten || []);
-    note = (D.ten || []).length ? "Loaded the engine's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then check it." : "The engine has no 10× slip this week.";
+    note = (D.ten || []).length ? "Loaded ScoreVane's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then check it." : "ScoreVane has no 10× slip this week.";
     drawSlip();
   });
   $("bs-value").addEventListener("click", () => {
@@ -1924,7 +1924,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const had = slip.length;
     setSlip(keys);
     const missing = keys.length - slip.length;
-    note = `${had ? "Replaced your slip with" : "Loaded"} the engine's ${keys.length}-leg slip${missing ? `; ${missing} of its legs ${missing === 1 ? "has" : "have"} started or left the board` : ""}.`;
+    note = `${had ? "Replaced your slip with" : "Loaded"} ScoreVane's ${keys.length}-leg slip${missing ? `; ${missing} of its legs ${missing === 1 ? "has" : "have"} started or left the board` : ""}.`;
     drawSlip(); if (phone()) pulse(); else setOpen(true);
   });
   /**

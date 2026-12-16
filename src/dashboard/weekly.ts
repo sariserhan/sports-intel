@@ -160,7 +160,7 @@ function sizeStrip(bySize: Record<string, number>) {
 function returnStrip(bySize: WeeklySlips["by_size"], minReturn: number) {
   const sizes = Object.entries(bySize).flatMap(([n, v]) => (typeof v === "object" ? [[Number(n), v] as const] : [])).sort((a, b) => a[0] - b[0]);
   if (!sizes.length) return "";
-  return `<div class="muted small">Best return per 1 staked this week: ${sizes.map(([n, v]) => `${n === 1 ? "a single" : n === 2 ? "a double" : n === 3 ? "a treble" : `${n} legs`} <b>${v.expected_return.toFixed(3)}</b> (${exact(v.chance)} to win)`).join(" · ")}. Under ${minReturn.toFixed(2)} loses money over time by the engine's own chances, because every leg pays the margin; each leg added makes it worse.</div>`;
+  return `<div class="muted small">Best return per 1 staked this week: ${sizes.map(([n, v]) => `${n === 1 ? "a single" : n === 2 ? "a double" : n === 3 ? "a treble" : `${n} legs`} <b>${v.expected_return.toFixed(3)}</b> (${exact(v.chance)} to win)`).join(" · ")}. Under ${minReturn.toFixed(2)} loses money over time by ScoreVane's own chances, because every leg pays the margin; each leg added makes it worse.</div>`;
 }
 
 /** The form letters: the home side's oldest to latest, the away side's latest to oldest, so both latest games sit by the "v"; the latest is underlined (see .wl in the style). */
@@ -208,8 +208,8 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const usable = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= minLeg && leg.price >= minPrice;
   const status = best.held_because.length ? `<span class="badge warning" tabindex="0" data-tip="${e(best.held_because.join("; "))}">! Held back</span>`
     : !best.market_usable ? `<span class="badge neutral" tabindex="0" data-tip="${e(best.market_note ?? "Not tested")}">• Untested market</span>`
-    : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: the engine only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
-    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good" tabindex="0" data-tip="Passed every check, so the engine can put it on a slip">✓ Can go on a slip</span>`;
+    : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: ScoreVane only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
+    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good" tabindex="0" data-tip="Passed every check, so ScoreVane can put it on a slip">✓ Can go on a slip</span>`;
   const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `<b class="who">${e(t)}</b>: ${e(n!.join(", "))}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
@@ -250,7 +250,7 @@ export function testedNote(t: Tested | null | undefined) {
 function sureCard(sure: WeeklySure | undefined, rule: string, tested?: Tested | null) {
   if (!sure) return "";
   const sizes = Object.entries(sure.slips).sort((a, b) => Number(a[0]) - Number(b[0]));
-  const head = `<h2 class="games-head">Surest winners ${info(`Every winner (never the draw) the engine gives ${whole(sure.min_chance)} or more this week, the likelier side of each game, surest first. ${rule} Each one still loses sometimes: a 85% pick loses about 1 time in 7, and a slip needs every leg to win.`)}</h2>`;
+  const head = `<h2 class="games-head">Surest winners ${info(`Every winner (never the draw) ScoreVane gives ${whole(sure.min_chance)} or more this week, the likelier side of each game, surest first. ${rule} Each one still loses sometimes: a 85% pick loses about 1 time in 7, and a slip needs every leg to win.`)}</h2>`;
   if (!sure.legs.length) return `${head}<p class="empty">No winner at ${whole(sure.min_chance)} or more has a price yet. More games get prices as the week goes on.</p>`;
   const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
     ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
@@ -275,8 +275,8 @@ function tenOption(tab: WeeklyTab, weekly: Weekly, rule: string) {
   const longCard = slipCard("Long slip", `As many legs as possible, up to ${rules.max_legs}, still paying at least ${times(target)} and keeping at least ${whole(longShare)} of the ${times(target)} slip's chance. ${rule}`, long,
     ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - longShare)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.");
   const ret = ten ? ` Returns ${ten.expected_return.toFixed(2)} per 1 staked.` : "";
-  return `<details class="card ten-option"${tab.slips.best ? "" : " open"}><summary><b>${times(target)} slips: the long shot</b> <span class="muted small">An option, not the engine's advice.${e(ret)}</span></summary>
-    <p class="muted small">A ${times(target)} slip wins about 1 week in 12 to 15 and pays the bookmakers' margin on every leg, so over time it returns less than it costs. Stake it as a long shot you can afford to lose, not as the engine's pick.</p>
+  return `<details class="card ten-option"${tab.slips.best ? "" : " open"}><summary><b>${times(target)} slips: the long shot</b> <span class="muted small">An option, not ScoreVane's advice.${e(ret)}</span></summary>
+    <p class="muted small">A ${times(target)} slip wins about 1 week in 12 to 15 and pays the bookmakers' margin on every leg, so over time it returns less than it costs. Stake it as a long shot you can afford to lose, not as ScoreVane's pick.</p>
     <div class="slips">${tenCard}${longCard}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
@@ -290,7 +290,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const cards = offered.length
     ? offered.map((slip) => slipCard(sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "")).join("")
     : `<article class="slip"><div class="slip-head"><h3>No slip worth placing at these prices</h3></div>
-      <p>Every chance here starts from the price it is compared with, less the bookmakers' margin, so a leg at its own bookmaker's price returns a little under 1 per 1 staked, and a slip multiplies that loss by each leg. The engine therefore offers no slip unless one returns at least ${minReturn.toFixed(2)}.</p>
+      <p>Every chance here starts from the price it is compared with, less the bookmakers' margin, so a leg at its own bookmaker's price returns a little under 1 per 1 staked, and a slip multiplies that loss by each leg. ScoreVane therefore offers no slip unless one returns at least ${minReturn.toFixed(2)}.</p>
       <p><b>Bets worth making are on the Value tab</b>: a price at another book or exchange above Pinnacle's fair chance, as singles, with a stake.</p></article>`;
   const days = new Map<string, WeeklyRow[]>();
   const minPrice = rules.min_price ?? 0;
@@ -411,7 +411,7 @@ function againstPrice(a: NonNullable<Review["against"]>) {
     ${row("All picks", all)}
     ${group("By sport", Object.entries(a.by_sport).map(([k, t]) => [sportName(k), t]))}
     ${group("By market", Object.entries(a.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]))}
-    ${group("By the engine's chance", Object.entries(a.by_band))}</tbody></table></div>`;
+    ${group("By ScoreVane's chance", Object.entries(a.by_band))}</tbody></table></div>`;
 }
 
 const LOSS_TONE: Record<LossVerdict, [string, string]> = { "close call": ["neutral", "Close call"], "beaten clearly": ["warning", "Beaten clearly"], "market knew more": ["critical", "Market knew more"] };
@@ -419,7 +419,7 @@ const LOSS_TONE: Record<LossVerdict, [string, string]> = { "close call": ["neutr
 /** A rule's words from its id and kind, with competition codes as names. */
 function ruleWords(p: Losses["proposals"][number]) {
   if (p.kind === "competition") return `Hold every pick in ${competition(p.value)}`;
-  if (p.kind === "band") return `Hold picks the engine gives ${p.value}`;
+  if (p.kind === "band") return `Hold picks ScoreVane gives ${p.value}`;
   if (p.kind === "sport") return new Markup(`Hold every ${e(sportName(p.value))} pick`);
   const [sport, market] = p.value.split(" ");
   return new Markup(`Hold ${e(sportName(sport!))} ${e((MARKET_NAMES[market as WeeklyLeg["market"]] ?? market ?? "").toLowerCase())} picks`);
@@ -435,12 +435,12 @@ function lossReview(l: Losses) {
   const v = l.verdicts;
   const total = (v["close call"] ?? 0) + (v["beaten clearly"] ?? 0) + (v["market knew more"] ?? 0);
   const overall = a.verdict === "too early" ? `${a.lost} of ${a.settled} settled picks lost, where their chances said ${a.expected?.toFixed(1)}. That is within luck so far (±${a.luck?.toFixed(1)}); about ${l.enough} settled picks in a group are needed before a lag means a mistake.`
-    : a.verdict === "losing more than its chances" ? `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected: more than luck explains (±${a.luck?.toFixed(1)}). The engine's chances are too high somewhere; the rules below say where.`
-    : `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected, within what luck covers (±${a.luck?.toFixed(1)}): the losses are the ones the chances allowed for, not the engine's mistakes.`;
+    : a.verdict === "losing more than its chances" ? `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected: more than luck explains (±${a.luck?.toFixed(1)}). ScoreVane's chances are too high somewhere; the rules below say where.`
+    : `${a.lost} of ${a.settled} lost where ${a.expected?.toFixed(1)} were expected, within what luck covers (±${a.luck?.toFixed(1)}): the losses are the ones the chances allowed for, not ScoreVane's mistakes.`;
   const tiles = total ? `<div class="stats">
     <div class="stat"><div class="stat-value">${v["close call"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="Lost narrowly while the market still agreed with us at kickoff: the losses a chance allows for.">close calls (luck)</div></div>
     <div class="stat"><div class="stat-value">${v["beaten clearly"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="Lost by more, while the market agreed. One is noise; many in one sport, market or league is a pattern, which the rules below look for.">beaten clearly</div></div>
-    <div class="stat"><div class="stat-value">${v["market knew more"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="The closing price fell at least 7 points below our chance before kickoff: news we did not have. These are the engine's misses.">market knew more (our miss)</div></div></div>` : "";
+    <div class="stat"><div class="stat-value">${v["market knew more"] ?? 0}</div><div class="stat-label" tabindex="0" data-tip="The closing price fell at least 7 points below our chance before kickoff: news we did not have. These are ScoreVane's misses.">market knew more (our miss)</div></div></div>` : "";
   const rules = l.proposals.length ? `<ul class="rules">${l.proposals.map((p) => {
     const [tone, label] = p.state === "approved" ? ["good", `✓ Approved ${p.on ?? ""}`] : p.state === "rejected" ? ["neutral", `Rejected ${p.on ?? ""}`] : p.state === "awaiting your approval" ? ["warning", "! Awaiting your approval"] : ["neutral", "Watching"];
     return `<li><div><b>${e(ruleWords(p))}</b> <span class="badge ${tone}">${e(label.trim())}</span><div class="muted small">${e(p.evidence)}</div>${p.state === "awaiting your approval" ? `<div class="small">To apply it, tell Claude: <code>approve ${e(p.id)}</code> (or reject it).</div>` : ""}</div></li>`;
@@ -450,9 +450,9 @@ function lossReview(l: Losses) {
     return `<tr><td class="nowrap">${e(shortDate(x.kickoff.slice(0, 10)))}</td><td><span class="pick">${e(x.pick)}</span><div class="muted small">${e(x.home)} v ${e(x.away)} · ${e(competition(x.competition))}</div></td>
       <td class="n">${whole(x.chance)}</td><td><span class="badge ${tone}">${e(label)}</span><div class="muted small">${e(x.why)}</div></td></tr>`;
   }).join("");
-  return `<h3>Why picks lost ${info("Each lost pick is checked against DraftKings' closing price and the score. Close call: the market agreed and it lost narrowly, which is luck. Beaten clearly: lost by more while the market agreed. Market knew more: the price moved against it before kickoff, news the engine missed.")}</h3>
+  return `<h3>Why picks lost ${info("Each lost pick is checked against DraftKings' closing price and the score. Close call: the market agreed and it lost narrowly, which is luck. Beaten clearly: lost by more while the market agreed. Market knew more: the price moved against it before kickoff, news ScoreVane missed.")}</h3>
     <p class="small">${e(overall)}</p>${tiles}
-    <h3>What the engine is learning ${info("A sport, market, league or chance group that loses more often than its chances say, by more than luck covers over at least 100 settled picks, becomes a proposed rule. Nothing changes until you approve it; then the daily build holds the picks it covers. Every chance is also recalibrated monthly from all settled results.")}</h3>
+    <h3>What ScoreVane is learning ${info("A sport, market, league or chance group that loses more often than its chances say, by more than luck covers over at least 100 settled picks, becomes a proposed rule. Nothing changes until you approve it; then the daily build holds the picks it covers. Every chance is also recalibrated monthly from all settled results.")}</h3>
     ${rules}
     ${rows ? `<details class="card"><summary><b>Every recent loss, with its reason</b></summary><div class="scroll"><table><thead><tr><th>Day</th><th>Pick</th><th class="n">Chance</th><th>Why it lost</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : ""}`;
 }
@@ -467,18 +467,18 @@ const tabName = (tab: string) => sportTag(tab, TAB_NAMES[tab] ?? tab);
 function slipStat(review: Review) {
   if (!review.slips.length) return "";
   const t = review.distinct_slips ?? review.slips.reduce((a, s) => ({ settled: a.settled + s.settled, won: a.won + s.won, expected: a.expected + s.expected, profit: a.profit + s.profit }), { settled: 0, won: 0, expected: 0, profit: 0 });
-  const tip = `The 10× slips shown until 6 Dec 2026 were priced to win about 1 time in 12, so a run of losses was the normal result: with ${t.settled} settled, ${t.expected.toFixed(1)} wins were expected. Judge the engine on its picks above, which settle far faster. The same slip shown on two pages counts once.`;
+  const tip = `The 10× slips shown until 6 Dec 2026 were priced to win about 1 time in 12, so a run of losses was the normal result: with ${t.settled} settled, ${t.expected.toFixed(1)} wins were expected. Judge ScoreVane on its picks above, which settle far faster. The same slip shown on two pages counts once.`;
   return `<div class="stat"><div class="stat-value">${t.won} / ${t.settled}</div><div class="stat-label" tabindex="0" data-tip="${e(tip)}">slips won (expected ${t.expected.toFixed(1)})</div></div>`;
 }
 
 export function renderReview(review: Review | null) {
   if (!review || review.days.length === 0) return `<p class="empty">No picks archived yet. The daily picks run saves each morning's picks before kickoff and settles them once their games finish.</p>`;
   const all = review.legs.all;
-  const intro = `<p class="intro">Picks archived on ${e(review.days.length)} day${review.days.length === 1 ? "" : "s"} since ${e(shortDate(review.days[0]!))}, each kept from the first day it was picked, at that day's price. ${e(review.legs.pending)} still to play. ${info("Every leg that passed every check is archived each morning before kickoff and never changed. A leg picked on several days counts once. Expected is the sum of the engine's chances: if the chances are right, Won should land close to it. Profit is what 1 on each pick alone would have made at the archived price.")}</p>`;
+  const intro = `<p class="intro">Picks archived on ${e(review.days.length)} day${review.days.length === 1 ? "" : "s"} since ${e(shortDate(review.days[0]!))}, each kept from the first day it was picked, at that day's price. ${e(review.legs.pending)} still to play. ${info("Every leg that passed every check is archived each morning before kickoff and never changed. A leg picked on several days counts once. Expected is the sum of ScoreVane's chances: if the chances are right, Won should land close to it. Profit is what 1 on each pick alone would have made at the archived price.")}</p>`;
   if (!all.settled) return `${intro}<p class="empty">Nothing has finished yet. Results appear the morning after the games.</p>`;
   const stats = `<div class="stats">
     <div class="stat"><div class="stat-value">${e(all.won)} / ${e(all.settled)}</div><div class="stat-label">picks won (${whole(all.won / all.settled)})</div></div>
-    <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">the engine expected (${whole(all.expected / all.settled)})</div></div>
+    <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">ScoreVane expected (${whole(all.expected / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${signedUnits(all.profit)}</div><div class="stat-label">profit at 1 per pick</div></div>
     ${slipStat(review)}</div>`;
   const slipRows = review.slips.map((s) => [new Markup(`${tabName(s.tab)}, ${e(kindName(s.kind))}`), s] as [Markup, Tally]);
@@ -494,7 +494,7 @@ export function renderReview(review: Review | null) {
     ${review.losses ? lossReview(review.losses) : ""}
     ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [sportName(k), t]), "Every archived pick that passed every check, by sport.")}
     ${tallyTable("By market", Object.entries(review.legs.by_market).map(([k, t]) => [MARKET_NAMES[k as WeeklyLeg["market"]] ?? k, t]), "Winner, double chance, handicap and total.")}
-    ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance the engine gave them. If the chances are right, each group wins about as often as its chance says.")}
+    ${tallyTable("By chance", Object.entries(review.legs.by_band), "Picks grouped by the chance ScoreVane gave them. If the chances are right, each group wins about as often as its chance says.")}
     ${tallyTable("Slips", slipRows, "Each day's slips per page: the 10× and long slips until 6 Dec 2026, then the best single, double and treble that returned at least 1. A slip wins only if every leg wins; a void leg drops out at price 1.")}
     ${recent}${legs}`;
 }

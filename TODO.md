@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] 16 Dec: plain names on the public tabs: Engine is "Calibrated odds" (a chances column or row) and "ScoreVane" in sentences ("ScoreVane lowers the chance…"); LightGBM is "the Model", Elo "Team rating", Dixon-Coles "Goals model"; log loss and Brier are "error score"; price-free is "without the odds"; margin out is "margin removed"; held back is "left off slips". Internal keys, file names and comments are unchanged. ScoreVane reads both the old and new source names from Predictions, so the track record keeps working through the switch.
+
 - [x] 16 Dec: Build a slip can fetch its board from a file named in bs-data's data-src instead of reading it inline (showing "Loading this week's games…" meanwhile). ScoreVane serves the board as /intel-assets/build-data.json once a run's builder script has this (its page drops from about 1.08 MB to 74 KB of HTML); the dashboard and older runs keep the board inline.
 
 - [x] 16 Dec: the "Not playing this week" leagues (Predictions, Analyst, Build a slip) link to ScoreVane's "when does it return" page for each league (/leagues/<slug>/return; SCOREVANE_ACTIONS.leagues). Slugs are made from the league name as ScoreVane's catalog does; every COMPETITIONS name was checked to have a ScoreVane page.

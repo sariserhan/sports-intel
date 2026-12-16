@@ -63,12 +63,12 @@ export function bettingSlips(matches: readonly Match[], now: Date): Slip[] {
   const goals = matches.filter((match) => match.kickoff && match.kickoff > now && match.over25 !== null && agreesWithMarket(match))
     .map((match): Leg => ({ match, side: "over", model: match.over25!, market: null })).sort((a, b) => b.model - a.model);
   return [
-    { title: "Safest", risk: "low", rule: "The three double chances LightGBM is surest of, each containing the result it expects.", legs: take(safe, 3) },
+    { title: "Safest", risk: "low", rule: "The three double chances the Model is surest of, each containing the result it expects.", legs: take(safe, 3) },
     { title: "Every league", risk: "low", rule: "The safest double chance in each league this week, and a second where it is at least 80%.", legs: mix.sort((a, b) => a.match.code.localeCompare(b.match.code) || b.model - a.model) },
-    { title: "A bit risky", risk: "medium", rule: "The three straight results LightGBM is surest of.", legs: take(surest, 3) },
-    { title: "Ambitious", risk: "high", rule: "Five straight results, each the one LightGBM expects at 45% or more. Ambitious for its length, not its long shots.", legs: take(surest.filter((leg) => leg.model >= 0.45), 5) },
-    { title: "Model v market", risk: "medium", rule: "Results LightGBM expects where it is furthest above the market.", legs: take(surest.filter((leg) => leg.market !== null && edge(leg) > 0).sort((a, b) => edge(b) - edge(a)), 3) },
-    { title: "Goals", risk: "medium", rule: "Matches LightGBM most expects to have over 2.5 goals. No market price is held for this.", legs: take(goals, 3) },
+    { title: "A bit risky", risk: "medium", rule: "The three straight results the Model is surest of.", legs: take(surest, 3) },
+    { title: "Ambitious", risk: "high", rule: "Five straight results, each the one the Model expects at 45% or more. Ambitious for its length, not its long shots.", legs: take(surest.filter((leg) => leg.model >= 0.45), 5) },
+    { title: "Model v market", risk: "medium", rule: "Results the Model expects where it is furthest above the market.", legs: take(surest.filter((leg) => leg.market !== null && edge(leg) > 0).sort((a, b) => edge(b) - edge(a)), 3) },
+    { title: "Goals", risk: "medium", rule: "Matches the Model most expects to have over 2.5 goals. No market price is held for this.", legs: take(goals, 3) },
   ];
 }
 
@@ -115,13 +115,13 @@ export function reasons(leg: Leg): string[] {
   if (leg.side === "over") {
     if (facts?.goalsHome != null && facts.goalsAway != null) out.push(`Goals model expects ${one(facts.goalsHome + facts.goalsAway)} goals (${home} ${one(facts.goalsHome)}, ${away} ${one(facts.goalsAway)})`);
     if (facts?.form) out.push(`Last 5: ${home} score ${one(facts.form.scored[0])} and concede ${one(facts.form.conceded[0])} a game; ${away} ${one(facts.form.scored[1])} and ${one(facts.form.conceded[1])}`);
-    if (facts?.overChance != null) out.push(`Dixon-Coles gives over 2.5 ${share(facts.overChance)}`);
+    if (facts?.overChance != null) out.push(`The goals model gives over 2.5 ${share(facts.overChance)}`);
     return out;
   }
   const single = SIDES.find((side) => side === leg.side);
   const favourite = match.lightgbm ? SIDES.reduce((best, side) => (match.lightgbm![side]! > match.lightgbm![best]! ? side : best)) : null;
   if (single && favourite && favourite !== single && leg.market !== null) {
-    out.push(`Outsider, not the likely result: LightGBM gives it ${share(leg.model)} and expects ${favourite === "draw" ? "a draw" : favourite === "home" ? home : away} (${share(match.lightgbm![favourite]!)}). It is here only because the market gives it ${share(leg.market)}`);
+    out.push(`Outsider, not the likely result: the Model gives it ${share(leg.model)} and expects ${favourite === "draw" ? "a draw" : favourite === "home" ? home : away} (${share(match.lightgbm![favourite]!)}). It is here only because the market gives it ${share(leg.market)}`);
   }
   const backs = leg.side === "home" || leg.side === "home-draw" ? "home" : leg.side === "away" || leg.side === "draw-away" ? "away" : null;
   if (backs) {
@@ -129,7 +129,7 @@ export function reasons(leg: Leg): string[] {
     const [at, them] = backs === "home" ? ([0, 1] as const) : ([1, 0] as const);
     if (facts?.ratingGap != null) {
       const gap = backs === "home" ? facts.ratingGap : -facts.ratingGap;
-      out.push(gap >= 25 ? `Elo rates ${team} ${Math.round(gap)} points above ${other}` : gap <= -25 ? `Against it: Elo rates ${team} ${Math.round(-gap)} points below ${other}` : `Elo sees the two sides as nearly even`);
+      out.push(gap >= 25 ? `The team rating puts ${team} ${Math.round(gap)} points above ${other}` : gap <= -25 ? `Against it: the team rating puts ${team} ${Math.round(-gap)} points below ${other}` : `The team rating sees the two sides as nearly even`);
     }
     if (facts?.goalsHome != null && facts.goalsAway != null) {
       const [mine, theirs] = backs === "home" ? [facts.goalsHome, facts.goalsAway] : [facts.goalsAway, facts.goalsHome];
@@ -149,17 +149,17 @@ export function reasons(leg: Leg): string[] {
     }
   } else {
     const draw = match.lightgbm?.draw;
-    if (leg.side === "home-away" && draw != null) out.push(`LightGBM gives the draw only ${share(draw)}`);
-    if (leg.side === "draw" && facts?.ratingGap != null) out.push(`Elo gap is ${Math.round(Math.abs(facts.ratingGap))} points`);
+    if (leg.side === "home-away" && draw != null) out.push(`The Model gives the draw only ${share(draw)}`);
+    if (leg.side === "draw" && facts?.ratingGap != null) out.push(`The team rating gap is ${Math.round(Math.abs(facts.ratingGap))} points`);
     if (facts?.goalsHome != null && facts.goalsAway != null) out.push(`Goals model expects ${home} ${one(facts.goalsHome)}, ${away} ${one(facts.goalsAway)}`);
   }
   if (single) {
-    const others = [match.elo?.[single] != null ? `Elo ${share(match.elo[single]!)}` : null, match.dixonColes ? `Dixon-Coles ${share(match.dixonColes[single])}` : null].filter(Boolean);
+    const others = [match.elo?.[single] != null ? `Team rating ${share(match.elo[single]!)}` : null, match.dixonColes ? `Goals model ${share(match.dixonColes[single])}` : null].filter(Boolean);
     if (others.length) out.push(`Other models: ${others.join(", ")}`);
   }
   if (leg.market !== null) {
     const gap = Math.round((leg.model - leg.market) * 100);
-    out.push(gap >= 3 ? `LightGBM is ${gap} points above the market's ${share(leg.market)}` : gap <= -3 ? `The market is surer, at ${share(leg.market)}` : `In line with the market's ${share(leg.market)}`);
+    out.push(gap >= 3 ? `The Model is ${gap} points above the market's ${share(leg.market)}` : gap <= -3 ? `The market is surer, at ${share(leg.market)}` : `In line with the market's ${share(leg.market)}`);
   }
   return out;
 }

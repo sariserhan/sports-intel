@@ -44,7 +44,7 @@ export const US_ENOUGH = 200;
 
 /** Home and away in percent, the likelier side in bold. */
 function pair(home: number | null, who: string, row: UsRow) {
-  if (home === null) return `<span class="muted" tabindex="0" data-tip="Elo needs a few games this season from both teams first.">none</span>`;
+  if (home === null) return `<span class="muted" tabindex="0" data-tip="The team rating needs a few games this season from both teams first.">none</span>`;
   const [h, a] = [Math.round(home * 100), 100 - Math.round(home * 100)];
   const text = home >= 0.5 ? `<b>${h}</b> · ${a}` : `${h} · <b>${a}</b>`;
   return `<span class="triple" tabindex="0" data-tip="${e(`${who}: ${row.home} ${pct(home)}, ${row.away} ${pct(1 - home)}`)}">${text}</span>`;
@@ -72,23 +72,23 @@ function recordTable(us: UsPredictions) {
   }).join("");
   return `<div class="card us-record"><h3>How these forecasts have done</h3>
     <p class="muted small">Played games since ${e((us.since ?? "").slice(0, 10))}, ties left out. "Favourite won" is how often each source's likelier side won. Log-loss scores the chances themselves: lower is better, best in bold. Under ${US_ENOUGH} games a gap is mostly luck.</p>
-    <div class="scroll"><table><thead><tr><th>League</th><th class="n">Games</th><th class="n">Elo: favourite won</th><th class="n">Market</th><th class="n">Engine</th><th class="n">Elo: log-loss</th><th class="n">Market</th><th class="n">Engine</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    <div class="scroll"><table><thead><tr><th>League</th><th class="n">Games</th><th class="n">Team rating: favourite won</th><th class="n">Market</th><th class="n">Calibrated odds</th><th class="n">Team rating: error score</th><th class="n">Market</th><th class="n">Calibrated odds</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /** The section under the football forecasts. Empty when the daily run has not written the file. */
 export function renderUsPredictions(us: UsPredictions | null) {
   if (!us) return "";
   const head = `<h2 class="us-head">Basketball, hockey and ${sportTag("football", "American football")}</h2>
-    <p class="intro"><span>The NBA, college basketball, the NHL, the NFL and college football, from this week's board and the past seven days. Each game has three home · away chances: <em class="us-src">Elo</em>, the engine's own rating of the teams from their earlier games; <em class="us-src">Market</em>, DraftKings' price without its margin; and <em class="us-src">Engine</em>, the chance the picks use. The engine's monthly tests (REFITS.md) have so far found Elo and its other factors less accurate than the market in every league, so Engine starts from Market and adds only its calibration. College basketball shows only the games on the board.</span></p>`;
+    <p class="intro"><span>The NBA, college basketball, the NHL, the NFL and college football, from this week's board and the past seven days. Each game has three home · away chances: <em class="us-src">Team rating</em>, ScoreVane's own rating of the teams from their earlier games; <em class="us-src">Market</em>, DraftKings' price without its margin; and <em class="us-src">Calibrated odds</em>, the chance the picks use. Monthly tests have so far found the team rating and its other factors less accurate than the market in every league, so Calibrated odds starts from Market and adds only an adjustment from how similar prices did in the past. College basketball shows only the games on the board.</span></p>`;
   if (!us.games.length) return `${head}<p class="empty">No game this week yet. The daily run adds them each morning.</p>`;
   const leagues = us.leagues.filter((l) => us.games.some((g) => g.league === l));
   const days = Map.groupBy(us.games, (g) => g.kickoff.slice(0, 10));
-  const lateTip = "Worked out after the game, from earlier games and DraftKings' price: the log began after it was played. Elo still uses only games before it.";
+  const lateTip = "Worked out after the game, from earlier games and DraftKings' price: the log began after it was played. The team rating still uses only games before it.";
   return `${head}${recordTable(us)}
     <div class="toolbar"><div class="filters" role="group" aria-label="Leagues, choose any" data-pick="us-predictions" data-target="us-predictions">${["all", ...leagues].map((code, i) => `<button type="button" class="us-filter" data-league="${e(code)}" aria-pressed="${i === 0}">${code === "all" ? "" : flagCrest(code)}${e(code === "all" ? "All" : name(code))}</button>`).join("")}</div></div>
-    <div id="us-predictions">${[...days].map(([day, rows]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Elo</th><th>Market</th><th>Engine</th><th>Result</th></tr></thead><tbody>
+    <div id="us-predictions">${[...days].map(([day, rows]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Team rating</th><th>Market</th><th>Calibrated odds</th><th>Result</th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(name(r.league))}${r.late ? ` · <span tabindex="0" data-tip="${e(lateTip)}">worked out after</span>` : ""}</div></td>
-        <td>${pair(r.elo, "Elo", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Engine", r)}</td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
+        <td>${pair(r.elo, "Team rating", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Calibrated odds", r)}</td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
     </tbody></table></div></div>`).join("")}</div>
     <p class="foot">Home · away in percent, likeliest in bold. Kept as of the last run before kickoff and never changed after.</p>`;
 }

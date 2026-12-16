@@ -204,7 +204,7 @@ describe("betting slips", () => {
     expect(page).toContain("Eredivisie");
     expect(page).toContain("Not collected yet");
     expect(page).toContain("Results behind");
-    expect(page).toContain("Between rounds");
+    expect(page).toContain("Not forecast yet");
   });
 
   it("says so when no match is still to be played", () => {
@@ -441,5 +441,12 @@ describe("the theme switch", () => {
     for (const k of ["auto", "light", "dark"]) expect(page).toContain(`data-theme-set="${k}"`);
     expect(page).toContain(":root:not([data-theme=light])");
     expect(page).toContain(":root[data-theme=dark]{");
+  });
+});
+
+describe("withoutImages", () => {
+  it("keeps a crest's flag when the image goes", async () => {
+    const { withoutImages } = await import("../../src/dashboard/page.js");
+    expect(withoutImages(`<img class="crest" data-flag="🇩🇪" src="x.png" alt="">Bundesliga<img src="y.png">`)).toBe(`<span class="crest flag-crest" aria-hidden="true">🇩🇪</span>Bundesliga`);
   });
 });

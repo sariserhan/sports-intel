@@ -212,16 +212,17 @@ function leagueStrip(data: Dashboard) {
       : !check ? ["neutral", "Collected, not checked yet", "The next daily run checks its results are current."]
       : check.status !== "fresh" ? ["warning", "Results behind", `${check.reason ?? "Results are not current"}. Forecasts wait until they are.`]
       : upcoming ? ["good", `${upcoming} to play`, "Forecast and waiting for kickoff."]
-      : ["neutral", "Between rounds", "Forecasts are made 1 to 4 days before kickoff."];
+      : ["neutral", "Not forecast yet", "The Model forecasts each match 1 to 4 days before kickoff."];
     const next = entry.next ? (entry.next === today ? "today" : new Date(`${entry.next}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })) : "unknown";
     return `<div class="league"><div class="league-name">${crest(data.leagueLogos?.[entry.code], 20, entry.code)}${e(league(entry.code))}</div>${badge(tone, label, tip)}<div class="muted small">${forecast.length} forecast · next match ${e(next)}</div></div>`;
   });
-  return `<div class="leagues">${cards.join("")}</div>`;
+  // Said in so many words: these ten are the Model's, not the only leagues forecast.
+  return `<div class="leagues-head"><p class="leagues-title">The Model's ${leagues.length} leagues</p><p class="muted small">Every other league and cup below is forecast too, by the Analyst and the calibrated odds.</p></div><div class="leagues">${cards.join("")}</div>`;
 }
 
 /** A small crest, or an empty slot of the same size so names stay aligned. */
 export const crest = (url: string | null | undefined, size = 18, code?: string) =>
-  !url && code ? flagCrest(code) : url ? `<img class="crest" src="${e(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="crest" aria-hidden="true"></span>`;
+  !url && code ? flagCrest(code) : url ? `<img class="crest"${code && flagOf(code) ? ` data-flag="${flagOf(code)}"` : ""} src="${e(url)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="crest" aria-hidden="true"></span>`;
 
 const FORM: Record<string, [string, string, string]> = { W: ["w", "✓", "won"], D: ["d", "–", "drew"], L: ["l", "✕", "lost"] };
 
@@ -436,7 +437,7 @@ i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{backgroun
 .matches .time{font-variant-numeric:tabular-nums;color:var(--text2);width:48px}.match{min-width:200px}.team{font-weight:600}
 .extra{display:none}.wide .extra{display:table-cell}
 .split{width:128px}.split-bar{display:flex;gap:2px;height:6px;margin-bottom:4px}.split-bar span{border-radius:2px;min-width:2px}
-.leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}.league{min-width:0}.league .badge{white-space:normal;max-width:100%;border-radius:10px}
+.leagues-head{margin-bottom:10px}.leagues-head p{margin:0}.leagues-title{font-weight:600}.leagues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px}.league{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:5px;justify-items:start}.league-name{font-weight:600;font-size:14px}.league{min-width:0}.league .badge{white-space:normal;max-width:100%;border-radius:10px}
 .crest{display:inline-block;width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:6px;flex:none}.leg-match .crest{width:16px;height:16px;margin-right:4px;vertical-align:-3px}.filter .crest{width:16px;height:16px;margin-right:5px;vertical-align:-3px}.league-name{display:flex;align-items:center}.league-name .crest{width:20px;height:20px}
 .forms{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}.form{display:inline-flex;gap:3px}.form i{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-style:normal;font-weight:700;color:#fff;line-height:1}.form i.now{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--text2)}.form .w{background:var(--win)}.form .l{background:var(--loss)}.form .d{background:var(--drawn)}
 .triple{font-variant-numeric:tabular-nums;color:var(--text3);font-size:13px;white-space:nowrap}.triple b{color:var(--text);font-weight:700}
@@ -623,7 +624,9 @@ export type SiteInput = {
   valueRecord: ValueRecord | null; press: Press | null; analyst: Analyst | null; usAnalyst: UsAnalyst | null; myBets: MyBets | null; actions: SiteActions;
 };
 /** Every image tag goes: crests and logos are trademarks the public site does not show. */
-export const withoutImages = (html: string) => html.replace(/<img\b[^>]*>/gi, "");
+export const withoutImages = (html: string) => html
+  .replace(/<img class="crest" data-flag="([^"]+)"[^>]*>/g, '<span class="crest flag-crest" aria-hidden="true">$1</span>')
+  .replace(/<img\b[^>]*>/gi, "");
 
 export function renderSiteSections(data: Dashboard, input: SiteInput) {
   const { weekly, review, books, analyst, usAnalyst, press, actions } = input;

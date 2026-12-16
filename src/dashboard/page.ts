@@ -296,6 +296,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
     </div>
     ${restingLine(resting, shown, leagues)}
     ${legend}
+    <h2 class="vh">Games by day</h2>
     <div id="predictions">
     ${days.map(([day, group]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Match</th><th>Model</th><th>Market</th><th class="extra">Team rating</th><th class="extra">Goals model</th><th class="extra n">Over 2.5</th><th class="extra n">Both score</th><th>Study bet</th><th>Result</th></tr></thead><tbody>
       ${group.sort((a, b) => a.at - b.at).map((row) => row.html).join("")}
@@ -453,6 +454,7 @@ a{color:inherit}figure{margin:0 0 14px}svg{display:block;width:100%;height:auto}
 .meters{display:grid;gap:14px}.meter-head{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:5px}.track{position:relative;height:8px;background:var(--neutral-bg);border-radius:4px}.fill{height:100%;background:var(--series);border-radius:4px}.stop{position:absolute;top:-3px;width:2px;height:14px;background:var(--text)}
 .bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:minmax(90px,160px) 1fr 70px;gap:10px;align-items:center;font-size:13px}.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-track{display:block}.bar-fill{display:block;height:8px;background:var(--series);border-radius:0 4px 4px 0}.bar-value{text-align:right;font-variant-numeric:tabular-nums;color:var(--text2)}
 [tabindex]:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 #tip{position:fixed;z-index:5;max-width:min(300px,calc(100vw - 16px));box-sizing:border-box;box-shadow:0 4px 14px rgb(0 0 0/.18);padding:7px 10px;border-radius:8px;background:var(--text);color:var(--surface);font-size:13px;line-height:1.4;pointer-events:none;display:none}
 #tip::before{content:"";position:absolute;left:var(--ax,50%);width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg)}#tip.below::before{top:-5px}#tip.above::before{bottom:-5px}
 .tip-on.info,.info:hover{border-color:var(--text);color:var(--text);background:var(--neutral-bg)}

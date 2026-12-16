@@ -28,7 +28,9 @@ jobs:
       - name: Main pages answer 200
         run: |
           failed=0
-          for path in / /top-3 /leagues /teams /predictions /picks /track-record /supporter /sitemap.xml /robots.txt; do
+          # A shared slip with one finished game (the /slip page reads ESPN for its result) and its share image.
+          slip='W1siNDAxOTEwMTE1IiwiYmFza2V0YmFsbCIsIm5iYSIsIjIwMjYtMTItMTZUMDE6MDBaIiwiQ2xldmVsYW5kIENhdmFsaWVycyIsIlNhbiBBbnRvbmlvIFNwdXJzIiwid2lubmVyIiwiYXdheSIsbnVsbCwiU2FuIEFudG9uaW8gU3B1cnMgdG8gd2luIl1d'
+          for path in / /top-3 /leagues /teams /predictions /picks /build /my-bets /watch /track-record /supporter /today.png "/slip?c=$slip" "/slip/image?c=$slip" /sitemap.xml /robots.txt; do
             ok=0
             for i in 1 2 3; do
               code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://scorevane.com$path")

@@ -102,11 +102,11 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="bs-sports" id="bs-sports" role="group" aria-label="Sport"></div>
         <div class="bs-filters">
           <label class="bs-field"><span>Day</span><select id="bs-day"></select></label>
-          <label class="bs-field"><span>Competition</span><select id="bs-comp"></select></label>
           <label class="bs-field bs-search"><span>Team</span><input id="bs-q" type="search" placeholder="Search a team or competition" autocomplete="off"></label>
           <label class="toggle"><input type="checkbox" id="bs-only"> Only legs that passed every check</label>
           <span class="muted small" id="bs-shown" role="status"></span>
         </div>
+        <div class="filters bs-comps" id="bs-comp" role="group" aria-label="Leagues, choose any" data-pick="builder"></div>
         <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>
         <div id="bs-list"></div>
       </div>
@@ -198,6 +198,7 @@ export const BUILDER_STYLE = `
 @media (max-width:640px){.fav-grid{grid-template-columns:1fr}}
 .bs{display:block}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
+.bs-comps{margin:0 0 10px}.bs-comps .flag{margin-right:3px}.bs-lg{margin:12px 0 4px;font-size:13px;font-weight:700;color:var(--text2)}.bs-lg:first-child{margin-top:4px}.bs-rank{font-size:12px;font-weight:600;color:var(--text3);margin-left:4px;white-space:nowrap}
 .bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}
 .bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}.bs-key.est{background:transparent;box-shadow:inset 0 0 0 2px var(--good)}
 .bs-games{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));align-items:start}

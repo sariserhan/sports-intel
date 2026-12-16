@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { at, kick } from "./localtime.js";
+import { flagOf } from "./flags.js";
 import { COMPETITIONS, historyText, type Meeting, type Similar } from "./weekly.js";
 
 /**
@@ -245,8 +246,8 @@ function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeti
   const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return `<p class="intro"><span>The Analyst forecasts every football game from the game itself: results, chances created and allowed, how each side plays (pressing, possession, directness, crossing, tempo), its formation, and its expected eleven, with players sent off left out and each player's attacking threat counted. It never sees a price. When line-ups are confirmed, about an hour before kickoff, the forecast is redone with the real elevens. Built ${e(a.built.replace("T", " "))} UTC.</span></p>
     ${recordCard(a)}
-    <div class="bs-filters"><label class="bs-field"><span>Competition</span><select id="an-league"><option value="">All</option>${leagues.map((l) => `<option value="${e(l)}">${e(COMPETITIONS[l] ?? l)}</option>`).join("")}</select></label>
-      <label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers <span class="muted small">(by ${Math.round(DISAGREE * 100)}+ points on home, draw or away)</span></label><span class="muted small" id="an-shown" role="status"></span></div>
+    <div class="filters an-leagues" role="group" aria-label="Leagues, choose any" data-pick="analyst">${["all", ...leagues].map((l) => `<button type="button" class="filter" data-league="${e(l)}" aria-pressed="${l === "all"}">${l === "all" ? "All" : `${flagOf(l) ? `${flagOf(l)} ` : ""}${e(COMPETITIONS[l] ?? l)}`}</button>`).join("")}</div>
+    <div class="bs-filters"><label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers <span class="muted small">(by ${Math.round(DISAGREE * 100)}+ points on home, draw or away)</span></label><span class="muted small" id="an-shown" role="status"></span></div>
     <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, history[g.id])).join("")}</div>`).join("")}</div>`;
 }
 
@@ -266,18 +267,20 @@ export const ANALYST_SCRIPT = `
   }
 })();
 (() => {
-  const league = document.getElementById("an-league"); const disagree = document.getElementById("an-disagree");
-  if (!league || !disagree) return;
+  // The league chips are the page's shared ones (COMMON_SCRIPT): any number of leagues, none for all.
+  const chips = document.querySelector('[data-pick="analyst"]'); const disagree = document.getElementById("an-disagree");
+  if (!chips || !disagree) return;
+  const chosen = () => new Set([...chips.querySelectorAll("[data-league]")].filter((b) => b.dataset.league !== "all" && b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.league));
   const draw = () => {
-    let n = 0;
+    let n = 0; const picked = chosen();
     for (const g of document.querySelectorAll(".an-game")) {
-      const show = (!league.value || g.dataset.league === league.value) && (!disagree.checked || Number(g.dataset.gap) >= ${DISAGREE});
+      const show = (!picked.size || picked.has(g.dataset.league)) && (!disagree.checked || Number(g.dataset.gap) >= ${DISAGREE});
       g.hidden = !show; if (show) n += 1;
     }
     for (const d of document.querySelectorAll("#an-list .day")) d.hidden = !d.querySelector(".an-game:not([hidden])");
     document.getElementById("an-shown").textContent = n + " game" + (n === 1 ? "" : "s");
   };
-  league.addEventListener("change", draw); disagree.addEventListener("change", draw); draw();
+  chips.addEventListener("si-pick", draw); disagree.addEventListener("change", draw); draw();
 })();
 `;
 
@@ -299,5 +302,6 @@ export const ANALYST_STYLE = `
 .an-us{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border:1px solid var(--line);border-radius:12px;margin:8px 0;padding:10px 12px;background:var(--surface,transparent)}
 .an-us .time{font-variant-numeric:tabular-nums;color:var(--text2);min-width:42px}.an-us .badge{white-space:normal}
 .an-sports{margin:0 0 12px}
+.an-leagues{margin:0 0 10px}
 @media (max-width:600px){.an-pred{align-items:flex-start;width:100%}}
 `;

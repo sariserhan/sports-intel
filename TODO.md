@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] League chips you can combine (16 Dec): Predictions (both sections), Analyst and Build a slip show every league as a chip; pick any number, All clears them, each list's choice kept on this device (COMMON_SCRIPT, data-pick, an si-pick event). Build a slip's Competition dropdown is gone; within each day its games are grouped league by league, and each team shows its table place ("4th of 20") when the game is a league game. Checked in Chromium.
+
 - [x] Scores tab: in each league box, games in play are listed first (then followed clubs' games, then by start time) (16 Dec).
 
 - [ ] Three more US books (14 Dec, the owner's request): Hard Rock Bet, Bally Bet and betPARX join the American sports' price call (nine books named, still one region, so no extra credits), Build a slip's book buttons and the Value tab, which now weighs every one of them against Pinnacle. ESPN Bet shows as theScore Bet (its new name; the key is still espnbet). The football prices come from the stored us,eu files, which do not carry these three (they are The Odds API's us2 region; collecting it would cost about half as many credits again), so on football they show nothing. Caesars and Fanatics are paid-plan only, bet365 (US) and Desert Diamond are not offered: owner told 14 Dec. The paper bettors' book order is unchanged. After the next daily run, check research/out/books.json carries hardrockbet, ballybet or betparx on an NBA or NHL game.

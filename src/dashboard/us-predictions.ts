@@ -85,7 +85,7 @@ export function renderUsPredictions(us: UsPredictions | null) {
   const days = Map.groupBy(us.games, (g) => g.kickoff.slice(0, 10));
   const lateTip = "Worked out after the game, from earlier games and DraftKings' price: the log began after it was played. Elo still uses only games before it.";
   return `${head}${recordTable(us)}
-    <div class="toolbar"><div class="filters" role="group" aria-label="League">${["all", ...leagues].map((code, i) => `<button type="button" class="us-filter" data-league="${e(code)}" aria-pressed="${i === 0}">${code === "all" ? "" : flagCrest(code)}${e(code === "all" ? "All" : name(code))}</button>`).join("")}</div></div>
+    <div class="toolbar"><div class="filters" role="group" aria-label="Leagues, choose any" data-pick="us-predictions" data-target="us-predictions">${["all", ...leagues].map((code, i) => `<button type="button" class="us-filter" data-league="${e(code)}" aria-pressed="${i === 0}">${code === "all" ? "" : flagCrest(code)}${e(code === "all" ? "All" : name(code))}</button>`).join("")}</div></div>
     <div id="us-predictions">${[...days].map(([day, rows]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Elo</th><th>Market</th><th>Engine</th><th>Result</th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(name(r.league))}${r.late ? ` · <span tabindex="0" data-tip="${e(lateTip)}">worked out after</span>` : ""}</div></td>
         <td>${pair(r.elo, "Elo", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Engine", r)}</td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
@@ -93,13 +93,8 @@ export function renderUsPredictions(us: UsPredictions | null) {
     <p class="foot">Home · away in percent, likeliest in bold. Kept as of the last run before kickoff and never changed after.</p>`;
 }
 
-/** League buttons for the section, the same way the football ones filter their table. */
-export const US_PREDICTIONS_SCRIPT = `
-document.querySelectorAll(".us-filter").forEach((button)=>button.addEventListener("click",()=>{const league=button.dataset.league;
-  document.querySelectorAll(".us-filter").forEach((other)=>other.setAttribute("aria-pressed",other===button));
-  document.querySelectorAll("#us-predictions tr[data-league]").forEach((row)=>{row.hidden=league!=="all"&&row.dataset.league!==league});
-  document.querySelectorAll("#us-predictions .day").forEach((day)=>{day.hidden=!day.querySelector("tr[data-league]:not([hidden])")})}));
-`;
+/** Its league chips are the page's shared ones (COMMON_SCRIPT, data-pick): nothing of its own to run. */
+export const US_PREDICTIONS_SCRIPT = "";
 
 export const US_PREDICTIONS_STYLE = `
 .us-src{font-style:normal;font-weight:700}

@@ -288,7 +288,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const theirs = [...new Set(others.map((r) => r.league))].sort((a, b) => otherName(a).localeCompare(otherName(b)));
   const days = [...Map.groupBy(rows, (row) => row.day)].sort((a, b) => a[0].localeCompare(b[0]));
   return `${leagueStrip(data)}<div class="toolbar">
-      <div class="filters" role="group" aria-label="League">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16, code)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${flagCrest(code)}${e(otherName(code))}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Leagues, choose any" data-pick="predictions" data-target="predictions">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16, code)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${flagCrest(code)}${e(otherName(code))}</button>`).join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
     ${legend}
@@ -461,10 +461,23 @@ const hide=()=>{tip.style.display="none"};
 document.addEventListener("mousemove",(event)=>{const target=event.target.closest?.("[data-tip]");target?show(target,event.clientX,event.clientY):hide()});
 document.addEventListener("focusin",(event)=>{const target=event.target.closest?.("[data-tip]");if(target){const box=target.getBoundingClientRect();show(target,box.left,box.top)}});
 document.addEventListener("focusout",hide);
-const filters=[...document.querySelectorAll(".filter")];
-filters.forEach((button)=>button.addEventListener("click",()=>{const league=button.dataset.league;filters.forEach((other)=>other.setAttribute("aria-pressed",other===button));
-  document.querySelectorAll("#predictions tr[data-league]").forEach((row)=>{row.hidden=league!=="all"&&row.dataset.league!==league});
-  document.querySelectorAll("#predictions .day").forEach((day)=>{day.hidden=!day.querySelector("tr[data-league]:not([hidden])")})}));
+// League chips ([data-pick]): All, or as many leagues as you like; each list's choice kept on this device.
+// A change tells the page with an "si-pick" event carrying the chosen leagues (empty: all of them);
+// a chip group with data-target hides that list's rows of the other leagues itself.
+(()=>{
+  const key=(g)=>"si-pick:"+g.dataset.pick;
+  const chips=(g)=>[...g.querySelectorAll("[data-league]")].filter((b)=>b.dataset.league!=="all");
+  const paint=(g,set)=>{let any=false;for(const b of chips(g)){const on=set.has(b.dataset.league);any||=on;b.setAttribute("aria-pressed",String(on))}const all=g.querySelector('[data-league="all"]');if(all)all.setAttribute("aria-pressed",String(!any))};
+  const chosen=(g)=>new Set(chips(g).filter((b)=>b.getAttribute("aria-pressed")==="true").map((b)=>b.dataset.league));
+  const rows=(id,set)=>{const box=document.getElementById(id);if(!box)return;box.querySelectorAll("tr[data-league]").forEach((row)=>{row.hidden=set.size>0&&!set.has(row.dataset.league)});box.querySelectorAll(".day").forEach((day)=>{day.hidden=!day.querySelector("tr[data-league]:not([hidden])")})};
+  const tell=(g)=>{const set=chosen(g);if(g.dataset.target)rows(g.dataset.target,set);g.dispatchEvent(new CustomEvent("si-pick",{bubbles:true,detail:set}))};
+  document.addEventListener("click",(event)=>{const b=event.target.closest?.("[data-pick] [data-league]");if(!b)return;const g=b.closest("[data-pick]");const set=chosen(g);
+    if(b.dataset.league==="all")set.clear();else if(set.has(b.dataset.league))set.delete(b.dataset.league);else set.add(b.dataset.league);
+    paint(g,set);try{localStorage.setItem(key(g),JSON.stringify([...set]))}catch{}tell(g)});
+  const saved=(g)=>{try{return new Set(JSON.parse(localStorage.getItem(key(g)))||[])}catch{return new Set()}};
+  window.SI_PICK={saved,paint};
+  for(const g of document.querySelectorAll("[data-pick]"))if(chips(g).length){paint(g,saved(g));tell(g)}
+})();
 // Every list of games folds by date: the first day open, the rest shut, each choice kept on this device.
 (()=>{
   const KEY="days-open";let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}

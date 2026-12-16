@@ -872,6 +872,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const shortDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   const name = (code) => D.names[code] || code;
+  const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
   /**
    * A competition's flag: its country's, from the code's prefix (ger.2 is Germany), England's and
    * Scotland's own, Europe's for UEFA's, Canada's for the CFL and the USA's for the other American
@@ -984,7 +985,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const byKey = new Map();
   for (const g of D.board.games) for (const l of g.legs) byKey.set(E.key(g, l), { g, l, key: E.key(g, l) });
   const cands = [...byKey.values()].filter((x) => E.passes(x.g, x.l, rules));
-  const state = { sport: "all", day: "", comp: "", q: "", only: false };
+  const state = { sport: "all", day: "", comps: new Set(), q: "", only: false };
   let slip = [];
   let note = "";
   let evaluated = null;
@@ -1171,7 +1172,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   function filtered() {
     const q = state.q.trim().toLowerCase();
     return D.board.games.filter((g) => !started(g) && (state.sport === "all" || g.sport === state.sport) && (!state.day || dayOf(g.kickoff) === state.day)
-      && (!state.comp || g.competition === state.comp)
+      && (!state.comps.size || state.comps.has(g.competition))
       && (!q || `${g.home} ${g.away} ${name(g.competition)}`.toLowerCase().includes(q))
       && (!state.only || g.legs.some((l) => E.passes(g, l, rules))));
   }
@@ -1188,7 +1189,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     }).join("");
     const form = g.form ? ` · ${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}` : "";
     const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `<b class="who">${esc(t)}</b>: ${esc(n.join(", "))}`);
-    return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)} <span class="muted">v</span> ${esc(g.away)}</div>
+    // Each side's place in its league table, when the game is a league game ("4th of 20").
+    const place = (side) => (g.rank?.[side] && g.rank.of ? `<span class="bs-rank" data-tip="${esc(`${side === "home" ? g.home : g.away}: ${ordinal(g.rank[side])} of ${g.rank.of} in the table`)}">${ordinal(g.rank[side])} of ${g.rank.of}</span>` : "");
+    return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team">${esc(g.home)}${place("home")} <span class="muted">v</span> ${esc(g.away)}${place("away")}</div>
       <div class="muted small">${esc(sportName(g.sport))} · ${league(g.competition)}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
@@ -1198,7 +1201,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     for (const g of games) by.set(dayOf(g.kickoff), [...(by.get(dayOf(g.kickoff)) || []), g]);
     const gone = D.board.games.filter(started).length;
     $("bs-shown").textContent = `${games.length} game${games.length === 1 ? "" : "s"}${gone ? ` · ${gone} already started, hidden` : ""}`;
-    $("bs-list").innerHTML = games.length ? [...by].map(([d, gs]) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3><div class="bs-games">${gs.map(gameCard).join("")}</div></div>`).join("")
+    // Each day on its own, and within it the games league by league (by name), each league in kickoff order.
+    const byLeague = (gs) => [...gs.reduce((m, g) => m.set(g.competition, [...(m.get(g.competition) || []), g]), new Map())].sort((a, b) => name(a[0]).localeCompare(name(b[0])))
+      .map(([c, xs]) => `<h4 class="bs-lg">${league(c)}</h4><div class="bs-games">${xs.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map(gameCard).join("")}</div>`).join("");
+    $("bs-list").innerHTML = games.length ? [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([d, gs]) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3>${byLeague(gs)}</div>`).join("")
       : `<p class="empty">No game matches these filters.</p>`;
   }
 
@@ -1715,17 +1721,23 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   // Filters
   const sports = [...new Set(D.board.games.map((g) => g.sport))];
   $("bs-sports").innerHTML = [["all", "All sports"], ...sports.map((s) => [s, sportName(s)])].map(([s, t], i) => `<button type="button" class="bs-sport" data-s="${esc(s)}" aria-pressed="${i === 0}">${esc(t)}</button>`).join("");
-  const comps = () => [...new Set(D.board.games.filter((g) => state.sport === "all" || g.sport === state.sport).map((g) => g.competition))].sort((a, b) => name(a).localeCompare(name(b)));
-  const drawComps = () => { $("bs-comp").innerHTML = `<option value="">All competitions</option>${comps().map((c) => `<option value="${esc(c)}"${c === state.comp ? " selected" : ""}>${esc(name(c))}</option>`).join("")}`; };
+  // League chips (the page's shared ones, COMMON_SCRIPT): All, or any number of leagues, kept on this device.
+  const comps = () => [...new Set(D.board.games.filter((g) => !started(g) && (state.sport === "all" || g.sport === state.sport)).map((g) => g.competition))].sort((a, b) => name(a).localeCompare(name(b)));
+  try { state.comps = new Set(JSON.parse(localStorage.getItem("si-pick:builder")) || []); } catch {}
+  const drawComps = () => {
+    const here = comps();
+    for (const c of [...state.comps]) if (!here.includes(c)) state.comps.delete(c);
+    $("bs-comp").innerHTML = `<button type="button" class="filter" data-league="all" aria-pressed="${!state.comps.size}">All leagues</button>${here.map((c) => `<button type="button" class="filter" data-league="${esc(c)}" aria-pressed="${state.comps.has(c)}">${league(c)}</button>`).join("")}`;
+  };
   $("bs-day").innerHTML = `<option value="">Every day</option>${[...new Set(D.board.games.map((g) => dayOf(g.kickoff)))].map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join("")}`;
   drawComps();
   $("bs-sports").addEventListener("click", (ev) => {
     const b = ev.target.closest(".bs-sport"); if (!b) return;
-    state.sport = b.dataset.s; if (state.comp && !comps().includes(state.comp)) state.comp = "";
+    state.sport = b.dataset.s;
     document.querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawComps(); drawList();
   });
   $("bs-day").addEventListener("change", (ev) => { state.day = ev.target.value; drawList(); });
-  $("bs-comp").addEventListener("change", (ev) => { state.comp = ev.target.value; drawList(); });
+  $("bs-comp").addEventListener("si-pick", (ev) => { state.comps = new Set(ev.detail); drawList(); });
   let typing;
   $("bs-q").addEventListener("input", (ev) => { clearTimeout(typing); typing = setTimeout(() => { state.q = ev.target.value; drawList(); }, 150); });
   $("bs-only").addEventListener("change", (ev) => { state.only = ev.target.checked; drawList(); });

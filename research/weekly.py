@@ -118,6 +118,29 @@ def board(priced,every,cal):
              for s,m in sorted({(s,m) for s,m,_ in cal.cells})}
     return {"games":out,"history":history}
 
+def resting(start,end,on_board,matches=None,recent_days=120):
+    """Football leagues the collector reads that have no game on the board this week, with their
+    last game before the window and their next one after it (None when ESPN lists none yet), for
+    the Build a slip tab, so a league on a winter break or between seasons is not taken for a gap.
+    Leagues that last played more than recent_days before the window are left out (no season on ESPN)."""
+    from collect import LEAGUES,OTHER_LEAGUES
+    if matches is None:
+        path=os.path.join(ROOT,"engine","matches.json")
+        if not os.path.exists(path): return []
+        matches=json.load(open(path))
+    leagues=LEAGUES+OTHER_LEAGUES; dates={}
+    for m in matches:
+        if m["league"] in leagues: dates.setdefault(m["league"],[]).append(m["date"][:10])
+    since=(dt.date.fromisoformat(start)-dt.timedelta(days=recent_days)).isoformat()
+    out=[]
+    for lg in leagues:
+        ds=dates.get(lg,[])
+        if lg in on_board or any(start<=d<=end for d in ds): continue
+        last=max((d for d in ds if d<start),default=None)
+        if not last or last<since: continue
+        out.append({"competition":lg,"last":last,"next":min((d for d in ds if d>end),default=None)})
+    return out
+
 def build(start,end,target=10.0):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
@@ -164,7 +187,7 @@ def build(start,end,target=10.0):
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,"tested":tested(rel),
-            "board":board(priced,board_legs,cal)}
+            "board":(b:=board(priced,board_legs,cal))|{"resting":resting(start,end,{g["competition"] for g in b["games"]})}}
 
 def main():
     today=dt.datetime.now(dt.timezone.utc).date()

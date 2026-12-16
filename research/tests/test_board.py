@@ -32,3 +32,13 @@ def test_board_keeps_every_leg_and_the_holds_by_side():
 def test_board_skips_a_game_without_legs():
     cal=calibration()
     assert weekly.board([game(prices={})],[],cal)["games"]==[]
+
+def test_resting_lists_leagues_with_no_game_this_week_and_when_they_return():
+    m=lambda lg,d:{"league":lg,"date":d+"T20:00Z"}
+    matches=[m("fra.1","2026-12-13"),m("fra.1","2027-01-02"),      # winter break, back 2 Jan
+             m("bra.1","2026-12-03"),                               # season over, nothing listed
+             m("eng.1","2026-12-19"),                               # plays this week
+             m("aut.1","2026-12-18"),                               # plays this week, but no price: not resting
+             m("jpn.1","2026-05-01")]                               # long gone: left out
+    out=weekly.resting("2026-12-16","2026-12-22",{"eng.1"},matches)
+    assert out==[{"competition":"fra.1","last":"2026-12-13","next":"2027-01-02"},{"competition":"bra.1","last":"2026-12-03","next":None}]

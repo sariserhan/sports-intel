@@ -1760,12 +1760,22 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     for (const c of [...state.comps]) if (!here.includes(c)) state.comps.delete(c);
     $("bs-comp").innerHTML = `<button type="button" class="filter" data-league="all" aria-pressed="${!state.comps.size}">All leagues</button>${here.map((c) => `<button type="button" class="filter" data-league="${esc(c)}" aria-pressed="${state.comps.has(c)}">${league(c)}</button>`).join("")}`;
   };
+  // Football leagues with no game this week (a winter break, or between seasons), greyed under the chips
+  // so a missing league reads as resting, not as a gap. Shown with All sports or Football.
+  const restDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const drawRest = () => {
+    const box = $("bs-rest"); if (!box) return;
+    const rest = (D.board.resting || []).filter(() => state.sport === "all" || state.sport === "soccer").sort((a, b) => name(a.competition).localeCompare(name(b.competition)));
+    box.hidden = !rest.length;
+    box.innerHTML = rest.length ? `<span>Not playing this week:</span>${rest.map((r) => `<span class="bs-rest-x" data-tip="${esc(`${name(r.competition)}: last game ${restDate(r.last)}; ${r.next ? `next game ${restDate(r.next)}` : "ESPN lists no next game yet"}`)}">${league(r.competition)} <b>${r.next ? `back ${esc(restDate(r.next))}` : "no date yet"}</b></span>`).join("")}` : "";
+  };
+  drawRest();
   $("bs-day").innerHTML = `<option value="">Every day</option>${[...new Set(D.board.games.map((g) => dayOf(g.kickoff)))].map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join("")}`;
   drawComps();
   $("bs-sports").addEventListener("click", (ev) => {
     const b = ev.target.closest(".bs-sport"); if (!b) return;
     state.sport = b.dataset.s;
-    document.querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawComps(); drawList();
+    document.querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawComps(); drawRest(); drawList();
   });
   $("bs-day").addEventListener("change", (ev) => { state.day = ev.target.value; drawList(); });
   $("bs-comp").addEventListener("si-pick", (ev) => { state.comps = new Set(ev.detail); drawList(); });

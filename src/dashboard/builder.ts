@@ -30,7 +30,11 @@ export type BoardGame = {
   tech?: { home?: TechTeam; away?: TechTeam; h2h?: Array<[string, number, number, number, string?]>; sim?: Similar };
   [context: string]: unknown;
 };
-export type Board = { games: BoardGame[]; history: Record<string, Array<{ from: number; to: number; n: number; priced: number; won: number }>> };
+export type Board = {
+  games: BoardGame[]; history: Record<string, Array<{ from: number; to: number; n: number; priced: number; won: number }>>;
+  /** Football leagues with no game this week: last game and next (null when none is listed yet), research/weekly.py resting(). */
+  resting?: Array<{ competition: string; last: string; next: string | null }>;
+};
 
 /** The browser code, read once. It is plain JavaScript so the page runs it exactly as written and the tests run the same text. */
 export const BUILDER_SCRIPT = readFileSync(new URL("./builder.client.js", import.meta.url), "utf8");
@@ -64,7 +68,7 @@ export const PUBLIC_PLACE_BOOKS = ["draftkings", "fanduel", "betmgm", "betrivers
 export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null, placeBooks: readonly string[] | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
-  const codes = new Set(board.games.map((game) => game.competition));
+  const codes = new Set([...board.games.map((game) => game.competition), ...(board.resting ?? []).map((r) => r.competition)]);
   const data = {
     built: weekly.built, rules: weekly.rules, board,
     // The engine's 10x slip across all sports, kept as an option beside the value bets.
@@ -107,6 +111,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
           <span class="muted small" id="bs-shown" role="status"></span>
         </div>
         <div class="filters bs-comps" id="bs-comp" role="group" aria-label="Leagues, choose any" data-pick="builder"></div>
+        <div class="bs-rest muted small" id="bs-rest" role="group" aria-label="Leagues not playing this week" tabindex="0" hidden></div>
         <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on the engine's slips</span>${mgmLegend(data.books)}</div>
         <div id="bs-list"></div>
       </div>
@@ -198,7 +203,7 @@ export const BUILDER_STYLE = `
 @media (max-width:640px){.fav-grid{grid-template-columns:1fr}}
 .bs{display:block}
 .bs-sports{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.bs-sport{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.bs-sport[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
-.bs-comps{margin:0 0 10px}.bs-comps .flag{margin-right:3px}.bs-lg{margin:8px 0 4px;font-size:13px;font-weight:700;color:var(--text2);position:sticky;top:calc(var(--nav-h,44px) + var(--bs-day-h,39px));z-index:2;background:var(--page)}.bs-lgs:first-child>.bs-lg{margin-top:2px}.bs-lg-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:6px 0}.bs-lg-toggle:focus-visible{outline:2px solid var(--text2);outline-offset:2px;border-radius:4px}.bs-lg .day-arrow{border-left-width:5px;border-top-width:4px;border-bottom-width:4px}.bs-lgs.shut .day-arrow{transform:none}.bs-lgs.shut>.bs-games{display:none}.bs-lg-n{margin-left:auto;color:var(--text3);font-size:12px;font-weight:400}.bs-teams{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}.bs-side{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px}.bs-rank{font-size:11px;font-weight:600;line-height:1.5;color:var(--text2);background:var(--neutral-bg);border:1px solid var(--line);border-radius:999px;padding:0 7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bs-comps{margin:0 0 10px}.bs-rest{margin:-4px 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.bs-rest[hidden]{display:none}@media (max-width:600px){.bs-rest{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding-bottom:4px;scrollbar-width:thin}.bs-rest>*{flex:none}}.bs-rest-x{display:inline-flex;align-items:center;gap:4px;border:1px dashed var(--line2);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--text2)}.bs-rest-x .flag{margin-right:1px}.bs-rest-x b{font-weight:600}.bs-comps .flag{margin-right:3px}.bs-lg{margin:8px 0 4px;font-size:13px;font-weight:700;color:var(--text2);position:sticky;top:calc(var(--nav-h,44px) + var(--bs-day-h,39px));z-index:2;background:var(--page)}.bs-lgs:first-child>.bs-lg{margin-top:2px}.bs-lg-toggle{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;padding:6px 0}.bs-lg-toggle:focus-visible{outline:2px solid var(--text2);outline-offset:2px;border-radius:4px}.bs-lg .day-arrow{border-left-width:5px;border-top-width:4px;border-bottom-width:4px}.bs-lgs.shut .day-arrow{transform:none}.bs-lgs.shut>.bs-games{display:none}.bs-lg-n{margin-left:auto;color:var(--text3);font-size:12px;font-weight:400}.bs-teams{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 8px}.bs-side{display:inline-flex;flex-direction:column;align-items:flex-start;gap:3px}.bs-rank{font-size:11px;font-weight:600;line-height:1.5;color:var(--text2);background:var(--neutral-bg);border:1px solid var(--line);border-radius:999px;padding:0 7px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bs-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 8px}.bs-field{display:grid;gap:3px;font-size:12px;color:var(--text3)}.bs-field select,.bs-field input{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;min-width:0}.bs-search{flex:1;min-width:180px}.bs-search input{width:100%}
 .bs-key{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}.bs-key.ok{background:var(--good)}.bs-key.held{background:var(--warning)}.bs-key.off{background:var(--line2)}.bs-key.est{background:transparent;box-shadow:inset 0 0 0 2px var(--good)}
 .bs-games{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));align-items:start}

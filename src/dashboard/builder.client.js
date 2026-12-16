@@ -1803,7 +1803,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const box = $("bs-rest"); if (!box) return;
     const rest = (D.board.resting || []).filter(() => state.sport === "all" || state.sport === "soccer").sort((a, b) => name(a.competition).localeCompare(name(b.competition)));
     box.hidden = !rest.length;
-    box.innerHTML = rest.length ? `<span>Not playing this week:</span>${rest.map((r) => `<span class="bs-rest-x" data-tip="${esc(`${name(r.competition)}: last game ${restDate(r.last)}; ${r.next ? `next game ${restDate(r.next)}` : "ESPN lists no next game yet"}`)}">${league(r.competition)} <b>${r.next ? `back ${esc(restDate(r.next))}` : "no date yet"}</b></span>`).join("")}` : "";
+    const slug = (n) => n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const pill = (r) => {
+      const tip = esc(`${name(r.competition)}: last game ${restDate(r.last)}; ${r.next ? `next game ${restDate(r.next)}` : "ESPN lists no next game yet"}`);
+      const inner = `${league(r.competition)} <b>${r.next ? `back ${esc(restDate(r.next))}` : "no date yet"}</b>`;
+      return D.leagues ? `<a class="bs-rest-x" href="${esc(`${D.leagues}${slug(name(r.competition))}/return`)}" data-tip="${tip}">${inner}</a>` : `<span class="bs-rest-x" data-tip="${tip}">${inner}</span>`;
+    };
+    box.innerHTML = rest.length ? `<span>Not playing this week:</span>${rest.map(pill).join("")}` : "";
   };
   drawRest();
   $("bs-day").innerHTML = `<option value="">Every day</option>${[...new Set(D.board.games.map((g) => dayOf(g.kickoff)))].map((d) => `<option value="${d}">${esc(dayName(d))}</option>`).join("")}`;

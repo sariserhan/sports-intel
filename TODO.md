@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] 16 Dec: the "Not playing this week" leagues (Predictions, Analyst, Build a slip) link to ScoreVane's "when does it return" page for each league (/leagues/<slug>/return; SCOREVANE_ACTIONS.leagues). Slugs are made from the league name as ScoreVane's catalog does; every COMPETITIONS name was checked to have a ScoreVane page.
+
 - [x] Share a slip from Build a slip (16 Dec): on ScoreVane (actions.share = /slip) a "Share this slip" link under the save button puts the slip's games and picks (no stake, book or prices) in a /slip?c=<code> link, by the phone's share sheet or copied; the code is ScoreVane's src/share/slip-link.ts format (checked: a code made here decodes there).
 - [x] Build a slip and tabs polish (16 Dec): shut leagues in Build a slip are kept on the device between visits (localStorage bs-shut-lg, past days dropped); a US game's pick buttons list the away side first, matching away @ home; Predictions and Analyst show the same "Not playing this week" line under their league chips (resting.ts), leaving out leagues the tab has games for.
 - [x] Saving a slip no longer needs every price (16 Dec): a sportsbook leg with no known or typed price is saved at -1000 (about 1.10), and the save message names those legs; a price typed in a form that can't be read still stops the save. The price box shows "-1000 if blank" for such legs. Checked in the page with an unpriced college basketball leg.

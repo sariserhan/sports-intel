@@ -232,14 +232,14 @@ function recordCard(a: Analyst) {
 }
 
 /** `history`: each game's last meetings and records against similar sides by game id, from the weekly board (research/matchup.py). */
-export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}, us: UsAnalyst | null = null, board: PricedGame[] = [], resting: Resting | undefined = undefined) {
+export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}, us: UsAnalyst | null = null, board: PricedGame[] = [], resting: Resting | undefined = undefined, leaguesBase: string | null = null) {
   const usHtml = renderUsAnalyst(us, board);
-  if (!usHtml) return renderFootball(a, history, resting);
+  if (!usHtml) return renderFootball(a, history, resting, leaguesBase);
   return `<div class="lg-tabs an-sports" role="tablist"><button type="button" role="tab" data-an="fb" aria-selected="true">Football</button><button type="button" role="tab" data-an="us" aria-selected="false">American sports</button></div>
-    <div data-an-panel="fb">${renderFootball(a, history, resting)}</div><div data-an-panel="us" hidden>${usHtml}</div>`;
+    <div data-an-panel="fb">${renderFootball(a, history, resting, leaguesBase)}</div><div data-an-panel="us" hidden>${usHtml}</div>`;
 }
 
-function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }>, resting: Resting | undefined = undefined) {
+function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }>, resting: Resting | undefined = undefined, leaguesBase: string | null = null) {
   if (!a || !Object.keys(a.games).length) return `<p class="empty">No football Analyst forecasts yet. research/analyst/predict.py writes them on the daily run.</p>`;
   const games = Object.values(a.games).sort((x, y) => x.kickoff.localeCompare(y.kickoff));
   const leagues = [...new Set(games.map((g) => g.league))].sort((x, y) => (COMPETITIONS[x] ?? x).localeCompare(COMPETITIONS[y] ?? y));
@@ -248,7 +248,7 @@ function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeti
   return `<p class="intro"><span>The Analyst forecasts every football game from the game itself: results, chances created and allowed, how each side plays (pressing, possession, directness, crossing, tempo), its formation, and its expected eleven, with players sent off left out and each player's attacking threat counted. It never sees a price. When line-ups are confirmed, about an hour before kickoff, the forecast is redone with the real elevens. Built ${e(a.built.replace("T", " "))} UTC.</span></p>
     ${recordCard(a)}
     <div class="filters an-leagues" role="group" aria-label="Leagues, choose any" data-pick="analyst">${["all", ...leagues].map((l) => `<button type="button" class="filter" data-league="${e(l)}" aria-pressed="${l === "all"}">${l === "all" ? "All" : `${flagOf(l) ? `${flagOf(l)} ` : ""}${e(COMPETITIONS[l] ?? l)}`}</button>`).join("")}</div>
-    ${restingLine(resting, new Set(leagues))}
+    ${restingLine(resting, new Set(leagues), leaguesBase)}
     <div class="bs-filters"><label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers <span class="muted small">(by ${Math.round(DISAGREE * 100)}+ points on home, draw or away)</span></label><span class="muted small" id="an-shown" role="status"></span></div>
     <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, history[g.id])).join("")}</div>`).join("")}</div>`;
 }

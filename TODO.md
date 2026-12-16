@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] ScoreVane's hourly site check runs here now (.github/workflows/scorevane-health.yml, 16 Dec): this public repository's Actions are free, ScoreVane's private one's are billed. Public pages only, no secrets.
+
 - [x] League chips on phones (16 Dec): under 600px each chip group is one row that scrolls sideways instead of wrapping to 500px high.
 
 - [x] League chips you can combine (16 Dec): Predictions (both sections), Analyst and Build a slip show every league as a chip; pick any number, All clears them, each list's choice kept on this device (COMMON_SCRIPT, data-pick, an si-pick event). Build a slip's Competition dropdown is gone; within each day its games are grouped league by league, and each team shows its table place ("4th of 20") when the game is a league game. Checked in Chromium.

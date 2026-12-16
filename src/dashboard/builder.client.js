@@ -985,6 +985,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   const MARKETS = [["winner", "Winner"], ["double_chance", "Double chance"], ["handicap", "Handicap"], ["total", "Total"], ["btts", "Both teams to score"]];
   const marketName = Object.fromEntries(MARKETS);
   const SIDES = ["home", "draw", "away", "over", "under", "yes", "no"];
+  const US_SIDES = ["away", "home", "draw", "over", "under", "yes", "no"];
   const rules = D.rules;
   const now = () => Date.now();
 
@@ -1185,16 +1186,18 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
 
   function gameCard(g) {
     const off = started(g);
+    // US games read away @ home, as US sites and broadcasters write them; soccer reads home v away.
+    // The pick buttons follow the same order, so the away side's button comes first in a US game.
+    const us = g.sport !== "soccer";
+    const order = us ? US_SIDES : SIDES;
     const groups = MARKETS.map(([m, label]) => {
-      const legs = g.legs.filter((l) => l.m === m && (!state.only || E.passes(g, l, rules))).sort((a, b) => Math.abs(a.l ?? 0) - Math.abs(b.l ?? 0) || SIDES.indexOf(a.s) - SIDES.indexOf(b.s));
+      const legs = g.legs.filter((l) => l.m === m && (!state.only || E.passes(g, l, rules))).sort((a, b) => Math.abs(a.l ?? 0) - Math.abs(b.l ?? 0) || order.indexOf(a.s) - order.indexOf(b.s));
       if (!legs.length) return "";
       return `<div class="bs-mkt"><span class="mkt">${label}</span><div class="bs-odds">${legs.map((l) => {
         const x = byKey.get(E.key(g, l));
         return `<button type="button" class="bs-odd ${status(x)}" data-key="${esc(x.key)}" aria-pressed="${slip.includes(x.key)}"${off ? " disabled" : ""} data-tip="${esc(tipOf(x))}"><span class="bs-odd-t">${esc(l.t)}</span>${oddPrice(l)}</button>`;
       }).join("")}</div></div>`;
     }).join("");
-    // US games read away @ home, as US sites and broadcasters write them; soccer reads home v away.
-    const us = g.sport !== "soccer";
     const [first, second] = us ? ["away", "home"] : ["home", "away"];
     const form = g.form ? ` · ${formSpan(g.form[first])} ${us ? "@" : "v"} ${formSpan(g.form[second], true)}` : "";
     const out = [[g.home, g.key_out?.home], [g.away, g.key_out?.away]].filter(([, n]) => n && n.length).map(([t, n]) => `<b class="who">${esc(t)}</b>: ${esc(n.join(", "))}`);
@@ -1226,14 +1229,19 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
   }
 
   let lazy = new Map();
-  const shutLeagues = new Set();
+  // Shut leagues are kept on this device (by day and league), so a league shut once stays shut on the
+  // next visit; days already past are dropped.
+  const shutLeagues = (() => {
+    try { const today = new Date().toISOString().slice(0, 10); return new Set((JSON.parse(localStorage.getItem("bs-shut-lg")) || []).filter((k) => String(k).slice(0, 10) >= today)); } catch { return new Set(); }
+  })();
+  const keepShut = () => { try { localStorage.setItem("bs-shut-lg", JSON.stringify([...shutLeagues])); } catch {} };
   // A league's heading opens or shuts it. Shutting one whose heading is stuck at the top brings the
   // next league up under it, instead of leaving the reader far down the page.
   if ($("bs-list")) $("bs-list").addEventListener("click", (ev) => {
     const b = ev.target.closest && ev.target.closest(".bs-lg-toggle"); if (!b) return;
     const sec = b.closest(".bs-lgs"); const open = sec.classList.contains("shut");
     sec.classList.toggle("shut", !open); b.setAttribute("aria-expanded", String(open));
-    if (open) shutLeagues.delete(sec.dataset.lg); else shutLeagues.add(sec.dataset.lg);
+    if (open) shutLeagues.delete(sec.dataset.lg); else shutLeagues.add(sec.dataset.lg); keepShut();
     if (!open) { const stick = parseFloat(getComputedStyle(sec.firstElementChild).top) || 0; const top = sec.getBoundingClientRect().top; if (top < stick) window.scrollBy(0, top - stick); }
   });
   /** Draws every open day not drawn yet. The day folds (COMMON_SCRIPT) open and shut days by their class. */

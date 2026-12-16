@@ -49,6 +49,8 @@ describe("the Scores tab", () => {
     expect(L.visible([later, on], true, now)).toEqual([on]);
     expect(L.visible([later, on], false, now)).toEqual([on, later]);
     expect(L.visible(null, false, now)).toEqual([]);
+    const ended = game("post", "2026-12-13T14:00:00Z", 3, 2), later2 = game("in", "2026-12-13T16:30:00Z", 0, 0);
+    expect(L.visible([ended, later, later2, on], false, now)).toEqual([on, later2, ended, later]); // in play on top, then by start time
   });
 
   it("flags a score that went up, with GOAL and the scorer, but not in basketball", () => {

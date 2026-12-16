@@ -38,10 +38,10 @@ const SCORES_LOGIC = (() => {
   const WORD = { soccer: "GOAL!", hockey: "GOAL!", football: "SCORE!", baseball: "RUN!" };
   /** The banner for a score that went up (or, with off, was taken back), or null where scores move too often to flag (basketball). */
   const banner = (sport, side, g, off = false) => (!side || !WORD[sport] ? null : (off ? `NO ${WORD[sport].replace("!", "")}` : WORD[sport]) + (side === "both" ? "" : ` ${g[side].short || g[side].name}`));
-  /** One league's games to show, all or only those in play, in kickoff order. */
+  /** One league's games to show, all or only those in play: games in play first, then in kickoff order. */
   const visible = (games, liveOnly, now) => (games ?? [])
     .filter((g) => !liveOnly || playing(g, now))
-    .sort((x, y) => Date.parse(x.kickoff) - Date.parse(y.kickoff) || x.home.name.localeCompare(y.home.name));
+    .sort((x, y) => Number(playing(y, now)) - Number(playing(x, now)) || Date.parse(x.kickoff) - Date.parse(y.kickoff) || x.home.name.localeCompare(y.home.name));
   /** How often to read the day again, in ms, or 0 for not at all: a day with a game in play every minute, today every 15 minutes. */
   const every = (day, leagues, now) => {
     const all = Object.values(leagues ?? {}).flat().filter(Boolean);
@@ -238,7 +238,7 @@ const SCORES_LOGIC = (() => {
       if (games === null) failed++;
       if (state.sport !== "all" && lg.s !== state.sport) continue;
       const seen = L.visible(games, state.liveOnly, now);
-      const list = [...seen.filter(mine), ...seen.filter((g) => !mine(g))];
+      const list = [...seen].sort((x, y) => Number(L.playing(y, now)) - Number(L.playing(x, now)) || Number(mine(y)) - Number(mine(x)));
       if (!list.length) continue;
       const inPlay = list.filter((g) => L.playing(g, now)).length;
       live += inPlay; shown += list.length;

@@ -863,8 +863,23 @@ const SLIP_ENGINE = (() => {
   return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
-if (typeof document === "object" && document.getElementById("bs-data")) (() => {
-  const D = JSON.parse(document.getElementById("bs-data").textContent);
+if (typeof document === "object" && document.getElementById("bs-data")) (async () => {
+  // The board is on the page, or (ScoreVane) its own file named in data-src, so the page paints before
+  // the board's megabyte arrives; the list says so meanwhile.
+  const dataEl = document.getElementById("bs-data");
+  let D;
+  if (dataEl.dataset.src) {
+    const list = document.getElementById("bs-list");
+    if (list) list.innerHTML = '<p class="empty" role="status">Loading this week\'s games…</p>';
+    try {
+      const r = await fetch(dataEl.dataset.src);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      D = await r.json();
+    } catch {
+      if (list) list.innerHTML = '<p class="empty" role="alert">This week\'s games could not be loaded. Reload the page to try again.</p>';
+      return;
+    }
+  } else D = JSON.parse(dataEl.textContent);
   const E = SLIP_ENGINE;
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);

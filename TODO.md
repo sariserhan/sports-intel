@@ -117,6 +117,8 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] 16 Dec: Build a slip can fetch its board from a file named in bs-data's data-src instead of reading it inline (showing "Loading this week's games…" meanwhile). ScoreVane serves the board as /intel-assets/build-data.json once a run's builder script has this (its page drops from about 1.08 MB to 74 KB of HTML); the dashboard and older runs keep the board inline.
+
 - [x] 16 Dec: the "Not playing this week" leagues (Predictions, Analyst, Build a slip) link to ScoreVane's "when does it return" page for each league (/leagues/<slug>/return; SCOREVANE_ACTIONS.leagues). Slugs are made from the league name as ScoreVane's catalog does; every COMPETITIONS name was checked to have a ScoreVane page.
 
 - [x] Share a slip from Build a slip (16 Dec): on ScoreVane (actions.share = /slip) a "Share this slip" link under the save button puts the slip's games and picks (no stake, book or prices) in a /slip?c=<code> link, by the phone's share sheet or copied; the code is ScoreVane's src/share/slip-link.ts format (checked: a code made here decodes there).

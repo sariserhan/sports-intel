@@ -117,6 +117,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <div class="filters bs-comps" id="bs-comp" role="group" aria-label="Leagues, choose any" data-pick="builder"></div>
         <div class="bs-rest muted small" id="bs-rest" role="group" aria-label="Leagues not playing this week" tabindex="0" hidden></div>
         <div class="legend"><span><i class="bs-key ok"></i>Passed every check</span><span><i class="bs-key held"></i>Held back</span><span><i class="bs-key off"></i>Fails a rule or floor</span><span><i class="bs-key est"></i>≈ Estimated price, not on ScoreVane's slips</span>${mgmLegend(data.books)}</div>
+        <h2 class="bs-hidden-h">Games</h2>
         <div id="bs-list"></div>
       </div>
       <aside class="bs-slip" id="bs-slip" aria-label="Your slip">
@@ -191,6 +192,7 @@ export function renderValue(weekly: Weekly | null, record: ValueRecord | null = 
 }
 
 export const BUILDER_STYLE = `
+.bs-hidden-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 .an-low{color:var(--critical,#b42318);font-weight:600}
 .bs-press{margin:6px 0 2px;font-size:13px}.bs-press summary{cursor:pointer;color:var(--text2)}.bs-press summary b{color:var(--text)}.press{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.press li{line-height:1.35}.press a{color:var(--text)}.press .when{color:var(--text3,var(--text2));font-size:12px;margin-right:4px}.press .tr{font-size:12px;margin-left:6px;color:var(--text2)}.ptag{display:inline-block;font-size:11px;font-weight:600;padding:0 6px;border-radius:999px;margin-left:6px;background:var(--warning-bg,#fff3d6);color:var(--text)}.ptag.injury,.ptag.ban{background:var(--critical-bg,#fde2e1)}.bs-pressgame{padding:8px 0;border-top:1px solid var(--line)}.bs-pressgame:first-of-type{border-top:0}
 .val-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));align-items:start}

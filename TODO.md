@@ -117,6 +117,7 @@ The page is private. On 14 Dec the owner said it may be released to the public l
 
 ## Completed
 
+- [x] Build a slip game cards (16 Dec): US games (every sport but soccer) read away @ home, with the form line in the same order; soccer stays home v away. Each team's table place sits on its own line under the name as a small pill ("5th of 30"). Checked at 1100 px light and 390 px dark: no overflow, no contrast issues.
 - [x] Build a slip draws only open days (16 Dec): each day's games are drawn when the day is opened, so the tab starts with today's cards (48 instead of about 330 on the test board); a day's count comes from data-count. Lighthouse on ScoreVane's Build a slip was 70 before this; measure again after the next run publishes it.
 
 - [x] ScoreVane's hourly site check runs here now (.github/workflows/scorevane-health.yml, 16 Dec): this public repository's Actions are free, ScoreVane's private one's are billed. Public pages only, no secrets.

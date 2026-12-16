@@ -329,7 +329,7 @@ describe("the Build a slip tab", () => {
   });
 
   it("reads an away side's form newest first, and shows both sides' form on a game and on a Favourites pick alike", () => {
-    expect(BUILDER_SCRIPT).toContain("${formSpan(g.form.home)} v ${formSpan(g.form.away, true)}");
+    expect(BUILDER_SCRIPT).toContain('${formSpan(g.form[first])} ${us ? "@" : "v"} ${formSpan(g.form[second], true)}');
     expect(BUILDER_SCRIPT).toContain('${esc(x.g.home)} ${formSpan(x.g.form.home)} <span class="muted">v</span> ${formSpan(x.g.form.away, true)} ${esc(x.g.away)}');
   });
 });

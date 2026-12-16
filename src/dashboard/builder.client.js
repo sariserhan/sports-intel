@@ -1205,17 +1205,31 @@ if (typeof document === "object" && document.getElementById("bs-data")) (() => {
     const gone = D.board.games.filter(started).length;
     $("bs-shown").textContent = `${games.length} game${games.length === 1 ? "" : "s"}${gone ? ` · ${gone} already started, hidden` : ""}`;
     // Each day on its own, and within it the games league by league (by name), each league in kickoff order.
-    const byLeague = (gs) => [...gs.reduce((m, g) => m.set(g.competition, [...(m.get(g.competition) || []), g]), new Map())].sort((a, b) => name(a[0]).localeCompare(name(b[0])))
-      .map(([c, xs]) => `<h4 class="bs-lg">${league(c)}</h4><div class="bs-games">${xs.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map(gameCard).join("")}</div>`).join("");
+    // Each league folds on its own (its heading is a button); a shut league stays shut while the filters change.
+    const byLeague = (d, gs) => [...gs.reduce((m, g) => m.set(g.competition, [...(m.get(g.competition) || []), g]), new Map())].sort((a, b) => name(a[0]).localeCompare(name(b[0])))
+      .map(([c, xs]) => {
+        const k = `${d}|${c}`; const open = !shutLeagues.has(k);
+        return `<section class="bs-lgs${open ? "" : " shut"}" data-lg="${esc(k)}"><h4 class="bs-lg"><button type="button" class="bs-lg-toggle" aria-expanded="${open}"><span class="day-arrow" aria-hidden="true"></span><span>${league(c)}</span><span class="bs-lg-n">${xs.length} game${xs.length === 1 ? "" : "s"}</span></button></h4><div class="bs-games">${xs.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).map(gameCard).join("")}</div></section>`;
+      }).join("");
     // Only open days are drawn: each day's games are drawn when it is opened (a Saturday has 300), so the
     // page shows today's games without first building every card of the week. Its count is on the day.
-    lazy = new Map([...by].map(([d, gs]) => [d, () => byLeague(gs)]));
+    lazy = new Map([...by].map(([d, gs]) => [d, () => byLeague(d, gs)]));
     $("bs-list").innerHTML = games.length ? [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([d, gs]) => `<div class="day" data-day="${esc(d)}" data-count="${gs.length}" data-unit="game"><h3>${esc(dayName(d))}</h3><div class="bs-day-body"></div></div>`).join("")
       : `<p class="empty">No game matches these filters.</p>`;
     setTimeout(fillOpen); // after the folds have chosen which day starts open
   }
 
   let lazy = new Map();
+  const shutLeagues = new Set();
+  // A league's heading opens or shuts it. Shutting one whose heading is stuck at the top brings the
+  // next league up under it, instead of leaving the reader far down the page.
+  if ($("bs-list")) $("bs-list").addEventListener("click", (ev) => {
+    const b = ev.target.closest && ev.target.closest(".bs-lg-toggle"); if (!b) return;
+    const sec = b.closest(".bs-lgs"); const open = sec.classList.contains("shut");
+    sec.classList.toggle("shut", !open); b.setAttribute("aria-expanded", String(open));
+    if (open) shutLeagues.delete(sec.dataset.lg); else shutLeagues.add(sec.dataset.lg);
+    if (!open) { const stick = parseFloat(getComputedStyle(sec.firstElementChild).top) || 0; const top = sec.getBoundingClientRect().top; if (top < stick) window.scrollBy(0, top - stick); }
+  });
   /** Draws every open day not drawn yet. The day folds (COMMON_SCRIPT) open and shut days by their class. */
   function fillOpen() {
     for (const d of $("bs-list").querySelectorAll(".day:not(.shut)")) {

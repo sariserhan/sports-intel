@@ -1,7 +1,6 @@
 name: V4 checkpoint check
 on:
-  schedule:
-    - cron: "3-59/10 * * * *"
+  # Manual only while transfer is constrained. Regular refreshes still score V4.
   workflow_dispatch:
 
 permissions:

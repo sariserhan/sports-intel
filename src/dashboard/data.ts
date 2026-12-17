@@ -1,3 +1,4 @@
+import { transferRows } from "../reports/budget.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { Sql } from "postgres";
@@ -162,12 +163,12 @@ export async function loadForecastInputs(sql: Sql, rows: readonly MatchRow[]) {
   }));
 }
 
-/** Reads only. The caller holds a session the server has confirmed is read-only. */
-export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
-  const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
-    await sql<{ kind: string; runs: string; bytes: string }[]>`select kind, count(*) as runs, sum(bytes) as bytes from transfer_log where recorded_at >= date_trunc('month', now()) group by kind order by sum(bytes) desc`];
+export type Prepared = { benchmark: Awaited<ReturnType<typeof loadBenchmark>>; inputs: Awaited<ReturnType<typeof loadForecastInputs>> };
+export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns, prepared?: Prepared) {
+  const [paper, forward, benchmark, bets, ledger, runs, transfer] = [await paperReport(sql), await forwardReport(sql), prepared?.benchmark ?? await loadBenchmark(sql), await loadBets(sql), await ledgerState(sql, baselinePath), await runsLoader(),
+    await transferRows(sql)];
   const logos = await loadLogos(sql, FORWARD_COMPETITIONS);
-  const predictions = (await loadForecastInputs(sql, benchmark.rows)).map(match => ({
+  const predictions = (prepared?.inputs ?? await loadForecastInputs(sql, benchmark.rows)).map(match => ({
     ...match,
     logos: { home: logos.clubs[clubKey(match.code, match.home)] ?? null, away: logos.clubs[clubKey(match.code, match.away)] ?? null },
   }));

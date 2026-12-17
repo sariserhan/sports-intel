@@ -1,3 +1,4 @@
+import { changedGroups } from "../db/transfer-cache.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -140,7 +141,9 @@ type ForecastRow = {
 export async function loadBenchmark(sql: Sql) {
   const forecasts = await sql<ForecastRow[]>`
     select p.fixture_natural_key as key, l.competition_code as code, l.provider_event_id as event, l.commence_time as kickoff, p.model_id as model, p.probabilities, p.predicted_at,
-      p.target_date::date::text as target_date, p.feature_cutoff_at, p.features, x.outcome
+      p.target_date::date::text as target_date, p.feature_cutoff_at,
+      case when p.model_id = 'lightgbm' and p.features is not null then
+        json_build_object('dc_home', p.features->'dc_home', 'dc_draw', p.features->'dc_draw', 'dc_away', p.features->'dc_away') end as features, x.outcome
     from prediction_records p
     left join current_odds_links l on l.state = 'matched' and l.fixture_natural_key = p.fixture_natural_key
     left join prediction_settlements x on x.prediction_id = p.id
@@ -149,7 +152,8 @@ export async function loadBenchmark(sql: Sql) {
   const events = [...new Set(forecasts.flatMap((row) => (row.event ? [row.event] : [])))];
 
   // Only the two snapshots each match needs, so the report does not read every price.
-  const quotes = events.length === 0 ? [] : await sql<{ event: string; bookmaker: string; selection: Selection; price: string; observed_at: Date; quoted_at: Date | null }[]>`
+  type Price = { event: string; bookmaker: string; selection: Selection; price: string; observed_at: Date; quoted_at: Date | null };
+  const prices = sql<Price[]>`
     with chosen as (
       select l.provider_event_id as event, l.commence_time as kickoff, min(p.predicted_at) as forecast
       from current_odds_links l join prediction_records p on p.fixture_natural_key = l.fixture_natural_key and p.evaluation_kind = 'forward_shadow' and p.market = '1x2'
@@ -171,6 +175,10 @@ export async function loadBenchmark(sql: Sql) {
       where o.fixture_natural_key = r.fixture_natural_key and o.market = '1x2' and o.bookmaker = any(r.bookmakers) and o.observed_at <= w.at
       order by o.bookmaker, o.selection, o.observed_at desc
     ) q`;
+  const quotes = events.length === 0 ? [] : process.env.INTEL_CACHE_KEY
+    ? (await changedGroups<Price>(sql, "prices", prices, "event"))
+      .map(q => ({ ...q, observed_at: new Date(q.observed_at), quoted_at: q.quoted_at && new Date(q.quoted_at) }))
+    : await prices;
   const quotesByEvent = Map.groupBy(quotes.map((row) => ({ event: row.event, bookmaker: row.bookmaker, selection: row.selection, price: Number(row.price), observedAt: row.observed_at, quotedAt: row.quoted_at })), (row) => row.event);
 
   const claims = await sql<{ key: string; known_at: Date }[]>`

@@ -372,14 +372,14 @@ function system({ runs, paper, transfer, forward }: Dashboard) {
   const tone = (status: string): Tone => (status === "fresh" ? "good" : "warning");
   return `<div class="grid2">
     <div class="card"><h2>Daily runs</h2>${runsTable(runs)}</div>
-    <div class="card"><h2>Free-tier budget ${info("This project's own figures, which run below Neon's console. On 7 November the console showed 1.2 GB transfer and 0.38 CU-hours against about 1.03 GB and 0.07 here. The mark on each bar is where collection stops.")}</h2>
+    <div class="card"><h2>Free-tier budget ${info("Estimates from recorded operations and any available Neon project readings. External reads are missing without a project reading. The mark on each bar is where collection stops.")}</h2>
       <div class="meters">
         ${meter("Neon transfer", used.transferMb, LIMITS.transferMb, LIMITS.stopTransferMb, "MB")}
         ${meter("Neon storage", used.storageMb, LIMITS.storageMb, LIMITS.stopStorageMb, "MB")}
         ${meter("Neon compute", used.computeCuHours, LIMITS.computeCuHours, LIMITS.stopComputeCuHours, "CU-h")}
         ${meter("Odds API credits", used.oddsCredits, 500, MONTHLY_CREDIT_CEILING, "")}
       </div>
-      <h3>Transfer by operation, this month ${info("Rows named after a command are measured on the socket. Dumps and forward-export started as estimates. This page's own reads are not logged.")}</h3>
+      <h3>Transfer by operation, this month ${info("Rows named after a command are measured on the socket. Unattributed usage estimates the gap between Neon and the recorded operations.")}</h3>
       ${transferBars(transfer)}</div>
     <div class="card"><h2>Results freshness</h2><div class="scroll"><table><thead><tr><th>League</th><th>Status</th><th>Newest</th><th class="n">Due</th></tr></thead><tbody>
       ${forward.freshness.map((row) => `<tr><td>${e(league(row.code))}</td><td>${badge(tone(row.status), row.status)}</td><td class="nowrap">${e(row.last_result ?? "None")}</td><td class="n">${row.have} / ${row.due}</td></tr>`).join("")}

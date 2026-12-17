@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Sql } from "postgres";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { decidePaperBets, ProtocolChangedError, registerStudy, settlePaperBets } from "../../src/paper/run.js";
 import { PROTOCOL_V1 } from "../../src/paper/protocol.js";
@@ -12,7 +12,7 @@ import { loadBenchmark } from "../../src/benchmark/market.js";
 import { MARKET_INFO_V1, StudyChangedError, registerMarketInfo } from "../../src/benchmark/protocol.js";
 import { loadDashboard } from "../../src/dashboard/data.js";
 import { renderDashboard } from "../../src/dashboard/page.js";
-import { pageOf, publishDashboard } from "../../src/dashboard/publish.js";
+import { pageOf, prepareForecasts, publishDashboard } from "../../src/dashboard/publish.js";
 import { gunzipSync } from "node:zlib";
 import { activateViewer } from "../../src/dashboard/viewer.js";
 import { exportPlacedBets } from "../../src/dashboard/bets.js";
@@ -174,6 +174,31 @@ describe("the dashboard", () => {
 });
 
 describe("the public site's parts", () => {
+  it("reuses the forecast snapshot only within its own publish attempt", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "publish-test-"));
+    try {
+      vi.stubEnv("INTEL_CACHE_KEY", "test");
+      vi.stubEnv("INTEL_CACHE_DIR", dir);
+      vi.stubEnv("RUNNER_TEMP", dir);
+      vi.stubEnv("GITHUB_RUN_ID", "1234");
+      vi.stubEnv("GITHUB_RUN_ATTEMPT", "1");
+      await prepareForecasts(sql, join(dir, "v3-input.json"));
+      await world();
+      const publish = async () => {
+        const result = await publishDashboard(sql, "research/baselines/m5-ledger.json", async () => null);
+        expect("error" in result.site).toBe(false);
+        const [part] = await sql`select body_gz from site_sections where kind = 'tab:predictions' order by built_at desc limit 1`;
+        return gunzipSync(part!.body_gz).toString("utf8");
+      };
+      expect(await publish()).not.toContain("Arsenal FC");
+      vi.stubEnv("GITHUB_RUN_ATTEMPT", "2");
+      expect(await publish()).toContain("Arsenal");
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it("publishes a whole run beside the dashboard, readable as one set by its built_at", async () => {
     await world();
     const published = await publishDashboard(sql, "research/baselines/m5-ledger.json", () => Promise.resolve(null));
@@ -631,7 +656,18 @@ describe("the market benchmark", () => {
     await world();
     await sql`insert into prediction_settlements (prediction_id, ft_home, ft_away, outcome, log_loss, brier, correct, result_source_id, corroborated_by)
       select id, 2, 0, 'home', 0.5, 0.2, true, 'wikipedia-results', 'openligadb' from prediction_records where model_id = 'lightgbm' and market = '1x2'`;
+    await decidePaperBets(sql, NOW);
     const { rows, counts } = await loadBenchmark(sql);
+    const dir = await mkdtemp(join(tmpdir(), "prices-test-"));
+    try {
+      vi.stubEnv("INTEL_CACHE_KEY", "test");
+      vi.stubEnv("INTEL_CACHE_DIR", dir);
+      expect(await loadBenchmark(sql)).toEqual({ rows, counts });
+      expect(await loadBenchmark(sql)).toEqual({ rows, counts });
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dir, { recursive: true, force: true });
+    }
     expect(counts.quotesAfterKickoff).toBe(0);
     expect(counts.fixtures).toBeGreaterThan(0);
     // A world without an Elo forecast is incomplete, and that is reported, not hidden.

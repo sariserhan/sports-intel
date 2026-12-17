@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   # Only after today's daily collection has succeeded (it builds the morning page and caches),
-  # at most five scheduled refreshes unless the optional V4 checks are enabled.
+  # at most five scheduled refreshes.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -39,7 +39,6 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          V4_TIMED_REFRESH: ${{ vars.V4_TIMED_REFRESH }}
           HOSTED: ${{ secrets.INTEL_DATABASE_URL != '' }}
         run: |
           if [ "$HOSTED" != "true" ]; then echo "No hosted database; nothing to publish."; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -47,7 +46,7 @@ jobs:
           daily=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Daily collection" --status success --created ">=$today" --json databaseId --jq length)
           mine=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Midday refresh" --status success --created ">=$today" --json databaseId --jq length)
           if [ "$daily" -eq 0 ]; then echo "Today's daily collection has not succeeded yet; it will publish the page."; echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "$V4_TIMED_REFRESH" != "true" ] && [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
           else echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
   refresh:
@@ -233,9 +232,31 @@ jobs:
           echo "::error::The paper bettors' ledger was not saved."
           exit 1
 
+      - name: Derive a separate key for encrypted forecast caches
+        id: cache_key
+        if: "!cancelled()"
+        env:
+          STATE_KEY: ${{ secrets.INTEL_STATE_KEY }}
+        run: |
+          if [ -n "$STATE_KEY" ]; then
+            key=$(node -e 'console.log(require("node:crypto").createHmac("sha256", process.env.STATE_KEY).update("forecast-cache-v1").digest("hex"))')
+            echo "::add-mask::$key"
+            echo "key=$key" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache/restore@v5
+        if: "!cancelled()"
+        continue-on-error: true
+        with:
+          path: exports/private-cache
+          key: transfer-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: transfer-data-v1-
+
       - name: Prepare the forecast snapshot before publishing
         id: prepare_forecasts
         continue-on-error: true
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
         run: pnpm --silent intel dashboard:prepare
 
       # Both workflows share the daily-collection queue. Keep the last pre-kickoff V3 forecast.
@@ -295,9 +316,25 @@ jobs:
           path: research/out/performance.html
           retention-days: 14
 
+      - name: Update the transfer estimate
+        if: "!cancelled()"
+        continue-on-error: true
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: pnpm --silent intel transfer:report >> "$GITHUB_STEP_SUMMARY"
+
       - name: Publish the page
         if: "!cancelled() && steps.prepare_forecasts.outcome != 'skipped'"
         env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
         run: pnpm --silent intel dashboard:publish
+
+      - uses: actions/cache/save@v5
+        if: "!cancelled()"
+        continue-on-error: true
+        with:
+          path: exports/private-cache
+          key: transfer-data-v1-${{ github.run_id }}-${{ github.run_attempt }}

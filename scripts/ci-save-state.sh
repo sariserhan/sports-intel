@@ -24,12 +24,20 @@ if [ "${STATE_MODE:-artifact}" = "hosted" ]; then
     echo "saved=false" >> "$GITHUB_OUTPUT"
     exit 0
   fi
-  # The dump runs inside the service container, so that container's receive counter is what Neon sent.
+  # pg_dump runs in the service container. The incremental COPY client runs on the host.
   received() { docker exec "$DB_CONTAINER" cat /sys/class/net/eth0/statistics/rx_bytes 2> /dev/null || echo 0; }
   before=$(received)
-  docker exec -e PGURL="$INTEL_DATABASE_URL" "$DB_CONTAINER" sh -c 'pg_dump "$PGURL" --no-owner --no-privileges "$@"' sh \
-    "${NEON_ONLY_EXTENSIONS[@]/#/--exclude-extension=}" | gzip -9 > intel-state.sql.gz
-  dump_bytes=$(( $(received) - before ))
+  DUMP_METER="$(mktemp)"
+  export DUMP_METER
+  trap 'rm -f "$DUMP_METER"' EXIT
+  failed=0
+  pnpm exec tsx scripts/hosted-dump.ts "${NEON_ONLY_EXTENSIONS[@]/#/--exclude-extension=}" | gzip -9 > intel-state.sql.gz || failed=$?
+  client_bytes=$(cat "$DUMP_METER")
+  dump_bytes=$(( $(received) - before + ${client_bytes:-0} ))
+  if [ "$failed" -ne 0 ]; then
+    pnpm --silent intel transfer:log dump "$dump_bytes" || true
+    exit "$failed"
+  fi
   [ "$dump_bytes" -gt 0 ] || dump_bytes=""
   kind=hosted
 else

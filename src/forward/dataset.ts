@@ -1,3 +1,4 @@
+import { changedGroups } from "../db/transfer-cache.js";
 import type { Sql } from "postgres";
 
 import { assertUse } from "../registry/sources.js";
@@ -144,12 +145,16 @@ export async function buildForwardData(sql: Sql, today: Date, horizonDays = 4): 
     where entity_type = 'team' and source_id = 'openfootball-football-json' and state = 'resolved'`;
   const resolved = new Map(aliases.map((alias) => [`${alias.scope}|${alias.raw_value}`, alias.canonical_ref]));
 
-  const primary = await sql<{ natural_key: string; code: string; season: string; round: string | null; stage: string | null; date: string; time: string | null; home: string; away: string; ft_home: number; ft_away: number; ht_home: number | null; ht_away: number | null }[]>`
+  type Primary = { natural_key: string; code: string; season: string; round: string | null; stage: string | null; date: string; time: string | null; home: string; away: string; ft_home: number; ft_away: number; ht_home: number | null; ht_away: number | null };
+  const query = sql<Primary[]>`
     select natural_key, competition_code as code, season_label as season, round, stage, kickoff_local_date::text as date, kickoff_local_time::text as time,
       home_raw as home, away_raw as away, ft_home, ft_away, ht_home, ht_away
     from training_results(${today}, 'ml_training', 'historical_replay')
     where competition_code <> all(${sql.array([...STUDY_COMPETITIONS], 25)})
     order by kickoff_local_date, natural_key`;
+  const primary = process.env.INTEL_CACHE_KEY
+    ? await changedGroups<Primary>(sql, "history", query, "month")
+    : await query;
 
   // Every club name history knows, per competition, so a new spelling still finds it.
   const historyName = new Map<string, string>();

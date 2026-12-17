@@ -56,7 +56,7 @@ import { settleForward } from "./forward/settle.js";
 import { decidePaperBets, registerStudy, settlePaperBets } from "./paper/run.js";
 import { paperReport, renderPaper } from "./paper/report.js";
 import { applyOperationalPause } from "./paper/status.js";
-import { logTransfer, monthlyBudget, recordWire, transferBreakdown } from "./reports/budget.js";
+import { logTransfer, monthlyBudget, recordWire, sampleNeon, transferBreakdown } from "./reports/budget.js";
 import { crossCheckRecent } from "./reports/crosscheck.js";
 import { verifyBackup } from "./reports/backup.js";
 import { writeExport } from "./sources/leaguecred/export.js";
@@ -281,6 +281,7 @@ async function main() {
         console.info(await activateViewer(sql, access.url, args[0]));
         break;
       case "transfer:report":
+        if (!readOnly) await sampleNeon(sql);
         console.info(await transferBreakdown(sql));
         break;
       case "paper:register":

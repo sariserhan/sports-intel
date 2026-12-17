@@ -1,3 +1,4 @@
+import { privateCache } from "../db/transfer-cache.js";
 import { writeFileSync } from "node:fs";
 import { loadV4 } from "./v4.js";
 import { v3Input } from "./v3-input.js";
@@ -7,7 +8,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { Sql } from "postgres";
 
 import { loadBenchmark } from "../benchmark/market.js";
-import { loadDashboard, loadForecastInputs, loadRuns } from "./data.js";
+import { loadDashboard, loadForecastInputs, loadRuns, type Prepared } from "./data.js";
 import { renderDashboard } from "./page.js";
 import { loadReview, loadWeekly } from "./weekly.js";
 import { loadBooks } from "./books.js";
@@ -22,18 +23,29 @@ import { loadPress } from "./press.js";
 import { loadAnalyst, loadUsAnalyst } from "./analyst.js";
 import { publishSite, SCOREVANE_ACTIONS } from "./site.js";
 
+// Scoped to one runner attempt. This file is never uploaded to the shared cache.
+function preparedCache() {
+  const run = process.env.GITHUB_RUN_ID;
+  if (!run || !process.env.GITHUB_RUN_ATTEMPT) return;
+  return privateCache<Prepared & { at: number }>(`prepared-${run}-${process.env.GITHUB_RUN_ATTEMPT}`, process.env.INTEL_CACHE_KEY, process.env.RUNNER_TEMP || "exports");
+}
+
 /** Produce model input without publishing a partial run or revalidating ScoreVane. */
-export async function prepareForecasts(sql: Sql) {
-  const predictions = await loadForecastInputs(sql, (await loadBenchmark(sql)).rows);
+export async function prepareForecasts(sql: Sql, output = "research/out/v3-input.json") {
+  const benchmark = await loadBenchmark(sql);
+  const predictions = await loadForecastInputs(sql, benchmark.rows);
   const snapshot = v3Input(predictions, loadAnalyst(), new Date());
-  writeFileSync("research/out/v3-input.json", JSON.stringify(snapshot));
+  writeFileSync(output, JSON.stringify(snapshot));
+  try { preparedCache()?.write({ at: Date.now(), benchmark, inputs: predictions }); } catch { console.warn("Publisher will reload forecast inputs."); }
 }
 
 /** Saves the rendered page for LeagueCred's admin view, which shows the newest, and deletes copies older
  * than 2 days (migration 0022 allows only that). It touches nothing else.
  * The page is stored gzipped (migration 0019), so publishing, viewing and backing it up move a tenth of it. */
 export async function publishDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
-  const data = await loadDashboard(sql, baselinePath, runsLoader);
+  const prepared = preparedCache()?.read();
+  const age = prepared ? Date.now() - prepared.at : Infinity;
+  const data = await loadDashboard(sql, baselinePath, runsLoader, age >= 0 && age < 15 * 60_000 ? prepared : undefined);
   const analyst = loadAnalyst();
   const v4 = loadV4(data);
   const html = renderDashboard(data, { v4, snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });

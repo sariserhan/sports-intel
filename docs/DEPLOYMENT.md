@@ -54,9 +54,21 @@ Going over Neon's transfer or compute limit suspends the database until the next
 | Compute | 100 CU-hours a month | 80 | Estimate from run time |
 | Odds credits | 500 a month | 450 | Provider's own count |
 
-Hosted runs set `INTEL_METER_WIRE=1`, which records what each CLI command received from Neon as `wire-out:<command>` and sent as `wire-in:<command>`. Neon's limit is on outbound data, so only `wire-out` counts towards the stop. `transfer:report` shows the breakdown, and each run adds it to its summary. A 2,000,000-byte result measured 2,008,149 bytes through TLS. The two `psql` checks in `ci-prepare-hosted.sh` are not metered. Rows before 7 Nov are estimates, and `forward-export` still logs its old estimate beside the measured figure, so the total errs high.
+Hosted runs set `INTEL_METER_WIRE=1`. The transfer guard counts received bytes (`wire-out:*`) and database dumps. It excludes writes and old CSV estimates paired with measured exports. Daily and midday summaries show the remaining average daily allowance and warn at 80%. The existing collection stop remains 4,000 MiB.
 
-Transfer and compute are still not Neon's own figures, so check the Neon console. A dump is the largest transfer, so hosted dumps run for the first week and weekly after that. A dump is logged before its restore check, because a failing check repeats the dump every night: from 9 to 15 Nov 2026 Neon's `pg_session_jwt` extension broke every restore, the dumps went unlogged, and the 5 GB limit suspended the database from 16 Nov. Extensions only Neon has are now left out of the dump (`NEON_ONLY_EXTENSIONS` in `scripts/ci-save-state.sh`). Neon's restore window is only 6 hours, so weekly releases remain the real backup.
+### Project-wide transfer readings
+
+Set the Actions secret `NEON_API_KEY` to a project-scoped key and the variable `NEON_PROJECT_ID` to the Sports Intel project ID. The writable `transfer:report` command samples the [Neon project endpoint](https://neon.com/docs/reference/api/projects/get-project). Its `data_transfer_bytes` reading includes external clients and may lag. With no credentials, a console reading can be recorded once with `pnpm intel transfer:log neon-total <cumulative-bytes>` using the normal production write guard. Use the current UTC month's total in bytes.
+
+The budget adds the largest positive gap between a project reading and operations logged by that time. Repeated cumulative readings do not stack. This is a conservative estimate, and cannot attribute traffic to individual external readers. Without a reading the report explicitly shows local coverage only. Check the Neon console for the actual allowance.
+
+### Encrypted incremental transfers
+
+The hosted workflows derive a forecast cache key from `INTEL_STATE_KEY`. Only authenticated ciphertext goes into Actions caches. Forecast history is checked by calendar month after training eligibility filters, and benchmark prices by event after point-in-time filtering. PostgreSQL computes fresh hashes each run. Corrected groups are replaced and missing groups disappear. The export still writes a complete CSV. Forecast preparation also hands its inputs to the publisher on the same runner for up to 15 minutes. A missing snapshot triggers a fresh read. The private dashboard, ScoreVane sections and V4 results are rendered anew.
+
+Hosted backups keep the initial seven checks and weekly schedule. Each run uses one exported PostgreSQL snapshot for pg_dump and COPY. Four large tables (`fixture_snapshots`, `odds_snapshots`, `source_artifacts`, `news_evidence`) reuse encrypted COPY rows only when all column names and the complete row hash match. The other tables and schema are dumped in full. A missing or invalid cache increases transfer on that run. It never prevents recovery. Cache files are disposable and must never be used as backups.
+
+Every published backup is a complete encrypted SQL dump with the existing restore procedure. The workflow logs transfer, restores to scratch PostgreSQL, checks counts and fingerprints, then saves the verified backup. Neon-only extensions are excluded in `scripts/ci-save-state.sh`. Keep the weekly releases even when cache reuse is high.
 
 ## 3. Create the sanitized LeagueCred branch
 

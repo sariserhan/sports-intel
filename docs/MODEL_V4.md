@@ -37,7 +37,7 @@ The daily and midday jobs run research/model_v31.py then research/model_v4.py. T
 | 60 minutes | 60–90 |
 | 15 minutes | 15–30 |
 
-Set the repository variable V4_TIMED_REFRESH to true to opt into additional scheduled checks. A separate workflow checks the ledger every ten minutes and dispatches the existing midday job for missing windows or pending lineups in the last hour. It needs Actions write access to dispatch. Enabling it can increase runner minutes, feed traffic and dashboard refreshes. Schedule latency can leave gaps. Missed windows stay missing. A new forecast can reuse a valid earlier quote. No new paid feed is required.
+Automatic ten-minute checks are disabled to conserve database transfer. The manual checkpoint workflow requires V4_TIMED_REFRESH set to true. It checks the ledger once and dispatches the existing midday job for missing windows or pending lineups in the last hour. It needs Actions write access to dispatch. Enabling it can increase runner minutes, feed traffic and dashboard refreshes. Schedule latency can leave gaps. Missed windows stay missing. A new forecast can reuse a valid earlier quote. No new paid feed is required.
 
 Test selections inherit the dashboard checks and V3.1 exclusions. V4 holds back pick disagreements, confidence below 55%, entropy above 1 nat and source spreads over 20 percentage points. It selects up to three games within 24 hours using forecasts at most six hours old. It excludes repeated teams, repeated leagues and same-day league pairs with absolute correlation of daily favourite errors at least 0.4 across 30 shared dates. Multiplying the remaining probabilities assumes independence. Residual dependence and forecast error can still affect the result.
 

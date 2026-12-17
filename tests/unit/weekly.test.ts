@@ -109,6 +109,24 @@ describe("weekly picks page", () => {
     for (const k of keys[0]!) expect(k).toMatch(/^[^|]+\|[a-z_]+\|[a-z]+\|(null|-?[\d.]+)$/);
   });
 
+  it("offers Add to slip only for the eligible best pick, using its exact market, side and line", () => {
+    const w = weekly();
+    w.rules.min_price = 1.05;
+    const row = w.tabs.mix!.rows[0]!;
+    w.tabs.soccer!.rows = [
+      leg({ id: "2", market: "handicap", side: "away", line: 1.5, pick: "Celta Vigo +1.5" }),
+      leg({ id: "3", held_because: ["Losing run"] }),
+      leg({ id: "4", market_usable: false }),
+      leg({ id: "5", chance: 0.59 }),
+      leg({ id: "6", price: 1.04 }),
+    ].map((best) => ({ ...row, id: best.id, legs: [best, leg({ id: best.id, market: "double_chance" })] }));
+
+    const html = renderWeekly(w);
+    const keys = [...html.matchAll(/class="fav-add" data-key="([^"]+)"/g)].map((m) => m[1]);
+    expect(keys).toEqual(["1|winner|home|null", "2|handicap|away|1.5"]);
+    expect(html.match(/Can go on a slip/g)).toHaveLength(keys.length);
+  });
+
   it("offers no slip that returns under 1, and sends the reader to the Value tab", () => {
     const html = renderWeekly(weekly());
     expect(html).toContain("No slip worth placing at these prices");

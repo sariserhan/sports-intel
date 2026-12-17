@@ -1268,9 +1268,25 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   }
   if ($("bs-list")) new MutationObserver(fillOpen).observe($("bs-list"), { attributes: true, attributeFilter: ["class"], subtree: true });
 
-    function syncButtons() {
+  // Picks keeps its rows in place, including copies of the same leg under All sports and its sport.
+  const pickButtons = document.querySelectorAll(".pick-ready .fav-add");
+  function syncPicks() {
+    for (const b of pickButtons) {
+      const x = byKey.get(b.dataset.key);
+      if (!x) continue;
+      const on = slip.includes(x.key);
+      b.disabled = started(x.g);
+      if (!b.hidden && b.getAttribute("aria-pressed") === String(on)) continue;
+      b.hidden = false;
+      b.setAttribute("aria-pressed", on);
+      b.textContent = on ? "✓ In slip" : "+ Add to slip";
+      b.setAttribute("aria-label", `${b.textContent}: ${x.l.t}, ${x.g.home} v ${x.g.away}`);
+    }
+  }
+
+  function syncButtons() {
     document.querySelectorAll(".bs-odd").forEach((b) => b.setAttribute("aria-pressed", slip.includes(b.dataset.key)));
-    drawFavs(); drawValue();
+    syncPicks(); drawFavs(); drawValue();
     document.dispatchEvent(new CustomEvent("si-slip-changed"));
   }
   /**
@@ -1395,7 +1411,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     $("bs-count").textContent = picks.length ? `${picks.length} leg${picks.length === 1 ? "" : "s"}` : "Empty";
     $("bs-legs").innerHTML = picks.map((x) => `<li class="bs-leg ${started(x.g) ? "started" : status(x)}"><div><div class="pick">${esc(x.l.t)}</div><div class="muted small">${esc(x.g.home)} v ${esc(x.g.away)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))} · ${league(x.g.competition)}</div>${started(x.g) ? `<span class="badge critical">✕ Started: remove it</span>` : legOdds(x.l)}</div>
       <div class="bs-leg-n"><b>${bestQuote(x.l) ? quoteNum(bestQuote(x.l)) : "–"}</b><span class="muted small">${pct(x.l.c)} chance</span></div><button type="button" class="bs-x" data-key="${esc(x.key)}" aria-label="Remove ${esc(x.l.t)}">✕</button></li>`).join("")
-      || `<li class="muted small bs-hint">Add legs from Favourites or Build a slip. Green ones passed every ScoreVane check; amber ones are left off slips; grey ones fail a rule. You can still pick any of them.</li>`;
+      || `<li class="muted small bs-hint">Add legs from Picks, Favourites or Build a slip. Green ones passed every ScoreVane check; amber ones are left off slips; grey ones fail a rule. You can still pick any of them.</li>`;
     $("bs-price").textContent = picks.length && price ? `${one.est ? "≈" : ""}${times(price)}` : "–";
     $("bs-price-at").textContent = !picks.length ? "" : one ? (chosen.length > 1 ? `at ${bookName(one.book)}` : "") : chosen.length === 1 ? `${bookName(chosen[0])} misses a leg` : "No one book you chose prices every leg";
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
@@ -1905,7 +1921,6 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       valState.sport = b.dataset.s;
       $("val-sports").querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawValue();
     });
-    $("val-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
   }
 
   if ($("fav-list")) {
@@ -1914,8 +1929,16 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       favState.sport = b.dataset.s;
       $("fav-sports").querySelectorAll(".bs-sport").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawFavs();
     });
-    $("fav-list").addEventListener("click", (ev) => { const b = ev.target.closest(".fav-add"); if (b && !b.disabled) toggle(b.dataset.key); });
   }
+
+  // Picks, Favourites and Value add or remove a single leg, keeping the rest of the slip.
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest?.(".fav-add");
+    if (!b || b.disabled) return;
+    const x = byKey.get(b.dataset.key);
+    if (!x || started(x.g)) { b.disabled = true; return; }
+    toggle(x.key);
+  });
 
   // Picks: "Put these legs in your slip" replaces the slip with one of the engine's.
   document.addEventListener("click", (ev) => {
@@ -2052,7 +2075,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   loadFollows();
 
   // Games kick off while the page is open: redraw the slip each minute so started legs show.
-  setInterval(() => { if (slip.some((k) => started(byKey.get(k).g))) drawSlip(); }, 60000);
+  setInterval(() => {
+    syncPicks();
+    if (slip.some((k) => started(byKey.get(k).g))) drawSlip();
+  }, 60000);
 
   /**
    * The "Prices from" row under the tabs. From All, a click on one book shows only it; after that a
@@ -2094,7 +2120,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     });
   }
 
-  drawBooks(); drawPicks();
+  drawBooks(); drawPicks(); syncPicks();
   drawList(); drawSlip(); drawFavs(); drawValue(); setOpen(startOpen && slip.length > 0 && !phone());
   pull();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });

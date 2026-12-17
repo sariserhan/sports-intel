@@ -209,7 +209,9 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   const status = best.held_because.length ? `<span class="badge warning" tabindex="0" data-tip="${e(best.held_because.join("; "))}">! Held back</span>`
     : !best.market_usable ? `<span class="badge neutral" tabindex="0" data-tip="${e(best.market_note ?? "Not tested")}">• Untested market</span>`
     : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: ScoreVane only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
-    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>` : `<span class="badge good" tabindex="0" data-tip="Passed every check, so ScoreVane can put it on a slip">✓ Can go on a slip</span>`;
+    : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>`
+    : `<div class="pick-ready"><span class="badge good" tabindex="0" data-tip="Passed every check, so ScoreVane can put it on a slip">✓ Can go on a slip</span>
+        <button type="button" class="fav-add" data-key="${e(legKey(best))}" aria-pressed="false" hidden>+ Add to slip</button></div>`;
   const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `<b class="who">${e(t)}</b>: ${e(n!.join(", "))}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
@@ -220,8 +222,8 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away, true)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
-    <td class="n"><b>${whole(best.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(best))}">${best.price.toFixed(2)}</span></td>
     <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
+    <td class="n"><b>${whole(best.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(best))}">${best.price.toFixed(2)}</span></td>
     <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>${best.why?.length ? `<tr class="why-row" id="${e(whyId)}" hidden><td colspan="7"><div class="why-text">${whyText(best)}</div></td></tr>` : ""}`;
 }
 
@@ -298,7 +300,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   // All sports lists only games with a leg on the list; each sport's own tab lists every game.
   const rows = key === "mix" ? tab.rows.filter((row) => row.legs.some(onList)) : tab.rows;
   for (const row of rows) days.set(day(row.kickoff), [...(days.get(day(row.kickoff)) ?? []), row]);
-  const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th class="n">Chance</th><th class="n">Price</th><th>Status</th><th>Other markets</th></tr></thead><tbody>
+  const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th>Status</th><th class="n">Chance</th><th class="n">Price</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
     ${sureCard(tab.sure, rule, weekly.tested)}
@@ -501,12 +503,14 @@ export function renderReview(review: Review | null) {
 
 export const WEEKLY_STYLE = `
 @media (max-width:640px){table.weekly thead{display:none}table.weekly tr:not([hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}table.weekly td{border:0;padding:0;width:auto;min-width:0}
-table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.weekly td:nth-child(3){grid-column:2}table.weekly td:nth-child(4){grid-column:3}table.weekly td:nth-child(5){grid-column:4}table.weekly td:nth-child(6),table.weekly td.others{grid-column:2/5}table.weekly tr.why-row td{grid-column:1/-1}}
+table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.weekly td:nth-child(3){grid-column:2}table.weekly td:nth-child(4){grid-column:2/5;grid-row:3}table.weekly td:nth-child(5){grid-column:3}table.weekly td:nth-child(6){grid-column:4}table.weekly td.others{grid-column:2/5}table.weekly tr.why-row td{grid-column:1/-1}}
 .rules{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.rules li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rules .badge{margin-left:6px}
 .against tr.group th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--text3);padding-top:14px}
 .sport-panel .slips{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .sport-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.sport-tab{padding:6px 13px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;color:var(--text2)}.sport-tab[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
 .built{margin:0 0 14px}.games-head{margin-top:26px}
+.pick-ready{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.pick-ready button{min-width:96px}.pick-ready button:disabled{opacity:.5;cursor:not-allowed}
+@media (min-width:641px){.pick-ready{flex-direction:column;align-items:flex-start}}
 .mkt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--text3)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--text2);margin:2px 4px 2px 0;white-space:nowrap}.chip.dim{opacity:.55}
 .sizes{display:flex;align-items:flex-end;gap:3px;height:70px;margin:18px 0 4px;max-width:640px}.size{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}.size-bar{display:block;width:100%;background:var(--series);border-radius:3px 3px 0 0}.size-n{font-size:10px;color:var(--text3);margin-top:2px}

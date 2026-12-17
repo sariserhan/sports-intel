@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "model": "V5",
+  "status": "experimental",
+  "generatedAt": "2027-01-12T14:00:00+00:00",
+  "games": [
+    {
+      "id": "77",
+      "fixtureKey": "fixture-1",
+      "league": "en.1",
+      "competition": "eng.1",
+      "sport": "soccer",
+      "teams": [
+        "1",
+        "2"
+      ],
+      "home": "North City",
+      "away": "East United",
+      "kickoff": "2027-01-12T15:00:00.000Z",
+      "issuedAt": "2027-01-12T14:00:00+00:00",
+      "confirmed": true,
+      "source": "V5",
+      "status": "experimental",
+      "probabilities": {
+        "V5": [
+          0.53,
+          0.24,
+          0.23
+        ]
+      },
+      "confidence": 0.74,
+      "reliability": "high",
+      "agreement": 0.83,
+      "dataCompleteness": 0.9,
+      "uncertainty": 0.04,
+      "abstain": false,
+      "components": {
+        "core": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "lightgbm": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "catboost": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "draw": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "bayes": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "elo": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "Market": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "V3": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "V4": [
+          0.61,
+          0.23,
+          0.16
+        ]
+      },
+      "warnings": [],
+      "factors": [
+        "Elo gap +45"
+      ],
+      "history": [
+        {
+          "issuedAt": "2027-01-12T14:00:00+00:00",
+          "probabilities": [
+            0.53,
+            0.24,
+            0.23
+          ],
+          "market": [
+            0.53,
+            0.24,
+            0.23
+          ],
+          "confirmed": true,
+          "reasons": [
+            "Initial forecast"
+          ]
+        }
+      ],
+      "market": {
+        "opening": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "current": [
+          0.53,
+          0.24,
+          0.23
+        ],
+        "observedAt": "2027-01-12T14:00:00+00:00",
+        "books": 5,
+        "movement": [
+          0,
+          0,
+          0
+        ],
+        "pinnacle": null
+      }
+    }
+  ],
+  "coverage": {
+    "issued": 1,
+    "settled": 0
+  },
+  "training": {
+    "version": "5.1",
+    "fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "through": "2026-10-01T00:00:00Z",
+    "seed": 57
+  },
+  "calibration": {
+    "method": "raw",
+    "validation": {
+      "raw": 1
+    }
+  },
+  "correlatedLeagues": [],
+  "builtAt": "2027-01-12T14:03:00.000Z",
+  "outcomes": [
+    "home",
+    "draw",
+    "away"
+  ],
+  "sources": {
+    "V5": "experimental"
+  },
+  "performance": {
+    "forward": {
+      "models": {}
+    },
+    "replay": {
+      "models": {}
+    }
+  }
+}

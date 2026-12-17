@@ -503,6 +503,33 @@ jobs:
           path: research/out/performance.html
           retention-days: 14
 
+      # Optional shadow path, no schedule of its own. Never load cached output into the publisher.
+      - uses: actions/cache/restore@v5
+        id: v5_restore
+        if: "!cancelled() && vars.V5_EXPERIMENT == 'true' && steps.v3_run.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 2
+        with:
+          path: exports/v5-private
+          key: v5-private-1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v5-private-1-
+      - name: Evaluate the optional V5 challenger
+        id: v5_run
+        if: "!cancelled() && steps.v5_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
+          V5_RETRAIN: ${{ vars.V5_RETRAIN }}
+          V5_RETRAIN_DAYS: ${{ vars.V5_RETRAIN_DAYS || '30' }}
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "2"
+        run: |
+          pnpm exec tsx scripts/v5-cache.ts restore
+          cd research
+          if [ "$V5_RETRAIN" = true ]; then python -m v5.train --auto; fi
+          python -m v5.forward
+
       - name: Update the transfer estimate
         if: "!cancelled()"
         continue-on-error: true
@@ -525,6 +552,23 @@ jobs:
           # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
           # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
           pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
+
+      - name: Record only V5 forecasts acknowledged by the publisher
+        id: v5_commit
+        if: "!cancelled() && steps.v5_run.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
+        run: |
+          (cd research && python -m v5.forward --commit)
+          pnpm exec tsx scripts/v5-cache.ts save
+      - uses: actions/cache/save@v5
+        if: "!cancelled() && steps.v5_commit.outcome == 'success'"
+        continue-on-error: true
+        with:
+          path: exports/v5-private
+          key: v5-private-1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - uses: actions/cache/save@v5
         if: "!cancelled()"

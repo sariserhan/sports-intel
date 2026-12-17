@@ -1,3 +1,5 @@
+import type { V5Data } from "./v5.js";
+import { panelsV5, privateBuilder } from "./v5-panels.js";
 import { renderPerformance, v4Details, v4Summary, type V4Data } from "./v4.js";
 import { MY_BETS_STYLE, renderMyBets, type MyBets } from "./mybets.js";
 import { LIMITS } from "../reports/budget.js";
@@ -567,7 +569,7 @@ const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predict
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { v4 = null as V4Data | null, snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null, usAnalyst = null as UsAnalyst | null } = {}) {
+export function renderDashboard(data: Dashboard, { v5 = null as V5Data | null, v4 = null as V4Data | null, snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null, usAnalyst = null as UsAnalyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
     performance: renderPerformance(v4),
     picks: renderWeekly(weekly, review, v4),
@@ -587,6 +589,16 @@ export function renderDashboard(data: Dashboard, { v4 = null as V4Data | null, s
     teams: renderTeams(teamAction, leaguesAction),
     top: renderTop(leaguesAction, teamAction),
   };
+  let builderScript = BUILDER_SCRIPT;
+  if (v5) {
+    try {
+      const additions = panelsV5(v5, v4);
+      builderScript = privateBuilder(BUILDER_SCRIPT, v5);
+      for (const id of Object.keys(panels) as Array<keyof typeof panels>) {
+        if (additions[id]) panels[id] = additions[id] + panels[id];
+      }
+    } catch { console.warn("Skipped optional V5 panels."); }
+  }
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel</title>${THEME_HEAD}<style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${US_PREDICTIONS_STYLE}${ANALYST_STYLE}${BETTORS_STYLE}${LIVE_SCORES_STYLE}${FOLLOW_STYLE}${SCORES_STYLE}${ODDS_COMPARE_STYLE}${CLUBS_STYLE}</style></head><body><main${scoresAction ? ` data-scores="${e(scoresAction)}"` : ""}${matchesAction && matchAction ? ` data-matches="${e(matchesAction)}" data-match="${e(matchAction)}"${newsAction ? ` data-news="${e(newsAction)}"` : ""}` : ""}>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div>
       <div class="actions">${THEME_SWITCH}<form class="run" method="post" action="${e(runAction)}"><button class="primary" type="submit" data-confirm="Start a daily collection run now? It spends about 10 of this month's odds credits and some database transfer. It does not replace the scheduled run.">Run now</button></form>
@@ -596,7 +608,7 @@ export function renderDashboard(data: Dashboard, { v4 = null as V4Data | null, s
     <nav role="tablist">${tabBar()}</nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     ${TABS.map(([id]) => `<section class="panel-body" id="${id}" role="tabpanel">${panels[id]}</section>`).join("")}
-  </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}</script><script>${BUILDER_SCRIPT}</script><script>${CLUBS_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;
+  </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${US_PREDICTIONS_SCRIPT}${ANALYST_SCRIPT}${BETTORS_SCRIPT}${LIVE_SCORES_SCRIPT}${ODDS_COMPARE_SCRIPT}</script><script>${builderScript}</script><script>${CLUBS_SCRIPT}</script><script>${SCORES_SCRIPT}</script></body></html>`;
 }
 
 /** The Picks tab alone, for a look before the database is reachable: research/weekly.py output only. */
@@ -628,6 +640,7 @@ export type SiteTab = (typeof SITE_TABS)[number];
 export const SITE_SLIP_TABS: readonly SiteTab[] = ["value", "picks", "analyst", "favs", "slips", "build"];
 export type SiteActions = { live: string; bets: string; slip: string; follows: string; share?: string; leagues?: string };
 export type SiteInput = {
+  v5?: V5Data | null;
   v4?: V4Data | null;
   weekly: Weekly | null; review: Review | null; books: Books | null; usPredictions: UsPredictions | null; footballPredictions: FootballPredictions | null;
   valueRecord: ValueRecord | null; press: Press | null; analyst: Analyst | null; usAnalyst: UsAnalyst | null; myBets: MyBets | null; actions: SiteActions;

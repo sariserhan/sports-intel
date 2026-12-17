@@ -1,0 +1,33 @@
+name: V4 checkpoint check
+on:
+  schedule:
+    - cron: "3-59/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check:
+    if: vars.V4_TIMED_REFRESH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: research/v4_schedule.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/cache/restore@v5
+        with:
+          path: research/out/v4-ledger.json
+          key: v4-check-${{ github.run_id }}
+          restore-keys: v4-forward-
+      - name: Request a refresh only when a checkpoint is due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(python3 research/v4_schedule.py)" != true ]; then exit 0; fi
+          busy=$(gh run list --workflow midday-refresh.yml --limit 10 --json status --jq '[.[]|select(.status!="completed")]|length')
+          if [ "$busy" -eq 0 ]; then gh workflow run midday-refresh.yml; fi

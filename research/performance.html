@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model performance · Sports Intel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf0f2;color:#052c1e;font:16px/1.42 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,.heading,.brand,.legend,.key,.filters{display:flex;align-items:center;gap:12px}header,.heading,.legend{justify-content:space-between}
+header{background:#fff;border-bottom:1px solid #cdd5d8;padding:12px max(2.5%,(100% - 1380px)/2);font-weight:650;color:#086142}
+.brand{font-size:24px;letter-spacing:-.8px;color:#062418;font-weight:800}.brand i{width:8px;background:#2bc877;height:27px;box-shadow:-11px 7px #35ce82,-22px 15px #48d78b;clip-path:polygon(-22px 0,100% 0,100% 100%,-22px 100%);margin-left:22px}
+main{width:95%;max-width:1380px;margin:24px auto 48px}.heading{margin:0 6px 22px}h1,h2,p{margin:0}h1{font-size:clamp(30px,3vw,42px);font-weight:800;letter-spacing:-1.3px}h2{font-size:24px;font-weight:800;letter-spacing:-.6px}p,footer{color:#475b55}select{font:inherit;color:inherit;background:white;border:1px solid #aebdc2;padding:10px 14px;border-radius:5px;max-width:100%}
+section,.stats{background:white;border:1px solid #ccd5d9;border-radius:9px;min-width:0;padding:18px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0}.stats div{padding:0 26px;font-weight:650;font-size:18px}.stats div+div{border-left:1px solid #ccd5d9}strong{display:block;font-size:38px;letter-spacing:-1.4px}
+.grid{display:grid;grid-template-columns:1fr 1.12fr;gap:18px}.scroll{overflow:auto;margin-top:18px}table{width:100%;border-collapse:collapse;font-size:15px;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid #d6dedf;padding:10px 14px;color:#192c27}td:first-child,th:first-child{text-align:left;font-weight:650}th{background:#edf3f0;color:#0a4834}tr.active td{background:#e8f8ef;color:#075334}
+.legend{flex-wrap:wrap}.key{font-size:13px;color:#305245}.key span:before{display:inline-block;content:"";width:13px;height:13px;margin-right:6px;background:#2ce5b2;vertical-align:-2px;border-radius:2px}.key span+span:before{background:#008064}
+#bars{margin:20px 56px 6px 0}.bin{display:grid;grid-template-columns:78px 1fr;align-items:center;font-size:13px;text-align:right;gap:12px}.tracks{padding:4px 0;border-left:1px solid #b0c1bc;background:repeating-linear-gradient(to right,#e5ece8 0 1px,transparent 1px 25%)}.tracks div{background:#2ce5b2;height:16px;position:relative}.tracks div+div{background:#008064}.tracks span{position:absolute;left:calc(100% + 6px);top:-2px}.caption{text-align:center;color:#536862;font-size:13px;margin-top:10px}
+footer{font-size:14px}.empty{padding:32px 20px} [hidden]{display:none!important}
+@media(max-width:1000px){.grid{display:block}.heading{align-items:flex-start;flex-direction:column}.filters{flex-wrap:wrap}.stats div{padding:0 14px}strong{font-size:30px}}
+@media(max-width:600px){body{font-size:14px}header{padding:12px 4%}.brand{font-size:18px}.brand i{height:21px}main{width:93%;margin-top:16px}.stats{grid-template-columns:1fr 1fr;row-gap:18px}.stats div{font-size:14px}.stats div:nth-child(3){border:0}.heading{margin-left:0}.filters{width:100%;display:grid;grid-template-columns:1fr 1fr}select{width:100%;padding:8px 4px}section{padding:14px}td,th{padding:9px 7px}table{font-size:13px}h2{font-size:20px}.bin{grid-template-columns:62px 1fr;gap:6px;font-size:12px}.key{font-size:12px}}
+</style>
+<header><div class="brand"><i></i>Sports Intel</div>__MODE__</header>
+<main><div class="heading"><div><h1>Model performance</h1><p id="dates"></p></div>
+<div class="filters"><select aria-label="Model" id="model"></select><select aria-label="League" id="league"></select></div></div>
+<section class="empty" hidden>Waiting for the first settled forecast. Results appear after a verified full-time score.</section>
+<div id="content"><div class="stats" id="stats"></div>
+<div class="grid"><section><h2>Model comparison</h2><div id="models"></div></section>
+<section><div class="legend"><h2>Calibration</h2><div class="key"><span>Predicted</span><span>Observed</span></div></div>
+<div id="bars"></div><p class="caption">Win rate by confidence range · 0–100%</p></section></div>
+<section><h2>League breakdown</h2><p>Sorted by log loss, with samples under 100 games listed last.</p><div id="leagues"></div></section>
+<div id="more"></div>
+<footer>Lower log loss and Brier scores are better. W and L count consecutive correct or missed picks by kickoff. Compare models on matching coverage. __NOTE__</footer></div>
+</main>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id), percent=x=>(100*x).toFixed(1)+'%', num=x=>x.toLocaleString('en-US');
+const league=el('league'), model=el('model');
+function table(target, label, pairs, active){
+ const holder=document.createElement('div');holder.className='scroll';
+ const t=document.createElement('table');holder.append(t);target.replaceChildren(holder);
+ const head=t.createTHead().insertRow();
+ for(const s of [label,'Games','Log loss ↓','Brier','Accuracy']){const h=document.createElement('th');h.textContent=s;head.append(h)}
+ const body=t.createTBody();
+ for(const [name,v] of pairs){
+  const tr=body.insertRow();if(name===active)tr.className='active';
+  for(const s of [name,num(v.n),v.loss.toFixed(4),v.brier.toFixed(4),percent(v.acc)])tr.insertCell().textContent=s;
+ }
+}
+function draw(){
+ const d=data[league.value], before=model.value;
+ model.replaceChildren(...Object.keys(d.models).map(k=>new Option(k,k)));
+ if(d.models[before])model.value=before;
+ const s=d.models[model.value];
+ const date=v=>new Date(v+'T00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});
+ el('dates').textContent=date(d.start)+' – '+date(d.end);
+ el('stats').replaceChildren();
+ for(const [label,v] of Object.entries({'Games scored':num(s.n),'Accuracy':percent(s.acc),'Log loss':s.loss.toFixed(4),'Current streak':s.streak})){
+  const div=document.createElement('div'),strong=document.createElement('strong');strong.textContent=v;div.append(label,strong);el('stats').append(div);
+ }
+ const order=(a,b)=>a[1].loss-b[1].loss;
+ table(el('models'),'Model',Object.entries(d.models).sort(order),model.value);
+ el('bars').replaceChildren();
+ s.bins.forEach((pair,i)=>{
+  const bin=document.createElement('div');bin.className='bin';
+  const tracks=document.createElement('div');tracks.className='tracks';
+  bin.append(['<40%','40–50%','50–60%','60–70%','70–100%'][i],tracks);
+  for(const v of pair||[null,null]){const bar=document.createElement('div'),text=document.createElement('span');bar.style.width=percent(v||0);text.textContent=v===null?'—':percent(v);bar.append(text);tracks.append(bar)}
+  el('bars').append(bin);
+ });
+ const rows=Object.entries(data).slice(1).map(([k,o])=>[k,o.models[model.value]]).filter(x=>x[1]).sort((a,b)=>Number(b[1].n>=100)-Number(a[1].n>=100)||order(a,b));
+ table(el('leagues'),'League',rows.concat([['All leagues',data['All leagues'].models[model.value]]]),league.value);
+ el('more').replaceChildren();
+ for(const [label,group] of [['Forecast timing · V4',d.timings],['Goals markets · V3.1',d.markets],['Selection checks · V4',d.errors]]){
+  if(!Object.keys(group).length)continue;
+  const section=document.createElement('section'),h=document.createElement('h2'),wrap=document.createElement('div');
+  h.textContent=label;section.append(h,wrap);el('more').append(section);table(wrap,'Group',Object.entries(group).sort(order));
+ }
+}
+if(Object.keys(data).length){
+ for(const k of Object.keys(data))league.add(new Option(k,k));
+ league.onchange=model.onchange=draw;draw();
+}else{document.querySelector('.empty').hidden=false;el('content').hidden=true;document.querySelector('.filters').hidden=true}
+</script></html>

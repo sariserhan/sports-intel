@@ -19,17 +19,18 @@ export const COACHES_SOURCE_ID = "wikidata";
 const SPARQL = "https://query.wikidata.org/sparql";
 
 /** A club's names (label, short name and English aliases) and its coach. */
-export type Club = { names: string[]; coach: string; since: string | null };
+export type Club = { names: string[]; coach: string; since: string | null; ground?: [number, number] };
 export type Coaches = { fetched: string; clubs: Club[]; faults: string[] };
 
 export function coachesQuery(leagues: readonly string[] = Object.values(WIKIDATA_LEAGUES)): string {
-  return `SELECT ?club ?clubLabel ?coachLabel ?start (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {
+  return `SELECT ?club ?clubLabel ?coachLabel ?start (SAMPLE(?coords) AS ?ground) (GROUP_CONCAT(DISTINCT ?alias; separator="|") AS ?aliases) WHERE {
   VALUES ?league { ${leagues.map((q) => `wd:${q}`).join(" ")} }
   ?club wdt:P118 ?league ; p:P286 ?st .
   ?st ps:P286 ?coach .
   FILTER NOT EXISTS { ?st pq:P582 ?end }
   FILTER NOT EXISTS { ?club wdt:P576 ?gone }
   OPTIONAL { ?st pq:P580 ?start }
+  OPTIONAL { ?club wdt:P115/wdt:P625 ?coords }
   OPTIONAL { { ?club skos:altLabel ?alias } UNION { ?club wdt:P1813 ?alias } FILTER(lang(?alias) = "en") }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". ?club rdfs:label ?clubLabel. ?coach rdfs:label ?coachLabel. }
 } GROUP BY ?club ?clubLabel ?coachLabel ?start`;
@@ -48,7 +49,11 @@ export function parseCoaches(bindings: Binding[]): Club[] {
     const had = by.get(id);
     if (had && (had.since ?? "") >= (since ?? "")) continue;
     const names = [...new Set([label, ...(b.aliases?.value ?? "").split("|").map((x) => x.trim())].filter((x) => x && x.length <= 60))];
-    by.set(id, { names, coach, since });
+    const point = b.ground?.value.match(/^Point\(([-.\d]+) ([-.\d]+)\)$/);
+    const club: Club = { names, coach, since };
+    if (point && Math.abs(Number(point[1])) <= 180 && Math.abs(Number(point[2])) <= 90)
+      club.ground = [Number(point[2]), Number(point[1])];
+    by.set(id, club);
   }
   return [...by.values()].sort((a, b) => a.names[0]!.localeCompare(b.names[0]!));
 }

@@ -50,14 +50,16 @@ def share(t):
         for p in xi: c[p]+=1
     return {p:n/len(t.xis) for p,n in c.items()} if t.xis else {}
 
-def predicted(t):
+def predicted(t, *, stable=False):
     """The expected eleven before line-ups are out: the eleven players with the most recent starts
     (recent games weigh more), and the formation used most in the last five games."""
     w=defaultdict(float)
     for i,xi in enumerate(reversed(t.xis)):
         for p in xi:
             if p not in t.banned: w[p]+=0.85**i
-    xi=[p for p,_ in sorted(w.items(),key=lambda kv:-kv[1])[:11]]
+    # V4 breaks equal start weights by player ID to make independent replays reproducible.
+    ordered = sorted(w.items(), key=lambda kv: (-kv[1], kv[0] if stable else ""))
+    xi=[p for p,_ in ordered[:11]]
     forms=list(t.formations)
     form=max(set(forms),key=lambda f:(forms.count(f),-forms[::-1].index(f))) if forms else None
     return xi,form
@@ -108,12 +110,12 @@ class Table:
         order=sorted(self.t,key=lambda k:(-self.t[k][0],-self.t[k][2]))
         n=len(order); p,g,_=self.t[team]; total=2*(n-1); left=max(total-g,1)
         top=self.t[order[0]][0]; safe=self.t[order[max(n-4,0)]][0]
-        return {"rank":order.index(team)/(n-1),"ppg":p/max(g,1),"gap_top":(top-p)/left,"gap_drop":(p-safe)/left,"progress":min(g/total,1.0)}
+        return {"gap_fourth": self.t[order[3]][0]-p, "rank":order.index(team)/(n-1),"ppg":p/max(g,1),"gap_top":(top-p)/left,"gap_drop":(p-safe)/left,"progress":min(g/total,1.0)}
 
 def days(a,b):
     return (dt.datetime.fromisoformat(b.replace("Z","+00:00"))-dt.datetime.fromisoformat(a.replace("Z","+00:00"))).total_seconds()/86400
 
-def snapshot(t,when,players=None):
+def snapshot(t,when,players=None, *, stable=False):
     """A team's numbers as they stand before a game at `when`."""
     out={"elo":t.elo,"n":t.n,"ns":t.ns}
     for k in STYLE: out[k]=t.s.get(k)
@@ -121,13 +123,13 @@ def snapshot(t,when,players=None):
     out["load14"]=sum(1 for d in t.dates if 0<days(d,when)<=14)
     out.update(t.shape or {"back3":None,"two_up":None,"lone":None})
     out["keep"]=t.keep
-    xi,_=predicted(t)
+    xi,_=predicted(t, stable=stable)
     out["pred_regulars"]=regulars(t,xi) if len(t.xis)>=3 else None
     out["pred_att"]=xi_threat(players or {},xi) if len(t.xis)>=3 else None
     out["pred_xi"]=xi if len(t.xis)>=3 else []
     return out
 
-def walk(matches,tactics,state=None):
+def walk(matches,tactics,state=None, *, stable=False):
     """Every finished game in date order with both teams' snapshots taken before it, then updates
     the teams with it. Yields (game, home snapshot, away snapshot)."""
     teams=defaultdict(Team)
@@ -136,7 +138,7 @@ def walk(matches,tactics,state=None):
     for m in sorted((m for m in matches if m.get("hs") is not None),key=lambda m:m["date"]):
         H=teams[m["hid"]]; A=teams[m["aid"]]
         t=tactics.get(m["id"]) or {}
-        hs,as_=snapshot(H,m["date"],players),snapshot(A,m["date"],players)
+        hs,as_=snapshot(H,m["date"],players,stable=stable),snapshot(A,m["date"],players,stable=stable)
         # The eleven that actually started, scored against each team's past: known about an hour before
         # kickoff, so only the confirmed-line-up model may use it.
         for snap,team,side in ((hs,H,"home"),(as_,A,"away")):

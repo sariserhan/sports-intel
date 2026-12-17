@@ -101,6 +101,12 @@ describe("the coaches", () => {
     expect(clubs).toEqual([{ names: ["SSC Napoli", "Napoli", "S.S.C. Napoli"], coach: "Massimiliano Allegri", since: "2026-07-03" }]);
   });
 
+  it("converts a stadium point to latitude and longitude and rejects out-of-range values", () => {
+    const club = b("Q1", "Club", "Coach");
+    expect(parseCoaches([{ ...club, ground: { value: "Point(-1.4 52.3)" } }])[0]?.ground).toEqual([52.3, -1.4]);
+    expect(parseCoaches([{ ...club, ground: { value: "Point(-1.4 92)" } }])[0]?.ground).toBeUndefined();
+  });
+
   it("asks for the head coach (P286) with no end date, in the given leagues", () => {
     const q = coachesQuery(["Q9448"]);
     expect(q).toContain("wd:Q9448");

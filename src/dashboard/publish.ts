@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { v3Input } from "./v3-input.js";
 import { loadLedger } from "./bettors.js";
 import { gunzipSync, gzipSync } from "node:zlib";
 
@@ -23,7 +25,15 @@ import { publishSite, SCOREVANE_ACTIONS } from "./site.js";
  * The page is stored gzipped (migration 0019), so publishing, viewing and backing it up move a tenth of it. */
 export async function publishDashboard(sql: Sql, baselinePath: string, runsLoader = loadRuns) {
   const data = await loadDashboard(sql, baselinePath, runsLoader);
-  const html = renderDashboard(data, { snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });
+  const analyst = loadAnalyst();
+  if (process.env.V3_INPUT_PATH) {
+    try {
+      writeFileSync(process.env.V3_INPUT_PATH, JSON.stringify(v3Input(data.predictions, analyst, data.loadedAt)));
+    } catch (error) {
+      console.warn("Could not prepare V3 shadow forecasts", error);
+    }
+  }
+  const html = renderDashboard(data, { snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });
   const gz = gzipSync(html, { level: 9 });
   const [row] = await sql<{ built_at: Date }[]>`
     insert into dashboard_snapshots (html_gz) values (${gz}) returning built_at`;
@@ -32,7 +42,7 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   // it is reported in the result rather than thrown.
   let site: Awaited<ReturnType<typeof publishSite>> | { error: string };
   try {
-    site = await publishSite(sql, data, { weekly: loadWeekly(), review: loadReview(), books: loadBooks(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS });
+    site = await publishSite(sql, data, { weekly: loadWeekly(), review: loadReview(), books: loadBooks(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS });
   } catch (error) {
     site = { error: error instanceof Error ? error.message : String(error) };
   }

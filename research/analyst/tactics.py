@@ -44,7 +44,7 @@ def read(s,m,players):
         v=side(t["team"]["id"])
         vals={x["name"]:num(x.get("displayValue")) for x in t.get("statistics",[]) if x["name"] in STATS}
         if v and vals.get("totalShots") is not None: st[v]={k:x for k,x in vals.items() if x is not None}
-    f={}; xi={}; sub={}; ps={}
+    f={}; xi={}; sub={}; ps={}; minutes={}
     for r in s.get("rosters") or []:
         v=side((r.get("team") or {}).get("id"))
         if not v: continue
@@ -59,11 +59,32 @@ def read(s,m,players):
             elif p.get("subbedIn"): came.append(pid)
             else: continue
             x={k["name"]:k.get("value") for k in p.get("stats") or []}
+            played = num(x.get("minutesPlayed"))
+            if played is not None and 0 <= played <= 130:
+                minutes.setdefault(v, {})[pid] = played
             row=[int(x.get(k) or 0) for k in PLAYER_STATS]
             if any(row) or p.get("subbedOut"): mine[pid]=row+[1 if p.get("subbedOut") else 0]
         if len(starters)>=11: xi[v]=starters; sub[v]=came; ps[v]=mine
-    if len(st)<2 and len(xi)<2: return None
-    return {"f":f,"xi":xi,"st":st if len(st)==2 else {},"sub":sub,"ps":ps}
+    info = s.get("gameInfo") or {}
+    weather = s.get("weather") or info.get("weather") or {}
+    def is_referee(official):
+        position = official.get("position")
+        name = position.get("name") if isinstance(position, dict) else position
+        return str(name).casefold() == "referee"
+    ref = next((o.get("displayName") for o in info.get("officials") or [] if is_referee(o)), None)
+    extras = {}
+    if ref:
+        extras["referee"] = ref
+    if isinstance(weather, dict):
+        for key in ("temperature", "windSpeed", "precipitation"):
+            value = num(weather.get(key))
+            if value is not None:
+                extras[key] = value
+    if len(st)<2 and len(xi)<2 and not extras: return None
+    complete = {side: values for side, values in minutes.items()
+                if side in xi and len(values) == len(xi[side]) + len(sub[side])}
+    return {"f":f,"xi":xi,"st":st if len(st)==2 else {},"sub":sub,"ps":ps,
+            **({"minutes": complete} if complete else {}), **extras}
 
 def summary(m):
     return get(f"https://site.web.api.espn.com/apis/site/v2/sports/soccer/{m['league']}/summary?event={m['id']}")
@@ -77,16 +98,17 @@ def main():
     players=json.load(open(PLAYERS)) if os.path.exists(PLAYERS) else {}
     now=dt.datetime.now(dt.timezone.utc); soon=(now+dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%MZ"); stamp=now.strftime("%Y-%m-%dT%H:%MZ")
     # Played games once; a game about to start is read again each run until its line-ups appear.
-    need=[m for m in matches if m.get("hs") is not None and (m["id"] not in keep or keep[m["id"]].get("c") or "ps" not in keep[m["id"]])]
+    need=[m for m in matches if m.get("hs") is not None and (m["id"] not in keep or "observed" in keep[m["id"]] or keep[m["id"]].get("c") or "ps" not in keep[m["id"]])]
     need.sort(key=lambda m:m["date"],reverse=True)
-    coming=[m for m in matches if m.get("hs") is None and stamp<=m["date"][:16]<=soon and m["id"] not in keep]
+    coming=[m for m in matches if m.get("hs") is None and stamp<=m["date"][:16]<=soon and not keep.get(m["id"], {}).get("c")]
     if limit: need=need[:limit]
     done=0;t0=time.time()
     with cf.ThreadPoolExecutor(10) as ex:
         for m,s in zip(need+coming,ex.map(summary,need+coming)):
             rec=read(s,m,players)
             if m in coming:
-                if rec and len(rec["xi"])==2: keep[m["id"]]={"f":rec["f"],"xi":rec["xi"],"st":{},"sub":{},"c":1}
+                if rec:
+                    keep[m["id"]] = {**rec, "st": {}, "sub": {}, "ps": {}, "c": int(len(rec["xi"]) == 2), "observed": stamp}
                 continue
             keep[m["id"]]=rec or {"f":{},"xi":{},"st":{},"sub":{}}
             done+=1

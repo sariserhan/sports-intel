@@ -402,6 +402,7 @@ jobs:
       - name: Publish the report
         if: always()
         env:
+          V3_INPUT_PATH: research/out/v3-input.json
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
         run: |
@@ -413,6 +414,64 @@ jobs:
           # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
           # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
           pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
+
+      # Both workflows share the daily-collection queue. Keep the last pre-kickoff V3 forecast.
+      - name: Restore Model V3 shadow forecasts
+        if: "!cancelled() && hashFiles('research/out/v3-input.json') != ''"
+        id: v3_restore
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: research/out/v3-shadow.json
+          key: v3-shadow-1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v3-shadow-1-
+      - name: Forecast and score Model V3 privately
+        id: v3_run
+        if: "!cancelled() && steps.v3_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python research/model_v31.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save only the shared V3 ledger after a successful update
+        if: "!cancelled() && steps.v3_run.outcome == 'success'"
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: research/out/v3-shadow.json
+          key: v3-shadow-1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Restore independent V4 forecasts
+        id: v4_restore
+        if: "!cancelled() && steps.v3_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/v4-ledger.json
+          key: v4-forward-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v4-forward-
+      - name: Score V4 and build the performance dashboard
+        id: v4_run
+        if: "!cancelled() && steps.v4_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "2"
+        run: python research/model_v4.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save V4 forecasts
+        if: "!cancelled() && steps.v4_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: research/out/v4-ledger.json
+          key: v4-forward-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Model performance dashboard
+        if: "!cancelled() && steps.v4_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: model-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: research/out/performance.html
+          retention-days: 14
+
 
       - uses: actions/upload-artifact@v6
         if: always()

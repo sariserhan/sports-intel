@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   # Only after today's daily collection has succeeded (it builds the morning page and caches),
-  # and at most five times a day (the line-up checks).
+  # at most five scheduled refreshes unless the optional V4 checks are enabled.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -39,6 +39,7 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          V4_TIMED_REFRESH: ${{ vars.V4_TIMED_REFRESH }}
           HOSTED: ${{ secrets.INTEL_DATABASE_URL != '' }}
         run: |
           if [ "$HOSTED" != "true" ]; then echo "No hosted database; nothing to publish."; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -46,7 +47,7 @@ jobs:
           daily=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Daily collection" --status success --created ">=$today" --json databaseId --jq length)
           mine=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Midday refresh" --status success --created ">=$today" --json databaseId --jq length)
           if [ "$daily" -eq 0 ]; then echo "Today's daily collection has not succeeded yet; it will publish the page."; echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ "$V4_TIMED_REFRESH" != "true" ] && [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
           else echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
   refresh:
@@ -234,6 +235,64 @@ jobs:
 
       - name: Publish the page
         env:
+          V3_INPUT_PATH: research/out/v3-input.json
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
         run: pnpm --silent intel dashboard:publish
+
+      # Both workflows share the daily-collection queue. Keep the last pre-kickoff V3 forecast.
+      - name: Restore Model V3 shadow forecasts
+        if: "!cancelled() && hashFiles('research/out/v3-input.json') != ''"
+        id: v3_restore
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: research/out/v3-shadow.json
+          key: v3-shadow-1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v3-shadow-1-
+      - name: Forecast and score Model V3 privately
+        id: v3_run
+        if: "!cancelled() && steps.v3_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python research/model_v31.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save only the shared V3 ledger after a successful update
+        if: "!cancelled() && steps.v3_run.outcome == 'success'"
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: research/out/v3-shadow.json
+          key: v3-shadow-1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Restore independent V4 forecasts
+        id: v4_restore
+        if: "!cancelled() && steps.v3_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/v4-ledger.json
+          key: v4-forward-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v4-forward-
+      - name: Score V4 and build the performance dashboard
+        id: v4_run
+        if: "!cancelled() && steps.v4_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "2"
+        run: python research/model_v4.py >> "$GITHUB_STEP_SUMMARY"
+      - name: Save V4 forecasts
+        if: "!cancelled() && steps.v4_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: research/out/v4-ledger.json
+          key: v4-forward-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Model performance dashboard
+        if: "!cancelled() && steps.v4_run.outcome == 'success'"
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: model-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: research/out/performance.html
+          retention-days: 14

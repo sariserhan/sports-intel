@@ -7361,7 +7361,9 @@
      "t": "Al Hilal to win",
      "price": 1.06,
      "book": "board",
-     "chance": 0.9278
+     "chance": 0.9278,
+     "result": "won",
+     "score": "1-0"
     },
     {
      "id": "401915627",
@@ -7465,7 +7467,9 @@
      "t": "Al Hilal to win",
      "price": 1.06,
      "book": "board",
-     "chance": 0.9278
+     "chance": 0.9278,
+     "result": "won",
+     "score": "1-0"
     },
     {
      "id": "401915627",
@@ -7603,7 +7607,9 @@
      "t": "Al Hilal to win",
      "price": 1.06,
      "book": "board",
-     "chance": 0.9278
+     "chance": 0.9278,
+     "result": "won",
+     "score": "1-0"
     },
     {
      "id": "401915627",
@@ -7756,7 +7762,9 @@
      "t": "Al Hilal to win",
      "price": 1.06,
      "book": "board",
-     "chance": 0.9278
+     "chance": 0.9278,
+     "result": "won",
+     "score": "1-0"
     },
     {
      "id": "401915627",

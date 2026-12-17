@@ -1,3 +1,5 @@
+import type {loadOutlook} from "./outlook.js";
+type Outlook=Awaited<ReturnType<typeof loadOutlook>>;
 import { sources, V4_KIND } from "./v4.js";
 import { gzipSync } from "node:zlib";
 
@@ -10,19 +12,20 @@ import { renderSiteSections, SITE_SLIP_TABS, SITE_TABS, type SiteInput } from ".
 export const SCOREVANE_ACTIONS = { live: "/api/intel/live", bets: "/api/intel/bets", slip: "/api/intel/slip", follows: "/api/intel/follows", share: "/slip", leagues: "/leagues/" } as const;
 
 /** The rows a publish writes: one per tab, the shared style and scripts, and a small meta record. */
-export function siteRows(data: Dashboard, input: SiteInput) {
+export function siteRows(data: Dashboard, input: SiteInput, outlook?: Outlook) {
   const site = renderSiteSections(data, input);
   const forecasts = {
     ...(input.v4?.payload ?? { version: 1, generatedAt: null, games: [], correlatedLeagues: [], performance: {} }),
     builtAt: site.builtAt, sources, outcomes: ["home", "draw", "away"],
   };
-  const meta = { forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
+  const meta = { outlook: outlook && {kind:"data:outlook",version:1}, forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
   return [
     ...SITE_TABS.map((tab) => ({ kind: `tab:${tab}`, body: site.tabs[tab] })),
     { kind: "style", body: site.style },
     { kind: "script:main", body: site.scripts[0]! },
     { kind: "script:builder", body: site.scripts[1]! },
     { kind: V4_KIND, body: JSON.stringify(forecasts) },
+    ...(outlook?[{kind:"data:outlook",body:JSON.stringify(outlook)}]:[]),
     // Written last, so a reader that sees the new meta finds every part of the same run.
     { kind: "meta", body: JSON.stringify(meta) },
   ];
@@ -33,8 +36,8 @@ export function siteRows(data: Dashboard, input: SiteInput) {
  * and then the parts with its built_at, so it never mixes two runs. Parts older than 2 days are then
  * deleted (migration 0025 allows only that), which always leaves this run's.
  */
-export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput) {
-  const rows = siteRows(data, input);
+export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput, outlook?: Outlook) {
+  const rows = siteRows(data, input, outlook);
   const builtAt = await sql.begin(async (tx) => {
     const [row] = await tx<{ now: Date }[]>`select now()`;
     const now = row!.now;

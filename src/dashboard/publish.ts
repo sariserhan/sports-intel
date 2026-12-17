@@ -21,6 +21,7 @@ import { loadFootballPredictions } from "./football-predictions.js";
 import { loadValueRecord } from "./value.js";
 import { loadPress } from "./press.js";
 import { loadAnalyst, loadUsAnalyst } from "./analyst.js";
+import {loadOutlook} from "./outlook.js";
 import { publishSite, SCOREVANE_ACTIONS } from "./site.js";
 
 // Scoped to one runner attempt. This file is never uploaded to the shared cache.
@@ -57,7 +58,7 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   // it is reported in the result rather than thrown.
   let site: Awaited<ReturnType<typeof publishSite>> | { error: string };
   try {
-    site = await publishSite(sql, data, { v4, weekly: loadWeekly(), review: loadReview(), books: loadBooks(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS });
+    site = await publishSite(sql, data, { v4, weekly: loadWeekly(), review: loadReview(), books: loadBooks(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS }, await loadOutlook());
   } catch (error) {
     site = { error: error instanceof Error ? error.message : String(error) };
   }

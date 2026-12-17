@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "generatedAt": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/__schema0"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "games": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fixtureKey": {
+            "type": "string"
+          },
+          "league": {
+            "type": "string"
+          },
+          "kickoff": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "issuedAt": {
+            "$ref": "#/$defs/__schema0"
+          },
+          "source": {
+            "type": "string",
+            "const": "V4"
+          },
+          "status": {
+            "type": "string",
+            "const": "experimental"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "heldBack": {
+            "type": "boolean"
+          },
+          "teams": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "probabilities": {
+            "type": "object",
+            "properties": {
+              "V4": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "LightGBM": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "Analyst": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "Market": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "Dixon-Coles": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "V3": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "V3.1": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "V4-LightGBM": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "CatBoost": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "Bayesian": {
+                "$ref": "#/$defs/__schema1"
+              }
+            },
+            "required": [
+              "V4",
+              "LightGBM",
+              "Analyst",
+              "Market",
+              "V3",
+              "V3.1",
+              "V4-LightGBM",
+              "CatBoost",
+              "Bayesian"
+            ],
+            "additionalProperties": false
+          },
+          "confidence": {
+            "$ref": "#/$defs/__schema2"
+          },
+          "agreement": {
+            "type": "object",
+            "properties": {
+              "matching": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "total": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "matching",
+              "total"
+            ],
+            "additionalProperties": false
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "issuedAt": {
+                  "$ref": "#/$defs/__schema0"
+                },
+                "confirmed": {
+                  "type": "boolean"
+                },
+                "probabilities": {
+                  "$ref": "#/$defs/__schema1"
+                },
+                "checkpoints": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "issuedAt",
+                "confirmed",
+                "probabilities",
+                "checkpoints"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "lineupChanges": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "home": {
+                    "$ref": "#/$defs/__schema3"
+                  },
+                  "away": {
+                    "$ref": "#/$defs/__schema3"
+                  }
+                },
+                "required": [
+                  "home",
+                  "away"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "playerImpact": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "home": {
+                    "$ref": "#/$defs/__schema4"
+                  },
+                  "away": {
+                    "$ref": "#/$defs/__schema4"
+                  }
+                },
+                "required": [
+                  "home",
+                  "away"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signals": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "home": {
+                    "$ref": "#/$defs/__schema5"
+                  },
+                  "away": {
+                    "$ref": "#/$defs/__schema5"
+                  }
+                },
+                "required": [
+                  "home",
+                  "away"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "fixtureKey",
+          "league",
+          "kickoff",
+          "issuedAt",
+          "source",
+          "status",
+          "confirmed",
+          "heldBack",
+          "teams",
+          "probabilities",
+          "confidence",
+          "agreement",
+          "history",
+          "lineupChanges",
+          "playerImpact",
+          "signals"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "performance": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "models": {
+            "$ref": "#/$defs/__schema6"
+          },
+          "markets": {
+            "$ref": "#/$defs/__schema6"
+          },
+          "timings": {
+            "$ref": "#/$defs/__schema6"
+          },
+          "errors": {
+            "$ref": "#/$defs/__schema6"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "models",
+          "markets",
+          "timings",
+          "errors"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "correlatedLeagues": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "builtAt": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "outcomes": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "const": "home"
+        },
+        {
+          "type": "string",
+          "const": "draw"
+        },
+        {
+          "type": "string",
+          "const": "away"
+        }
+      ]
+    },
+    "sources": {
+      "type": "object",
+      "properties": {
+        "LightGBM": {
+          "type": "string",
+          "const": "production"
+        },
+        "Analyst": {
+          "type": "string",
+          "const": "production"
+        },
+        "Dixon-Coles": {
+          "type": "string",
+          "const": "production"
+        },
+        "Market": {
+          "type": "string",
+          "const": "benchmark"
+        },
+        "V3": {
+          "type": "string",
+          "const": "experimental"
+        },
+        "V3.1": {
+          "type": "string",
+          "const": "experimental"
+        },
+        "V4": {
+          "type": "string",
+          "const": "experimental"
+        },
+        "V4-LightGBM": {
+          "type": "string",
+          "const": "experimental"
+        },
+        "CatBoost": {
+          "type": "string",
+          "const": "experimental"
+        },
+        "Bayesian": {
+          "type": "string",
+          "const": "experimental"
+        }
+      },
+      "required": [
+        "LightGBM",
+        "Analyst",
+        "Dixon-Coles",
+        "Market",
+        "V3",
+        "V3.1",
+        "V4",
+        "V4-LightGBM",
+        "CatBoost",
+        "Bayesian"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "generatedAt",
+    "games",
+    "performance",
+    "correlatedLeagues",
+    "builtAt",
+    "outcomes",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:\\d{2})))$"
+    },
+    "__schema1": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/__schema2"
+        },
+        {
+          "$ref": "#/$defs/__schema2"
+        },
+        {
+          "$ref": "#/$defs/__schema2"
+        }
+      ]
+    },
+    "__schema2": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema3": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "in": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dropped": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "in",
+            "dropped"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "__schema4": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "impact": {
+            "type": "number"
+          },
+          "missing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "impact",
+          "missing"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema5": {
+      "type": "object",
+      "properties": {
+        "rest": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "load14": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minutes14": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tactics": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "replacement": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chemistry": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rest",
+        "load14",
+        "minutes14",
+        "rotation",
+        "tactics",
+        "replacement",
+        "chemistry"
+      ],
+      "additionalProperties": false
+    },
+    "__schema6": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "acc": {
+            "$ref": "#/$defs/__schema2"
+          },
+          "loss": {
+            "type": "number",
+            "minimum": 0
+          },
+          "brier": {
+            "type": "number",
+            "minimum": 0
+          },
+          "streak": {
+            "type": "string"
+          },
+          "bins": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    {
+                      "$ref": "#/$defs/__schema2"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "n",
+          "acc",
+          "loss",
+          "brier",
+          "streak",
+          "bins"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

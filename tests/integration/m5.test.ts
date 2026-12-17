@@ -181,7 +181,10 @@ describe("the public site's parts", () => {
     const [meta] = await sql<{ body_gz: Buffer; built_at: Date }[]>`select body_gz, built_at from site_sections where kind = 'meta' order by built_at desc limit 1`;
     const parts = await sql<{ kind: string; body_gz: Buffer }[]>`select kind, body_gz from site_sections where built_at = ${meta!.built_at}`;
     expect(parts.map((p) => p.kind)).toContain("tab:predictions");
-    expect(parts).toHaveLength(14);
+    expect(parts).toHaveLength(16);
+    expect(parts.map(r => r.kind)).toContain("tab:performance");
+    const payload = JSON.parse(gunzipSync(parts.find(p => p.kind === "data:v4")!.body_gz).toString("utf8"));
+    expect(payload).toMatchObject({ version: 1, games: [], sources: { V4: "experimental", LightGBM: "production" } });
     const predictions = gunzipSync(parts.find((p) => p.kind === "tab:predictions")!.body_gz).toString("utf8");
     expect(predictions).toContain("Arsenal");
     expect(predictions).not.toMatch(/<img\b/i);

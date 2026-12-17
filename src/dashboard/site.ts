@@ -1,3 +1,4 @@
+import { sources, V4_KIND } from "./v4.js";
 import { gzipSync } from "node:zlib";
 
 import type { Sql } from "postgres";
@@ -11,12 +12,17 @@ export const SCOREVANE_ACTIONS = { live: "/api/intel/live", bets: "/api/intel/be
 /** The rows a publish writes: one per tab, the shared style and scripts, and a small meta record. */
 export function siteRows(data: Dashboard, input: SiteInput) {
   const site = renderSiteSections(data, input);
-  const meta = { builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
+  const forecasts = {
+    ...(input.v4?.payload ?? { version: 1, generatedAt: null, games: [], correlatedLeagues: [], performance: {} }),
+    builtAt: site.builtAt, sources, outcomes: ["home", "draw", "away"],
+  };
+  const meta = { forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
   return [
     ...SITE_TABS.map((tab) => ({ kind: `tab:${tab}`, body: site.tabs[tab] })),
     { kind: "style", body: site.style },
     { kind: "script:main", body: site.scripts[0]! },
     { kind: "script:builder", body: site.scripts[1]! },
+    { kind: V4_KIND, body: JSON.stringify(forecasts) },
     // Written last, so a reader that sees the new meta finds every part of the same run.
     { kind: "meta", body: JSON.stringify(meta) },
   ];

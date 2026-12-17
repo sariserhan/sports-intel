@@ -475,6 +475,8 @@ const SCORES_LOGIC = (() => {
     const espn = L.safeLink(d.link);
     tabs.push(["Info", periods + infoHtml + section("Form, last five", form) + section("Leaders", leaders) + section("Injuries", injuries) + section("League news", news) + (espn ? `<p class="small"><a href="${esc(espn)}" target="_blank" rel="noopener noreferrer">Open on ESPN ↗</a></p>` : "")]);
 
+    const forecast = soccer && EXTRAS.v4?.[m.id];
+    if (forecast && Date.parse(forecast.kickoff) === Date.parse(m.kickoff)) tabs.push(["Forecast history", forecast.html]);
     const want = state.detail?.dataset.tab || (started && d.moments.length ? "Events" : "Watch");
     const chosen = Math.max(0, tabs.findIndex(([t]) => t === want));
     return `${hero}<div class="sc-dtabs" role="tablist">${tabs.map(([t], i) => `<button type="button" role="tab" aria-selected="${i === chosen}" data-tab="${esc(t)}">${esc(t)}</button>`).join("")}</div>

@@ -399,21 +399,11 @@ jobs:
           pnpm --silent intel bets:export research/out/placed.json
           python research/clv.py --bets-json research/out/mybets.json
 
-      - name: Publish the report
-        if: always()
-        env:
-          V3_INPUT_PATH: research/out/v3-input.json
-          SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
-          SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
-        run: |
-          pnpm --silent intel report reports-coverage.md || true
-          pnpm --silent intel status >> "$GITHUB_STEP_SUMMARY" || true
-          pnpm --silent intel transfer:report >> "$GITHUB_STEP_SUMMARY" || true
-          # LeagueCred's admin page shows this copy. A failure here must not fail collection.
-          pnpm --silent intel dashboard:publish || echo "::warning::The dashboard snapshot was not saved."
-          # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
-          # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
-          pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
+      - name: Prepare the forecast snapshot before publishing
+        if: "!cancelled()"
+        id: prepare_forecasts
+        continue-on-error: true
+        run: pnpm --silent intel dashboard:prepare
 
       # Both workflows share the daily-collection queue. Keep the last pre-kickoff V3 forecast.
       - name: Restore Model V3 shadow forecasts
@@ -471,6 +461,22 @@ jobs:
           name: model-performance-${{ github.run_id }}-${{ github.run_attempt }}
           path: research/out/performance.html
           retention-days: 14
+
+      - name: Publish the report
+        if: always()
+        env:
+          SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
+          SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
+        run: |
+          pnpm --silent intel report reports-coverage.md || true
+          pnpm --silent intel status >> "$GITHUB_STEP_SUMMARY" || true
+          pnpm --silent intel transfer:report >> "$GITHUB_STEP_SUMMARY" || true
+          # LeagueCred's admin page shows this copy. A failure here must not fail collection.
+          pnpm --silent intel dashboard:publish || echo "::warning::The dashboard snapshot was not saved."
+          # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
+          # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
+          pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
+
 
 
       - uses: actions/upload-artifact@v6

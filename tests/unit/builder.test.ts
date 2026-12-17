@@ -655,3 +655,27 @@ describe("the Value tab", () => {
     expect(engine.valueBets([a, b], { now: NOW }).map((v) => v.key)).toEqual([engine.key(b, b.legs[0]!), engine.key(a, a.legs[0]!)]);
   });
 });
+
+describe("published V4 slip comparison", () => {
+  const v4 = (league: string, teams: string[], correlated: string[] = []) => ({
+    version: 1, source: "V4", status: "experimental", p: [.55, .25, .2], teams, league, correlated, issuedAt: new Date(NOW).toISOString(),
+  });
+  const run = (picks: Pick[]) => engine.evaluate(picks, ctx(picks)) as Report & { v4: { chance: number | null; warnings: string[] } | null };
+  const a = pick(game({ v4: v4("en.1", ["1","2"], ["fr.1"]) }));
+  it("combines supported markets alongside the untouched production chance", () => {
+    const b = pick(game({ v4: v4("es.1", ["3","4"]) }, [{ m: "double_chance", s: "away", l: .5 }]));
+    expect(run([a,b]).v4?.chance).toBeCloseTo(.55 * .45);
+    expect(run([a,b]).chance).toBeCloseTo(.72 * .72);
+    expect(run([a,pick(game())]).v4?.chance).toBeNull();
+    expect(run([pick(game())]).v4).toBeNull();
+  });
+  it("withholds correlated estimates, identifies shared teams, and ignores stale inputs", () => {
+    for (const [league, team, warning] of [["en.1","3","Same league"], ["es.1","2","Shared team"], ["fr.1","3","Historically correlated leagues"]] as const) {
+      const b = pick(game({ v4: v4(league, [team,"4"]) }));
+      expect(run([a,b]).v4).toMatchObject({ chance: null, warnings: [warning] });
+      expect(run([b,a]).v4).toMatchObject({ chance: null, warnings: [warning] });
+    }
+    const stale = { ...v4("en.1", ["1","2"]), issuedAt: "2026-11-30T00:00:00Z" };
+    expect(run([pick(game({v4: stale}))]).v4).toBeNull();
+  });
+});

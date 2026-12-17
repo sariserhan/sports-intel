@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "generatedAt": "2027-01-12T14:00:00+00:00",
+  "games": [
+    {
+      "id": "77",
+      "fixtureKey": "fixture-1",
+      "league": "en.1",
+      "kickoff": "2027-01-12T15:00:00.000Z",
+      "issuedAt": "2027-01-12T14:00:00+00:00",
+      "source": "V4",
+      "status": "experimental",
+      "confirmed": true,
+      "heldBack": false,
+      "teams": [
+        "1",
+        "2"
+      ],
+      "probabilities": {
+        "V4": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "LightGBM": [
+          0.52,
+          0.27,
+          0.21
+        ],
+        "Analyst": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "Market": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "V3": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "V3.1": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "V4-LightGBM": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "CatBoost": [
+          0.61,
+          0.23,
+          0.16
+        ],
+        "Bayesian": [
+          0.61,
+          0.23,
+          0.16
+        ]
+      },
+      "confidence": 0.61,
+      "agreement": {
+        "matching": 7,
+        "total": 7
+      },
+      "history": [
+        {
+          "issuedAt": "2027-01-12T14:00:00+00:00",
+          "confirmed": true,
+          "probabilities": [
+            0.61,
+            0.23,
+            0.16
+          ],
+          "checkpoints": [
+            "lineups",
+            "latest"
+          ]
+        }
+      ],
+      "lineupChanges": {
+        "home": {
+          "in": [
+            "Player A"
+          ],
+          "dropped": [
+            "Player B"
+          ]
+        },
+        "away": null
+      },
+      "playerImpact": {
+        "home": [
+          {
+            "name": "Player <A>",
+            "impact": 0.22,
+            "missing": false
+          }
+        ],
+        "away": []
+      },
+      "signals": {
+        "home": {
+          "rest": 3,
+          "load14": 4,
+          "minutes14": null,
+          "rotation": 2,
+          "tactics": 0.4,
+          "replacement": -0.12,
+          "chemistry": 0.5
+        },
+        "away": {
+          "rest": 3,
+          "load14": 4,
+          "minutes14": null,
+          "rotation": 2,
+          "tactics": 0.4,
+          "replacement": -0.12,
+          "chemistry": 0.5
+        }
+      }
+    }
+  ],
+  "performance": {
+    "All leagues": {
+      "start": "2026-11-01",
+      "end": "2027-01-11",
+      "models": {
+        "LightGBM": {
+          "n": 120,
+          "acc": 0.55,
+          "loss": 0.99,
+          "brier": 0.58,
+          "streak": "W2",
+          "bins": [
+            [
+              0.55,
+              0.52
+            ]
+          ]
+        },
+        "V4": {
+          "n": 120,
+          "acc": 0.55,
+          "loss": 0.99,
+          "brier": 0.58,
+          "streak": "W2",
+          "bins": [
+            [
+              0.55,
+              0.52
+            ]
+          ]
+        }
+      },
+      "markets": {},
+      "timings": {},
+      "errors": {}
+    }
+  },
+  "correlatedLeagues": [
+    [
+      "en.1",
+      "es.1"
+    ]
+  ],
+  "builtAt": "2027-01-12T14:03:00.000Z",
+  "sources": {
+    "LightGBM": "production",
+    "Analyst": "production",
+    "Dixon-Coles": "production",
+    "Market": "benchmark",
+    "V3": "experimental",
+    "V3.1": "experimental",
+    "V4": "experimental",
+    "V4-LightGBM": "experimental",
+    "CatBoost": "experimental",
+    "Bayesian": "experimental"
+  },
+  "outcomes": [
+    "home",
+    "draw",
+    "away"
+  ]
+}

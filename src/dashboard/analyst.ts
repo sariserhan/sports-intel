@@ -1,3 +1,4 @@
+import { v4For, v4Analyst, type V4Data } from "./v4.js";
 import { existsSync, readFileSync } from "node:fs";
 
 import { at, kick } from "./localtime.js";
@@ -200,7 +201,7 @@ function disagreeBadge(g: AnalystGame) {
   return `<span class="badge warning" tabindex="0" data-tip="${e(tip)}">Analyst ${pct(x.analyst)} on ${e(x.result)}, bookmakers ${pct(x.market)}</span>`;
 }
 
-function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
+function gameCard(g: AnalystGame, v4: V4Data | null, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const f = g.confirmed ?? g.early;
   const d = gap(g);
   const moved = g.confirmed ? g.confirmed.p.map((x, i) => x - g.early.p[i]!) : null;
@@ -214,6 +215,7 @@ function gameCard(g: AnalystGame, hist?: { h2h?: Meeting[]; sim?: Similar }) {
       <div class="an-probs"><p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}</div>
       ${shift}
+      ${v4Analyst(v4For(v4, g.id, g.kickoff))}
       <p class="small an-stats" data-xg="${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)}" data-o25="${pct(f.over25)}" data-btts="${pct(f.btts)}" data-score="${e(f.score)}" data-scorep="${pct(f.score_p)}">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>
       <div class="an-xis">${eleven(g.xi.home, g.home)}${eleven(g.xi.away, g.away)}</div>
       <div class="an-play"><h4>How they play</h4>${styleTable(g)}</div>
@@ -232,14 +234,14 @@ function recordCard(a: Analyst) {
 }
 
 /** `history`: each game's last meetings and records against similar sides by game id, from the weekly board (research/matchup.py). */
-export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}, us: UsAnalyst | null = null, board: PricedGame[] = [], resting: Resting | undefined = undefined, leaguesBase: string | null = null) {
+export function renderAnalyst(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }> = {}, us: UsAnalyst | null = null, board: PricedGame[] = [], resting: Resting | undefined = undefined, leaguesBase: string | null = null, v4: V4Data | null = null) {
   const usHtml = renderUsAnalyst(us, board);
-  if (!usHtml) return renderFootball(a, history, resting, leaguesBase);
+  if (!usHtml) return renderFootball(a, history, resting, leaguesBase, v4);
   return `<div class="lg-tabs an-sports" role="tablist"><button type="button" role="tab" data-an="fb" aria-selected="true">Football</button><button type="button" role="tab" data-an="us" aria-selected="false">American sports</button></div>
-    <div data-an-panel="fb">${renderFootball(a, history, resting, leaguesBase)}</div><div data-an-panel="us" hidden>${usHtml}</div>`;
+    <div data-an-panel="fb">${renderFootball(a, history, resting, leaguesBase, v4)}</div><div data-an-panel="us" hidden>${usHtml}</div>`;
 }
 
-function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }>, resting: Resting | undefined = undefined, leaguesBase: string | null = null) {
+function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeting[]; sim?: Similar }>, resting: Resting | undefined = undefined, leaguesBase: string | null = null, v4: V4Data | null = null) {
   if (!a || !Object.keys(a.games).length) return `<p class="empty">No football Analyst forecasts yet. research/analyst/predict.py writes them on the daily run.</p>`;
   const games = Object.values(a.games).sort((x, y) => x.kickoff.localeCompare(y.kickoff));
   const leagues = [...new Set(games.map((g) => g.league))].sort((x, y) => (COMPETITIONS[x] ?? x).localeCompare(COMPETITIONS[y] ?? y));
@@ -250,7 +252,7 @@ function renderFootball(a: Analyst | null, history: Record<string, { h2h?: Meeti
     <div class="filters an-leagues" role="group" aria-label="Leagues, choose any" data-pick="analyst">${["all", ...leagues].map((l) => `<button type="button" class="filter" data-league="${e(l)}" aria-pressed="${l === "all"}">${l === "all" ? "All" : `${flagOf(l) ? `${flagOf(l)} ` : ""}${e(COMPETITIONS[l] ?? l)}`}</button>`).join("")}</div>
     ${restingLine(resting, new Set(leagues), leaguesBase)}
     <div class="bs-filters"><label class="toggle"><input type="checkbox" id="an-disagree"> Only where it disagrees with the bookmakers <span class="muted small">(by ${Math.round(DISAGREE * 100)}+ points on home, draw or away)</span></label><span class="muted small" id="an-shown" role="status"></span></div>
-    <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, history[g.id])).join("")}</div>`).join("")}</div>`;
+    <div id="an-list">${days.map((d) => `<div class="day" data-day="${e(d)}"><h3>${e(dayName(d))}</h3>${games.filter((g) => g.kickoff.startsWith(d)).map((g) => gameCard(g, v4, history[g.id])).join("")}</div>`).join("")}</div>`;
 }
 
 export const ANALYST_SCRIPT = `

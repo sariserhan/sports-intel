@@ -624,6 +624,38 @@ const SLIP_ENGINE = (() => {
     return done();
   }
 
+  // Side-by-side experimental estimate. Do not replace the calibrated board or placed-bet values.
+  function v4Slip(picks, now) {
+    const warnings = new Set(), seen = [], chances = [];
+    for (const { g, l } of picks) {
+      const v = g.v4;
+      if (g.sport !== "soccer" || v?.version !== 1 || v.source !== "V4" || v.status !== "experimental"
+          || Date.parse(g.kickoff) <= now || (g.state && g.state !== "pre")
+          || !(Date.parse(v.issuedAt) <= now && now - Date.parse(v.issuedAt) <= 6 * 3600e3)
+          || !Array.isArray(v.teams) || !Array.isArray(v.correlated) || !Array.isArray(v.p) || v.p.length !== 3 || !v.p.every(x => Number.isFinite(x) && x >= 0 && x <= 1)
+          || Math.abs(v.p[0]+v.p[1]+v.p[2]-1) > .002) continue;
+      for (const other of seen) {
+        if (g.id === other.id) warnings.add("Same game");
+        else if (v.teams.some(id => other.v4.teams.includes(id))) warnings.add("Shared team");
+        else if (v.league === other.v4.league) warnings.add("Same league");
+        else if ((v.correlated.includes(other.v4.league) || other.v4.correlated.includes(v.league)) &&
+            Math.floor(Date.parse(g.kickoff)/86400000) === Math.floor(Date.parse(other.kickoff)/86400000))
+          warnings.add("Historically correlated leagues");
+      }
+      seen.push(g);
+      const side = ["home", "draw", "away"].indexOf(l.s);
+      if (l.m === "winner" && side >= 0) chances.push(v.p[side]);
+      if (l.m === "double_chance" && (side === 0 || side === 2)) chances.push(v.p[side] + v.p[1]);
+    }
+    if (!seen.length) return null;
+    const chance = !warnings.size && chances.length === picks.length ? prod(chances) : null;
+    const text = warnings.size ? "Correlation warning · " + [...warnings].join(", ") + ". The production estimate assumes independence. V4 withholds a joint estimate."
+      : chance === null ? "V4 covers " + chances.length + " of " + picks.length + " legs. No joint estimate."
+      : "Chance all win " + exact(chance) + (picks.length > 1 ? " assuming independence." : ".");
+    return { chance, warnings: [...warnings], text: "V4 · Experimental · " + text +
+      (seen.some(g => g.v4.heldBack) ? " V4 held back at least one game from its own selections." : "") };
+  }
+
   /**
    * The engine's opinion of a hand-built slip. picks: [{g, l, key}] from the page's board.
    * ctx: { rules, history, now (ms), cands (legs that passed every check), cap, maxLegs, record (by_band tallies or null) }.
@@ -701,7 +733,7 @@ const SLIP_ENGINE = (() => {
       const mostLikely = dist.indexOf(Math.max(...dist));
       say.push(`Most likely ${mostLikely} of the ${n} legs win. The chance of losing on exactly one leg is ${exact(dist[n - 1])}, about ${(dist[n - 1] / chance).toFixed(1)} times the chance of winning, which is why long slips feel close so often.`);
     }
-    return { n, price, chance, fair, expected: chance * price, bestPrice, returns, losing, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
+    return { v4: v4Slip(picks, now), n, price, chance, fair, expected: chance * price, bestPrice, returns, losing, margin: Math.max(0, 1 - fair * price), dist, legs, onForm, engine, ratio, level, headline, say, per, crowded };
   }
 
   /** A goals leg (total, both teams to score) needs this chance to be shown on Favourites. */
@@ -860,7 +892,7 @@ const SLIP_ENGINE = (() => {
     return out.sort((a, b) => b.edge - a.edge);
   }
 
-  return { key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
+  return { v4Slip, key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (async () => {
@@ -1417,6 +1449,8 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     $("bs-chance").textContent = picks.length ? exact(chance) : "–";
     const gone = picks.filter((x) => started(x.g)).length;
     $("bs-note").textContent = gone ? `${gone} of your legs ${gone === 1 ? "has" : "have"} started and can no longer be bet. Remove ${gone === 1 ? "it" : "them"}.${note ? ` ${note}` : ""}` : note;
+    const experimental = E.v4Slip(picks, now());
+    if (experimental) $("bs-note").textContent += ($("bs-note").textContent ? " " : "") + experimental.text;
     const cost = E.slipCost(picks.map((x) => x.l));
     const back = cost ? `${cost.estimated ? "about " : ""}$${(10 * cost.back).toFixed(2)}` : "";
     $("bs-cost").className = `small bs-cost${cost && cost.back < 0.85 ? " warning-text" : ""}`;
@@ -1759,7 +1793,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     }).join("")}</tbody></table></div>` : `<p class="muted small">ScoreVane's archived picks have not settled in these chance groups yet. The Track record on the Picks tab fills in as games finish.</p>`;
     const live = liveCard(r);
     return `<div class="bs-verdict ${tone}"><div class="slip-head"><span class="badge ${tone}">${label}</span><h2>${esc(r.headline)}</h2></div>${r.say.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
-      ${formCard(r)}${pressCard(r)}${live}${stats}${placedCard(r)}
+      ${formCard(r)}${pressCard(r)}${live}${stats}${r.v4 ? `<p class="small v4-slip">${esc(r.v4.text)}</p>` : ""}${placedCard(r)}
       <div class="grid2"><div class="card"><h3>How many legs win</h3>${bars(r.dist)}</div>
         <div class="card"><h3>ScoreVane's slip at your payout</h3>${engine}</div></div>
       ${robinCard(r)}

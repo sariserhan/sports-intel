@@ -1,3 +1,4 @@
+import { v4Details, v4Summary, type V4Data } from "./v4.js";
 /**
  * The Scores tab: every game of a chosen day (US Eastern) in the competitions the page names, with
  * live scores, TV channels and goalscorers, and on opening a game its key moments, statistics,
@@ -40,10 +41,11 @@ export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches 
   };
 }
 
-export function renderScores(enabled: boolean, broadcasters: Broadcasters | null = null, coaches: Coaches | null = null) {
+export function renderScores(enabled: boolean, broadcasters: Broadcasters | null = null, coaches: Coaches | null = null, v4: V4Data | null = null) {
   if (!enabled) return `<p class="empty">The Matchday tab reads ESPN through LeagueCred, so it works on the admin page only.</p>`;
   // JSON in a script element: "<" is escaped so no name can close the element.
-  const extras = JSON.stringify(scoreExtras(broadcasters, coaches)).replace(/</g, "\\u003c");
+  const history = v4 && Object.fromEntries(v4.payload.games.map(g => [g.id, { kickoff: g.kickoff, html: v4Summary(g) + v4Details(g) }]));
+  const extras = JSON.stringify({ ...scoreExtras(broadcasters, coaches), ...(history ? { v4: history } : {}) }).replace(/</g, "\\u003c");
   return `<div id="sc" data-leagues="${e(JSON.stringify(scoreLeagues()))}"><script type="application/json" id="sc-extras">${extras}</script>
     <p class="intro">Every game of the day in the competitions this page follows, from ESPN, with where to watch it. Scores update every minute while a game is in play; open a game for its key moments, statistics, line-ups or box score and commentary. Star a league (☆) to keep it at the top; the stars are saved in this browser. Times are US Eastern (ET).</p>
     <div class="sc-daybar">

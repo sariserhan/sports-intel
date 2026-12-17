@@ -1,10 +1,10 @@
 # Football V4 and Model performance
 
-V4 runs alongside [V3 and V3.1](MODEL_V3.md). Its forecasts and test slips stay separate from published picks, the Analyst and the registered betting studies. It uses the same matched 1X2 games as V3.1 and requires an ESPN fixture with the same kickoff. An absent Dixon-Coles estimate is omitted. No automatic promotion is configured.
+V4 runs alongside [V3 and V3.1](MODEL_V3.md). The dashboard displays experimental forecasts beside production results. Test slips never change the production board, the Analyst forecast or the registered betting studies. See the [ScoreVane publishing contract](SCOREVANE_V4.md). It uses the same matched 1X2 games as V3.1 and requires an ESPN fixture with the same kickoff. An absent Dixon-Coles estimate is omitted. No automatic promotion is configured.
 
 ## Getting the dashboard
 
-After a successful daily or midday V4 step, download the model-performance artifact from GitHub Actions and open performance.html. The standalone page contains aggregate results only. Select a model and league to see accuracy, log loss, Brier score, streaks and calibration. The strongest leagues by log loss appear first within each sample-size group. Compare models on the same coverage. A streak is ordered by kickoff then fixture key, including simultaneous kickoffs.
+Open Model Performance in Sports Intel for the forward comparison. For a standalone copy after a successful daily or midday V4 step, download the model-performance artifact from GitHub Actions and open performance.html. The standalone page contains aggregate results only. Select a model and league to see accuracy, log loss, Brier score, streaks and calibration. The strongest leagues by log loss appear first within each sample-size group. Compare models on the same coverage. A streak is ordered by kickoff then fixture key, including simultaneous kickoffs.
 
 The timing table shows coverage at each checkpoint and matched comparisons on the subset with all four timed observations. The binary markets table compares V3.1 goal forecasts on their own samples. The selection table separates eligible and held-back V4 results. No rows appear until real forecasts settle.
 

@@ -1,3 +1,4 @@
+import { v4For, type V4Data } from "./v4.js";
 import { readFileSync } from "node:fs";
 import { at } from "./localtime.js";
 
@@ -65,9 +66,16 @@ const legKey = (leg: { id: string; market: string; side: string; line: number | 
 /** The books a ScoreVane member can say they placed a slip at (ScoreVane's src/intel/member/books.ts). */
 export const PUBLIC_PLACE_BOOKS = ["draftkings", "fanduel", "betmgm", "betrivers", "espnbet", "hardrockbet", "ballybet", "betparx", "other", "kalshi", "polymarket"] as const;
 
-export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null, placeBooks: readonly string[] | null = null, shareAction: string | null = null, leaguesAction: string | null = null) {
+export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, review: Review | null = null, liveAction: string | null = null, betAction: string | null = null, books: Books | null = null, exchanges: Exchanges | null = null, slipAction: string | null = null, press: Press | null = null, analyst: Analyst | null = null, followAction: string | null = null, usAnalyst: UsAnalyst | null = null, placeBooks: readonly string[] | null = null, shareAction: string | null = null, leaguesAction: string | null = null, v4: V4Data | null = null) {
   const board = weekly?.board ? structuredClone(weekly.board) : undefined;
   if (!weekly || !board?.games.length) return `<p class="empty">No priced games to pick from yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
+  if (v4) for (const game of board.games) {
+    const g = game.sport === "soccer" && v4For(v4, game.id, game.kickoff);
+    if (!g) continue;
+    game.v4 = { version: 1, source: "V4", status: "experimental", p: g.probabilities.V4, teams: g.teams,
+      league: g.league, heldBack: g.heldBack, issuedAt: g.issuedAt,
+      correlated: v4.payload.correlatedLeagues.filter(pair => pair.includes(g.league)).flat().filter(l => l !== g.league) };
+  }
   const codes = new Set([...board.games.map((game) => game.competition), ...(board.resting ?? []).map((r) => r.competition)]);
   const data = {
     built: weekly.built, rules: weekly.rules, board,

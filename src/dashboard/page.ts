@@ -1,3 +1,4 @@
+import { renderPerformance, v4Details, v4Summary, type V4Data } from "./v4.js";
 import { MY_BETS_STYLE, renderMyBets, type MyBets } from "./mybets.js";
 import { LIMITS } from "../reports/budget.js";
 import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
@@ -257,7 +258,7 @@ function context(match: Match) {
  * cups among them (football-predictions.ts). One "Model" column shows whichever forecast the game
  * has, named under it; the LightGBM record and the study read only their own rows.
  */
-function predictions(data: Dashboard, football: FootballPredictions | null = null, resting: Resting | undefined = undefined, leagues: string | null = null) {
+function predictions(data: Dashboard, football: FootballPredictions | null = null, resting: Resting | undefined = undefined, leagues: string | null = null, v4: V4Data | null = null) {
   const { predictions: matches } = data;
   const others = football?.games ?? [];
   if (matches.length === 0 && others.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
@@ -269,12 +270,16 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const LGBM_TIP = "The Model, for its ten leagues: trained once and left unchanged, so its record is a fair test.";
   const ANALYST_TIP = "The Analyst: the forecast made without the odds, from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
   const asSides = (p: [number, number, number]) => ({ home: p[0], draw: p[1], away: p[2] });
+  const experimental = (key: string) => {
+    const g = v4?.byKey.get(key);
+    return g ? `${v4Summary(g)}${triple(asSides(g.probabilities.V4), "V4")}${v4Details(g)}` : "";
+  };
   const otherName = (code: string) => COMPETITIONS[code] ?? code;
   const otherResult = (r: FootballRow) => r.won === undefined ? `<span class="muted">–</span>` : `<b>${r.hs}-${r.as_}</b> <span class="muted small">${e(r.won === 1 ? "draw" : `${r.won === 0 ? r.home : r.away} won`)}</span>`;
   type Row = { day: string; at: number; html: string };
   const rows: Row[] = [
     ...matches.map((match) => ({ day: match.day, at: match.kickoff?.getTime() ?? 0, html: `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
-        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "Model") : `<span class="muted">none</span>`}${who("Model", LGBM_TIP)}</td>
+        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "Model") : `<span class="muted">none</span>`}${who("Model", LGBM_TIP)}${experimental(match.key)}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Team rating")}</td><td class="extra">${triple(match.dixonColes, "Goals model")}</td>
         <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
@@ -538,7 +543,7 @@ const THEME_SWITCH = `<div class="theme" role="group" aria-label="Theme">${[["au
 <script>(()=>{const root=document.documentElement;const mark=()=>{const now=root.dataset.theme||"auto";for(const b of document.querySelectorAll("[data-theme-set]"))b.setAttribute("aria-pressed",String(b.dataset.themeSet===now))};
 document.addEventListener("click",(e)=>{const b=e.target.closest&&e.target.closest("[data-theme-set]");if(!b)return;const k=b.dataset.themeSet;if(k==="auto")delete root.dataset.theme;else root.dataset.theme=k;try{if(k==="auto")localStorage.removeItem("${THEME_KEY}");else localStorage.setItem("${THEME_KEY}",k)}catch{}mark()});mark()})();</script>`;
 /** Tabs that belong together share a tinted block in the tab bar (the owner's grouping, 14 Dec). */
-const TAB_GROUPS: Record<string, string> = { odds: "market", predictions: "market", value: "market", leagues: "clubs", teams: "clubs", top: "clubs", analyst: "picks", picks: "picks", favs: "picks", slips: "picks", build: "slip", mybets: "slip", follow: "slip" };
+const TAB_GROUPS: Record<string, string> = { odds: "market", predictions: "market", performance: "market", value: "market", leagues: "clubs", teams: "clubs", top: "clubs", analyst: "picks", picks: "picks", favs: "picks", slips: "picks", build: "slip", mybets: "slip", follow: "slip" };
 /** The tab bar: consecutive tabs of one group inside one block. */
 function tabBar() {
   let html = "", open: string | null = null;
@@ -549,7 +554,7 @@ function tabBar() {
   }
   return open ? `${html}</span>` : html;
 }
-const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predictions"], ["value", "Value"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["analyst", "Analyst"], ["picks", "Picks"], ["favs", "Favourites"], ["slips", "Model slips"], ["build", "Build a slip"], ["mybets", "My bets"], ["follow", "Following"], ["results", "Simulation"], ["system", "System"]] as const;
+const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predictions"], ["performance", "Model Performance"], ["value", "Value"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["analyst", "Analyst"], ["picks", "Picks"], ["favs", "Favourites"], ["slips", "Model slips"], ["build", "Build a slip"], ["mybets", "My bets"], ["follow", "Following"], ["results", "Simulation"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -562,20 +567,21 @@ const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predict
 function meetingsById(weekly: Weekly | null): Record<string, { h2h?: Meeting[]; sim?: Similar }> {
   return Object.fromEntries((weekly?.board?.games ?? []).filter((g) => g.tech?.h2h?.length || g.tech?.sim).map((g) => [g.id, { h2h: g.tech!.h2h, sim: g.tech!.sim }]));
 }
-export function renderDashboard(data: Dashboard, { snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null, usAnalyst = null as UsAnalyst | null } = {}) {
+export function renderDashboard(data: Dashboard, { v4 = null as V4Data | null, snapshot = false, runAction = "/run", liveAction = null as string | null, betAction = null as string | null, slipAction = null as string | null, followAction = null as string | null, weekly = null as Weekly | null, review = null as Review | null, myBets = null as MyBets | null, books = null as Books | null, exchanges = null as Exchanges | null, usPredictions = null as UsPredictions | null, footballPredictions = null as FootballPredictions | null, valueRecord = null as ValueRecord | null, press = null as Press | null, analyst = null as Analyst | null, bettors = null as Ledger | null, settingsAction = null as string | null, scoresAction = null as string | null, matchesAction = null as string | null, matchAction = null as string | null, newsAction = null as string | null, leaguesAction = null as string | null, teamAction = null as string | null, broadcasters = null as Broadcasters | null, coaches = null as Coaches | null, usAnalyst = null as UsAnalyst | null } = {}) {
   const panels: Record<(typeof TABS)[number][0], string> = {
-    picks: renderWeekly(weekly, review),
-    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, weekly?.board?.games ?? [], weekly?.board?.resting),
+    performance: renderPerformance(v4),
+    picks: renderWeekly(weekly, review, v4),
+    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, weekly?.board?.games ?? [], weekly?.board?.resting, null, v4),
     favs: renderFavourites(weekly),
     value: renderValue(weekly, valueRecord),
-    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction, usAnalyst),
+    build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction, usAnalyst, null, null, null, v4),
     mybets: renderMyBets(myBets),
     slips: slips(data, weekly?.board?.games ?? []),
     follow: renderFollowing(),
-    predictions: predictions(data, footballPredictions, weekly?.board?.resting) + renderUsPredictions(usPredictions),
+    predictions: predictions(data, footballPredictions, weekly?.board?.resting, null, v4) + renderUsPredictions(usPredictions),
     results: `${renderBettors(bettors, settingsAction)}<div class="bt-forecast">${forecasting(data)}</div>`,
     system: system(data),
-    scores: renderScores(!!(matchesAction && matchAction), broadcasters, coaches),
+    scores: renderScores(!!(matchesAction && matchAction), broadcasters, coaches, v4),
     odds: renderOddsCompare(books, data.loadedAt),
     leagues: renderLeagues(leaguesAction),
     teams: renderTeams(teamAction, leaguesAction),
@@ -617,11 +623,12 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
  * - the tabs that put legs on a slip need Build a slip's data and floating slip on their page, so
  *   the site sends that part with them (SITE_SLIP_TABS).
  */
-export const SITE_TABS = ["predictions", "odds", "value", "picks", "analyst", "favs", "slips", "build", "mybets", "follow"] as const;
+export const SITE_TABS = ["predictions", "performance", "odds", "value", "picks", "analyst", "favs", "slips", "build", "mybets", "follow"] as const;
 export type SiteTab = (typeof SITE_TABS)[number];
 export const SITE_SLIP_TABS: readonly SiteTab[] = ["value", "picks", "analyst", "favs", "slips", "build"];
 export type SiteActions = { live: string; bets: string; slip: string; follows: string; share?: string; leagues?: string };
 export type SiteInput = {
+  v4?: V4Data | null;
   weekly: Weekly | null; review: Review | null; books: Books | null; usPredictions: UsPredictions | null; footballPredictions: FootballPredictions | null;
   valueRecord: ValueRecord | null; press: Press | null; analyst: Analyst | null; usAnalyst: UsAnalyst | null; myBets: MyBets | null; actions: SiteActions;
 };
@@ -631,17 +638,18 @@ export const withoutImages = (html: string) => html
   .replace(/<img\b[^>]*>/gi, "");
 
 export function renderSiteSections(data: Dashboard, input: SiteInput) {
-  const { weekly, review, books, analyst, usAnalyst, press, actions } = input;
+  const { weekly, review, books, analyst, usAnalyst, press, actions, v4 = null } = input;
   const games = weekly?.board?.games ?? [];
   const tabs: Record<SiteTab, string> = {
-    predictions: predictions(data, input.footballPredictions, weekly?.board?.resting, actions.leagues ?? null) + renderUsPredictions(input.usPredictions),
+    predictions: predictions(data, input.footballPredictions, weekly?.board?.resting, actions.leagues ?? null, v4) + renderUsPredictions(input.usPredictions),
     odds: renderOddsCompare(books, data.loadedAt),
     value: renderValue(weekly, input.valueRecord),
-    picks: renderWeekly(weekly, review),
-    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games, weekly?.board?.resting, actions.leagues ?? null),
+    performance: renderPerformance(v4),
+    picks: renderWeekly(weekly, review, v4),
+    analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games, weekly?.board?.resting, actions.leagues ?? null, v4),
     favs: renderFavourites(weekly),
     slips: slips(data, games),
-    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst, PUBLIC_PLACE_BOOKS, actions.share ?? null, actions.leagues ?? null),
+    build: renderBuilder(weekly, review, actions.live, actions.bets, books, null, actions.slip, press, analyst, actions.follows, usAnalyst, PUBLIC_PLACE_BOOKS, actions.share ?? null, actions.leagues ?? null, v4),
     mybets: renderMyBets(input.myBets),
     follow: renderFollowing(),
   };

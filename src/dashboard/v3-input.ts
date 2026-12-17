@@ -65,7 +65,16 @@ export function v3Input(matches: Match[], analyst: Analyst | null, now: Date) {
       const model = m[kind], analystP = (g.confirmed ?? g.early)[kind];
       if (model !== null && model > 0 && model < 1 && analystP > 0 && analystP < 1) goals[kind] = [model, analystP];
     }
+    const changes = (side: "home" | "away") => {
+      const xi = g.xi[side].confirmed;
+      return xi ? { in: xi.in.map(([name]) => name), dropped: xi.dropped.map(([name]) => name) } : null;
+    };
+    const impact = (side: "home" | "away") => (g.xi[side].key ?? []).map(p => ({
+      name: p.name, impact: p.impact, missing: Boolean(p.missing),
+    }));
     upcoming.push({
+      lineupChanges: { home: changes("home"), away: changes("away") },
+      playerImpact: { home: impact("home"), away: impact("away") },
       goals,
       espn: g.id, dixon: m.dixonColes ? triple(m.dixonColes) : null,
       blocked: SIDES.map(side => blockers({ match: m as FullMatch, side, model: m.lightgbm![side]!, market: m.market!.probabilities[side] }).length > 0),

@@ -115,3 +115,26 @@ def test_no_result_can_enter_its_own_pre_match_features():
     after, _ = dataset(games, {}, set())
     assert before[0][1] == after[0][1]
     assert before[1][1]["h_form"] != after[1][1]["h_form"]
+
+
+def test_public_forecast_preserves_issued_history_and_excludes_private_data(tmp_path):
+    from v4_public import publish
+    import json
+    ledger = {}
+    row = dict(forecast(), espn="77", pool=[.6,.2,.2], context={"windSpeed": 20},
+               weights={"analyst": .1}, playerImpact={"home": [], "away": []},
+               lineupChanges={"home": {"in": ["A"], "dropped": ["B"]}, "away": None})
+    row["models"].update(model=[.6,.2,.2], lightgbm=[.2,.3,.5], analyst=[.7,.2,.1])
+    v4.record(ledger, row)
+    v4.record(ledger, dict(row, confirmed=True, issued=(NOW-timedelta(minutes=17)).isoformat()))
+    publish(ledger, {}, {"one": row}, NOW, tmp_path, v4.correlated_leagues)
+    body = json.loads((tmp_path / "v4-site.json").read_text())
+    assert body["version"] == 1
+    game = body["games"][0]
+    assert game["id"] == "77" and game["source"] == "V4" and game["status"] == "experimental"
+    assert game["probabilities"]["LightGBM"] != game["probabilities"]["V4-LightGBM"]
+    assert game["agreement"] == dict(matching=2, total=3) and game["confidence"] == .7
+    assert [h["confirmed"] for h in game["history"]] == [False, True]
+    assert game["history"][1]["checkpoints"] == ["15m", "lineups", "latest"]
+    assert game["lineupChanges"]["home"]["in"] == ["A"]
+    assert not {"pool", "context", "weights"} & set(game)

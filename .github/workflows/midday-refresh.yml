@@ -233,12 +233,10 @@ jobs:
           echo "::error::The paper bettors' ledger was not saved."
           exit 1
 
-      - name: Publish the page
-        env:
-          V3_INPUT_PATH: research/out/v3-input.json
-          SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
-          SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
-        run: pnpm --silent intel dashboard:publish
+      - name: Prepare the forecast snapshot before publishing
+        id: prepare_forecasts
+        continue-on-error: true
+        run: pnpm --silent intel dashboard:prepare
 
       # Both workflows share the daily-collection queue. Keep the last pre-kickoff V3 forecast.
       - name: Restore Model V3 shadow forecasts
@@ -296,3 +294,10 @@ jobs:
           name: model-performance-${{ github.run_id }}-${{ github.run_attempt }}
           path: research/out/performance.html
           retention-days: 14
+
+      - name: Publish the page
+        if: "!cancelled() && steps.prepare_forecasts.outcome != 'skipped'"
+        env:
+          SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
+          SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
+        run: pnpm --silent intel dashboard:publish

@@ -28,7 +28,7 @@ describe("public site parts", () => {
 
   it("writes the tabs, style and both scripts before the meta record", () => {
     const rows = siteRows(dashboard(), input);
-    expect(rows.map((r) => r.kind)).toEqual([...SITE_TABS.map((t) => `tab:${t}`), "style", "script:main", "script:builder", "meta"]);
+    expect(rows.map((r) => r.kind)).toEqual([...SITE_TABS.map((t) => `tab:${t}`), "style", "script:main", "script:builder", "data:v4", "meta"]);
     const meta = JSON.parse(rows.at(-1)!.body);
     expect(meta).toMatchObject({ builtAt: "2026-12-15T05:30:00.000Z", tabs: [...SITE_TABS], slipTabs: [...SITE_SLIP_TABS] });
     for (const r of rows) expect(r.kind).toMatch(/^[a-z0-9:_-]{1,40}$/);

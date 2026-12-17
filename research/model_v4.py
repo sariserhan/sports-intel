@@ -182,6 +182,9 @@ def record(ledger, forecast):
     item = ledger.setdefault(forecast["key"], {"windows": {}})
     if "last" in item and ("result" in item["last"] or instant(item["last"]["issued"]) >= instant(forecast["issued"])):
         return
+    if "last" in item and item["last"]["kickoff"] != forecast["kickoff"]:
+        item = ledger[forecast["key"]] = {"windows": {}}
+    item.setdefault("first", forecast.copy())
     item["last"] = forecast
     for name, (low, high) in WINDOWS.items():
         if low <= lead <= high:
@@ -220,7 +223,12 @@ def produce(games, ledger, matches, tactics, clubs, now):
         ctx = context(m, clubs, tactics.get(gid, {}), refs, now)
         pool, p, weights = combine(models, past, r["league"], r["confirmed"], ctx, adjustment)
         models["v4"] = p
-        record(ledger, dict(key=r["key"], league=r["league"], kickoff=r["kickoff"], issued=issued.isoformat(),
+        signals = {}
+        for side, prefix in (("home", "h"), ("away", "a")):
+            signals[side] = {k: upcoming[gid].get(prefix+"_"+k) for k in
+                             ("rest", "load14", "minutes14", "rotation", "tactics", "replacement", "chemistry")}
+        record(ledger, dict(espn=gid, signals=signals, lineupChanges=r.get("lineupChanges"),
+                            playerImpact=r.get("playerImpact"), key=r["key"], league=r["league"], kickoff=r["kickoff"], issued=issued.isoformat(),
                             teams=[m["hid"], m["aid"]], confirmed=r["confirmed"], held=holdbacks(r, p),
                             models=models, pool=pool, context=ctx, weights=weights, goals=r["v31"]["goals"]))
 
@@ -245,7 +253,9 @@ def main():
     temp.write_text(json.dumps(ledger, allow_nan=False, separators=(",", ":")))
     temp.replace(path)
     (OUT / "v4-slip.json").write_text(json.dumps(picks))
-    render(ledger)
+    metrics = render(ledger)
+    from v4_public import publish
+    publish(ledger, metrics, source["games"], now, OUT, correlated_leagues)
     print(f"### V4 · {len(pending)} upcoming · {len(picks['legs'])} shadow selections")
     if picks["legs"]:
         print(f"Chance of all selections winning assuming independence: {picks['independent_probability']:.1%}.")

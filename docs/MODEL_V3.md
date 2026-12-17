@@ -44,7 +44,7 @@ V3 improved on the proxy and Analyst but trailed the bookmaker. The 95% interval
 
 ## Operations
 
-Daily and midday workflows set V3_INPUT_PATH to research/out/v3-input.json during publication and run the following command with the research environment active.
+Daily and midday workflows run `pnpm --silent intel dashboard:prepare` to write research/out/v3-input.json before publication. They then run the following command with the research environment active.
 
 ```sh
 python research/model_v31.py

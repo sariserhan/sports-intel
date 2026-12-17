@@ -1,3 +1,4 @@
+import { v4For, v4Summary, type V4Data } from "./v4.js";
 import { Markup, sportMarkup, sportTag } from "./sport-names.js";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -202,7 +203,7 @@ export function similarText(sim: Similar | undefined, home: string, away: string
 export function historyText(x: { h2h?: Meeting[]; sim?: Similar } | undefined, home: string, away: string) {
   return meetingsText(x?.h2h, home, away) + similarText(x?.sim, home, away);
 }
-function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
+function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "", v4: V4Data | null = null) {
   const [best, ...rest] = row.legs;
   if (!best) return "";
   const usable = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= minLeg && leg.price >= minPrice;
@@ -222,7 +223,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "") {
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away, true)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
     <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
-    <td>${status}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
+    <td>${status}${row.sport === "soccer" ? v4Summary(v4For(v4, row.id, row.kickoff)) : ""}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(best))}">${best.price.toFixed(2)}</span></td>
     <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>${best.why?.length ? `<tr class="why-row" id="${e(whyId)}" hidden><td colspan="7"><div class="why-text">${whyText(best)}</div></td></tr>` : ""}`;
 }
@@ -282,7 +283,7 @@ function tenOption(tab: WeeklyTab, weekly: Weekly, rule: string) {
     <div class="slips">${tenCard}${longCard}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
-function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
+function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null) {
   const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
   const rule = `Every leg: its market passed the history test, it passed the side's checks, and its chance is at least ${whole(rules.min_leg)}${rules.min_price ? ` and it pays at least ${rules.min_price.toFixed(2)}` : ""}. One leg per game, at most ${cap} per competition.`;
@@ -301,7 +302,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
   const rows = key === "mix" ? tab.rows.filter((row) => row.legs.some(onList)) : tab.rows;
   for (const row of rows) days.set(day(row.kickoff), [...(days.get(day(row.kickoff)) ?? []), row]);
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th>Status</th><th class="n">Chance</th><th class="n">Price</th><th>Other markets</th></tr></thead><tbody>
-    ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key)).join("")}</tbody></table></div></div>`).join("");
+    ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key, v4)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed every check ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
     ${sureCard(tab.sure, rule, weekly.tested)}
     <h2 class="games-head">Slips that return what they cost</h2>
@@ -311,13 +312,13 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly) {
 }
 
 /** The Picks tab: one button per sport that has games this week, All sports first. */
-export function renderWeekly(weekly: Weekly | null, review: Review | null = null) {
+export function renderWeekly(weekly: Weekly | null, review: Review | null = null, v4: V4Data | null = null) {
   if (!weekly) return `<p class="empty">No weekly picks yet. research/weekly.py writes them; the daily run builds them before saving this page.</p>`;
   const keys = ["mix", "soccer", "basketball", "hockey", "football", "baseball"].filter((key) => weekly.tabs[key]);
   const buttons = [...keys.map((key) => [key, weekly.tabs[key]!.title] as const), ["record", "Track record"] as const];
   return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${sportTag(key, title)}</button>`).join("")}</div>
     <div class="muted small built">Built ${at(weekly.built, "full")}</div>
-    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly)}</section>`).join("")}
+    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly, v4)}</section>`).join("")}
     <section class="sport-panel" data-sport="record" hidden>${renderReview(review)}</section>`;
 }
 

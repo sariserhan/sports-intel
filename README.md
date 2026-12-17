@@ -5,7 +5,7 @@ A sports prediction research platform, separate from LeagueCred. It can read Lea
 **Status: M5.** It collects daily on GitHub Actions into Neon, records forecasts before matches are played, and runs a simulated betting study on real prices. It makes no claim about profitability. See `docs/PAPER_STUDY.md`.
 
 [Model V3 and V3.1](docs/MODEL_V3.md) run a separate football forecast comparison alongside the published models.
-[V4 and Model performance](docs/MODEL_V4.md) cover the independent football models, timed forecasts, test slips and interactive dashboard.
+[V4 and Model performance](docs/MODEL_V4.md) cover the independent football models, timed forecasts, test slips and interactive dashboard. The [ScoreVane publishing contract](docs/SCOREVANE_V4.md) describes the V4 tab, JSON and builder integration.
 
 ## Rules enforced in code
 

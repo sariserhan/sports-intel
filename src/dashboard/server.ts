@@ -1,3 +1,4 @@
+import { loadV4 } from "./v4.js";
 import { execFile } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { promisify } from "node:util";
@@ -86,7 +87,7 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
 }
 
 export async function serveDashboard(sql: Sql, baselinePath: string, port = DASHBOARD_PORT) {
-  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst() }), port);
+  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { v4: loadV4(data), weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst() }), port);
   const server = createServer((request, response) => void handler(request, response));
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, LOOPBACK, resolve));
   console.info(`Dashboard: http://${LOOPBACK}:${port} (this machine only, read-only). Press Ctrl+C to stop.`);

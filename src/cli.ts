@@ -7,7 +7,7 @@ import { auditPaperStudy } from "./audit/paper.js";
 import { exportBenchmark, loadBenchmark, renderBenchmark } from "./benchmark/market.js";
 import { registerMarketInfo } from "./benchmark/protocol.js";
 import { renderPicksPage } from "./dashboard/page.js";
-import { publishDashboard } from "./dashboard/publish.js";
+import { prepareForecasts, publishDashboard } from "./dashboard/publish.js";
 import { notifyScoreVane } from "./dashboard/site.js";
 import { exportPlacedBets } from "./dashboard/bets.js";
 import { fetchBooks, loadBooks } from "./dashboard/books.js";
@@ -94,6 +94,7 @@ const USAGE = `Commands:
   transfer:log <kind> <bytes>  record outbound data against the free-tier limit
   transfer:report              this month's database transfer by operation
   dashboard [port]             private read-only page on this machine, port 4310 by default
+  dashboard:prepare            prepare the pre-match model snapshot without publishing
   dashboard:publish            save the rendered page for LeagueCred's admin view
   bets:export [file]           bets saved from Build a slip, for research/clv.py (research/out/placed.json)
   books:fetch [file]           BetMGM, DraftKings and FanDuel prices for Build a slip (research/out/books.json)
@@ -259,6 +260,9 @@ async function main() {
         break;
       case "storage:prune":
         console.info(await pruneStorage(sql));
+        break;
+      case "dashboard:prepare":
+        await prepareForecasts(sql);
         break;
       case "dashboard:publish": {
         const published = await publishDashboard(sql, "research/baselines/m5-ledger.json");

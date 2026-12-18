@@ -198,6 +198,15 @@ jobs:
 
       # The value bets' log the daily run saved, restored only: midday shows fresh value bets on the
       # page and rescores the record, but only the daily run adds to the log.
+      - name: Restore first published Value V2 observations
+        if: "!cancelled()"
+        id: value_v2_cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: research/out/value_v2_log.json
+          key: value-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: value-v2-
       - name: Restore the value bets' log
         uses: actions/cache/restore@v5
         with:
@@ -208,6 +217,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python research/value.py
+
+      - name: Compare Value V2 against closing prices and results
+        if: "!cancelled()"
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python research/value_v2.py
 
       # The results collected above settle the paper bettors' finished bets; only the daily run bets.
       - name: Settle the paper bettors
@@ -358,6 +373,14 @@ jobs:
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
         run: pnpm --silent intel dashboard:publish
+
+      - name: Retain Value V2 observations after publication
+        if: "!cancelled() && steps.value_v2_cache.outcome == 'success' && hashFiles('research/out/value_v2_log.json') != ''"
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: research/out/value_v2_log.json
+          key: value-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Record only V5 forecasts acknowledged by the publisher
         id: v5_commit

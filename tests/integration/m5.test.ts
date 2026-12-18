@@ -207,11 +207,17 @@ describe("the public site's parts", () => {
     const parts = await sql<{ kind: string; body_gz: Buffer }[]>`select kind, body_gz from site_sections where built_at = ${meta!.built_at}`;
     expect(parts.map((p) => p.kind)).toContain("tab:predictions");
     const publishedMeta = JSON.parse(gunzipSync(meta!.body_gz).toString("utf8"));
-    const optional = [publishedMeta.outlook?.kind, publishedMeta.forecastsV5?.kind].filter(Boolean);
+    const optional = [publishedMeta.outlook?.kind, publishedMeta.forecastsV5?.kind, publishedMeta.valueV2?.kind].filter(Boolean);
     expect(parts.map(p => p.kind).sort()).toEqual([
       ...publishedMeta.tabs.map((tab: string) => "tab:" + tab), "meta", "style", "script:main", "script:builder", "data:v4", ...optional,
     ].sort());
     expect(parts.map(r => r.kind)).toContain("tab:performance");
+    if (publishedMeta.valueV2) {
+      expect(publishedMeta.valueV2).toEqual({ kind: "data:value-v2", version: 1, status: "experimental" });
+      const body = gunzipSync(parts.find(p => p.kind === "data:value-v2")!.body_gz).toString("utf8");
+      expect(JSON.parse(body)).toMatchObject({ builtAt: publishedMeta.builtAt, version: 1, signals: expect.any(Array), history: expect.any(Array) });
+      expect(body).not.toMatch(/"(ask|bid|price|offers|playerImpact|lay)":/);
+    }
     const payload = JSON.parse(gunzipSync(parts.find(p => p.kind === "data:v4")!.body_gz).toString("utf8"));
     expect(payload).toMatchObject({ version: 1, games: [], sources: { V4: "experimental", LightGBM: "production" } });
     const predictions = gunzipSync(parts.find((p) => p.kind === "tab:predictions")!.body_gz).toString("utf8");

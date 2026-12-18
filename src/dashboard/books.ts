@@ -47,8 +47,8 @@ const HORIZON_HOURS = 36;
 /** A board game and a priced event this far apart in kickoff are not the same game. */
 const KICKOFF_TOLERANCE_MS = 3 * 3_600_000;
 
-export type Lines = { at: string; h2h?: { home?: number; away?: number; draw?: number }; totals?: Array<{ line: number; over: number; under: number }>; spreads?: Array<{ line: number; home: number; away: number }> };
-export type BookEvent = { home: string; away: string; commence: string; books: Partial<Record<Bookmaker, Lines>> };
+export type Lines = { at: string; layAt?: string; lay?: { home?: number; away?: number; draw?: number }; h2h?: { home?: number; away?: number; draw?: number }; totals?: Array<{ line: number; over: number; under: number }>; spreads?: Array<{ line: number; home: number; away: number }> };
+export type BookEvent = { exchanges?: Record<string, Lines>; home: string; away: string; commence: string; books: Partial<Record<Bookmaker, Lines>> };
 export type Priced = { at: string; markets: string[]; events: BookEvent[] };
 /** One game's 1X2 (or money line) at every bookmaker the stored file carries, for the Odds tab. */
 export type WideEvent = { home: string; away: string; commence: string; books: Record<string, { home?: number; draw?: number; away?: number }> };
@@ -76,14 +76,20 @@ export function parseBookEvents(body: string | Uint8Array, keep: readonly string
       const lines: Lines = { at: b.markets[0]?.last_update ?? b.last_update ?? "" };
       for (const m of b.markets) {
         const ok = m.outcomes.filter((o) => typeof o.price === "number" && o.price > 1);
-        if (m.key === "h2h") {
+        if (m.key === "h2h" || m.key === "h2h_lay") {
           const h2h: NonNullable<Lines["h2h"]> = {};
           for (const o of ok) {
             if (o.name === r.home_team) h2h.home = o.price;
             else if (o.name === r.away_team) h2h.away = o.price;
             else if (o.name.toLowerCase() === "draw") h2h.draw = o.price;
           }
-          lines.h2h = h2h;
+          if (m.key === "h2h_lay") {
+            lines.lay = h2h;
+            lines.layAt = m.last_update ?? b.last_update ?? "";
+          } else {
+            lines.h2h = h2h;
+            lines.at = m.last_update ?? b.last_update ?? "";
+          }
         } else if (m.key === "totals") {
           const over = ok.find((o) => o.name === "Over"); const under = ok.find((o) => o.name === "Under");
           if (over && under && over.point === under.point && typeof over.point === "number") lines.totals = [{ line: over.point, over: over.price, under: under.price }];
@@ -173,8 +179,15 @@ async function soccerFromStore(sql: Sql, now: Date) {
   for (const row of rows) {
     try {
       const code = row.path.split("/")[0]!;
-      out[code] = { at: row.at.toISOString(), markets: ["h2h"], events: parseBookEvents(row.body) };
-      wide[code] = { at: row.at.toISOString(), events: widen(parseBookEvents(row.body, null)) };
+      const all = parseBookEvents(row.body, null);
+      const events = all.map(ev => {
+        const entries = Object.entries(ev.books);
+        const exchanges = Object.fromEntries(entries.filter(([, lines]) => lines.lay && lines.h2h));
+        const books = Object.fromEntries(entries.filter(([key]) => key === SHARP || BOOKMAKERS.some(b => b === key)));
+        return { ...ev, books, ...(Object.keys(exchanges).length ? { exchanges } : {}) };
+      });
+      out[code] = { at: row.at.toISOString(), markets: ["h2h"], events };
+      wide[code] = { at: row.at.toISOString(), events: widen(all) };
     } catch {
       // An unreadable file leaves that league without other books' prices; the page still builds.
     }

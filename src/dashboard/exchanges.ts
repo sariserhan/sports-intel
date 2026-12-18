@@ -41,7 +41,7 @@ const KALSHI_GAME_HOURS = 3;
 const TOLERANCE_MS = 4 * 3_600_000;
 const HORIZON_DAYS = 8;
 
-export type Ask = { ask: number; bid: number | null };
+export type Ask = { depth?: number; ask: number; bid: number | null };
 export type ExchangeEvent = { home: string; away: string; commence: string; home_ask?: Ask; away_ask?: Ask; draw_ask?: Ask };
 export type Exchanges = { fetched: string; kalshi: ExchangeEvent[]; polymarket: ExchangeEvent[]; faults: string[] };
 
@@ -49,7 +49,7 @@ const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n
 /** A real price to buy at: strictly between 0 and 1 dollar. */
 const ask = (a: unknown, b: unknown): Ask | undefined => { const x = num(a); return x !== null && x > 0 && x < 1 ? { ask: x, bid: num(b) } : undefined; };
 
-type KalshiMarket = { yes_sub_title?: string; yes_ask_dollars?: string; yes_bid_dollars?: string; expected_expiration_time?: string | null; status?: string };
+type KalshiMarket = { yes_bid_size_fp?: string; yes_ask_size_fp?: string; yes_sub_title?: string; yes_ask_dollars?: string; yes_bid_dollars?: string; expected_expiration_time?: string | null; status?: string };
 type KalshiEvent = { title: string; markets?: KalshiMarket[] };
 
 /** Kalshi game events: "Home vs Away" with one market per team and a "Tie" market in soccer. */
@@ -65,6 +65,9 @@ export function parseKalshi(events: KalshiEvent[]): ExchangeEvent[] {
       const who = (m.yes_sub_title ?? "").trim();
       const a = ask(m.yes_ask_dollars, m.yes_bid_dollars);
       if (!a) continue;
+      if (m.yes_bid_size_fp != null && m.yes_ask_size_fp != null) {
+        a.depth = Math.min(num(m.yes_bid_size_fp) ?? 0, num(m.yes_ask_size_fp) ?? 0);
+      }
       if (/^(tie|draw)$/i.test(who)) ev.draw_ask = a;
       else if (who === ev.home) ev.home_ask = a;
       else if (who === ev.away) ev.away_ask = a;

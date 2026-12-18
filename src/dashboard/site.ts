@@ -1,3 +1,4 @@
+import { VALUE_V2, type ValuePayload } from "./value-v2.js";
 import { meteredBytes } from "../db/meter.js";
 import { publicV5, V5_META } from "./v5.js";
 import type {loadOutlook} from "./outlook.js";
@@ -14,7 +15,7 @@ import { renderSiteSections, SITE_SLIP_TABS, SITE_TABS, type SiteInput } from ".
 export const SCOREVANE_ACTIONS = { live: "/api/intel/live", bets: "/api/intel/bets", slip: "/api/intel/slip", follows: "/api/intel/follows", share: "/slip", leagues: "/leagues/" } as const;
 
 /** The rows a publish writes: one per tab, the shared style and scripts, and a small meta record. */
-export function siteRows(data: Dashboard, input: SiteInput, outlook?: Outlook) {
+export function siteRows(data: Dashboard, input: SiteInput & {valueV2?: ValuePayload}, outlook?: Outlook) {
   const site = renderSiteSections(data, input);
   const forecasts = {
     ...(input.v4?.payload ?? { version: 1, generatedAt: null, games: [], correlatedLeagues: [], performance: {} }),
@@ -24,7 +25,7 @@ export function siteRows(data: Dashboard, input: SiteInput, outlook?: Outlook) {
   try {
     if (input.v5) extra = [{kind:V5_META.kind, body:JSON.stringify(publicV5(input.v5,site.builtAt))}];
   } catch { console.warn("V5 serialization skipped."); }
-  const meta = { ...(extra.length ? {forecastsV5:V5_META} : {}), outlook: outlook && {kind:"data:outlook",version:1}, forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
+  const meta = { ...(input.valueV2 ? {valueV2: VALUE_V2} : {}), ...(extra.length ? {forecastsV5:V5_META} : {}), outlook: outlook && {kind:"data:outlook",version:1}, forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
   return [
     ...SITE_TABS.map((tab) => ({ kind: `tab:${tab}`, body: site.tabs[tab] })),
     { kind: "style", body: site.style },
@@ -33,6 +34,7 @@ export function siteRows(data: Dashboard, input: SiteInput, outlook?: Outlook) {
     { kind: V4_KIND, body: JSON.stringify(forecasts) },
     ...(outlook?[{kind:"data:outlook",body:JSON.stringify(outlook)}]:[]),
     ...extra,
+    ...(input.valueV2 ? [{kind:VALUE_V2.kind, body:JSON.stringify(input.valueV2)}] : []),
     // Written last, so a reader that sees the new meta finds every part of the same run.
     { kind: "meta", body: JSON.stringify(meta) },
   ];
@@ -43,14 +45,31 @@ export function siteRows(data: Dashboard, input: SiteInput, outlook?: Outlook) {
  * and then the parts with its built_at, so it never mixes two runs. Parts older than 2 days are then
  * deleted (migration 0025 allows only that), which always leaves this run's.
  */
-export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput, outlook?: Outlook) {
+export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput & {valueV2?: ValuePayload}, outlook?: Outlook) {
   const rows = siteRows(data, input, outlook);
+  let valuePublished = false;
   let v5Bytes = 0;
   let v5Wire: { received: number; sent: number } | undefined;
   const builtAt = await sql.begin(async (tx) => {
     const [row] = await tx<{ now: Date }[]>`select now()`;
     const now = row!.now;
     for (const row of rows) {
+      if (row.kind === VALUE_V2.kind) {
+        try {
+          const gz = gzipSync(row.body, {level:9});
+          await tx.savepoint(async sub => {
+            await sub`insert into site_sections (kind, body_gz, bytes, built_at) values (${row.kind}, ${gz}, ${Buffer.byteLength(row.body)}, ${now})`;
+          });
+          valuePublished = true;
+        } catch {
+          const last = rows.at(-1)!;
+          const meta = JSON.parse(last.body);
+          delete meta.valueV2;
+          last.body = JSON.stringify(meta);
+          console.warn("Skipped optional Value V2 section.");
+        }
+        continue;
+      }
       if (row.kind === V5_META.kind) {
         const before = meteredBytes();
         try {
@@ -78,8 +97,8 @@ export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput, o
     return now;
   });
   const pruned = await sql`delete from site_sections where built_at < now() - interval '2 days'`;
-  const stored=rows.filter(r=>r.kind!==V5_META.kind || v5Bytes>0);
-  return { builtAt, ...(input.v5 ? {v5Bytes, v5Wire} : {}), parts: stored.length, bytes: stored.reduce((n, r) => n + Buffer.byteLength(r.body), 0), pruned: pruned.count };
+  const stored=rows.filter(r=>(r.kind!==V5_META.kind || v5Bytes>0) && (r.kind!==VALUE_V2.kind || valuePublished));
+  return { builtAt, ...(input.valueV2 ? {valuePublished} : {}), ...(input.v5 ? {v5Bytes, v5Wire} : {}), parts: stored.length, bytes: stored.reduce((n, r) => n + Buffer.byteLength(r.body), 0), pruned: pruned.count };
 }
 
 /**

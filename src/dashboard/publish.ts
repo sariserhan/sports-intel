@@ -1,3 +1,4 @@
+import { prepareValue, recordValue } from "./value-v2.js";
 import { loadV5 } from "./v5.js";
 import { privateCache } from "../db/transfer-cache.js";
 import { writeFileSync } from "node:fs";
@@ -51,7 +52,8 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   const analyst = loadAnalyst();
   const v4 = loadV4(data);
   const v5 = loadV5(data,v4);
-  const html = renderDashboard(data, { v5, v4, snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });
+  const weekly = loadWeekly(), books = loadBooks(), exchanges = loadExchanges();
+  const html = renderDashboard(data, { v5, v4, snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly, review: loadReview(), myBets: loadMyBets(), books, exchanges, usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });
   const gz = gzipSync(html, { level: 9 });
   const [row] = await sql<{ built_at: Date }[]>`
     insert into dashboard_snapshots (html_gz) values (${gz}) returning built_at`;
@@ -60,7 +62,12 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   // it is reported in the result rather than thrown.
   let site: Awaited<ReturnType<typeof publishSite>> | { error: string };
   try {
-    site = await publishSite(sql, data, { v5, v4, weekly: loadWeekly(), review: loadReview(), books: loadBooks(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS }, await loadOutlook());
+    const analysis = prepareValue(weekly?.board?.games ?? [],books,exchanges,v4,v5,data.loadedAt);
+    site = await publishSite(sql, data, { valueV2: analysis?.payload, v5, v4, weekly, review: loadReview(), books, usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS }, await loadOutlook());
+    if (analysis && site.valuePublished) {
+      try { recordValue(analysis.rows, site.builtAt); }
+      catch { console.warn("Could not save Value V2 observations."); }
+    }
     if (v5 && site.v5Bytes) {
       try {
         writeFileSync("research/out/v5/receipt.json", JSON.stringify({generatedAt:v5.payload.generatedAt,

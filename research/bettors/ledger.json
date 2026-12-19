@@ -8662,7 +8662,9 @@
      "t": "Stanford Cardinal to win",
      "price": 1.13,
      "book": "betmgm",
-     "chance": 0.8589
+     "chance": 0.8589,
+     "result": "won",
+     "score": "61-55"
     },
     {
      "id": "401874297",

@@ -1,3 +1,5 @@
+import { health } from "../db/standby.js";
+import { connect } from "../db/client.js";
 import { transferRows } from "../reports/budget.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -173,8 +175,14 @@ export async function loadDashboard(sql: Sql, baselinePath: string, runsLoader =
     logos: { home: logos.clubs[clubKey(match.code, match.home)] ?? null, away: logos.clubs[clubKey(match.code, match.away)] ?? null },
   }));
   const leagues = await loadLeagues(sql);
+  let recovery: Awaited<ReturnType<typeof health>> | undefined;
+  if (process.env.DATABASE_BACKUP_URL && process.env.INTEL_DATABASE_URL) {
+    const backup = connect(process.env.DATABASE_BACKUP_URL);
+    try { recovery = await health(sql,backup); }
+    finally { await backup.end({timeout:1}); }
+  }
   return {
-    loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, leagueLogos: logos.leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
+    ...(recovery ? { recovery } : {}), loadedAt: new Date(), paper, forward, bets, ledger, runs, predictions, leagues, leagueLogos: logos.leagues, counts: benchmark.counts, forecasts: summariseForecasts(benchmark.rows),
     transfer: transfer.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) })),
   };
 }

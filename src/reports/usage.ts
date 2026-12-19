@@ -1,11 +1,11 @@
-import type { Sql } from "postgres";
+import type { Sql, TransactionSql } from "postgres";
 
 /** Under Neon Free's 1 GB per project, leaving room to act before writes fail. */
 export const DEFAULT_STORAGE_LIMIT_MB = 800;
 
 export class StorageLimitError extends Error {}
 
-export async function databaseBytes(sql: Sql) {
+export async function databaseBytes(sql: Sql | TransactionSql) {
   const [row] = await sql<{ bytes: string }[]>`select pg_database_size(current_database()) as bytes`;
   return Number(row?.bytes ?? 0);
 }

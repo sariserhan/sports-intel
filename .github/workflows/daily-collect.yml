@@ -556,6 +556,7 @@ jobs:
       - name: Publish the report
         if: always()
         env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
           INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}
@@ -564,8 +565,21 @@ jobs:
           pnpm --silent intel status >> "$GITHUB_STEP_SUMMARY" || true
           # LeagueCred's admin page shows this copy. A failure here must not fail collection.
           pnpm --silent intel dashboard:publish || echo "::warning::The dashboard snapshot was not saved."
-          # Empties downloaded files unused for 14 days (not the Odds API's) and compacts tables with
-          # much dead space, to stay inside Neon's free 0.5 GB (migration 0024).
+
+      - name: Verify incremental standby and check capacity
+        if: "!cancelled() && env.STATE_MODE == 'hosted'"
+        env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+        run: |
+          if [ -n "$DATABASE_BACKUP_URL" ]; then
+            pnpm --silent standby sync
+          fi
+
+      - name: Reclaim expired files and compact storage
+        if: "!cancelled()"
+        env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
+        run: |
           pnpm --silent intel storage:prune || echo "::warning::Storage was not pruned."
 
       - name: Retain Value V2 observations after publication

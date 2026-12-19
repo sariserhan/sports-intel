@@ -60,7 +60,8 @@ import { logTransfer, monthlyBudget, recordWire, sampleNeon, transferBreakdown }
 import { crossCheckRecent } from "./reports/crosscheck.js";
 import { verifyBackup } from "./reports/backup.js";
 import { writeExport } from "./sources/leaguecred/export.js";
-import { recordUsage } from "./reports/usage.js";
+import { archiveFiles, pressure } from "./db/standby.js";
+import { recordUsage, databaseBytes } from "./reports/usage.js";
 import { stateSummary } from "./reports/summary.js";
 import { auditAliases } from "./reports/aliases.js";
 import { auditSeasons, crossCheckBundesliga } from "./reports/history.js";
@@ -168,6 +169,10 @@ async function main() {
   const sql = connect(access.url, { readOnly });
   if (readOnly) await assertReadOnly(sql);
   try {
+    if (!readOnly && /^(dashboard:publish|usage|market:register|ingest:.*|extract:news|eval:news|resolve:teams)$/.test(command ?? "")) {
+      const level = pressure(await databaseBytes(sql));
+      if (["handover", "essential only"].includes(level.stage)) throw Error("Storage critical. Paused " + command);
+    }
     switch (command) {
       case "migrate":
         console.info("Applied:", await migrate(sql));
@@ -259,7 +264,16 @@ async function main() {
         await serveDashboard(sql, "research/baselines/m5-ledger.json", args[0] ? Number(args[0]) : undefined);
         break;
       case "storage:prune":
-        console.info(await pruneStorage(sql));
+        if (await databaseBytes(sql) >= 0.8 * 1024 * 1048576) {
+          const backupAccess = resolveAccess(requireEnv("DATABASE_BACKUP_URL"), {
+            ...process.env, INTEL_PRODUCTION_CONFIRM: process.env.INTEL_CONFIRM_BACKUP,
+          }, { production });
+          if (readOnly || backupAccess.readOnly) throw Error("Archiving requires write access to both databases");
+          const standby = connect(backupAccess.url);
+          try {
+            console.info(await pruneStorage(sql, await archiveFiles(sql, standby)));
+          } finally { await standby.end(); }
+        } else console.info(await pruneStorage(sql));
         break;
       case "dashboard:prepare":
         await prepareForecasts(sql);

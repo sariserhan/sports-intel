@@ -369,7 +369,7 @@ export function transferBars(rows: Dashboard["transfer"]) {
   return `<div class="bars">${outbound.slice(0, 10).map((row) => `<div class="bar" tabindex="0" data-tip="${e(`${row.kind}: ${mb(row.bytes)} MB over ${row.runs} times, ${mb(row.bytes / row.runs)} MB each`)}"><span class="bar-label">${e(row.kind.replace("wire-out:", ""))}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.max((row.bytes / top) * 100, 0.5).toFixed(1)}%"></span></span><span class="bar-value">${e(mb(row.bytes))} MB</span></div>`).join("")}</div>`;
 }
 
-function system({ runs, paper, transfer, forward }: Dashboard) {
+function system({ runs, paper, transfer, forward, recovery }: Dashboard) {
   const { budget: used } = paper;
   const tone = (status: string): Tone => (status === "fresh" ? "good" : "warning");
   return `<div class="grid2">
@@ -381,6 +381,10 @@ function system({ runs, paper, transfer, forward }: Dashboard) {
         ${meter("Neon compute", used.computeCuHours, LIMITS.computeCuHours, LIMITS.stopComputeCuHours, "CU-h")}
         ${meter("Odds API credits", used.oddsCredits, 500, MONTHLY_CREDIT_CEILING, "")}
       </div>
+      ${recovery ? `<h3>Database recovery</h3>
+        <p>Primary online · ${e(recovery.primary.stage)} · ~${Math.max(0,recovery.primary.capacity-recovery.primary.mib)} MiB free</p>
+        <p>Standby · ${e(recovery.status)}${recovery.backup ? ` · ${recovery.backup.mib} MiB used · ~${Math.max(0,recovery.backup.capacity-recovery.backup.mib)} MiB free` : ""}</p>
+        ${recovery.snapshot ? `<p>Snapshot ${e(recovery.snapshot)} · ${e(recovery.rows)} rows<br>Verified ${e(recovery.verified)}</p>` : ""}` : ""}
       <h3>Transfer by operation, this month ${info("Rows named after a command are measured on the socket. Unattributed usage estimates the gap between Neon and the recorded operations.")}</h3>
       ${transferBars(transfer)}</div>
     <div class="card"><h2>Results freshness</h2><div class="scroll"><table><thead><tr><th>League</th><th>Status</th><th>Newest</th><th class="n">Due</th></tr></thead><tbody>

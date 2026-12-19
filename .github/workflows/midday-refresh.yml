@@ -369,6 +369,7 @@ jobs:
       - name: Publish the page
         if: "!cancelled() && steps.prepare_forecasts.outcome != 'skipped'"
         env:
+          DATABASE_BACKUP_URL: ${{ secrets.DATABASE_BACKUP_URL }}
           INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
           SCOREVANE_REVALIDATE_URL: ${{ vars.SCOREVANE_REVALIDATE_URL }}
           SCOREVANE_REVALIDATE_SECRET: ${{ secrets.SCOREVANE_REVALIDATE_SECRET }}

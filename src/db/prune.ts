@@ -25,20 +25,30 @@ export const worthCompacting = (tableBytes: number, liveBytes: number) => {
  * from them, and keeping the Odds API's files, which the paper audit replays. Then rewrites a table
  * with 8 MB and a fifth of it spare (worthCompacting), so the freed space leaves Neon's storage count.
  */
-export async function pruneStorage(sql: Sql) {
+export async function pruneStorage(sql: Sql, archived?: string[]) {
+  const before = await databaseBytes(sql);
+  if (before >= 0.7 * 1024) {
+    // Clean up even when publishing was paused. Preserve the last complete build.
+    await sql`delete from dashboard_snapshots where built_at < now()-interval '2 days'
+      and built_at < (select max(built_at) from dashboard_snapshots)`;
+    await sql`delete from site_sections where built_at < now()-interval '2 days'
+      and built_at < (select max(built_at) from site_sections)`;
+  }
   const emptied = await sql`
     update source_artifacts a set body = null, body_encoding = null, body_emptied_at = now()
-    where a.body is not null and a.source_id not in ('the-odds-api-free', 'the-odds-api-scores')
+    where a.body is not null
+      ${archived ? sql`and a.id = any(${sql.array(archived)}::uuid[])` : sql``}
+      and a.source_id not in ('the-odds-api-free', 'the-odds-api-scores')
       and a.first_fetched_at < now() - make_interval(days => ${KEEP_FILES_DAYS})
       and not exists (select 1 from artifact_observations o where o.artifact_id = a.id and o.observed_at >= now() - make_interval(days => ${KEEP_FILES_DAYS}))`;
 
-  const before = await databaseBytes(sql);
   const compacted: string[] = [];
   for (const table of COMPACTED) {
     // The table name is one of COMPACTED, never input.
     const [size] = await sql.unsafe<{ table_bytes: string; live_bytes: string | null }[]>(
       `select pg_table_size('${table}') as table_bytes, (select sum(pg_column_size(t.*)) from ${table} t) as live_bytes`);
-    if (worthCompacting(Number(size!.table_bytes), Number(size!.live_bytes ?? 0))) {
+    if (worthCompacting(Number(size!.table_bytes), Number(size!.live_bytes ?? 0)) &&
+        before + Number(size!.live_bytes ?? 0) * PAGE_OVERHEAD / 1048576 < 1024) {
       await sql.unsafe(`vacuum (full, analyze) ${table}`);
       compacted.push(table);
     }

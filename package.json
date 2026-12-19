@@ -12,6 +12,7 @@
     "test:integration": "vitest run tests/integration --no-file-parallelism",
     "check": "pnpm typecheck && pnpm test && pnpm test:integration",
     "db:up": "docker compose up -d --wait intel-db",
+    "standby": "tsx --env-file-if-exists=.env scripts/standby.ts",
     "intel": "tsx --env-file-if-exists=.env src/cli.ts"
   },
   "dependencies": {

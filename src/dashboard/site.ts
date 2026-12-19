@@ -1,3 +1,4 @@
+import { DAILY, dailyReport } from "./daily-slip.js";
 import { VALUE_V2, type ValuePayload } from "./value-v2.js";
 import { meteredBytes } from "../db/meter.js";
 import { publicV5, V5_META } from "./v5.js";
@@ -53,6 +54,14 @@ export async function publishSite(sql: Sql, data: Dashboard, input: SiteInput & 
   const builtAt = await sql.begin(async (tx) => {
     const [row] = await tx<{ now: Date }[]>`select now()`;
     const now = row!.now;
+    // Commit the frozen selection and its public report together. Old databases
+    // continue publishing other tabs until the additive migration is installed.
+    try {
+      const body=await tx.savepoint(async sub=>JSON.stringify(await dailyReport(sub,data,input)));
+      const meta=rows.at(-1)!;
+      meta.body=JSON.stringify({...JSON.parse(meta.body),dailySlip:DAILY});
+      rows.splice(-1,0,{kind:DAILY.kind,body});
+    } catch { console.warn("Daily slip unavailable. Check migration 0026 and forecast inputs."); }
     for (const row of rows) {
       if (row.kind === VALUE_V2.kind) {
         try {

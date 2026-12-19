@@ -1,0 +1,11 @@
+# Daily Slip v1
+
+Sports Intel freezes the first daily decision in the append-only `daily_slips` table (migration 0026). A refresh cannot swap the picks or rewrite the price. A later failure of the eligibility checks closes the frozen pair to new loads and social delivery. If no pair qualifies, the record shows a skip. The day uses America/New_York. The decision must precede 14:00 UTC, and both kickoffs must be after 14:30 UTC on that same Eastern day.
+
+The candidates are regulation soccer home and away wins with a unique, matching builder game. LightGBM must assign at least 55% and Dixon–Coles at least 50% to the same favorite, within 15 percentage points. A matching Analyst forecast must agree and assign at least 45%. We average the available production probabilities. Neither V4 nor V5 probabilities enter the average. Reject blocked pre-match checks, board holds, known key absences, conflicting market favorites and unusable or estimated prices. The average must reach 55% and the decimal price times the average must exceed 1 and be at most 1.25. These are selection rules, not a tested profitability claim.
+
+Maximize the product of the two estimates across distinct games, teams and leagues, excluding flagged league pairs. The product assumes independence. Confirmed lineup information is used when available. Early picks can have unconfirmed lineups. Results follow the existing forward 1X2 settlements. A losing leg settles the slip as lost. Two winning legs settle a win. A missing result stays pending unless another leg lost.
+
+The publication transaction adds `meta.dailySlip = { "kind": "data:daily-slip", "version": 1 }` and its gzip JSON part with the same built_at. The part contains day, active, history (latest 91 decisions), settled, wins and roi. The history lists original issue time, decimal odds, model chance, leg keys, teams, kickoff, production model count, lineup flag and outcomes. ROI is the net return divided by one hypothetical unit per settled slip. Skips and pending slips are excluded. ScoreVane reads only site_sections. No new viewer permissions are needed.
+
+Deploy migration 0026 and the Sports Intel publisher before enabling the reader. The standby recognizes this migration. ScoreVane can also run without the part and will skip social delivery until a valid current report arrives.

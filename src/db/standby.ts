@@ -213,12 +213,13 @@ async function replicate(source: Sql, target: Sql, maxBytes: number, promote: bo
         src`select name from schema_migrations`, dst`select name from schema_migrations`,
       ]);
       const missing = applied.filter(row => !installed.some(other => other.name === row.name));
-      if (missing.some(row => row.name !== "0025_site_sections.sql") ||
+      const reviewed = ["0025_site_sections.sql", "0026_daily_slips.sql"];
+      if (missing.some(row => !reviewed.includes(row.name)) ||
           installed.some(row => !applied.some(other => other.name === row.name))) {
         throw Error("Unreviewed migration difference. Reconcile migrations before syncing.");
       }
-      if (missing.length) {
-        await dst.unsafe(await readFile(new URL("../../migrations/0025_site_sections.sql", import.meta.url), "utf8"));
+      for (const file of reviewed.filter(name => missing.some(row => row.name === name))) {
+        await dst.unsafe(await readFile(new URL(`../../migrations/${file}`, import.meta.url), "utf8"));
       }
       const [tables, replica] = await Promise.all([catalog(src), catalog(dst)]);
       if (JSON.stringify(tables) !== JSON.stringify(replica))

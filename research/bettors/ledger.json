@@ -8299,7 +8299,9 @@
      "t": "Stony Brook Seawolves to win",
      "price": 1.05,
      "book": "betmgm",
-     "chance": 0.912
+     "chance": 0.912,
+     "result": "won",
+     "score": "86-53"
     },
     {
      "id": "401909714",
@@ -8314,7 +8316,9 @@
      "t": "Pittsburgh Panthers to win",
      "price": 1.03,
      "book": "betmgm",
-     "chance": 0.9447
+     "chance": 0.9447,
+     "result": "won",
+     "score": "77-70"
     },
     {
      "id": "401919012",
@@ -8329,7 +8333,9 @@
      "t": "Tulane Green Wave to win",
      "price": 1.06,
      "book": "betmgm",
-     "chance": 0.9111
+     "chance": 0.9111,
+     "result": "won",
+     "score": "69-60"
     },
     {
      "id": "401909804",
@@ -8344,7 +8350,9 @@
      "t": "Kansas State Wildcats to win",
      "price": 1.08,
      "book": "betmgm",
-     "chance": 0.8925
+     "chance": 0.8925,
+     "result": "won",
+     "score": "88-76"
     },
     {
      "id": "401925952",
@@ -8359,7 +8367,9 @@
      "t": "UC Santa Barbara Gauchos to win",
      "price": 1.03,
      "book": "betmgm",
-     "chance": 0.9481
+     "chance": 0.9481,
+     "result": "won",
+     "score": "103-79"
     },
     {
      "id": "401917577",
@@ -8374,7 +8384,9 @@
      "t": "Saint Mary's Gaels to win",
      "price": 1.02,
      "book": "draftkings",
-     "chance": 0.9621
+     "chance": 0.9621,
+     "result": "won",
+     "score": "83-75"
     },
     {
      "id": "401874297",
@@ -8463,7 +8475,9 @@
      "t": "Alabama Crimson Tide to win",
      "price": 1.15,
      "book": "board",
-     "chance": 0.8512
+     "chance": 0.8512,
+     "result": "won",
+     "score": "37-27"
     },
     {
      "id": "401911353",
@@ -8478,7 +8492,9 @@
      "t": "Florida Gators to win",
      "price": 1.15,
      "book": "betmgm",
-     "chance": 0.8358
+     "chance": 0.8358,
+     "result": "won",
+     "score": "92-88"
     },
     {
      "id": "401926837",
@@ -8493,7 +8509,9 @@
      "t": "Stony Brook Seawolves to win",
      "price": 1.05,
      "book": "betmgm",
-     "chance": 0.912
+     "chance": 0.912,
+     "result": "won",
+     "score": "86-53"
     },
     {
      "id": "401909714",
@@ -8508,7 +8526,9 @@
      "t": "Pittsburgh Panthers to win",
      "price": 1.03,
      "book": "betmgm",
-     "chance": 0.9447
+     "chance": 0.9447,
+     "result": "won",
+     "score": "77-70"
     },
     {
      "id": "401926150",
@@ -8523,7 +8543,9 @@
      "t": "Valparaiso Beacons to win",
      "price": 1.1,
      "book": "betmgm",
-     "chance": 0.8759
+     "chance": 0.8759,
+     "result": "won",
+     "score": "74-70"
     },
     {
      "id": "401920562",
@@ -8538,7 +8560,9 @@
      "t": "Charleston Cougars to win",
      "price": 1.12,
      "book": "betmgm",
-     "chance": 0.8632
+     "chance": 0.8632,
+     "result": "won",
+     "score": "87-80"
     },
     {
      "id": "401919012",
@@ -8553,7 +8577,9 @@
      "t": "Tulane Green Wave to win",
      "price": 1.06,
      "book": "betmgm",
-     "chance": 0.9111
+     "chance": 0.9111,
+     "result": "won",
+     "score": "69-60"
     },
     {
      "id": "401910136",
@@ -8568,7 +8594,9 @@
      "t": "Boston Celtics to win",
      "price": 1.13,
      "book": "board",
-     "chance": 0.8546
+     "chance": 0.8546,
+     "result": "won",
+     "score": "144-129"
     },
     {
      "id": "401909804",
@@ -8583,7 +8611,9 @@
      "t": "Kansas State Wildcats to win",
      "price": 1.08,
      "book": "betmgm",
-     "chance": 0.8925
+     "chance": 0.8925,
+     "result": "won",
+     "score": "88-76"
     },
     {
      "id": "401925952",
@@ -8598,7 +8628,9 @@
      "t": "UC Santa Barbara Gauchos to win",
      "price": 1.03,
      "book": "betmgm",
-     "chance": 0.9481
+     "chance": 0.9481,
+     "result": "won",
+     "score": "103-79"
     },
     {
      "id": "401917577",
@@ -8613,7 +8645,9 @@
      "t": "Saint Mary's Gaels to win",
      "price": 1.02,
      "book": "draftkings",
-     "chance": 0.9621
+     "chance": 0.9621,
+     "result": "won",
+     "score": "83-75"
     },
     {
      "id": "401911477",
@@ -8831,6 +8865,10 @@
    [
     "2026-12-18",
     490.65
+   ],
+   [
+    "2026-12-19",
+    490.65
    ]
   ],
   "soccer-medium": [
@@ -8873,6 +8911,10 @@
    [
     "2026-12-18",
     441
+   ],
+   [
+    "2026-12-19",
+    441
    ]
   ],
   "soccer-aggressive": [
@@ -8914,6 +8956,10 @@
    ],
    [
     "2026-12-18",
+    498.86
+   ],
+   [
+    "2026-12-19",
     498.86
    ]
   ],
@@ -8957,6 +9003,10 @@
    [
     "2026-12-18",
     486.84
+   ],
+   [
+    "2026-12-19",
+    486.84
    ]
   ],
   "soccer-thirty": [
@@ -8998,6 +9048,10 @@
    ],
    [
     "2026-12-18",
+    479.34
+   ],
+   [
+    "2026-12-19",
     479.34
    ]
   ],
@@ -9041,6 +9095,10 @@
    [
     "2026-12-18",
     449
+   ],
+   [
+    "2026-12-19",
+    449
    ]
   ],
   "nba-medium": [
@@ -9082,6 +9140,10 @@
    ],
    [
     "2026-12-18",
+    474.5
+   ],
+   [
+    "2026-12-19",
     474.5
    ]
   ],
@@ -9125,6 +9187,10 @@
    [
     "2026-12-18",
     487.76
+   ],
+   [
+    "2026-12-19",
+    487.76
    ]
   ],
   "nba-ten": [
@@ -9166,6 +9232,10 @@
    ],
    [
     "2026-12-18",
+    497.5
+   ],
+   [
+    "2026-12-19",
     497.5
    ]
   ],
@@ -9209,6 +9279,10 @@
    [
     "2026-12-18",
     500
+   ],
+   [
+    "2026-12-19",
+    500
    ]
   ],
   "nfl-medium": [
@@ -9250,6 +9324,10 @@
    ],
    [
     "2026-12-18",
+    500
+   ],
+   [
+    "2026-12-19",
     500
    ]
   ],
@@ -9293,6 +9371,10 @@
    [
     "2026-12-18",
     500
+   ],
+   [
+    "2026-12-19",
+    500
    ]
   ],
   "nfl-ten": [
@@ -9334,6 +9416,10 @@
    ],
    [
     "2026-12-18",
+    508
+   ],
+   [
+    "2026-12-19",
     508
    ]
   ],
@@ -9377,6 +9463,10 @@
    [
     "2026-12-18",
     506.76
+   ],
+   [
+    "2026-12-19",
+    506.76
    ]
   ],
   "nhl-medium": [
@@ -9418,6 +9508,10 @@
    ],
    [
     "2026-12-18",
+    496.42
+   ],
+   [
+    "2026-12-19",
     496.42
    ]
   ],
@@ -9461,6 +9555,10 @@
    [
     "2026-12-18",
     456.5
+   ],
+   [
+    "2026-12-19",
+    456.5
    ]
   ],
   "nhl-ten": [
@@ -9502,6 +9600,10 @@
    ],
    [
     "2026-12-18",
+    506.65
+   ],
+   [
+    "2026-12-19",
     506.65
    ]
   ],
@@ -9545,6 +9647,10 @@
    [
     "2026-12-18",
     471.9
+   ],
+   [
+    "2026-12-19",
+    471.9
    ]
   ],
   "mix-medium": [
@@ -9586,6 +9692,10 @@
    ],
    [
     "2026-12-18",
+    461.35
+   ],
+   [
+    "2026-12-19",
     461.35
    ]
   ],
@@ -9629,6 +9739,10 @@
    [
     "2026-12-18",
     488.86
+   ],
+   [
+    "2026-12-19",
+    488.86
    ]
   ],
   "mix-ten": [
@@ -9670,6 +9784,10 @@
    ],
    [
     "2026-12-18",
+    507.84
+   ],
+   [
+    "2026-12-19",
     507.84
    ]
   ],
@@ -9713,6 +9831,10 @@
    [
     "2026-12-18",
     481.89
+   ],
+   [
+    "2026-12-19",
+    481.89
    ]
   ]
  },
@@ -9726,7 +9848,8 @@
   "2026-12-15",
   "2026-12-16",
   "2026-12-17",
-  "2026-12-18"
+  "2026-12-18",
+  "2026-12-19"
  ],
  "notes": {
   "soccer-safe": [
@@ -9769,6 +9892,10 @@
    [
     "2026-12-18",
     "sat out: 44 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 114 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "soccer-medium": [
@@ -9811,6 +9938,10 @@
    [
     "2026-12-18",
     "sat out: 44 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 114 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
    ]
   ],
   "soccer-aggressive": [
@@ -9853,6 +9984,10 @@
    [
     "2026-12-18",
     "sat out: 44 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 114 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
    ]
   ],
   "soccer-ten": [
@@ -9895,6 +10030,10 @@
    [
     "2026-12-18",
     "bet $10.00 on 6 of the likeliest legs (only 6 in the window)"
+   ],
+   [
+    "2026-12-19",
+    "waited: its parlay is still running"
    ]
   ],
   "soccer-thirty": [
@@ -9937,6 +10076,10 @@
    [
     "2026-12-18",
     "bet $10.00 on 6 of the likeliest legs (only 6 in the window)"
+   ],
+   [
+    "2026-12-19",
+    "waited: its parlay is still running"
    ]
   ],
   "nba-safe": [
@@ -9979,6 +10122,10 @@
    [
     "2026-12-18",
     "sat out: 11 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 3 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "nba-medium": [
@@ -10021,6 +10168,10 @@
    [
     "2026-12-18",
     "sat out: 11 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 3 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
    ]
   ],
   "nba-aggressive": [
@@ -10063,6 +10214,10 @@
    [
     "2026-12-18",
     "sat out: 11 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 3 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
    ]
   ],
   "nba-ten": [
@@ -10105,6 +10260,10 @@
    [
     "2026-12-18",
     "sat out: 11 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 3 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "nfl-safe": [
@@ -10147,6 +10306,10 @@
    [
     "2026-12-18",
     "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 2 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "nfl-medium": [
@@ -10189,6 +10352,10 @@
    [
     "2026-12-18",
     "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 2 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
    ]
   ],
   "nfl-aggressive": [
@@ -10231,6 +10398,10 @@
    [
     "2026-12-18",
     "sat out: no NFL games priced in the next day"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 2 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
    ]
   ],
   "nfl-ten": [
@@ -10273,6 +10444,10 @@
    [
     "2026-12-18",
     "sat out: 15 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 14 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "nhl-safe": [
@@ -10315,6 +10490,10 @@
    [
     "2026-12-18",
     "sat out: 8 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 9 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "nhl-medium": [
@@ -10357,6 +10536,10 @@
    [
     "2026-12-18",
     "sat out: 8 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 9 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
    ]
   ],
   "nhl-aggressive": [
@@ -10399,6 +10582,10 @@
    [
     "2026-12-18",
     "sat out: 8 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 9 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
    ]
   ],
   "nhl-ten": [
@@ -10441,6 +10628,10 @@
    [
     "2026-12-18",
     "sat out: 8 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 9 games priced, but none gave at least 2 games with legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "mix-safe": [
@@ -10483,6 +10674,10 @@
    [
     "2026-12-18",
     "sat out: 95 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 204 games priced, but none gave legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together pay 1.80 or more"
    ]
   ],
   "mix-medium": [
@@ -10525,6 +10720,10 @@
    [
     "2026-12-18",
     "sat out: 95 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 204 games priced, but none gave 1-3 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 35-65% and pay 1.80 or more"
    ]
   ],
   "mix-aggressive": [
@@ -10567,6 +10766,10 @@
    [
     "2026-12-18",
     "sat out: 95 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
+   ],
+   [
+    "2026-12-19",
+    "sat out: 204 games priced, but none gave 4-8 legs of 80% or more (85% in the NBA) whose winner the Analyst agrees with that together make 8-30% and pay 1.80 or more"
    ]
   ],
   "mix-ten": [
@@ -10609,6 +10812,10 @@
    [
     "2026-12-18",
     "bet $10.00 on 10 of the likeliest legs"
+   ],
+   [
+    "2026-12-19",
+    "waited: its parlay is still running"
    ]
   ],
   "mix-thirty": [
@@ -10651,6 +10858,10 @@
    [
     "2026-12-18",
     "bet $10.00 on 22 of the likeliest legs (only 22 in the window)"
+   ],
+   [
+    "2026-12-19",
+    "waited: its parlay is still running"
    ]
   ]
  },

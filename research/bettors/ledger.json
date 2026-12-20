@@ -8091,7 +8091,9 @@
      "t": "Paris FC to win",
      "price": 1.19,
      "book": "board",
-     "chance": 0.8169
+     "chance": 0.8169,
+     "result": "lost",
+     "score": "2-3"
     },
     {
      "id": "401896704",
@@ -8172,9 +8174,9 @@
    "stake": 10,
    "price": 2.04,
    "chance": 0.4285,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-20T15:52:33.156Z",
    "why": "6 of the likeliest legs (only 6 in the window)"
   },
   {
@@ -8195,7 +8197,9 @@
      "t": "Paris FC to win",
      "price": 1.19,
      "book": "board",
-     "chance": 0.8169
+     "chance": 0.8169,
+     "result": "lost",
+     "score": "2-3"
     },
     {
      "id": "401896704",
@@ -8276,9 +8280,9 @@
    "stake": 10,
    "price": 2.04,
    "chance": 0.4285,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-20T15:52:33.156Z",
    "why": "6 of the likeliest legs (only 6 in the window)"
   },
   {
@@ -8715,7 +8719,9 @@
      "t": "Paris FC to win",
      "price": 1.19,
      "book": "board",
-     "chance": 0.8169
+     "chance": 0.8169,
+     "result": "lost",
+     "score": "2-3"
     },
     {
      "id": "401896704",
@@ -8826,9 +8832,9 @@
    "stake": 10,
    "price": 9.23,
    "chance": 0.0595,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-20T15:52:33.156Z",
    "why": "22 of the likeliest legs (only 22 in the window)"
   },
   {
@@ -8894,15 +8900,17 @@
      "t": "Paris FC to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8115
+     "chance": 0.8115,
+     "result": "lost",
+     "score": "2-3"
     }
    ],
    "stake": 19,
    "price": 1.8,
    "chance": 0.5186,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-20T15:52:33.156Z",
    "why": "4 strong favourites, together 52% at 1.80"
   },
   {
@@ -9102,15 +9110,17 @@
      "t": "Paris FC to win",
      "price": 1.2,
      "book": "board",
-     "chance": 0.8115
+     "chance": 0.8115,
+     "result": "lost",
+     "score": "2-3"
     }
    ],
    "stake": 10,
    "price": 2.68,
    "chance": 0.2998,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "lost",
+   "payout": 0,
+   "settled": "2026-12-20T15:52:33.156Z",
    "why": "a 8-leg parlay of strong favourites, 30% to come in"
   }
  ],

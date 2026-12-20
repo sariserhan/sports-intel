@@ -8422,7 +8422,9 @@
      "t": "Olympiacos to win",
      "price": 1.08,
      "book": "board",
-     "chance": 0.9082
+     "chance": 0.9082,
+     "result": "won",
+     "score": "4-0"
     },
     {
      "id": "401875505",
@@ -8931,7 +8933,9 @@
      "t": "Panathinaikos to win",
      "price": 1.15,
      "book": "board",
-     "chance": 0.8526
+     "chance": 0.8526,
+     "result": "won",
+     "score": "3-1"
     },
     {
      "id": "401925835",

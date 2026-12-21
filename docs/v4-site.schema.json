@@ -62,9 +62,18 @@
               }
             ]
           },
+          "versionIssuedAt": {
+            "$ref": "#/$defs/__schema0"
+          },
           "probabilities": {
             "type": "object",
             "properties": {
+              "V6": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "V5": {
+                "$ref": "#/$defs/__schema1"
+              },
               "V4": {
                 "$ref": "#/$defs/__schema1"
               },
@@ -329,6 +338,14 @@
     "sources": {
       "type": "object",
       "properties": {
+        "V6": {
+          "type": "string",
+          "const": "production"
+        },
+        "V5": {
+          "type": "string",
+          "const": "comparison"
+        },
         "LightGBM": {
           "type": "string",
           "const": "production"
@@ -371,6 +388,8 @@
         }
       },
       "required": [
+        "V6",
+        "V5",
         "LightGBM",
         "Analyst",
         "Dixon-Coles",

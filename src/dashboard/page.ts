@@ -269,11 +269,12 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const bet = (match: Match) => !match.decision ? `<span class="muted">–</span>` : match.decision.bet ? `<span class="chip" tabindex="0" data-tip="The paused study's simulated bet">${e(side(match, match.decision.selection))} @ ${match.decision.odds!.toFixed(2)}</span>` : `<span class="muted">no edge</span>`;
   const result = (match: Match) => match.outcome ? `<b>${e(match.score ?? "")}</b> <span class="muted small">${e(match.outcome === "draw" ? "draw" : `${side(match, match.outcome)} won`)}</span>` : `<span class="muted">–</span>`;
   const who = (text: string, tip: string) => `<div class="muted small model-who" tabindex="0" data-tip="${e(tip)}">${text}</div>`;
-  const LGBM_TIP = "The Model, for its ten leagues: trained once and left unchanged, so its record is a fair test.";
+  const LGBM_TIP = "LightGBM, for its ten leagues: trained once and left unchanged, so its record is a fair test.";
   const ANALYST_TIP = "The Analyst: the forecast made without the odds, from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
   const asSides = (p: [number, number, number]) => ({ home: p[0], draw: p[1], away: p[2] });
-  const experimental = (key: string) => {
+  const versionRows = (key: string) => {
     const g = v4?.byKey.get(key);
+    if(g?.probabilities.V6 && g.probabilities.V5) return `<div data-version-id="${e(g.id)}">${split(asSides(g.probabilities.V6),"V6")}${who("V6 · Main","ScoreVane soccer forecast")}${triple(asSides(g.probabilities.V5),"V5")}${who("V5 core","Price-free V5 forecast")}${triple(asSides(g.probabilities.V4),"V4")}${who("V4","Earlier ensemble")}${v4Details(g)}</div>`;
     return g ? `${v4Summary(g)}${triple(asSides(g.probabilities.V4), "V4")}${v4Details(g)}` : "";
   };
   const otherName = (code: string) => COMPETITIONS[code] ?? code;
@@ -281,7 +282,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   type Row = { day: string; at: number; html: string };
   const rows: Row[] = [
     ...matches.map((match) => ({ day: match.day, at: match.kickoff?.getTime() ?? 0, html: `<tr data-league="${e(match.code)}"${kick(match.kickoff)}><td class="time">${at(match.kickoff)}</td><td class="match"><span class="team">${crest(match.logos?.home)}${e(club(match.home))}</span> <span class="muted">v</span> <span class="team">${crest(match.logos?.away)}${e(club(match.away))}</span><div class="muted small">${e(league(match.code))} · ${context(match)}</div>${forms(match)}</td>
-        <td>${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "Model") : `<span class="muted">none</span>`}${who("Model", LGBM_TIP)}${experimental(match.key)}</td>
+        <td>${versionRows(match.key)}${match.lightgbm ? split(match.lightgbm as Record<(typeof SIDES)[number], number>, "Model") : `<span class="muted">none</span>`}${who("LightGBM", LGBM_TIP)}</td>
         <td>${match.market ? triple(match.market.probabilities, `Market, ${match.market.books} books`) : `<span class="muted">no price</span>`}</td>
         <td class="extra">${triple(match.elo as Record<(typeof SIDES)[number], number> | null, "Team rating")}</td><td class="extra">${triple(match.dixonColes, "Goals model")}</td>
         <td class="extra n">${match.over25 === null ? "" : whole(match.over25)}</td><td class="extra n">${match.btts === null ? "" : whole(match.btts)}</td>
@@ -309,7 +310,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
       ${group.sort((a, b) => a.at - b.at).map((row) => row.html).join("")}
     </tbody></table></div></div>`).join("")}
     </div>
-    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. Model is our trained model for its ten leagues (left unchanged, so its record is a fair test) and the Analyst for every other competition; More models shows the ten leagues' other forecasts (Team rating, Goals model). Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
+    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. V6 leads where available. V5 core excludes market prices. V4 and LightGBM provide earlier comparisons. Uncovered fixtures use LightGBM or the Analyst. Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
     ${renderFootballRecord(football)}`;
 }
 

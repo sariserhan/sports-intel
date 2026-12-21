@@ -4,7 +4,7 @@ import type { Dashboard } from "./data.js";
 
 export const V4_KIND = "data:v4";
 export const sources = {
-  LightGBM: "production", Analyst: "production", "Dixon-Coles": "production", Market: "benchmark",
+  V6: "production", V5: "comparison", LightGBM: "production", Analyst: "production", "Dixon-Coles": "production", Market: "benchmark",
   V3: "experimental", "V3.1": "experimental", V4: "experimental", "V4-LightGBM": "experimental",
   CatBoost: "experimental", Bayesian: "experimental",
 } as const;
@@ -21,7 +21,8 @@ const game = z.object({
   id: z.string().min(1), fixtureKey: z.string(), league: z.string(), kickoff: time, issuedAt: time,
   source: z.literal("V4"), status: z.literal("experimental"), confirmed: z.boolean(), heldBack: z.boolean(),
   teams: z.tuple([z.string(), z.string()]),
-  probabilities: z.object({ V4: chances, LightGBM: chances, Analyst: chances, Market: chances, "Dixon-Coles": chances.optional(),
+  versionIssuedAt: time.optional(),
+  probabilities: z.object({ V6: chances.optional(), V5: chances.optional(), V4: chances, LightGBM: chances, Analyst: chances, Market: chances, "Dixon-Coles": chances.optional(),
     V3: chances, "V3.1": chances, "V4-LightGBM": chances, CatBoost: chances, Bayesian: chances }),
   confidence: prob, agreement: z.object({ matching: z.number().int().nonnegative(), total: z.number().int().positive() }),
   history: z.array(point), lineupChanges: both(changes).nullable(), playerImpact: both(z.array(impact)).nullable(),
@@ -43,7 +44,7 @@ export const publishedSchema = envelope.extend({
 });
 
 export type V4Game = z.infer<typeof game>;
-export type V4Data = { byId: Map<string, V4Game>; byKey: Map<string, V4Game>; payload: Omit<z.infer<typeof envelope>, "games"> & { games: V4Game[] } };
+export type V4Data = { comparison?: string; byId: Map<string, V4Game>; byKey: Map<string, V4Game>; payload: Omit<z.infer<typeof envelope>, "games"> & { games: V4Game[] } };
 
 export function prepareV4(raw: unknown, data: Pick<Dashboard, "predictions" | "loadedAt">): V4Data | null {
   const parsed = envelope.safeParse(raw);
@@ -82,7 +83,13 @@ const pct = (n: number) => (100*n).toFixed(1) + "%";
 const choice = (g: V4Game) => ["Home", "Draw", "Away"][g.probabilities.V4.indexOf(g.confidence)];
 
 export function v4Summary(g?: V4Game) {
-  return g ? `<div class="small v4-summary" data-source="V4" data-game-id="${esc(g.id)}"><b>V4 · Experimental</b> · ${choice(g)} ${pct(g.confidence)} · ${g.agreement.matching}/${g.agreement.total} models agree</div>` : "";
+  if(g?.probabilities.V6 && g.probabilities.V5) {
+    return (["V6","V5","V4"] as const).map(k=>{
+      const p=g.probabilities[k]!, best=Math.max(...p);
+      return `<div class="small v4-summary" data-source="${k}" data-game-id="${esc(g.id)}"><b>${k==="V6"?"V6 · Main":k==="V5"?"V5 core":k}</b> · ${["Home","Draw","Away"][p.indexOf(best)]} ${pct(best)}</div>`;
+    }).join("");
+  }
+  return g ? `<div class="small v4-summary" data-source="V4" data-game-id="${esc(g.id)}"><b>V4</b> · ${choice(g)} ${pct(g.confidence)} · ${g.agreement.matching}/${g.agreement.total} models agree</div>` : "";
 }
 
 export function v4Details(g?: V4Game, inline = false) {
@@ -112,13 +119,13 @@ export function v4Analyst(g?: V4Game) {
 
 export function renderPerformance(v4: V4Data | null) {
   const entries = Object.entries(v4?.payload.performance ?? {});
-  if (!entries.length) return '<p class="empty">Model Performance will appear after verified V4 forecasts settle.</p>';
+  if (!entries.length) return v4?.comparison ?? '<p class="empty">Waiting for verified model results.</p>';
   const table = (label: string, results: z.infer<typeof metrics>, tag?: string) => !Object.keys(results).length ? "" :
     `<h3>${label}</h3><div class="scroll"><table><thead><tr><th>Source or group</th><th>Games</th><th>Accuracy</th><th>Log loss</th><th>Brier</th><th>Streak</th></tr></thead><tbody>${Object.entries(results).sort((a,b) => a[1].loss-b[1].loss).map(([key,r]) =>
-      `<tr><td>${esc(key)} · ${tag ?? sources[key as keyof typeof sources] ?? "experimental"}</td><td>${r.n}</td><td>${pct(r.acc)}</td><td>${r.loss.toFixed(4)}</td><td>${r.brier.toFixed(4)}</td><td>${esc(r.streak)}</td></tr>`).join("")}</tbody></table></div>`;
-  return `<p class="intro">Forward results on settled games with V4 coverage. Lower log loss and Brier scores are better. W and L count consecutive hits and misses. V4 is experimental and does not replace the production Model.</p>` +
+      `<tr><td>${esc(key)} · ${tag ?? (key==="V4"?"comparison":sources[key as keyof typeof sources] ?? "comparison")}</td><td>${r.n}</td><td>${pct(r.acc)}</td><td>${r.loss.toFixed(4)}</td><td>${r.brier.toFixed(4)}</td><td>${esc(r.streak)}</td></tr>`).join("")}</tbody></table></div>`;
+  return (v4?.comparison ?? "") + `<p class="intro">Forward results on settled games with V4 coverage. Lower log loss and Brier scores are better. W and L count consecutive hits and misses. These longer records include games from before V6 launched.</p>` +
     entries.map(([name, group]) => `<details class="card"${name === "All leagues" ? " open" : ""}><summary>${esc(name)} · ${esc(group.start)} – ${esc(group.end)}</summary>
       ${table("Model comparison",group.models)}
       ${group.models.V4 ? `<h3>V4 calibration</h3><p class="small">Predicted → observed win rate</p><p>${group.models.V4.bins.map(b => b ? `${pct(b[0])} → ${pct(b[1])}` : "").filter(Boolean).join(" · ")}</p>` : ""}
-      ${table("Forecast timing",group.timings,"V4 experimental")}${table("Goal markets",group.markets,"V3.1 experimental")}${table("Selection checks",group.errors,"V4 experimental")}</details>`).join("");
+      ${table("Forecast timing",group.timings,"V4")}${table("Goal markets",group.markets,"V3.1 experimental")}${table("Selection checks",group.errors,"V4")}</details>`).join("");
 }

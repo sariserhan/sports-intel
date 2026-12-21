@@ -171,6 +171,8 @@
   ],
   "builtAt": "2027-01-12T14:03:00.000Z",
   "sources": {
+    "V6": "production",
+    "V5": "comparison",
     "LightGBM": "production",
     "Analyst": "production",
     "Dixon-Coles": "production",

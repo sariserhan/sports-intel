@@ -545,6 +545,28 @@ jobs:
           if [ "$V5_RETRAIN" = true ]; then python -m v5.train --auto; fi
           python -m v5.forward
 
+      - name: Restore V6 learning history
+        id: v6_restore
+        if: "!cancelled() && steps.v4_run.outcome == 'success' && vars.V6_DISABLED != 'true'"
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: exports/v6-history
+          key: v6-production-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: v6-history-1-
+      - name: Generate primary V6 soccer forecasts and V5 comparisons
+        if: "!cancelled() && steps.v6_restore.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "2"
+        run: |
+          pnpm exec tsx scripts/v6-cache.ts restore
+          cd research
+          python -m v6.publish
+
       - name: Update the transfer estimate
         if: "!cancelled()"
         continue-on-error: true

@@ -25,7 +25,7 @@ it("preserves ScoreVane's prediction, lazy Analyst, Picks and board selectors", 
   expect(board.board.games[0]).toMatchObject({ id: "77", v4: { p: [.61,.23,.16], correlated: ["es.1"] }, legs: [{ c: .64 }] });
   expect(input.weekly.board!.games[0]!.v4).toBeUndefined();
   expect(scripts[1]).toContain("Correlation warning");
-  expect(tabs.performance).toContain("V4 · experimental");
+  expect(tabs.performance).toContain("V4 · comparison");
   expect(tabs.performance).toContain("LightGBM · production");
   const html = renderDashboard(data, { ...input, matchesAction: "/matches", matchAction: "/match" });
   expect(html).toContain('data-panel="performance"');
@@ -56,4 +56,23 @@ it("keeps production output with unavailable, invalid, stale or mismatched exper
     expect(tabs.build).not.toContain('"v4":');
     expect(tabs.picks).toContain("Can go on a slip");
   }
+});
+
+import { applyVersions, comparison } from "../../src/dashboard/versions.js";
+it("publishes V6 ahead of V5 core and V4 only with a validated pregame snapshot", () => {
+  const {data,input}=fixture();
+  const v4=input.v4!;
+  const peer=v4.payload.games[0]!;
+  const g={id:peer.id,key:peer.fixtureKey,league:peer.league,kickoff:peer.kickoff,
+    issued:peer.issuedAt,v4Issued:peer.issuedAt,V6:[.57,.22,.21],V5:[.54,.25,.21]};
+  for(const invalid of [{...g,id:"89"},{...g,V6:[.8,.7,.3]},{...g,issued:g.kickoff},{...g,v4Issued:g.kickoff}])
+    expect(applyVersions(v4,data.loadedAt,[],[invalid])).toHaveLength(0);
+  expect(applyVersions(v4,new Date(g.kickoff),[],[g])).toHaveLength(0);
+  expect(applyVersions(v4,data.loadedAt,[],[g])).toHaveLength(1);
+  v4.comparison=comparison(v4,data);
+  const {tabs}=renderSiteSections(data,input);
+  expect(tabs.predictions).toMatch(/V6: home 57.0%.*V5: home 54.0%.*V4: home 61.0%/s);
+  expect(tabs.performance).toContain("Awaiting results");
+  expect(comparison(v4,{predictions:[{...data.predictions[0]!,outcome:"home"}]})).toContain("100.0%");
+  expect(applyVersions(v4,new Date(g.kickoff),[g],[])).toHaveLength(1);
 });

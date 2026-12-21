@@ -199,3 +199,31 @@ def test_review_waits_for_earlier_results_and_uses_only_matched_snapshots(monkey
     rows[1]["matched"]["issued"] = rows[1]["kickoff"]
     with pytest.raises(ValueError):
         milestone.review(rows, now)
+
+
+def test_release_only_current_pregame_probabilities():
+    from v6.publish import release
+
+    entry = dict(
+        id="1",
+        league="en.1",
+        kickoff=KICK,
+        sourceIssued=NOW.isoformat(),
+        issued=NOW.isoformat(),
+        models=dict(V4=P, V5core=P, V6=P, private="hidden"),
+        late=False,
+    )
+    peer = dict(one=dict(last=dict(G, league="en.1", models=dict(v4=P))))
+    assert set(release({"one": entry}, peer, NOW)[0]) == {
+        "id",
+        "key",
+        "league",
+        "kickoff",
+        "v4Issued",
+        "issued",
+        "V5",
+        "V6",
+    }
+    assert not release({"one": entry}, peer, at(KICK))
+    for bad in [dict(late=True), dict(id="55"), dict(result=1), dict(models={})]:
+        assert not release({"one": dict(entry, **bad)}, peer, NOW)

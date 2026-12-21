@@ -2,6 +2,7 @@ import { prepareValue, recordValue } from "./value-v2.js";
 import { loadV5 } from "./v5.js";
 import { privateCache } from "../db/transfer-cache.js";
 import { writeFileSync } from "node:fs";
+import { loadVersions } from "./versions.js";
 import { loadV4 } from "./v4.js";
 import { v3Input } from "./v3-input.js";
 import { loadLedger } from "./bettors.js";
@@ -51,6 +52,7 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   const data = await loadDashboard(sql, baselinePath, runsLoader, age >= 0 && age < 15 * 60_000 ? prepared : undefined);
   const analyst = loadAnalyst();
   const v4 = loadV4(data);
+  const recordVersions = loadVersions(v4,data);
   const v5 = loadV5(data,v4);
   const weekly = loadWeekly(), books = loadBooks(), exchanges = loadExchanges();
   const html = renderDashboard(data, { v5, v4, snapshot: true, runAction: "/admin/sports-intel/run", liveAction: "/admin/sports-intel/live", scoresAction: "/admin/sports-intel/scores", matchesAction: "/admin/sports-intel/matches", matchAction: "/admin/sports-intel/match", newsAction: "/admin/sports-intel/news", leaguesAction: "/admin/sports-intel/leagues", teamAction: "/admin/sports-intel/team", betAction: "/admin/sports-intel/bets", slipAction: "/admin/sports-intel/slip", followAction: "/admin/sports-intel/follows", settingsAction: "/admin/sports-intel/settings", weekly, review: loadReview(), myBets: loadMyBets(), books, exchanges, usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, bettors: loadLedger(), broadcasters: loadBroadcasters(), coaches: loadCoaches(), usAnalyst: loadUsAnalyst() });
@@ -64,6 +66,8 @@ export async function publishDashboard(sql: Sql, baselinePath: string, runsLoade
   try {
     const analysis = prepareValue(weekly?.board?.games ?? [],books,exchanges,v4,v5,data.loadedAt);
     site = await publishSite(sql, data, { valueV2: analysis?.payload, v5, v4, weekly, review: loadReview(), books, usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst, usAnalyst: loadUsAnalyst(), myBets: null, actions: SCOREVANE_ACTIONS }, await loadOutlook());
+    try { recordVersions(site.builtAt.toISOString()); }
+    catch { console.warn("Could not archive published soccer forecasts."); }
     if (analysis && site.valuePublished) {
       try { recordValue(analysis.rows, site.builtAt); }
       catch { console.warn("Could not save Value V2 observations."); }

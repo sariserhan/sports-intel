@@ -22,12 +22,15 @@ The [JSON Schema](v4-site.schema.json) describes the standalone `data:v4` body. 
 
 | Classification | Identifiers |
 | --- | --- |
-| Production | `LightGBM` (existing Model), `Analyst`, `Dixon-Coles` |
+| Main soccer forecast | `V6` when available |
+| Comparison | `V5` (price-free core), `V4` (earlier ensemble) |
+| Other production sources | `LightGBM` (existing Model), `Analyst`, `Dixon-Coles` |
 | Benchmark | `Market` |
-| Experimental | `V4` (ensemble), `V4-LightGBM` (new tree), `CatBoost`, `Bayesian`, `V3`, `V3.1` |
+| Experimental | `V4-LightGBM` (new tree), `CatBoost`, `Bayesian`, `V3`, `V3.1` |
 
 - `version` is 1. `builtAt` matches meta.builtAt. `generatedAt` is the V4 export time, or null without an export. `outcomes` is always `["home","draw","away"]`.
 - `games[]` joins on ESPN string `id` and the instant of `kickoff`. Keep `fixtureKey` opaque. `league` uses the original model's competition codes, such as `en.1` for `eng.1`. `teams` contains ESPN home and away IDs in that order. Never match on display names alone.
+- Covered games include `probabilities.V6`, `probabilities.V5` and their `versionIssuedAt`. The V4 envelope retains its legacy status for compatibility. Use the version keys for display and scoring. V5 here is the price-free core. The separate optional V5 overlay has its own payload.
 - Each game has `source: "V4"`, `status: "experimental"`, `issuedAt`, `confirmed`, `heldBack` and `probabilities` by source. Dixon-Coles is optional. `confidence` is the largest V4 probability. `agreement.matching` counts other model forecasts with the same top outcome, out of `agreement.total`. The ensemble itself and Market are excluded. Ties use the first outcome. Agreement is not a win probability.
 - `history[]` is ordered by issue time. Each point has `issuedAt`, `probabilities` for V4, `confirmed` and `checkpoints[]`. The labels are `first`, `24h`, `6h`, `60m`, `15m`, `lineups` and `latest`. One observation can cover several labels. Missing windows are never backfilled.
 - `lineupChanges.home` and `.away` contain `in` and `dropped` name arrays compared to the expected XI. Null means unknown. An empty array means no changes reported. `playerImpact` has the same two sides with arrays of `{name, impact, missing}`. Impact is estimated goals per game relative to average. Missing means absent from the expected or confirmed starters. It does not assert an injury.
@@ -37,7 +40,7 @@ The [JSON Schema](v4-site.schema.json) describes the standalone `data:v4` body. 
 
 ## Markup and consumer handoff
 
-1. **Predictions** keeps the exact `tr[data-league][data-kick]` opening, team spans, number cells, result cell and production Model tooltip. The same Model cell adds a `.v4-summary[data-source="V4"][data-game-id]` and a separate `span.triple` with `data-tip="V4: home 61.0%, draw 23.0%, away 16.0%"`. Map the literal prefix `V4` to its own source. Keep the existing production lead and track record distinct.
+1. **Predictions** preserves the row, team spans, result and legacy Model tooltip. Covered games have a `data-version-id` block with separate `span.triple` tooltips for V6, V5 and V4. Match the ESPN game ID, league and kickoff. Lead with V6 and score each source independently.
 2. **Picks** adds confidence and agreement in the existing status cell, separate from eligibility. The existing `.pick-ready`, `.fav-add`, `data-key`, held reasons and game identifiers are unchanged.
 3. **Analyst** adds experimental player and team signals within the existing `.an-body` after the production forecasts. The existing `details.an-game[data-id]`, summary, `.an-3`, and lazy body boundary are preserved. Do not expose full Analyst bodies through a free JSON endpoint.
 4. **Build a slip** optionally adds `board.games[].v4` containing `version`, `source`, `status`, `p`, `teams`, `league`, `heldBack`, `issuedAt` and `correlated` (other league codes). Keep this object when splitting the board. The published builder renders the comparison in `#bs-note` and the evaluation report. It uses 1X2 outcomes or home/away plus draw for double chance. It shows a product only for complete coverage with no correlation warning. Shared fixtures, teams, leagues and same-UTC-day correlated league pairs suppress the V4 joint estimate. Existing calibrated chances, payouts, saves and leg keys are unchanged.

@@ -30,7 +30,7 @@ def design(rows,params):
     return np.clip(np.array([[(r.get(k,mu)-mu)/sd for k,mu,sd in params] for r in rows]),-3,3)
 
 
-def fit_context(past):
+def fit_context(past, fields=FIELDS):
     rows=sorted([r for r in past if "signals" in r and "settled" in r],key=lambda r:r["settled"])
     if len(rows)<500:
         return None
@@ -39,7 +39,7 @@ def fit_context(past):
     if len(train)<300:
         return None
     params=[]
-    for k in FIELDS:
+    for k in fields:
         a=[r["signals"][k] for r in train if k in r["signals"]]
         if len(a)>=150 and np.std(a)>1e-6:
             params.append((k,np.mean(a),np.std(a)))

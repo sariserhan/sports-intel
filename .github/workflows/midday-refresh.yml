@@ -383,6 +383,20 @@ jobs:
           path: research/out/value_v2_log.json
           key: value-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Seal current inputs for independent V6 evaluation
+        if: "success() && steps.v4_run.outcome == 'success' && vars.V6_DISABLED != 'true'"
+        id: v6_input
+        continue-on-error: true
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
+        run: pnpm exec tsx scripts/v6-cache.ts pack
+      - uses: actions/cache/save@v5
+        if: "success() && steps.v6_input.outcome == 'success'"
+        continue-on-error: true
+        with:
+          path: exports/v6-input
+          key: v6-input-1-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Record only V5 forecasts acknowledged by the publisher
         id: v5_commit
         if: "!cancelled() && steps.v5_run.outcome == 'success'"

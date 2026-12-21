@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "tests", "scripts/standby.ts", "scripts/hosted-dump.ts", "scripts/v5-cache.ts", "scripts/check-v5-reader.ts"]
+  "include": ["src", "tests", "scripts/standby.ts", "scripts/hosted-dump.ts", "scripts/v5-cache.ts", "scripts/v6-cache.ts", "scripts/check-v5-reader.ts"]
 }

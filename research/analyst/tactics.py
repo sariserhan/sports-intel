@@ -18,7 +18,7 @@ PLAYERS=os.path.join(HERE,"players.json")
 # Per player who played: goals, assists, shots, shots on target, yellow and red cards, then 1 if taken off.
 # Only players with something to record are kept; a player absent from "ps" played and did none of these.
 PLAYER_STATS=("totalGoals","goalAssists","totalShots","shotsOnTarget","yellowCards","redCards")
-STATS=("foulsCommitted","yellowCards","redCards","offsides","wonCorners","saves","possessionPct","totalShots","shotsOnTarget",
+STATS=("expectedGoals","foulsCommitted","yellowCards","redCards","offsides","wonCorners","saves","possessionPct","totalShots","shotsOnTarget",
        "accuratePasses","totalPasses","accurateCrosses","totalCrosses","totalLongBalls","accurateLongBalls","blockedShots",
        "effectiveTackles","totalTackles","interceptions","totalClearance")
 

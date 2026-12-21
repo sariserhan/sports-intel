@@ -76,3 +76,25 @@ it("publishes V6 ahead of V5 core and V4 only with a validated pregame snapshot"
   expect(comparison(v4,{predictions:[{...data.predictions[0]!,outcome:"home"}]})).toContain("100.0%");
   expect(applyVersions(v4,new Date(g.kickoff),[g],[])).toHaveLength(1);
 });
+
+it("scores peers on their own coverage and only pairs shared outcomes with V6", () => {
+  const { data, input } = fixture();
+  const archive = input.v4!;
+  const first = archive.payload.games[0]!;
+  const second = structuredClone(first);
+  archive.byKey.set("second", second);
+  first.probabilities.V6 = [.1, .2, .7];
+  first.probabilities.V5 = [.3, .5, .2];
+  first.probabilities["Dixon-Coles"] = [.4, .3, .3];
+  const row = data.predictions[0]!;
+  const html = comparison(archive, { predictions: [
+    { ...row, outcome: "home" }, { ...row, key: "second", outcome: "away" },
+  ] });
+  for (const model of ["V3", "V3.1", "V4-LightGBM", "Bayesian", "LightGBM", "CatBoost", "Analyst"]) {
+    expect(html).toContain('scope="row">' + model + '</th><td>2</td><td>50.0%</td>');
+  }
+  expect(html).toContain('scope="row">Dixon-Coles</th><td>1</td>');
+  expect(html).toContain('<td>1</td><td>100.0%</td><td>0.0%</td>');
+  expect(html).toContain('scope="row">Elo</th><td>0</td><td colspan="3">Awaiting results');
+  expect(renderSiteSections(data, input).tabs.predictions).toContain('data-tip="Bayesian: home');
+});

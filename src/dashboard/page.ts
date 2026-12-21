@@ -272,10 +272,13 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   const LGBM_TIP = "LightGBM, for its ten leagues: trained once and left unchanged, so its record is a fair test.";
   const ANALYST_TIP = "The Analyst: the forecast made without the odds, from results, chances, style and expected line-ups, with the confirmed line-ups when they were out before kickoff.";
   const asSides = (p: [number, number, number]) => ({ home: p[0], draw: p[1], away: p[2] });
+  const peers = (g: V4Data["payload"]["games"][number]) =>
+    `<details><summary>Compare models</summary>${(["V3.1","V3","Bayesian","CatBoost","V4-LightGBM"] as const).map(name =>
+      `<div>${triple(asSides(g.probabilities[name]),name)}${who(name, "Home · draw · away")}</div>`).join("")}</details>`;
   const versionRows = (key: string) => {
     const g = v4?.byKey.get(key);
-    if(g?.probabilities.V6 && g.probabilities.V5) return `<div data-version-id="${e(g.id)}">${split(asSides(g.probabilities.V6),"V6")}${who("V6 · Main","ScoreVane soccer forecast")}${triple(asSides(g.probabilities.V5),"V5")}${who("V5 core","Price-free V5 forecast")}${triple(asSides(g.probabilities.V4),"V4")}${who("V4","Earlier ensemble")}${v4Details(g)}</div>`;
-    return g ? `${v4Summary(g)}${triple(asSides(g.probabilities.V4), "V4")}${v4Details(g)}` : "";
+    if(g?.probabilities.V6 && g.probabilities.V5) return `<div data-version-id="${e(g.id)}">${split(asSides(g.probabilities.V6),"V6")}${who("V6 · Main","ScoreVane soccer forecast")}${triple(asSides(g.probabilities.V5),"V5")}${who("V5 core","Price-free V5 forecast")}${triple(asSides(g.probabilities.V4),"V4")}${who("V4","Earlier ensemble")}${peers(g)}${v4Details(g)}</div>`;
+    return g ? `${v4Summary(g)}${triple(asSides(g.probabilities.V4), "V4")}${peers(g)}${v4Details(g)}` : "";
   };
   const otherName = (code: string) => COMPETITIONS[code] ?? code;
   const otherResult = (r: FootballRow) => r.won === undefined ? `<span class="muted">–</span>` : `<b>${r.hs}-${r.as_}</b> <span class="muted small">${e(r.won === 1 ? "draw" : `${r.won === 0 ? r.home : r.away} won`)}</span>`;

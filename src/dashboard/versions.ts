@@ -48,24 +48,44 @@ export function loadVersions(v4: V4Data | null, data: Dashboard) {
   };
 }
 
-export function comparison(v4:V4Data,data:Pick<Dashboard,"predictions">) {
-  const rows=data.predictions.flatMap(m=>{
-    const g=v4.byKey.get(m.key);
-    if(!g?.probabilities.V6 || !g.probabilities.V5 || !m.outcome) return [];
-    const y=["home","draw","away"].indexOf(m.outcome);
-    return y<0?[]:[{y,p:g.probabilities}];
+const models = ["V6", "V5", "V4", "V3.1", "V3", "Bayesian", "CatBoost", "V4-LightGBM",
+  "LightGBM", "Dixon-Coles", "Elo", "Analyst", "Market"] as const;
+
+export function comparison(v4: V4Data, data: Pick<Dashboard, "predictions">) {
+  const rows = data.predictions.flatMap(m => {
+    const g = v4.byKey.get(m.key);
+    if (!g || !m.outcome) return [];
+    const y = ["home", "draw", "away"].indexOf(m.outcome);
+    const elo = m.elo && triple.safeParse([m.elo.home, m.elo.draw, m.elo.away]);
+    return y < 0 ? [] : [{ y, p: { ...g.probabilities, Elo: elo?.success ? elo.data : undefined } }];
   });
-  const body=(["V6","V5","V4","Market"] as const).map(name=>{
-    let right=0,loss=0,brier=0;
-    for(const {p,y} of rows){
-      const a=p[name]!;
-      right+=Number(a.indexOf(Math.max(...a))===y);
-      loss-=Math.log(Math.max(a[y]!,1e-7));
-      brier+=a.reduce((sum,v,i)=>sum+(v-Number(y===i))**2,0);
+  const percent = (hits: number, n: number) => (100 * hits / n).toFixed(1) + "%";
+  const body = models.map(name => {
+    let n = 0, right = 0, loss = 0, brier = 0, shared = 0, paired = 0, main = 0;
+    for (const {p, y} of rows) {
+      const a = p[name];
+      if (!a) continue;
+      const hit = Number(a.indexOf(Math.max(...a)) === y);
+      n++;
+      right += hit;
+      loss -= Math.log(Math.max(a[y]!, 1e-12));
+      brier += a.reduce((sum, v, i) => sum + (v - Number(y === i)) ** 2, 0);
+      if (p.V6) {
+        shared++;
+        paired += hit;
+        main += Number(p.V6.indexOf(Math.max(...p.V6)) === y);
+      }
     }
-    const n=rows.length;
-    const label=name==="V6"?"V6 · Main":name==="V5"?"V5 core":name;
-    return `<tr><th scope="row">${label}</th><td>${n}</td>${n?`<td>${(right*100/n).toFixed(1)}%</td><td>${(loss/n).toFixed(4)}</td><td>${(brier/n).toFixed(4)}</td>`:'<td colspan="3">Awaiting results</td>'}</tr>`;
+    const label = name === "V6" ? "V6 · Main" : name === "V5" ? "V5 core" : name === "Market" ? "Market benchmark" : name;
+    const scores = n ? `<td>${percent(right,n)}</td><td>${(loss/n).toFixed(4)}</td><td>${(brier/n).toFixed(4)}</td>` :
+      '<td colspan="3">Awaiting results</td>';
+    const pair = name === "V6" ? '<td colspan="3">Reference</td>' : shared ?
+      `<td>${shared}</td><td>${percent(paired,shared)}</td><td>${percent(main,shared)}</td>` :
+      '<td colspan="3">No shared results</td>';
+    return `<tr><th scope="row">${label}</th><td>${n}</td>${scores}${pair}</tr>`;
   }).join("");
-  return `<section class="card"><h2>V6, V5 and V4 comparison</h2><p>V6 is the main soccer model. V5 uses the price-free core. This table compares the same completed matches with all three forecasts published before kickoff. Lower log loss and Brier scores are better.</p><div class="scroll"><table><thead><tr><th>Model</th><th>Games</th><th>Accuracy</th><th>Log loss</th><th>Brier</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+  return `<section class="card"><h2>Soccer model comparison</h2>
+    <p>V6 is our main forecast. V5 core excludes market prices. Each record covers completed games in the V4 archive where that source issued a forecast. Lower log loss and Brier scores are better.</p>
+    <p>The last three columns compare each source with V6 on exactly the same matches.</p>
+    <div class="scroll"><table><thead><tr><th>Model</th><th>Games</th><th>Accuracy</th><th>Log loss</th><th>Brier</th><th>Shared games</th><th>Model accuracy</th><th>V6 accuracy</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
 }

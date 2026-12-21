@@ -126,3 +126,45 @@ def test_live_market_and_player_signals():
     assert "temperature" not in fields
     models = {"core": P, "Market": P[::-1]}
     assert live.live_pool(models, "a", False, []).sum() == pytest.approx(1)
+
+
+def test_end_to_end_shadow_run_with_separate_lineup_and_settlement(monkeypatch, tmp_path):
+    from v5.features import save, read
+
+    root = tmp_path / "v6"
+    monkeypatch.setattr(live, "OUT", tmp_path / "v5")
+    monkeypatch.setattr(live, "ROOT", root)
+    monkeypatch.setattr(live, "utcnow", lambda: NOW)
+    monkeypatch.setattr(live, "archive", lambda: ([M], {}))
+
+    class State:
+        def features(self, m, t):
+            return dict(h_rest=3, a_rest=5, h_load14=2, a_load14=1)
+
+    monkeypatch.setattr(live, "build", lambda *a, **kw: ([], State(), {"fingerprint": "test"}))
+    monkeypatch.setattr(
+        live,
+        "forecast",
+        lambda *a: {k: np.array([P]) for k in ("V6", "V5core", "temperature", "matchup", "draw")},
+    )
+    with_league = dict(G, league="en.1")
+    save(tmp_path / "v3-shadow.json", dict(games=dict(one=with_league)))
+    save(tmp_path / "v4-ledger.json", dict(one=dict(last=dict(G, models=dict(v4=P)))))
+    live.run()
+    entry = read(root / "ledger.gz")["one"]
+    assert entry["matched"]["models"]["V4"] == P
+    assert not entry["confirmed"]
+    monkeypatch.setattr(live, "utcnow", lambda: NOW + timedelta(minutes=10))
+    xi = {s: [[s + str(i), "G", i] for i in range(11)] for s in ("home", "away")}
+    monkeypatch.setattr(live, "refresh", lambda m: dict(c=1, observed=NOW.isoformat(), xi=xi))
+    live.run(late=True)
+    assert read(root / "ledger.gz")["one"]["confirmed"]
+    monkeypatch.setattr(live, "utcnow", lambda: NOW + timedelta(hours=5))
+    save(
+        tmp_path / "v3-shadow.json",
+        dict(games=dict(one=dict(with_league, result=0, settled=live.utcnow().isoformat()))),
+    )
+    live.run()
+    stats = read(root / "metrics.json")
+    assert stats["matched"]["V6"]["n"] == 1 and stats["lineup"]["V6"]["n"] == 1
+    assert stats["coverage"]["settled"] == 1

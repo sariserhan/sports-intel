@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { expect, it } from "vitest";
-import { dumpLines } from "../../src/db/dump-lines.js";
+import { dumpLines, readCopyRows } from "../../src/db/dump-lines.js";
 
 it("preserves Unicode separators inside COPY fields across byte boundaries", async () => {
   const row = "id\tstory\u2028continued\u2029end\ten";
@@ -9,4 +9,13 @@ it("preserves Unicode separators inside COPY fields across byte boundaries", asy
   const rows = [];
   for await (const line of dumpLines(input)) rows.push(line);
   expect(rows).toEqual([row, "", "\\."]);
+});
+
+it("keeps large COPY records intact in flowing mode and rejects truncated rows", async () => {
+  const hash = "a".repeat(64);
+  const data = "id\t" + "x".repeat(160000) + "\u2028text\ten";
+  const rows = new Map<string, string>();
+  await readCopyRows(Readable.from([hash + "\t", data, "\n"]), rows);
+  expect(rows.get(hash)).toBe(data);
+  await expect(readCopyRows(Readable.from([hash]), rows)).rejects.toThrow("Truncated");
 });

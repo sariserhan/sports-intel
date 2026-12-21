@@ -2,7 +2,7 @@
 // dependency of a restore. pg_dump and COPY must see exactly the same snapshot.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { dumpLines } from "../src/db/dump-lines.js";
+import { dumpLines, readCopyRows } from "../src/db/dump-lines.js";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -61,7 +61,7 @@ try {
               return "'" + id + "'";
             });
             const stream = await sql.unsafe(`copy (select ${hash}, ${names} from public.${table} t where id in (${ids.join(",")})) to stdout`).readable();
-            for await (const row of dumpLines(stream)) rows.set(row.slice(0, 64), row.slice(65));
+            await readCopyRows(stream, rows);
           }
           await write(`COPY public.${table} (${names}) FROM stdin;\n`);
           for (const { id, hash } of index) {

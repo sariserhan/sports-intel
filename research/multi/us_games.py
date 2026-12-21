@@ -47,9 +47,18 @@ def scoreboard(args):
     if d is None: raise RuntimeError(f"ESPN scoreboard did not load: {league} {when}")
     out=[]
     for e in d.get("events",[]):
-        comp=e["competitions"][0]; c={x["homeAway"]:x for x in comp["competitors"]}; st=e["status"]["type"]
         season=e.get("season") or {}
         if season.get("type")==1: continue                       # preseason: no meaning, few prices
+        # ESPN sometimes includes a placeholder without a matchup. Do not
+        # discard the rest of the board or silently lose a completed result.
+        comp=(e.get("competitions") or [{}])[0] or {}
+        st=(e.get("status") or comp.get("status") or {}).get("type") or {}
+        c={x.get("homeAway"):x for x in comp.get("competitors") or []}
+        if not all((c.get(side,{}).get("team") or {}).get("id") for side in ("home","away")):
+            reason=f"{league} {when} event {e.get('id')}: missing matchup"
+            if st.get("completed"): raise RuntimeError(reason)
+            print("Skipping",reason,file=sys.stderr)
+            continue
         done=st["completed"]
         out.append({"league":league,"sport":sport,"id":e["id"],"date":e["date"],"season":season.get("year"),
             "stage":season.get("slug"),"playoff":season.get("type")==3,"neutral":bool(comp.get("neutralSite")),

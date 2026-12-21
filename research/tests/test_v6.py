@@ -168,3 +168,34 @@ def test_end_to_end_shadow_run_with_separate_lineup_and_settlement(monkeypatch, 
     stats = read(root / "metrics.json")
     assert stats["matched"]["V6"]["n"] == 1 and stats["lineup"]["V6"]["n"] == 1
     assert stats["coverage"]["settled"] == 1
+
+
+def test_review_waits_for_earlier_results_and_uses_only_matched_snapshots(monkeypatch):
+    from v6 import milestone
+
+    monkeypatch.setattr(milestone, "TARGET", 2)
+
+    def fixture(i):
+        return dict(
+            id=str(i),
+            kickoff=(NOW + timedelta(hours=i)).isoformat(),
+            result=0,
+            settled=(NOW + timedelta(hours=i + 3)).isoformat(),
+            models={"V6": P[::-1]},
+            matched=dict(issued=NOW.isoformat(), confirmed=False, models={k: P for k in milestone.MODELS}),
+        )
+
+    rows = {i: fixture(i) for i in (3, 2, 1)}
+    rows[4] = fixture(2)
+    rows[1].pop("result")
+    now = NOW + timedelta(days=3)
+    status = milestone.review(rows, now)
+    assert status["overdue"] == 1 and status["duplicates"] == 1 and not status["ready"]
+    rows[1]["result"] = 0
+    rows[3]["result"] = 1
+    final = milestone.review(rows, now)
+    assert final["ready"] and final["models"]["V6"]["accuracy"] == 1
+    assert final["models"]["V4"]["n"] == 2
+    rows[1]["matched"]["issued"] = rows[1]["kickoff"]
+    with pytest.raises(ValueError):
+        milestone.review(rows, now)

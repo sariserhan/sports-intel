@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: v6-evaluation
@@ -55,6 +56,19 @@ jobs:
           path: exports/v6-history
           key: v6-history-1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: v6-history-1-
+      - name: Recover encrypted history on cache eviction
+        if: steps.window.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -f exports/v6-history/v6-history.enc && exit 0
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=v6-sealed-history&per_page=100" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch=="main")] | max_by(.id) | .id // empty')
+          test -n "$artifact" || { echo "::error::No V6 backup available. Refusing to reset history."; exit 1; }
+          mkdir -p exports/v6-history
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > "$RUNNER_TEMP/history.zip"
+          unzip -p "$RUNNER_TEMP/history.zip" v6-history.enc > exports/v6-history/v6-history.enc
+          echo "::warning::Recovered encrypted evaluation history from artifact $artifact"
       - uses: pnpm/action-setup@v5
         if: steps.window.outputs.due == 'true'
         with:
@@ -101,6 +115,14 @@ jobs:
         shell: bash
       - if: steps.window.outputs.due == 'true'
         run: pnpm exec tsx scripts/v6-cache.ts save
+      - uses: actions/upload-artifact@v6
+        if: steps.window.outputs.due == 'true'
+        with:
+          name: v6-sealed-history
+          path: exports/v6-history/v6-history.enc
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
       - uses: actions/cache/save@v5
         if: steps.window.outputs.due == 'true'
         with:

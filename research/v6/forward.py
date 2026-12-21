@@ -15,6 +15,7 @@ from v5.report import metrics
 
 from .engine import forecast
 from .replay import comparison
+from .milestone import review, summary
 
 ROOT = OUT.parent / "v6"
 FIELDS6 = tuple(
@@ -260,13 +261,13 @@ def run(late=False):
         matched=sum("matched" in r for r in past),
         observedSignals={k: sum(k in r["signals"] for r in ledger.values()) for k in FIELDS6},
     )
+    perf["review"] = review(ledger,now)
     save(ROOT / "metrics.json", perf)
     print(f"### V6 private experiment · {issued} forecasts issued · {len(past)} settled")
     print(
         f"{sum(r['confirmed'] for r in ledger.values())} confirmed lineups among {len(ledger)} tracked games."
     )
-    if perf["coverage"]["matched"] < 1000:
-        print("Collecting evidence. Fewer than 1,000 matched settlements.")
+    summary(perf["review"])
     for name, stats in perf.get("matched", {}).items():
         print(
             f"- {name} · {stats['n']} games · {stats['accuracy']:.2%} correct · log loss {stats['logLoss']:.5f}"

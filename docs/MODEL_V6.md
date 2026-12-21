@@ -37,7 +37,13 @@ Opening movement, injury and suspension signals, missing player impact, replacem
 
 Scheduled checks at minutes 08 and 38 of hours 10–21 UTC look for pending lineups. The job skips empty windows, checks up to 20 fixtures per run and reuses the latest market snapshot. It rejects started fixtures, stale markets, incomplete elevens and rescheduled games. GitHub scheduling delays can leave gaps. These checks have no database credentials and use no paid odds requests. The schedule does consume runner time and ESPN requests.
 
-The aggregate artifact reports coverage and errors. Compare on the matched sample, monitor lineup coverage, check high-confidence calibration, and review the first 1,000 matched settlements against both V4 and consensus. Investigate league and confidence breakdowns before any public change. There is no automatic promotion. Set the repository variable V6_DISABLED to true to stop input exports and evaluation. Cache eviction can reset the sample. A reset is logged as a warning and starts a new evaluation period.
+The aggregate artifact reports coverage and errors. Compare on the matched sample, monitor lineup coverage, check high-confidence calibration, and review the first 1,000 matched settlements against both V4 and consensus. Investigate league and confidence breakdowns before any public change. There is no automatic promotion. Set the repository variable V6_DISABLED to true to stop input exports and evaluation. Each evaluation backs up the encrypted ledger as a 30-day artifact. On a cache miss, the workflow attempts to recover the latest main-branch backup and verifies it with the existing private cache reader. If no valid history is available, evaluation stops to prevent a silent restart.
+
+## First 1,000 review
+
+The review orders matched snapshots by kickoff and ESPN ID. It counts each fixture and kickoff once, keeping the latest eligible matched snapshot. A later lineup refresh cannot replace it. Only games that have kicked off enter this group. Missing results stay in the cohort, and delays over 48 hours raise a warning. Duplicate records also raise a warning. Resolve these warnings before interpreting the results.
+
+The review table appears in the workflow summary when all 1,000 outcomes are available. The aggregate JSON keeps the review separate from all rolling comparisons. Compare both accuracy and probability quality against V4, V5 core and the same market snapshots. Negative V6 minus comparator log loss favors V6. Intervals are omitted below eight distinct UTC calendar weeks. The milestone triggers a review only.
 
 ## Data sources reviewed
 

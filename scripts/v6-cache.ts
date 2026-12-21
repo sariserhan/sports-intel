@@ -25,5 +25,5 @@ if (mode === "pack" || mode === "save") {
     writeFileSync("research/" + p, data, {mode:0o600});
   }
 } else {
-  console.warn("::warning::Starting an empty V6 forward ledger");
+  throw Error("V6 ledger missing. Restore the encrypted history before continuing.");
 }

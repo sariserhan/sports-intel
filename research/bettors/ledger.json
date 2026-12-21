@@ -9153,7 +9153,9 @@
      "t": "Al Hilal to win",
      "price": 1.08,
      "book": "board",
-     "chance": 0.9121
+     "chance": 0.9121,
+     "result": "won",
+     "score": "0-4"
     },
     {
      "id": "401885360",

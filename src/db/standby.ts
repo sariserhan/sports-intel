@@ -256,6 +256,8 @@ async function replicate(source: Sql, target: Sql, maxBytes: number, promote: bo
       if (promote) {
         for (const t of tables) await dst.unsafe(`drop trigger if exists intel_write_fence on public.${ident(t.name)}`);
         await dst`update intel_recovery.state set mode='active'`;
+        if (!destination.startsWith("local/"))
+          await dst`insert into transfer_log(kind, bytes) values ('handover-from:' || ${origin.split("/")[0]!}::text, 0)`;
       }
       const rows = [...before.values()].reduce((n, r) => n + Number(r.n), 0);
       await dst`update intel_recovery.state set fingerprint=${fingerprint(tables, before)},verified_at=clock_timestamp(),snapshot_at=${first!.snapshot},rows_verified=${rows},copied_bytes=${bytes}`;
@@ -379,6 +381,8 @@ export async function verifyOffline(target: Sql, isolated?: { project: string; s
         throw Error("Emergency activation refused. Check isolation, snapshot age and space.");
       for (const t of tables) await tx.unsafe(`drop trigger if exists intel_write_fence on public.${ident(t.name)}`);
       await tx`update intel_recovery.state set mode='active'`;
+      if (!destination.startsWith("local/"))
+        await tx`insert into transfer_log(kind, bytes) values ('handover-from:' || ${state.origin.split("/")[0]!}::text, 0)`;
     }
     return { snapshot, rows: Number(state.rows_verified), activated: Boolean(isolated) };
   });

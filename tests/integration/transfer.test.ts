@@ -63,3 +63,20 @@ it("invalidates corrected months and drops deleted rows without changing orderin
   await sql`delete from results where natural_key = 'b'`;
   expect(await load()).toEqual([{ date: "2026-01-01", natural_key: "a", score: 3 }]);
 });
+
+it("keeps project usage separate across a handover and return", async () => {
+  const { sql } = db;
+  await sql.begin(async tx => {
+    const client = tx as unknown as typeof sql;
+    await tx`set local neon.project_id = 'first'`;
+    await logTransfer(client, "dump", 3 * 1048576);
+    await logTransfer(client, "handover-from:first", 0);
+    await tx`set local neon.project_id = 'second'`;
+    await logTransfer(client, "dump", 5 * 1048576);
+    expect((await monthlyBudget(client)).transferMb).toBe(5);
+    await logTransfer(client, "handover-from:second", 0);
+    await tx`set local neon.project_id = 'first'`;
+    await logTransfer(client, "dump", 1048576);
+    expect((await monthlyBudget(client)).transferMb).toBe(4);
+  });
+});

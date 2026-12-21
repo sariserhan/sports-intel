@@ -7,13 +7,27 @@ export const LIMITS = { storageMb: 1024, stopStorageMb: 800, transferMb: 5120, s
 
 export class BudgetError extends Error {}
 
+// Each promotion closes the previous project's interval. A return to that
+// project in the same month must still count its earlier usage.
+function projectTransfers(sql: Sql) {
+  return sql`with boundaries as (
+    select id, split_part(kind, ':', 2) project from transfer_log where kind like 'handover-from:%'
+  )
+  select l.* from transfer_log l
+  where l.kind not like 'handover-from:%' and (
+    current_setting('neon.project_id', true) is null or
+    coalesce((select project from boundaries where id > l.id order by id limit 1),
+      current_setting('neon.project_id', true)) = current_setting('neon.project_id', true)
+  )`;
+}
+
 // Before incremental exports the CSV size was also logged for measured runs.
 // A project total is a cumulative reading, never another operation to sum.
 export async function transferRows(sql: Sql, now = new Date()) {
   const month = now.toISOString().slice(0, 7) + "-01T00:00:00Z";
   return sql<{ kind: string; runs: string; bytes: string }[]>`
     with logs as (
-      select kind, bytes, recorded_at from transfer_log
+      select kind, bytes, recorded_at from (${projectTransfers(sql)}) project_logs
       where recorded_at >= ${month}::timestamptz and recorded_at < ${month}::timestamptz + interval '1 month'
     ), operations as (
       select * from logs l where kind <> 'neon-total' and
@@ -88,7 +102,7 @@ export async function transferBreakdown(sql: Sql, now = new Date()) {
   const used = rows.reduce((sum, row) => sum + (row.kind.startsWith("wire-in:") ? 0 : Number(row.bytes)), 0);
   const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
   const daily = Math.max(0, LIMITS.transferMb - used / 1_048_576) / ((end - now.getTime()) / 86_400_000);
-  const [sample] = await sql`select max(recorded_at) as at from transfer_log where kind = 'neon-total' and recorded_at >= ${now.toISOString().slice(0, 7) + "-01T00:00:00Z"}`;
+  const [sample] = await sql`select max(recorded_at) as at from (${projectTransfers(sql)}) project_logs where kind = 'neon-total' and recorded_at >= ${now.toISOString().slice(0, 7) + "-01T00:00:00Z"}`;
   const source = sample?.at ? "Last Neon reading " + sample.at.toISOString() : "Local estimate only. External reads are missing.";
   if (used >= LIMITS.transferMb * 0.8 * 1_048_576) console.warn("::warning::Database transfer is at least 80% of the configured allowance.");
   return renderTransfer(rows.map((row) => ({ kind: row.kind, runs: Number(row.runs), bytes: Number(row.bytes) }))) + "\n\n" + source + " Remaining average budget " + daily.toFixed(1) + " MiB/day.";

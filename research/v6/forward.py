@@ -263,7 +263,7 @@ def run(late=False):
     )
     perf["review"] = review(ledger,now)
     save(ROOT / "metrics.json", perf)
-    print(f"### V6 private experiment · {issued} forecasts issued · {len(past)} settled")
+    print(f"### V6 soccer forecasts · {issued} forecasts issued · {len(past)} settled")
     print(
         f"{sum(r['confirmed'] for r in ledger.values())} confirmed lineups among {len(ledger)} tracked games."
     )

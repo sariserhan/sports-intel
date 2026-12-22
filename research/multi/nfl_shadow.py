@@ -32,7 +32,7 @@ def scheduled(game, now):
     )
 
 
-def benchmark(game):
+def pregame_summary(game):
     """Only price the exact pregame fixture. Missing prices stay missing."""
     summary = us_games.summary(game)
     header = (summary or {}).get("header") or {}
@@ -46,7 +46,11 @@ def benchmark(game):
         or teams.get("away") != game["aid"]
     ):
         return None
-    return market(moneylines(summary))
+    return summary
+
+
+def benchmark(game):
+    return market(moneylines(pregame_summary(game)))
 
 
 def batches(games, results, now):
@@ -73,7 +77,8 @@ def issue(ledger, candidates, observed, price=benchmark, clock=lambda: dt.dateti
     for game, row in candidates:
         if key(row) in ledger or not scheduled(game, clock()):
             continue
-        q = price(game)
+        # A paired moneyline and spread must retain their common quote time.
+        q = price(game) if price is not None else row["market"]
         now = clock()
         if not scheduled(game, now):
             continue
@@ -111,9 +116,10 @@ def settle(ledger, games, results, now):
             status["tied"] += 1
         else:
             status["settled"] += 1
-            scored.append(
-                dict(row, won=int(g["hs"] > g["as"]), actual_passing=actual_passing(row, results[g["id"]]))
-            )
+            settled = dict(row, won=int(g["hs"] > g["as"]))
+            if results is not None:
+                settled["actual_passing"] = actual_passing(row, results[g["id"]])
+            scored.append(settled)
     return dict(status), scored
 
 

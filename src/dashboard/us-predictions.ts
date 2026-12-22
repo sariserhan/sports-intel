@@ -8,18 +8,18 @@ import { flagCrest, flagOf } from "./flags.js";
 
 /**
  * Basketball and American football on the Predictions tab: research/multi/us_predictions.py keeps
- * three chances per game from before kickoff (the engine's Elo, the market without its margin, and
- * the chance the picks use) and scores them once the game is played.
+ * pregame ratings, market and calibrated odds, plus the NFL blend when a spread is available.
+ * The picks retain the calibrated odds.
  */
 export type UsRow = {
   id: string; league: string; kickoff: string; home: string; away: string;
-  elo: number | null; market: number; engine: number; at: string | null; late?: boolean;
+  elo: number | null; market: number; engine: number; nflBlend?: number; at: string | null; late?: boolean;
   hs?: number; as_?: number; won?: number;
 };
 type Score = { n: number; hit: number; logloss: number };
 export type UsPredictions = {
   built: string; leagues: string[]; games: UsRow[]; since: string | null;
-  record: Record<string, { n: number; elo?: Score; market?: Score; engine?: Score }>;
+  record: Record<string, { n: number; elo?: Score; market?: Score; engine?: Score; nflBlend?: Score }>;
 };
 
 export const US_PREDICTIONS_PATH = "research/out/us_predictions.json";
@@ -47,7 +47,14 @@ function pair(home: number | null, who: string, row: UsRow) {
   if (home === null) return `<span class="muted" tabindex="0" data-tip="The team rating needs a few games this season from both teams first.">none</span>`;
   const [h, a] = [Math.round(home * 100), 100 - Math.round(home * 100)];
   const text = home >= 0.5 ? `<b>${h}</b> · ${a}` : `${h} · <b>${a}</b>`;
-  return `<span class="triple" tabindex="0" data-tip="${e(`${who}: ${row.home} ${pct(home)}, ${row.away} ${pct(1 - home)}`)}">${text}</span>`;
+  // ScoreVane reads these tips. Keep enough precision to resolve close NFL favourites.
+  const tipPct = row.league === "nfl" ? (x: number) => `${(100 * x).toFixed(2)}%` : pct;
+  return `<span class="triple" tabindex="0" data-tip="${e(`${who}: ${row.home} ${tipPct(home)}, ${row.away} ${tipPct(1 - home)}`)}">${text}</span>`;
+}
+
+function hasBlend(row: UsRow) {
+  return row.league === "nfl" && !row.late && row.at && row.at < row.kickoff &&
+    typeof row.nflBlend === "number" && row.nflBlend > 0 && row.nflBlend < 1;
 }
 
 function result(row: UsRow) {
@@ -78,18 +85,23 @@ function recordTable(us: UsPredictions) {
 /** The section under the football forecasts. Empty when the daily run has not written the file. */
 export function renderUsPredictions(us: UsPredictions | null) {
   if (!us) return "";
+  const blend = us.record.nfl?.nflBlend;
   const head = `<h2 class="us-head">Basketball, hockey and ${sportTag("football", "American football")}</h2>
-    <p class="intro"><span>The NBA, college basketball, the NHL, the NFL and college football, from this week's board and the past seven days. Each game has three home · away chances: <em class="us-src">Team rating</em>, ScoreVane's own rating of the teams from their earlier games; <em class="us-src">Market</em>, DraftKings' price without its margin; and <em class="us-src">Calibrated odds</em>, the chance the picks use. Monthly tests have so far found the team rating and its other factors less accurate than the market in every league, so Calibrated odds starts from Market and adds only an adjustment from how similar prices did in the past. College basketball shows only the games on the board.</span></p>`;
+    <p class="intro"><span>Compare home and away chances for this week's games and the past seven days. <em class="us-src">Team rating</em> uses earlier results. <em class="us-src">Market</em> removes the bookmaker's margin. <em class="us-src">Calibrated odds</em> adjusts the market using past results and drives the picks.</span></p>
+    ${us.games.some(hasBlend) || blend ? `<p class="small"><strong>NFL blend</strong> averages the market win chance and the win chance estimated from the point spread. It appears when both prices were available before kickoff.${blend ? ` Across ${blend.n} decided games, its favourite won ${pct(blend.hit)} of the time. Log loss was ${blend.logloss.toFixed(3)}.` : ""}</p>` : ""}`;
   if (!us.games.length) return `${head}<p class="empty">No game this week yet. The daily run adds them each morning.</p>`;
   const leagues = us.leagues.filter((l) => us.games.some((g) => g.league === l));
   const days = Map.groupBy(us.games, (g) => g.kickoff.slice(0, 10));
   const lateTip = "Worked out after the game, from earlier games and DraftKings' price: the log began after it was played. The team rating still uses only games before it.";
   return `${head}${recordTable(us)}
     <div class="toolbar"><div class="filters" role="group" aria-label="Leagues, choose any" data-pick="us-predictions" data-target="us-predictions">${["all", ...leagues].map((code, i) => `<button type="button" class="us-filter" data-league="${e(code)}" aria-pressed="${i === 0}">${code === "all" ? "" : flagCrest(code)}${e(code === "all" ? "All" : name(code))}</button>`).join("")}</div></div>
-    <div id="us-predictions">${[...days].map(([day, rows]) => `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Team rating</th><th>Market</th><th>Calibrated odds</th><th>Result</th></tr></thead><tbody>
+    <div id="us-predictions">${[...days].map(([day, rows]) => {
+      const withBlend = rows.some(hasBlend);
+      return `<div class="day" data-day="${e(day)}"><h3>${e(dayName(day))}</h3><div class="scroll"><table class="matches"><thead><tr><th data-time>UTC</th><th>Game</th><th>Team rating</th><th>Market</th><th>Calibrated odds</th>${withBlend ? "<th>NFL blend</th>" : ""}<th>Result</th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(name(r.league))}${r.late ? ` · <span tabindex="0" data-tip="${e(lateTip)}">worked out after</span>` : ""}</div></td>
-        <td>${pair(r.elo, "Team rating", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Calibrated odds", r)}</td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
-    </tbody></table></div></div>`).join("")}</div>
+        <td>${pair(r.elo, "Team rating", r)}</td><td>${pair(r.market, "Market", r)}</td><td>${pair(r.engine, "Calibrated odds", r)}</td>${withBlend ? `<td>${hasBlend(r) ? pair(r.nflBlend!, "NFL blend", r) : '<span class="muted">–</span>'}</td>` : ""}<td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs(US_SPORT[r.league] ?? "", r.league, r.id, r.kickoff) : ""}>${result(r)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+    }).join("")}</div>
     <p class="foot">Home · away in percent, likeliest in bold. Kept as of the last run before kickoff and never changed after.</p>`;
 }
 

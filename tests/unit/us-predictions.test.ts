@@ -46,3 +46,17 @@ describe("basketball and American football on Predictions", () => {
     expect(renderUsPredictions(data([row({ home: "<script>x</script>" })]))).not.toContain("<script>x");
   });
 });
+
+it("shows NFL blend only for pregame NFL prices and retains the calibrated pick", () => {
+  const nfl = row({ league: "nfl", nflBlend: 0.4981, engine: 0.6, hs: 24, as_: 14, won: 1 });
+  const input = data([nfl, row({ id: "2", nflBlend: 0.55 })]);
+  input.record.nfl = { n: 3, nflBlend: { n: 2, hit: 0.5, logloss: 0.628 } };
+  const html = renderUsPredictions(input);
+  expect(html.match(/data-tip="NFL blend:/g)).toHaveLength(1);
+  expect(html).toContain("NFL blend: Boston Celtics 49.81%, Chicago Bulls 50.19%");
+  expect(html).toContain("Across 2 decided games");
+  expect(html).toContain("✓ favourite won");
+  for (const other of [{ late: true }, { at: null }, { at: nfl.kickoff }, { nflBlend: NaN }, { league: "nba" }]) {
+    expect(renderUsPredictions(data([row({ ...nfl, ...other })]))).not.toContain("NFL blend");
+  }
+});

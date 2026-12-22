@@ -260,7 +260,7 @@ jobs:
 
       # Basketball and American football on the Predictions tab: each board game's Elo, market and
       # engine chances as of the last run before kickoff (us_forecasts.json, its own cache so the
-      # log outlives a run), scored once played. No network: it reads files the steps above wrote.
+      # log outlives a run), scored once played. The NFL blend also fetches historical spreads.
       - name: Restore the basketball and American football forecasts
         if: always()
         uses: actions/cache@v5
@@ -714,6 +714,37 @@ jobs:
             research/out/nfl/ledger.json
             research/out/nfl/units-ledger.json
           key: nfl-passing-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Use a separate cache so adding winner forecasts does not reset the passing ledgers.
+      - name: Restore private NFL winner forecasts
+        if: "!cancelled() && github.event.repository.private && github.ref == 'refs/heads/main' && steps.nfl_passing.outcome == 'success'"
+        id: nfl_winners_cache
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: research/out/nfl/ratings-ledger.json
+          key: nfl-ratings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nfl-ratings-v1-
+      - name: Compare NFL winner forecasts with the pregame board
+        if: "!cancelled() && steps.nfl_winners_cache.outcome == 'success'"
+        id: nfl_winners
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          if [ ! -f research/out/nfl/ratings-ledger.json ]; then
+            echo "::warning::No cached NFL winner forecasts. Forward counts start here."
+          fi
+          python research/multi/nfl_winners.py
+          cat research/out/nfl/winners.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save private NFL winner forecasts
+        if: "!cancelled() && steps.nfl_winners.outcome == 'success'"
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: research/out/nfl/ratings-ledger.json
+          key: nfl-ratings-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Raise an alert
         if: failure()

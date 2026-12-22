@@ -8,8 +8,11 @@ endpoints with DraftKings money lines. Uses `research/.venv`.
 | `us_games.py` | Writes `games.json`, `odds.json` (money line, spread, total) and `players.json` (each side's most-used players per game); cached, not committed |
 | `us_engine.py` | Features from earlier games only; walk-forward per league against the bookmakers; writes `weights.json` and a block in `REFITS.md` |
 | `us_analyst.py [--from 2025-11]` | Tests price-free models month by month and writes `us_analyst_eval.json`. The players comparison uses postgame leaders and is excluded from agreement selection. The daily `--predict` run supplies the paper bettors with pregame forecasts. |
+| `us_predictions.py` | Publishes team ratings, market and calibrated odds, plus the NFL blend for games with a real spread. Runs before both daily and midday publication. |
 | `nfl_shadow.py` | Refreshes private NFL passing, protection, rush and quarterback status data, saves pregame forecasts, scores completed games and writes `../out/nfl/upcoming.md`. See [NFL passing forecasts](../../docs/NFL_PASSING.md). |
 | `nfl_evaluate.py` | Replays the cached NFL history with monthly fits and writes matched results to `../out/nfl/replay.json` and `../out/nfl/units-replay.json`. |
+| `nfl_ratings.py` | Tests NFL team ratings, early-season coverage and the spread versus moneyline comparison. See [NFL winner forecasts](../../docs/NFL_WINNERS.md). |
+| `nfl_winners.py [--refresh]` | Records the first private NFL winner forecasts and paired ScoreVane board comparisons. Use `--refresh` outside the daily workflow to refresh ESPN. |
 | `us_picks.py FROM TO [--min 0.50]` | Winner picks with hold-backs for a kickoff window |
 | `../slip.py FROM TO [--target 10] [--max-legs 30] [--legs N]` | The weekly mixed slip across football and these sports |
 

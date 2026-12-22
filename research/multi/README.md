@@ -7,7 +7,9 @@ endpoints with DraftKings money lines. Uses `research/.venv`.
 |---|---|
 | `us_games.py` | Writes `games.json`, `odds.json` (money line, spread, total) and `players.json` (each side's most-used players per game); cached, not committed |
 | `us_engine.py` | Features from earlier games only; walk-forward per league against the bookmakers; writes `weights.json` and a block in `REFITS.md` |
-| `us_analyst.py [--from 2025-11]` | A price-free forecaster (Elo, margin rating, attack and defence, rest, back-to-backs, home and away records, regulars missing), tested month by month against the bookmakers; writes `us_analyst_eval.json` with how often each side's favourite won and how often when it and the bookmakers agree. Research only: nothing on the page reads it yet |
+| `us_analyst.py [--from 2025-11]` | Tests price-free models month by month and writes `us_analyst_eval.json`. The players comparison uses postgame leaders and is excluded from agreement selection. The daily `--predict` run supplies the paper bettors with pregame forecasts. |
+| `nfl_shadow.py` | Refreshes private NFL passing, protection, rush and quarterback status data, saves pregame forecasts, scores completed games and writes `../out/nfl/upcoming.md`. See [NFL passing forecasts](../../docs/NFL_PASSING.md). |
+| `nfl_evaluate.py` | Replays the cached NFL history with monthly fits and writes matched results to `../out/nfl/replay.json` and `../out/nfl/units-replay.json`. |
 | `us_picks.py FROM TO [--min 0.50]` | Winner picks with hold-backs for a kickoff window |
 | `../slip.py FROM TO [--target 10] [--max-legs 30] [--legs N]` | The weekly mixed slip across football and these sports |
 

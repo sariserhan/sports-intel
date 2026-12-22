@@ -675,6 +675,46 @@ jobs:
           done
           echo "::error::The paper bettors' ledger was not saved."
           exit 1
+
+      # Private NFL comparison. No database, Kaggle files, public forecasts or picks.
+      - name: Restore NFL pass counts and private forecasts
+        if: "!cancelled() && github.event.repository.private && github.ref == 'refs/heads/main'"
+        id: nfl_cache
+        uses: actions/cache/restore@v5
+        continue-on-error: true
+        with:
+          path: |
+            research/out/nfl/results.json
+            research/out/nfl/ledger.json
+            research/out/nfl/units-ledger.json
+          key: nfl-passing-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nfl-passing-v1-
+      - name: Record NFL passing forecasts before game day
+        id: nfl_passing
+        if: "!cancelled() && steps.nfl_cache.outcome == 'success'"
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          for ledger in ledger units-ledger; do
+            if [ ! -f "research/out/nfl/$ledger.json" ]; then
+              echo "::warning::No cached NFL $ledger. Its forward counts start with this run."
+            fi
+          done
+          python research/multi/nfl_shadow.py
+          cat research/out/nfl/upcoming.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save private NFL comparison
+        if: "!cancelled() && steps.nfl_passing.outcome == 'success'"
+        uses: actions/cache/save@v5
+        continue-on-error: true
+        with:
+          path: |
+            research/out/nfl/results.json
+            research/out/nfl/ledger.json
+            research/out/nfl/units-ledger.json
+          key: nfl-passing-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Raise an alert
         if: failure()
         run: scripts/ci-alert.sh open

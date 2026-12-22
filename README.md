@@ -7,6 +7,7 @@ A sports prediction research platform, separate from LeagueCred. It can read Lea
 [Model V3 and V3.1](docs/MODEL_V3.md) run a separate football forecast comparison alongside the published models.
 [V4 and Model performance](docs/MODEL_V4.md) cover the independent football models, timed forecasts, test slips and interactive dashboard. The [ScoreVane publishing contract](docs/SCOREVANE_V4.md) describes the V4 tab, JSON and builder integration.
 [V6 soccer research](docs/MODEL_V6.md) compares matchup, goal and draw forecasts with the V5 core in historical testing and with V4 on fresh matches. It runs independently of the public site.
+[NFL passing forecasts](docs/NFL_PASSING.md) compare offenses with opposing pass defenses in private and track whether the matchup improves pregame Elo.
 
 [Database recovery](docs/standby.md) covers standby verification, capacity alerts and controlled handover.
 

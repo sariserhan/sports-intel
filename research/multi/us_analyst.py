@@ -4,15 +4,15 @@ from game data only, tested month by month against the bookmakers.
 usage: us_analyst.py [--from 2025-11] [--out research/multi/us_analyst_eval.json]
        us_analyst.py --predict [--out research/out/us_analyst.json]   the coming 8 days' games, for the bettors
 
-Feature sets, each adding to the last (every feature from earlier games only):
+Each set adds to the last. The first three use only pregame information.
   elo        the Elo difference with the home edge (us_engine.py), the US engine's only strength
   ratings    plus a margin rating (points won by, adjusted for the opponent, learned game by game),
              each side's attack and defence (points scored and allowed against the opponents'
              average), and the margin over the last 10
   context    plus rest days, back-to-back nights, games in the last 7 days, each side's record at
              home or away this season, and the season so far
-  players    plus regulars missing: how many of a side's usual most-used players are not among its
-             most-used in this game. Known only near tip-off, like football's confirmed line-ups.
+  players    diagnostic only. This game's box-score leaders are known after play, so this set is
+             ineligible for pregame forecasts and for the agreement comparison.
 Each month is predicted by a ridge logistic model per league fitted on all earlier games. On games
 with a DraftKings money line it is scored against the bookmakers' margin-free chance (never an
 input): how often each side's favourite won, log-loss, and how often the favourite won when the
@@ -41,7 +41,8 @@ MIN_TRAIN={"football":150}
 def rows(games,players,upcoming=False):
     """One row per finished game once both sides have the sport's minimum games this season:
     (game, features, home won). State updates only after the row is made. With upcoming, also a
-    row for each game not yet played (home won None), its regulars-missing features 0: unknown."""
+    row for each game not yet played (home won None). The two retrospective missing counts
+    are unavailable before play and excluded from every forecast."""
     order=sorted(games,key=lambda g:g["date"])
     elo={}; mr={}; att={}; dfn={}; season_now={}; hist=defaultdict(list); margins=defaultdict(lambda:deque(maxlen=10))
     last={}; recent=defaultdict(lambda:deque(maxlen=10)); venue=defaultdict(lambda:[0,0]); avg=defaultdict(lambda:[0.0,0])
@@ -104,17 +105,25 @@ def rows(games,players,upcoming=False):
 
 def logloss(p,y): p=min(max(p,1e-9),1-1e-9); return -math.log(p if y else 1-p)
 
+def fit_predict(train, test, cols):
+    """Use the same training-only transformation and ridge fit in replay and upcoming games."""
+    def matrix(batch):
+        return np.array([[r[1][c] for c in cols] for r in batch])
+
+    x = matrix(train)
+    scale = StandardScaler().fit(x)
+    model = LogisticRegression(C=0.5, max_iter=2000)
+    model.fit(scale.transform(x), np.array([r[2] for r in train]))
+    return model.predict_proba(scale.transform(matrix(test)))[:, 1]
+
 def walk(rs,start,min_train=300):
     months=sorted({g["date"][:7] for g,_,_ in rs if g["date"][:7]>=start})
     preds={k:{} for k in SETS}
     for mo in months:
         train=[r for r in rs if r[0]["date"][:7]<mo]; test=[r for r in rs if r[0]["date"][:7]==mo]
         if len(train)<min_train or not test: continue
-        y=np.array([r[2] for r in train])
         for name,cols in SETS.items():
-            X=np.array([[r[1][c] for c in cols] for r in train]); sc=StandardScaler().fit(X)
-            model=LogisticRegression(C=0.5,max_iter=2000).fit(sc.transform(X),y)
-            p=model.predict_proba(sc.transform(np.array([[r[1][c] for c in cols] for r in test])))[:,1]
+            p=fit_predict(train,test,cols)
             for r,q in zip(test,p): preds[name][r[0]["id"]]=float(q)
     return months,preds
 
@@ -127,7 +136,7 @@ def score(rs,preds,odds):
         out[name]={"games":len(ids),"favourite_won":round(sum((p[i]>=0.5)==bool(y[i]) for i in ids)/max(1,len(ids)),4),
                    "log_loss":round(sum(logloss(p[i],y[i]) for i in ids)/max(1,len(ids)),4)}
     # Agreement: the best price-free set against the bookmakers, overall and by the market's chance.
-    best=min(SETS,key=lambda k:out[k]["log_loss"]) if ids else None
+    best=min((k for k in SETS if k != "players"),key=lambda k:out[k]["log_loss"]) if ids else None
     bands=[(0.5,0.6),(0.6,0.7),(0.7,0.8),(0.8,0.9),(0.9,1.01)]
     agree=defaultdict(list); dis=defaultdict(list); dis_an=[]
     for i in ids:
@@ -159,9 +168,7 @@ def predict(days=8,out_path=OUT):
         if len(train)<MIN_TRAIN.get(rs[0][0]["sport"],300) if rs else True: continue
         if not todo: continue
         cols=SETS[BEST[lg]]
-        X=np.array([[r[1][c] for c in cols] for r in train]); sc=StandardScaler().fit(X)
-        model=LogisticRegression(C=0.5,max_iter=2000).fit(sc.transform(X),np.array([r[2] for r in train]))
-        p=model.predict_proba(sc.transform(np.array([[r[1][c] for c in cols] for r in todo])))[:,1]
+        p=fit_predict(train,todo,cols)
         for r,q in zip(todo,p): out[r[0]["id"]]={"league":lg,"kickoff":r[0]["date"],"home":r[0]["home"],"away":r[0]["away"],"p":round(float(q),4),"set":BEST[lg]}
     os.makedirs(os.path.dirname(out_path),exist_ok=True)
     json.dump({"built":now.strftime("%Y-%m-%dT%H:%MZ"),"games":out},open(out_path,"w"))

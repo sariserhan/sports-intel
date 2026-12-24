@@ -207,10 +207,8 @@ async function main() {
         console.info(await extractNews(sql));
         break;
       case "collect": {
-        const contractUrl = process.env.LEAGUECRED_CONTRACT_URL?.trim() || undefined;
-        if (contractUrl) assertSeparateDatabases(requireEnv("INTEL_DATABASE_URL"), contractUrl);
         const storageLimitMb = process.env.INTEL_STORAGE_LIMIT_MB ? Number(process.env.INTEL_STORAGE_LIMIT_MB) : undefined;
-        const outcome = await collect(sql, dailySteps(sql, { contractUrl, exportFile: process.env.LEAGUECRED_EXPORT_FILE?.trim() || undefined, oddsApiKey: process.env.ODDS_API_KEY?.trim() || undefined }), { storageLimitMb });
+        const outcome = await collect(sql, dailySteps(sql, { oddsApiKey: process.env.ODDS_API_KEY?.trim() || undefined }), { storageLimitMb });
         console.info(JSON.stringify(outcome, null, 1));
         if (!outcome.ok) process.exitCode = 1;
         break;

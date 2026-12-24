@@ -1,3 +1,6 @@
+import { loadBroadcasters } from "./broadcasters.js";
+import { loadCoaches } from "./coaches.js";
+import { sportsReply } from "./sports.js";
 import { loadV5 } from "./v5.js";
 import { loadV4 } from "./v4.js";
 import { execFile } from "node:child_process";
@@ -22,7 +25,7 @@ export const DASHBOARD_PORT = 4310;
 const LOOPBACK = "127.0.0.1";
 const MIN_REFRESH_MS = 60_000;
 const SECURITY = {
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src ${LOGO_HOSTS.map((host) => `https://${host}`).join(" ")}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  "content-security-policy": `default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src ${LOGO_HOSTS.map((host) => `https://${host}`).join(" ")}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
   "x-content-type-options": "nosniff", "referrer-policy": "same-origin", "cache-control": "no-store",
 };
 
@@ -69,6 +72,21 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
     if (!isLocalRequest(request.headers, port)) return reply(403, "Refused: this page only answers on this machine.");
     try {
       const path = new URL(request.url ?? "/", "http://local").pathname;
+      if (path.startsWith("/sports/") && request.method === "POST") {
+        if (request.headers["content-type"]?.split(";")[0] !== "application/json") return reply(415, "Expected JSON");
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of request) {
+          size += chunk.length;
+          if (size > 16384) return reply(413, "Request too large");
+          chunks.push(chunk);
+        }
+        let body: unknown;
+        try { body = JSON.parse(Buffer.concat(chunks).toString()); }
+        catch { return reply(400, "Invalid JSON"); }
+        const result = await sportsReply(path, body);
+        return reply(result ? 200 : 400, JSON.stringify(result ?? { error: "Invalid or unavailable request" }), { "content-type": "application/json" });
+      }
       if (path === "/refresh" && request.method === "POST") {
         if (now() - loadedAt >= MIN_REFRESH_MS) await refresh();
         return reply(303, "", { location: "/" });
@@ -88,7 +106,11 @@ export function dashboardHandler(load: () => Promise<Dashboard>, render: (data: 
 }
 
 export async function serveDashboard(sql: Sql, baselinePath: string, port = DASHBOARD_PORT) {
-  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, { v4: loadV4(data), v5: loadV5(data), weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst() }), port);
+  const handler = dashboardHandler(() => loadDashboard(sql, baselinePath), (data) => renderDashboard(data, {
+    scoresAction: "/sports/scores", matchesAction: "/sports/matches", matchAction: "/sports/match",
+    leaguesAction: "/sports/leagues", teamAction: "/sports/team", newsAction: "/sports/news",
+    liveAction: "/sports/live", broadcasters: loadBroadcasters(), coaches: loadCoaches(),
+    v4: loadV4(data), v5: loadV5(data), weekly: loadWeekly(), review: loadReview(), myBets: loadMyBets(), books: loadBooks(), exchanges: loadExchanges(), usPredictions: loadUsPredictions(), footballPredictions: loadFootballPredictions(), valueRecord: loadValueRecord(), press: loadPress(), analyst: loadAnalyst(), usAnalyst: loadUsAnalyst() }), port);
   const server = createServer((request, response) => void handler(request, response));
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, LOOPBACK, resolve));
   console.info(`Dashboard: http://${LOOPBACK}:${port} (this machine only, read-only). Press Ctrl+C to stop.`);

@@ -21,10 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # LeagueCred's hourly job starts this workflow on time each day (from 04:00 UTC for
-  # the picks, 05:00 for the collection). GitHub's own schedule stays as the fallback,
-  # but it has fired 7 to 18 hours late, so a scheduled run that finds today already
-  # done successfully stops here instead of running, and paying Neon's transfer, twice.
+  # Native schedule; skip a completed day if an optional dispatch already ran.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5

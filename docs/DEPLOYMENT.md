@@ -70,7 +70,7 @@ Hosted backups keep the initial seven checks and weekly schedule. Each run uses 
 
 Every published backup is a complete encrypted SQL dump with the existing restore procedure. The workflow logs transfer, restores to scratch PostgreSQL, checks counts and fingerprints, then saves the verified backup. Neon-only extensions are excluded in `scripts/ci-save-state.sh`. Keep the weekly releases even when cache reuse is high.
 
-## 3. Create the sanitized LeagueCred branch
+## 3. Optional historical import only: create the sanitized LeagueCred branch
 
 Do this in LeagueCred's Neon project. Production is not modified, but the branch counts against that project's branch limit.
 
@@ -100,13 +100,14 @@ The reader's own checks refuse an owner credential, so a wrong secret fails loud
 
 **The branch does not update itself.** Refreshing means resetting it from `main`, then repeating steps 2 to 4. Until a refresh is scheduled, `status` will show LeagueCred's read time, not its data age. Neon's reset and role behaviour have not been tested.
 
-Alternatively, skip the database connection: run `pnpm intel export:leaguecred` wherever the reader URL is available, and give the collector the file through `LEAGUECRED_EXPORT_FILE`.
+Alternatively, skip the database connection: run `pnpm intel export:leaguecred` wherever the reader URL is available, and keep the file for offline replay, not daily collection.
 
-## 4. Add the contract secret, if used
+## 4. Check the local dashboard
 
-```sh
-gh secret set LEAGUECRED_CONTRACT_URL     # the branch reader URL, never an owner URL
-```
+The loopback dashboard serves its own read-only sports actions under `/sports/`.
+They use the shared Sports Intel catalog and readers without a LeagueCred connection.
+The optional published admin snapshot retains its host-specific URLs. Do not set a
+LeagueCred secret for scheduled collection.
 
 ## 5. Confirm it works
 
@@ -142,7 +143,7 @@ A sentence disappearing from a source's licence page fails the `licenses` step, 
 | Prove raw data still reproduces rows | `pnpm intel replay:verify` |
 | Check a use | `pnpm intel gate <source> <purpose>` |
 
-**Who starts the daily runs.** From 7 Nov to 1 Dec 2026, GitHub fired the 04:40 and 05:17 schedules 7 to 18 hours late, so the morning picks were built after the day's first games. Since 2 Dec, LeagueCred's hourly results job (`/api/jobs/results`, step `sportsIntel`) starts Daily picks from 04:00 UTC and Daily collection from 05:00 UTC, each only when that workflow has no run yet that day, using its `SPORTS_INTEL_GITHUB_TOKEN`. The GitHub schedules stay as a fallback; a scheduled run that finds today already succeeded skips itself (the `due` job), so a failed morning run gets one late retry and a good day never runs twice.
+**Who starts the daily runs.** GitHub Actions schedules picks at 04:40 UTC and collection at 05:17 UTC. Neither needs a LeagueCred credential or export. An external dispatch can still start either early; the scheduled due check skips a successful day to avoid duplicate transfer. Schedules have historically run hours late, so check the run time before relying on morning picks.
 
 **Missed schedules need no action.** GitHub can delay or drop a cron run. The next run resumes from what the database holds: every missed openfootball commit, oldest first, and up to two days of GDELT windows per run. Longer gaps close over several runs.
 

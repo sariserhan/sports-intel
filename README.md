@@ -1,6 +1,6 @@
 # Sports Intel
 
-A sports prediction research platform, separate from LeagueCred. It can read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
+A sports prediction research platform, separate from LeagueCred. Daily collection uses its own sources and seed identities. A manual import can still read LeagueCred's identities through a versioned read-only contract, and shares no code or database with it.
 
 **Status: M5.** It collects daily on GitHub Actions into Neon, records forecasts before matches are played, and runs a simulated betting study on real prices. It makes no claim about profitability. See `docs/PAPER_STUDY.md`.
 
@@ -86,7 +86,7 @@ pnpm intel picks:preview research/out/weekly.json picks-preview.html
 ```
 
 Each pick carries one or two paragraphs on why (`research/explain.py`), opened by clicking it.
-The Daily picks workflow (started from 04:00 UTC by LeagueCred's hourly job, see docs/DEPLOYMENT.md; no database) archives each day's picks and slips in
+The Daily picks workflow (scheduled at 04:40 UTC by GitHub Actions, see docs/DEPLOYMENT.md; no database) archives each day's picks and slips in
 `research/picks/` before kickoff and settles the earlier ones; the Track record button shows how
 they did against what the engine expected. The decision rules are in `research/weekly.py`, the slip choice in `research/slip.py`, the
 markets and their calibration in `research/markets.py`. The daily run builds the picks before it

@@ -11,8 +11,6 @@ import { recordResolutions } from "../reports/crosscheck.js";
 import { checkLicenses } from "../compliance/licenses.js";
 import { FootballTxtAdapter } from "../sources/footballtxt/adapter.js";
 import { GdeltGkgAdapter } from "../sources/gdelt/adapter.js";
-import { LeagueCredContractAdapter, LeagueCredExportAdapter } from "../sources/leaguecred/contract.js";
-import { readExport } from "../sources/leaguecred/export.js";
 import { OpenfootballCatchUpAdapter, OpenfootballNewCompetitionsAdapter } from "../sources/openfootball/adapter.js";
 import { OpenLigaDbAdapter } from "../sources/openligadb/adapter.js";
 import { WikipediaResultsAdapter } from "../sources/wikipedia/adapter.js";
@@ -37,19 +35,11 @@ async function wikidataIsDue(sql: Sql, now: Date) {
   return !latest?.at || now.getTime() - latest.at.getTime() > WIKIDATA_REFRESH_DAYS * 86_400_000;
 }
 
-export function dailySteps(sql: Sql, env: { contractUrl?: string; exportFile?: string; oddsApiKey?: string }, now = new Date()): CollectStep[] {
+export function dailySteps(sql: Sql, env: { oddsApiKey?: string }, now = new Date()): CollectStep[] {
   return [
     { name: "registry", run: () => syncRegistry(sql) },
     { name: "paper-study", run: () => registerStudy(sql, process.env.GITHUB_SHA ?? "local") },
     { name: "resolutions", run: () => recordResolutions(sql) },
-    {
-      name: "leaguecred",
-      run: async () => {
-        if (env.contractUrl) return runIngest(sql, new LeagueCredContractAdapter(env.contractUrl));
-        if (env.exportFile) return runIngest(sql, new LeagueCredExportAdapter(await readExport(env.exportFile)));
-        return { skipped: "No contract URL or export file is configured." };
-      },
-    },
     { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter()) },
     // Once per newly mapped competition: its seasons from the last commit read (nothing to do after).
     { name: "openfootball-new", run: () => runIngest(sql, new OpenfootballNewCompetitionsAdapter()) },

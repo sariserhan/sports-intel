@@ -1,19 +1,14 @@
 import { readFileSync } from "node:fs";
 
-/**
- * The Leagues, Teams and Top 3 tabs. Everything comes from LeagueCred, which already keeps the
- * competitions, clubs, fixtures and team profiles; its admin routes add ESPN's grouped table, the
- * scoring leaders and a club's squad. So, like Matchday, the tabs are drawn in the browser
- * (clubs.client.js) and work on the admin page only.
- */
+// The local dashboard and optional hosted snapshot provide their own action URLs.
 export const CLUBS_SCRIPT = readFileSync(new URL("./clubs.client.js", import.meta.url), "utf8");
 
-const ADMIN_ONLY = (tab: string) => `<p class="empty">The ${tab} tab reads LeagueCred's leagues and clubs, so it works on the admin page only.</p>`;
+const ADMIN_ONLY = (tab: string) => `<p class="empty">The ${tab} tab requires a sports data connection, so it works on the admin page only.</p>`;
 
 export function renderLeagues(action: string | null) {
   if (!action) return ADMIN_ONLY("Leagues");
   return `<div id="lg" data-action="${action.replace(/"/g, "&quot;")}">
-    <p class="intro">Every competition LeagueCred follows: the table (conferences and groups as the league has them), results and next games, the scoring leaders and the league's news. Pick a club to open it on the Teams tab. Leagues starred on Matchday come first.</p>
+    <p class="intro">Every competition tracked here: the table (conferences and groups as the league has them), results and next games, the scoring leaders and the league's news. Pick a club to open it on the Teams tab. Leagues starred on Matchday come first.</p>
     <div class="lg-picker" id="lg-picker"><p class="muted">Loading the leagues…</p></div>
     <div id="lg-body"></div></div>`;
 }
@@ -31,7 +26,7 @@ export function renderTeams(action: string | null, leaguesAction: string | null)
 export function renderTop(leaguesAction: string | null, teamAction: string | null) {
   if (!leaguesAction || !teamAction) return ADMIN_ONLY("Top 3");
   return `<div id="tp">
-    <p class="intro">The top three of every league LeagueCred follows (of each conference or group, where the league has them) and their league games over the next seven days. Leagues starred on Matchday come first; pick a club to open it on the Teams tab. Click a game to open its details.</p>
+    <p class="intro">The top three of every league tracked here (of each conference or group, where the league has them) and their league games over the next seven days. Leagues starred on Matchday come first; pick a club to open it on the Teams tab. Click a game to open its details.</p>
     <div class="tp-key" aria-label="What the marks mean">
       <span><b>🔥 Hot</b> three wins in a row, or four in the last five</span>
       <span><b>🧊 Cold</b> three defeats in a row, three in the last five, or five games without a win</span>

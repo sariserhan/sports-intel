@@ -23,6 +23,7 @@ describe("the Scores tab", () => {
     expect(leagues.find((l) => l.l === "nba")).toMatchObject({ s: "basketball", n: "NBA" });
     expect(leagues.find((l) => l.l === "nor.1")).toMatchObject({ s: "soccer", n: "Eliteserien", f: "🇳🇴" });
     expect(new Set(leagues.map((l) => l.l)).size).toBe(leagues.length);
+    expect(leagues.map(l => l.l)).toEqual(expect.arrayContaining(["mex.1", "uefa.super_cup", "usa.open"]));
     expect(leagues.length).toBeLessThanOrEqual(80);
   });
 

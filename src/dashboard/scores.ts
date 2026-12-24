@@ -3,30 +3,21 @@ import { v4Details, v4Summary, type V4Data } from "./v4.js";
  * The Scores tab: every game of a chosen day (US Eastern) in the competitions the page names, with
  * live scores, TV channels and goalscorers, and on opening a game its key moments, statistics,
  * line-ups or box score, commentary, form, injuries, officials and news. The page is a snapshot,
- * so all of it is read in the browser (scores.client.js) through LeagueCred's
- * /admin/sports-intel/matches and /admin/sports-intel/match, which read ESPN's public scoreboards
- * and summaries. Nothing is stored.
+ * so the browser requests current data from the configured dashboard actions.
  */
 import type { Broadcasters } from "./broadcasters.js";
 import type { Coaches } from "./coaches.js";
 import { readFileSync } from "node:fs";
 
-import { flagOf } from "./flags.js";
-import { US_SPORT } from "./live-scores.js";
-import { COMPETITIONS } from "./weekly.js";
+import { LEAGUES } from "../../contract/sports-data/v1/catalog.js";
 
 export const SCORES_SCRIPT = readFileSync(new URL("./scores.client.js", import.meta.url), "utf8");
 
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 
-/** The most followed first; the rest in the page's own order. */
-const FIRST = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "uefa.champions", "uefa.europa", "uefa.europa.conf", "nfl", "nba", "nhl", "college-football", "mens-college-basketball", "mlb", "usa.1"];
-
-/** The tab's leagues, in the order shown: ESPN's sport and code, the name and the country flag. */
+/** Display coverage is wider than the weekly model fitting set. */
 export function scoreLeagues() {
-  const codes = Object.keys(COMPETITIONS).filter((code) => code.includes(".") || code in US_SPORT);
-  const order = [...FIRST.filter((c) => codes.includes(c)), ...codes.filter((c) => !FIRST.includes(c))];
-  return order.map((code) => ({ s: US_SPORT[code] ?? "soccer", l: code, n: COMPETITIONS[code]!, f: flagOf(code) }));
+  return LEAGUES;
 }
 
 /**
@@ -42,7 +33,7 @@ export function scoreExtras(broadcasters: Broadcasters | null, coaches: Coaches 
 }
 
 export function renderScores(enabled: boolean, broadcasters: Broadcasters | null = null, coaches: Coaches | null = null, v4: V4Data | null = null) {
-  if (!enabled) return `<p class="empty">The Matchday tab reads ESPN through LeagueCred, so it works on the admin page only.</p>`;
+  if (!enabled) return `<p class="empty">The Matchday tab requires live sports data, so it works on the admin page only.</p>`;
   // JSON in a script element: "<" is escaped so no name can close the element.
   const history = v4 && Object.fromEntries(v4.payload.games.map(g => [g.id, { kickoff: g.kickoff, html: v4Summary(g) + v4Details(g) }]));
   const extras = JSON.stringify({ ...scoreExtras(broadcasters, coaches), ...(history ? { v4: history } : {}) }).replace(/</g, "\\u003c");

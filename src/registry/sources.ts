@@ -163,7 +163,7 @@ export const SOURCES: readonly SourceDefinition[] = [
     evidence:
       "Undocumented endpoints (LeagueCred's own upstream-shape.ts says so). No API licence found. Terms were not retrievable on 2026-11-06, so nothing is claimed either way. On 2026-11-08 the owner accepted the risk of using its match results for private research and model training; commercial use and redistribution stay prohibited.",
     notes:
-      "Origin of every non-seed LeagueCred fixture. Never collected directly. Rows arriving through the contract may join identities and, under the owner's decision, serve as results.",
+      "LeagueCred fixtures retain ESPN origin. Separate research collectors and the sports-data adapters also request ESPN directly outside this registry. The private research decision does not grant redistribution rights.",
     endpoints: ["https://site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard"],
   }),
   blocked({

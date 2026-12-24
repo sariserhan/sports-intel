@@ -1,3 +1,4 @@
+import { privateCache } from "../db/transfer-cache.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -171,15 +172,27 @@ function stillAhead(prices: Record<string, Priced>, now: Date) {
 /** The latest stored soccer price file per league from the last day and a half. Costs nothing. */
 async function soccerFromStore(sql: Sql, now: Date) {
   const since = new Date(now.getTime() - HORIZON_HOURS * 3_600_000);
-  const rows = await sql<{ path: string; body: Uint8Array; at: Date }[]>`
-    select distinct on (split_part(logical_path, '/', 1)) logical_path as path, body, first_fetched_at as at
-    from source_artifacts where source_id = ${ODDS_SOURCE_ID} and first_fetched_at >= ${since}
-    order by split_part(logical_path, '/', 1), first_fetched_at desc`;
+  // Select the latest in-window artifact on every run. Only omit its body
+  // when the exact immutable ID and content hash are in our authenticated cache.
+  const cache = privateCache<Map<string, Uint8Array>>("soccer-books-v1");
+  const previous = cache.read() ?? new Map<string, Uint8Array>();
+  const next = new Map<string, Uint8Array>();
+  const rows = await sql<{ path: string; key: string; body: string | null; at: Date }[]>`
+    select logical_path as path, key, first_fetched_at as at,
+      case when key = any(${sql.array([...previous.keys()], 25)}::text[]) then null else encode(body, 'base64') end as body
+    from (
+      select distinct on (split_part(logical_path, '/', 1)) logical_path, id::text || ':' || sha256 as key, body, first_fetched_at
+      from source_artifacts where source_id = ${ODDS_SOURCE_ID} and first_fetched_at >= ${since}
+      order by split_part(logical_path, '/', 1), first_fetched_at desc, id desc
+    ) latest`;
   const out: Record<string, Priced> = {}, wide: Record<string, WidePriced> = {};
   for (const row of rows) {
     try {
       const code = row.path.split("/")[0]!;
-      const all = parseBookEvents(row.body, null);
+      const body = row.body === null ? previous.get(row.key) : Buffer.from(row.body, "base64");
+      if (!body) continue;
+      const all = parseBookEvents(body, null);
+      next.set(row.key, body);
       const events = all.map(ev => {
         const entries = Object.entries(ev.books);
         const exchanges = Object.fromEntries(entries.filter(([, lines]) => lines.lay && lines.h2h));
@@ -192,6 +205,7 @@ async function soccerFromStore(sql: Sql, now: Date) {
       // An unreadable file leaves that league without other books' prices; the page still builds.
     }
   }
+  try { cache.write(next); } catch { console.warn("Could not save soccer price cache"); }
   return { soccer: out, wide };
 }
 

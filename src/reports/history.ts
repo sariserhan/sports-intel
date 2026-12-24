@@ -15,11 +15,6 @@ export const BUNDESLIGA_NAME_BRIDGE: Readonly<Record<string, string>> = {
 /** A club renamed mid-history counts once, or a season looks one team too large. */
 const SAME_CLUB: Readonly<Record<string, string>> = { "Gazişehir Gaziantep FK": "Gaziantep FK" };
 
-function isRegularSeason(row: { stage: string | null; round: string | null }) {
-  if (row.stage && row.stage !== "Regular") return false;
-  return !/play.?off|semi|final/i.test(row.round ?? "");
-}
-
 export type SeasonAudit = {
   code: string; season: string; teams: number; matches: number; regularMatches: number; expected: number | null; finished: number; missing: number;
   duplicatePairs: number; impossibleHalfTime: number;
@@ -30,25 +25,41 @@ export type SeasonAudit = {
  * complete and self-consistent. It cannot prove a score is true.
  */
 export async function auditSeasons(sql: Sql): Promise<SeasonAudit[]> {
-  const rows = await sql<{ code: string; season: string; home: string; away: string; status: string; ft_home: number | null; ft_away: number | null; ht_home: number | null; ht_away: number | null; stage: string | null; round: string | null }[]>`
-    select competition_code as code, season_label as season, home_raw as home, away_raw as away, status, ft_home, ft_away, ht_home, ht_away, stage, round
-    from fixtures_as_of('infinity') where source_id = ${OPENFOOTBALL}`;
-
-  const audits: SeasonAudit[] = [];
-  for (const [key, season] of Map.groupBy(rows, (row) => `${row.code}|${row.season}`)) {
-    const [code, label] = key.split("|") as [string, string];
-    const regular = season.filter(isRegularSeason).map((row) => ({ ...row, home: SAME_CLUB[row.home] ?? row.home, away: SAME_CLUB[row.away] ?? row.away }));
-    const teams = new Set(regular.flatMap((row) => [row.home, row.away])).size;
-    const pairs = Map.groupBy(regular, (row) => `${row.home}|${row.away}`);
-    audits.push({
-      code, season: label, teams, matches: season.length, regularMatches: regular.length,
-      expected: PURE_ROUND_ROBIN.has(code) ? teams * (teams - 1) : null,
-      finished: season.filter((row) => row.status === "finished").length,
-      missing: season.filter((row) => row.status === "result_missing").length,
-      duplicatePairs: PURE_ROUND_ROBIN.has(code) ? [...pairs.values()].filter((group) => group.length > 1).length : 0,
-      impossibleHalfTime: season.filter((row) => row.ht_home !== null && row.ft_home !== null && row.ft_away !== null && row.ht_away !== null && (row.ht_home > row.ft_home || row.ht_away > row.ft_away)).length,
-    });
-  }
+  // Return one summary per season, not every historical fixture. Keep playoffs
+  // in result-quality totals but exclude them from the round-robin checks.
+  const aliases = sql.json(SAME_CLUB);
+  const rows = await sql<Omit<SeasonAudit, "expected">[]>`
+    with games as (
+      select competition_code as code, season_label as season, status,
+        coalesce(${aliases}::jsonb ->> home_raw, home_raw) as home,
+        coalesce(${aliases}::jsonb ->> away_raw, away_raw) as away,
+        (coalesce(stage, '') in ('', 'Regular') and coalesce(round, '') !~* 'play.?off|semi|final') as regular,
+        (ht_home is not null and ht_away is not null and ft_home is not null and ft_away is not null
+          and (ht_home > ft_home or ht_away > ft_away)) as impossible
+      from fixtures_as_of('infinity') where source_id = ${OPENFOOTBALL}
+    ), totals as (
+      select code, season, count(*)::int as matches,
+        count(*) filter (where regular)::int as "regularMatches",
+        count(*) filter (where status = 'finished')::int as finished,
+        count(*) filter (where status = 'result_missing')::int as missing,
+        count(*) filter (where impossible)::int as "impossibleHalfTime"
+      from games group by code, season
+    ), pairs as (
+      select code, season, home, away, count(*) as played from games where regular
+      group by code, season, home, away
+    ), clubs as (
+      select code, season, count(distinct club)::int as teams,
+        count(*) filter (where played > 1 and side = 1)::int as "duplicatePairs"
+      from pairs cross join lateral (values (1, home), (2, away)) as sides(side, club)
+      group by code, season
+    )
+    select totals.*, coalesce(teams, 0) as teams, coalesce("duplicatePairs", 0) as "duplicatePairs"
+    from totals left join clubs using (code, season)`;
+  const audits = rows.map(row => ({
+    ...row,
+    expected: PURE_ROUND_ROBIN.has(row.code) ? row.teams * (row.teams - 1) : null,
+    duplicatePairs: PURE_ROUND_ROBIN.has(row.code) ? row.duplicatePairs : 0,
+  }));
   return audits.sort((left, right) => left.code.localeCompare(right.code) || left.season.localeCompare(right.season));
 }
 

@@ -133,6 +133,19 @@ describe("the query boundary", () => {
 });
 
 describe("history audits", () => {
+  it("merges renamed clubs, counts a duplicate pairing once and retains playoff-only seasons", async () => {
+    const base = { competition_code: "tr.1", season_label: "2018-19", away_raw: "B" };
+    for (const home_raw of ["Gaziantep FK", "Gazişehir Gaziantep FK", "Gaziantep FK"]) {
+      await snapshot({ ...base, home_raw });
+    }
+    await snapshot({ ...base, season_label: "2019-20", stage: "Final" });
+    const rows = (await auditSeasons(sql)).filter(row => row.code === "tr.1");
+    expect(rows).toMatchObject([
+      { teams: 2, matches: 3, regularMatches: 3, duplicatePairs: 1, expected: 2, finished: 3 },
+      { teams: 0, matches: 1, regularMatches: 0, duplicatePairs: 0, expected: -0, finished: 1 },
+    ]);
+  });
+
   it("counts a league season against its format and ignores playoffs", async () => {
     const rows = [["A", "B"], ["B", "A"], ["A", "C"], ["C", "A"], ["B", "C"], ["C", "B"]];
     for (const [home, away] of rows) await snapshot({ competition_code: "fr.1", season_label: "2011-12", home_raw: home, away_raw: away, round: "Matchday 1", natural_key: `fr-${home}-${away}` });

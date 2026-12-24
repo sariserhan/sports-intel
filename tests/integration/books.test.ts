@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Sql } from "postgres";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchBooks, type Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
@@ -35,14 +35,33 @@ const game = (competition: string, home: string, away: string): BoardGame => ({
 });
 const board: Board = { games: [game("nba", "LA Clippers", "Boston Celtics"), game("eng.1", "Arsenal", "Chelsea")], history: {} };
 
-async function storeSoccer() {
+async function storeSoccer(price = 1.9) {
   const [run] = await sql<{ id: string }[]>`insert into ingest_runs (source_id, job, parser_version) values ('the-odds-api-free', 'test', 't') returning id`;
-  const body = Buffer.from(JSON.stringify([event("Arsenal", "Chelsea", [1.9, 4.2, 3.6])]));
+  const body = Buffer.from(JSON.stringify([event("Arsenal", "Chelsea", [price, 4.2, 3.6])]));
   await sql`insert into source_artifacts (source_id, logical_path, sha256, byte_size, body, first_run_id)
-    values ('the-odds-api-free', 'en.1/2026-12-03T05.json', 'h', ${body.length}, ${body}, ${run!.id})`;
+    values ('the-odds-api-free', 'en.1/2026-12-03T05.json', ${String(price)}, ${body.length}, ${body}, ${run!.id})`;
 }
 
 describe("other books' prices", () => {
+  it("reuses exact price files, rechecks corrections and expiry, and tolerates a lost cache key", async () => {
+    vi.stubEnv("INTEL_CACHE_DIR", dir);
+    vi.stubEnv("INTEL_CACHE_KEY", "test-only");
+    try {
+      const read = (at = now) => fetchBooks(sql, { board: null, path: join(dir, "books.json"), now: at });
+      await storeSoccer();
+      const first = await read();
+      expect(first.soccer["en.1"]!.events).toHaveLength(1);
+      expect(await read()).toEqual(first);
+      vi.stubEnv("INTEL_CACHE_KEY", "rotated");
+      expect(await read()).toEqual(first);
+      await storeSoccer(2.1);
+      const updated = await read();
+      expect(updated.soccer["en.1"]!.events[0]!.books.betmgm!.h2h!.home).toBe(2.1);
+      expect(await read()).toEqual(updated);
+      expect(await read(new Date(now.getTime() + 48 * 3600000))).toMatchObject({ soccer: {}, wide: {} });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("reads soccer from the stored price files and calls the American sports within the spare credits", async () => {
     await storeSoccer();
     const calls: string[] = [];

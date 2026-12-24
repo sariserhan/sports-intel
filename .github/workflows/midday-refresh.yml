@@ -186,9 +186,31 @@ jobs:
         timeout-minutes: 5
         run: python research/multi/football_predictions.py
 
+      - name: Derive a separate key for encrypted forecast caches
+        id: cache_key
+        if: "!cancelled()"
+        env:
+          STATE_KEY: ${{ secrets.INTEL_STATE_KEY }}
+        run: |
+          if [ -n "$STATE_KEY" ]; then
+            key=$(node -e 'console.log(require("node:crypto").createHmac("sha256", process.env.STATE_KEY).update("forecast-cache-v1").digest("hex"))')
+            echo "::add-mask::$key"
+            echo "key=$key" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache/restore@v5
+        if: "!cancelled()"
+        continue-on-error: true
+        with:
+          path: exports/private-cache
+          key: transfer-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: transfer-data-v1-
+
       - name: Other books, the loss review and My bets
         continue-on-error: true
         timeout-minutes: 10
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
         run: |
           pnpm --silent intel books:fetch
           pnpm --silent intel exchanges:fetch
@@ -246,26 +268,6 @@ jobs:
           done
           echo "::error::The paper bettors' ledger was not saved."
           exit 1
-
-      - name: Derive a separate key for encrypted forecast caches
-        id: cache_key
-        if: "!cancelled()"
-        env:
-          STATE_KEY: ${{ secrets.INTEL_STATE_KEY }}
-        run: |
-          if [ -n "$STATE_KEY" ]; then
-            key=$(node -e 'console.log(require("node:crypto").createHmac("sha256", process.env.STATE_KEY).update("forecast-cache-v1").digest("hex"))')
-            echo "::add-mask::$key"
-            echo "key=$key" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/cache/restore@v5
-        if: "!cancelled()"
-        continue-on-error: true
-        with:
-          path: exports/private-cache
-          key: transfer-data-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: transfer-data-v1-
 
       - name: Prepare the forecast snapshot before publishing
         id: prepare_forecasts

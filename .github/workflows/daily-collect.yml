@@ -350,6 +350,8 @@ jobs:
         if: always()
         continue-on-error: true
         timeout-minutes: 5
+        env:
+          INTEL_CACHE_KEY: ${{ steps.cache_key.outputs.key }}
         run: pnpm --silent intel books:fetch
 
       # Kalshi's and Polymarket US's game-winner prices, from their public market data (no key,

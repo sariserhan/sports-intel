@@ -1,3 +1,4 @@
+import { sportsFetch } from "./transport";
 /**
  * Live scores for the Sports Intel page. The page is a snapshot built a few times a day; while an
  * admin has it open it asks here every 15 minutes (every minute while one of its games is in play)
@@ -102,7 +103,7 @@ export function readSharedJson(url: string, request: typeof fetch, cache: Scores
 // No cache option: a page that reads ESPN stays cacheable (ISR); routes read it fresh anyway.
 async function readJson(url: string, request: typeof fetch): Promise<Entry | null> {
   try {
-    const response = await request(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/json" } });
+    const response = await sportsFetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/json" } }, request);
     if (!response.ok) return null;
     return await response.json();
   } catch {

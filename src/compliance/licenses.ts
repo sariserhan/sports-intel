@@ -18,7 +18,7 @@ export const LICENSE_CHECKS: ReadonlyArray<{ sourceId: string; url: string; phra
   { sourceId: "the-odds-api-free", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Using our data to train statistical and machine learning models", "Storing our data and retaining it indefinitely"] },
   // The exchanges' terms pages refuse automated reads (the owner read them, 2026-12-03); the watch
   // checks their API docs still say market data needs no key, which is what this collection relies on.
-  { sourceId: "kalshi-public", url: "https://docs.kalshi.com/getting_started/quick_start_market_data", phrases: ["No authentication headers are required for the endpoints in this guide"] },
+  { sourceId: "kalshi-public", url: "https://docs.kalshi.com/getting_started/quick_start_market_data.md", phrases: ["The requests in this guide do not require authentication.", "external-api-read.kalshi.com/trade-api/v2/events/"] },
   { sourceId: "polymarket-us-public", url: "https://docs.polymarket.us/api-reference/authentication.md", phrases: ["Public endpoints like market data and events don't need one"] },
   { sourceId: "the-odds-api-books", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Storing our data and retaining it indefinitely", "Do not resell, repackage, or redistribute our data"] },
   { sourceId: "the-odds-api-scores", url: "https://the-odds-api.com/terms-and-conditions.html", phrases: ["Storing our data and retaining it indefinitely", "Do not resell, repackage, or redistribute our data"] },

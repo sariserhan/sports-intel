@@ -107,6 +107,16 @@ describe("the licence watch", () => {
     expect(result.failed).toContain("gdelt");
   });
 
+  it("requires both unauthenticated access and the Kalshi events read host", async () => {
+    const { sql } = recording();
+    const statement = "The requests in this guide do not require authentication.";
+    const events = "https://external-api-read.kalshi.com/trade-api/v2/events/{event_ticker}";
+    const check = async (text: string) => (await checkLicenses(sql, pages(text))).failed.includes("kalshi-public");
+    expect(await check(statement + "\n" + events)).toBe(false);
+    expect(await check("Authentication required. " + events)).toBe(true);
+    expect(await check(statement)).toBe(true);
+  });
+
   it("passes when the sentences are still there", async () => {
     const { sql } = recording();
     const text = LICENSE_CHECKS.flatMap((check) => check.phrases).join(" ");

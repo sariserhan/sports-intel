@@ -1,7 +1,7 @@
 import type { FixtureObservation, ParseResult, QuarantinedRow } from "../../ingest/types.js";
 
 export const SOURCE_ID = "wikipedia-results";
-export const PARSER_VERSION = "wikipedia-matrix-2";
+export const PARSER_VERSION = "wikipedia-matrix-3";
 
 export type WikiPage = { code: string; seasonLabel: string; title: string };
 export type WikiRevision = { title: string; revid: number; timestamp: string; content: string };
@@ -33,7 +33,10 @@ export function parseMatrix(revision: WikiRevision, page: WikiPage): ParseResult
   }
   const stated = /\|\s*update\s*=\s*([^\n|]*)/.exec(revision.content)?.[1]?.trim() ?? null;
 
-  const cells = [...revision.content.matchAll(/\|\s*match_([^\s=_|]+)_([^\s=_|]+)\s*=\s*((?:\[\[[^\]]*\]\]|<ref[^>]*>.*?<\/ref>|<ref[^>]*\/>|[^\n|])*)/gs)];
+  // Keep the pipe inside a date template, including dates linked to a derby.
+  // Only a complete day/month placeholder counts as an unplayed fixture.
+  const scheduled = /^\{\{small\s*\|\s*(?:0?[1-9]|[12]\d|3[01])\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s*\}\}(?:\s*\}\})?$/i;
+  const cells = [...revision.content.matchAll(/\|\s*match_([^\s=_|]+)_([^\s=_|]+)\s*=\s*((?:\[\[[^\]]*\]\]|\{\{[^{}\n]*\}\}|<ref[^>]*>.*?<\/ref>|<ref[^>]*\/>|[^\n|])*)/gs)];
   const fixtures: FixtureObservation[] = [];
   const quarantined: QuarantinedRow[] = [];
   let received = 0;
@@ -41,7 +44,9 @@ export function parseMatrix(revision: WikiRevision, page: WikiPage): ParseResult
   cells.forEach((cell, rowIndex) => {
     // "a" marks an upcoming match in this template, and the block's closing braces
     // can follow the last cell. Neither is a result.
-    const value = strip(cell[3]!).replace(/\}\}.*$/s, "").trim();
+    const raw = strip(cell[3]!);
+    if (scheduled.test(raw)) return;
+    const value = raw.replace(/\}\}.*$/s, "").trim();
     if (!value || value === "a") return;
     received += 1;
     const home = names.get(cell[1]!);

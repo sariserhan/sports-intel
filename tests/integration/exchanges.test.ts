@@ -36,6 +36,7 @@ describe("Kalshi and Polymarket US prices", () => {
     const path = join(dir, "exchanges.json");
     const ex = await fetchExchanges(sql, { board, path, now, fetchImpl: fake });
 
+    expect(urls.filter(u => u.includes("kalshi")).every(u => new URL(u).hostname === "external-api-read.kalshi.com")).toBe(true);
     expect(urls.filter((u) => u.includes("kalshi")).map((u) => new URL(u).searchParams.get("series_ticker")).sort()).toEqual(["KXEPLGAME", "KXNBAGAME"]);
     expect(urls.some((u) => u.includes("gateway.polymarket.us/v2/leagues/nba/events"))).toBe(true);
     expect(urls.some((u) => u.includes("gateway.polymarket.us/v2/sports/soccer/events"))).toBe(true);

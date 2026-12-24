@@ -43,6 +43,17 @@ describe("parseMatrix", () => {
     expect(parsed.fixtures[0]?.qualityFlags).toContain("no_match_date");
   });
 
+  it("skips scheduled dates without swallowing scores or unknown templates", () => {
+    const result = parseMatrix(revision(`|name_A=A
+|name_B=B
+|match_A_B={{small|5 Feb}} |match_B_A=2–1
+|match_A_C={{small|awarded}}
+|match_B_C=[[Rotterdam derby|{{small|16 Jan}}]]}}`), PAGE);
+    expect(result.received).toBe(2);
+    expect(result.fixtures).toMatchObject([{ homeRaw: "B", awayRaw: "A", ftHome: 2, ftAway: 1 }]);
+    expect(result.quarantined).toHaveLength(1);
+  });
+
   it("does not read the closing braces as a cell", () => {
     expect(parseMatrix(revision("|name_A=A\n|name_B=B\n|match_A_B=}}<noinclude>"), PAGE).quarantined).toEqual([]);
   });

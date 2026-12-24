@@ -20,7 +20,7 @@ import type { Board } from "./builder.js";
 export const EXCHANGES_PATH = "research/out/exchanges.json";
 export const KALSHI_SOURCE_ID = "kalshi-public";
 export const POLYMARKET_SOURCE_ID = "polymarket-us-public";
-const KALSHI = "https://external-api.kalshi.com/trade-api/v2";
+const KALSHI = "https://external-api-read.kalshi.com/trade-api/v2";
 const POLY = "https://gateway.polymarket.us/v2";
 
 /** Board competition to Kalshi's game-winner series, read from GET /series?category=Sports on 2026-12-03. */

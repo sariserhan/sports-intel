@@ -325,8 +325,8 @@ export const SOURCES: readonly SourceDefinition[] = [
     redistributionUse: "prohibited",
     resultsRole: "none",
     thirdPartyRights: "review_required",
-    endpoints: ["https://external-api.kalshi.com/trade-api/v2/events"],
-    allowedHosts: ["external-api.kalshi.com"],
+    endpoints: ["https://external-api-read.kalshi.com/trade-api/v2/events"],
+    allowedHosts: ["external-api-read.kalshi.com"],
     supportedLeagues: ["NBA", "NHL", "NFL", "NCAA men's basketball", "NCAA football", "football: big five, EFL, cups, Europe, Turkey, Saudi, MLS and more"],
     freshnessSlaHours: 48,
     // Public reads have a per-IP budget; about 30 series a day, one page each.

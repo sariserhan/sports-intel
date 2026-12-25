@@ -1265,7 +1265,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     // Each side's place in its league table, when the game is a league game ("4th of 20").
     const place = (side) => (g.rank?.[side] && g.rank.of ? `<span class="bs-rank" data-tip="${esc(`${side === "home" ? g.home : g.away}: ${ordinal(g.rank[side])} of ${g.rank.of} in the table`)}">${ordinal(g.rank[side])} of ${g.rank.of}</span>` : "");
     return `<article class="bs-game${off ? " started" : ""}"><div class="bs-game-head"><span class="time">${esc(clock(g.kickoff))}</span><div><div class="team bs-teams"><span class="bs-side">${esc(g[first])}${place(first)}</span><span class="muted bs-sep">${us ? "@" : "v"}</span><span class="bs-side">${esc(g[second])}${place(second)}</span></div>
-      <div class="muted small">${esc(sportName(g.sport))} · ${league(g.competition)}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
+      <div class="muted small bs-meta">${esc(sportName(g.sport))} · ${league(g.competition)}${form}${out.length ? ` · Out: ${out.join(" · ")}` : ""}${off ? " · started" : ""}</div>${metLine(g)}${anLine(g)}${pressBlock(g)}</div></div>${groups}</article>`;
   }
 
   function drawList() {

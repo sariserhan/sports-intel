@@ -218,7 +218,8 @@ export const ODDS_COMPARE_SCRIPT = `
   for(const t of list.querySelectorAll("time.oc-readt")){const d=new Date(t.getAttribute("datetime"));if(Number.isFinite(d.getTime()))t.textContent=d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})}
   const books=(v,save)=>{list.classList.toggle("oc-us",v==="us");for(const b of document.querySelectorAll("[data-ocb]"))b.setAttribute("aria-pressed",String(b.dataset.ocb===v));if(save)put("books",v)};
   const format=(v,save)=>{for(const p of document.querySelectorAll(".oc-p")){const d=Number(p.dataset.dec);p.textContent=v==="decimal"?d.toFixed(2):am(d)}for(const b of document.querySelectorAll("[data-ocf]"))b.setAttribute("aria-pressed",String(b.dataset.ocf===v));if(save)put("format",v)};
-  const country=()=>document.documentElement.dataset.country||"US";
+  // US territories count as the US: its licensed books take bets there.
+  const country=()=>{const c=document.documentElement.dataset.country||"US";return ["PR","GU","VI","AS","MP"].includes(c)?"US":c};
   books(get("books")||(country()==="US"?"us":"all"));format(get("format")||"american");
   document.addEventListener("sv:country",()=>{if(!get("books"))books(country()==="US"?"us":"all")});
   document.addEventListener("click",(ev)=>{const b=ev.target.closest&&ev.target.closest("[data-ocb],[data-ocf]");if(!b)return;if(b.dataset.ocb)books(b.dataset.ocb,true);else format(b.dataset.ocf,true)});

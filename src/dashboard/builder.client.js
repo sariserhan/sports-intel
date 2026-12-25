@@ -1121,8 +1121,13 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
    * then kept in this browser: none takes bets in a US state. Added to whichever books are chosen.
    */
   const EU = Array.isArray(D.books && D.books.eu) ? D.books.eu : [];
-  let euOn = false;
-  try { euOn = localStorage.getItem("px-eu") === "1"; } catch {}
+  // Until the reader picks, on for a reader outside the US and its territories (ScoreVane tells the page
+  // their country as data-country, then sends sv:country); off where the country is unknown.
+  const US_LIKE = ["US", "PR", "GU", "VI", "AS", "MP"];
+  const abroad = () => { const c = document.documentElement.dataset.country; return !!c && !US_LIKE.includes(c); };
+  const euSaved = () => { try { return localStorage.getItem("px-eu"); } catch { return null; } };
+  let euOn = euSaved() === null ? abroad() : euSaved() === "1";
+  document.addEventListener("sv:country", () => { if (euSaved() === null && abroad() !== euOn) { euOn = abroad(); redrawPrices(); } });
   const bookName = (k) => (PRICE_BOOKS.find(([b]) => b === k) || [k, (D.books && D.books.names && D.books.names[k]) || k])[1];
   let chosen = PRICE_BOOKS.map(([k]) => k);
   /** The books a price may come from: the chosen ones, and the European ones when switched on. */

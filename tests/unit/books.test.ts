@@ -36,8 +36,7 @@ describe("other books' prices", () => {
   });
 
   it("asks for up to ten books as one region, so a market costs one credit", () => {
-    expect(new URL(booksUrl("basketball_nba", ["h2h"])).searchParams.get("bookmakers")!.split(",").length).toBeLessThanOrEqual(10);
-    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle,williamhill_us&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
+    expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
   });
 
   it("spends only what soccer prices and scores leave under the ceiling, spread over the month", () => {

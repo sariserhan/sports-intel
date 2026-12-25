@@ -95,7 +95,7 @@ describe("other books' prices", () => {
     expect(Object.keys(books.sports)).toEqual(["basketball_nba"]);
     expect(books.credits).toMatchObject({ used: 0, spent: 1 });
     expect(calls).toHaveLength(1);
-    expect(decodeURIComponent(calls[0]!)).toContain("basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle,williamhill_us&markets=h2h");
+    expect(decodeURIComponent(calls[0]!)).toContain("basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle&markets=h2h");
     expect(JSON.parse(await readFile(path, "utf8")) as Books).toEqual(books);
 
     // The key never reaches a stored URL; the account's count goes where the soccer ceiling reads it.

@@ -43,13 +43,10 @@ export const EU_BOOK_NAMES: Record<EuBook, string> = {
   betclic_fr: "Betclic (FR)", pmu_fr: "PMU (FR)", codere_it: "Codere (IT)",
 };
 export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP | EuBook;
-/**
- * Fetched with the American sports for the Odds tab only (Caesars is williamhill_us): shown and compared
- * there, never offered as a price in Build a slip or Value. With BOOKMAKERS and Pinnacle this is 10 books,
- * which The Odds API bills as one region, so it costs no extra credits; an 11th would double the cost.
+/*
+ * Not fetched: Caesars (williamhill_us) and Fanatics, which The Odds API sends only on paid plans; this
+ * project stays on the free one. Asking for them returns nothing, so they are left out on purpose.
  */
-export const ODDS_TAB_BOOKS = ["williamhill_us"] as const;
-const FETCHED = [...BOOKMAKERS, SHARP, ...ODDS_TAB_BOOKS] as const;
 export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle", ...EU_BOOK_NAMES };
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
@@ -166,7 +163,7 @@ export function planCalls(board: Board | null, previous: Books | null, credits: 
 }
 
 export function booksUrl(sport: string, markets: readonly string[]) {
-  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?bookmakers=${FETCHED.join(",")}&markets=${markets.join(",")}&oddsFormat=decimal&dateFormat=iso`;
+  return `https://api.the-odds-api.com/v4/sports/${sport}/odds?bookmakers=${[...BOOKMAKERS, SHARP].join(",")}&markets=${markets.join(",")}&oddsFormat=decimal&dateFormat=iso`;
 }
 
 export function loadBooks(path = BOOKS_PATH): Books | null {
@@ -271,7 +268,7 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
           // Logged under the soccer prices' id: their ceiling reads the account's latest count from there.
           await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values (${ODDS_SOURCE_ID}, ${header("x-requests-used")}, ${header("x-requests-remaining")}, ${header("x-requests-last")})`;
           spent += header("x-requests-last") ?? call.markets.length;
-          books.sports[call.sport] = { at: now.toISOString(), markets: call.markets, events: parseBookEvents(response.body, FETCHED) };
+          books.sports[call.sport] = { at: now.toISOString(), markets: call.markets, events: parseBookEvents(response.body) };
         } catch (error) {
           faults.push(`${call.sport}: ${error instanceof Error ? error.message : String(error)}`);
         }

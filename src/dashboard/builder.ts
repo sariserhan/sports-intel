@@ -254,7 +254,10 @@ export const BUILDER_STYLE = `
 main{transition:padding-right .2s ease}@media (prefers-reduced-motion:reduce){main{transition:none}}
 @media (min-width:901px) and (max-width:1199px){.bs-slip{width:320px}body.slip-open main:has(#build:not([hidden])){padding-right:348px}body.slip-open #picks .day{margin-right:320px}}
 @media (min-width:1200px){body.slip-open main:has(#build:not([hidden])){padding-right:392px}body.slip-open #picks .day{margin-right:364px}}
-.bs-odd{max-width:100%}.bs-odd-t{overflow-wrap:anywhere}.bs-game-head{flex-wrap:wrap}.bs-game-head>*{min-width:0}.bs-leg>div{min-width:0;overflow-wrap:anywhere}
+.bs-odd{max-width:100%}.bs-odd-t{overflow-wrap:anywhere}.bs-game-head{flex-wrap:wrap}.bs-game-head>*{min-width:0}
+/* The card's width, not its content, decides whether the head sits beside the time or below it: opening
+   Local press (long headlines) used to push the whole head below the time on a wide screen. */
+.bs-game-head>div{flex:1 1 300px}.bs-leg>div{min-width:0;overflow-wrap:anywhere}
 .bs-track{margin:0 0 8px;padding:6px 9px;border-radius:8px;background:var(--raised);color:var(--text2);line-height:1.35}.bs-legs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.bs-leg{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:8px 0 8px 10px;border-bottom:1px solid var(--line);border-left:3px solid var(--line2)}.bs-leg.ok{border-left-color:var(--good)}.bs-leg.held{border-left-color:var(--warning)}
 .bs-leg-n{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.bs-x{background:none;border:0;color:var(--text3);font-size:13px;padding:4px}.bs-x:hover{color:var(--critical)}.bs-hint{padding:10px 0;border:0}
 #bs-report,#fav-list{scroll-margin-top:60px}.robin td:first-child{white-space:nowrap}.bs-note{margin:0}.bs-note:empty{display:none}.bs-cost{margin:0}.bs-cost:empty{display:none}

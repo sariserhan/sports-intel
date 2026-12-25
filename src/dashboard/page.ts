@@ -304,7 +304,10 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
   // Competitions with a game in the next week first, the frozen model's leagues (crested) before the
   // rest by name; then, greyed, those with results only, so a winter break does not lead the row.
   const week = now.getTime() + 7 * 86400e3;
-  const soon = new Set([...matches.filter((m) => m.kickoff && m.kickoff.getTime() >= now.getTime() - 3 * 3600e3 && m.kickoff.getTime() <= week).map((m) => m.code),
+  // A game with only a date (no kickoff time yet) counts by its day.
+  const today = now.toISOString().slice(0, 10), lastDay = new Date(week).toISOString().slice(0, 10);
+  const comingUp = (m: Match) => m.kickoff ? m.kickoff.getTime() >= now.getTime() - 3 * 3600e3 && m.kickoff.getTime() <= week : !m.outcome && m.day >= today && m.day <= lastDay;
+  const soon = new Set([...matches.filter(comingUp).map((m) => m.code),
     ...others.filter((r) => { const t = Date.parse(r.kickoff); return t >= now.getTime() - 3 * 3600e3 && t <= week; }).map((r) => r.league)]);
   const byActive = (codes: string[]) => [...codes.filter((c) => soon.has(c)), ...codes.filter((c) => !soon.has(c))];
   const ours = byActive([...new Set(matches.map((match) => match.code))].sort());

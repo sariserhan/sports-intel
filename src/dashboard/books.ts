@@ -192,6 +192,8 @@ function stillAhead(prices: Record<string, Priced>, now: Date) {
 /** The latest stored soccer price file per league from the last day and a half. Costs nothing. */
 async function soccerFromStore(sql: Sql, now: Date) {
   const since = new Date(now.getTime() - HORIZON_HOURS * 3_600_000);
+  // The cached keys go as JSON, not a text[] parameter: on a fresh connection, this first query is
+  // built before postgres.js knows the array types, and sent "" for the list ("malformed array literal").
   // Select the latest in-window artifact on every run. Only omit its body
   // when the exact immutable ID and content hash are in our authenticated cache.
   const cache = privateCache<Map<string, Uint8Array>>("soccer-books-v1");
@@ -199,7 +201,7 @@ async function soccerFromStore(sql: Sql, now: Date) {
   const next = new Map<string, Uint8Array>();
   const rows = await sql<{ path: string; key: string; body: string | null; at: Date }[]>`
     select logical_path as path, key, first_fetched_at as at,
-      case when key = any(${sql.array([...previous.keys()], 25)}::text[]) then null else encode(body, 'base64') end as body
+      case when key in (select jsonb_array_elements_text(${sql.json([...previous.keys()])}::jsonb)) then null else encode(body, 'base64') end as body
     from (
       select distinct on (split_part(logical_path, '/', 1)) logical_path, id::text || ':' || sha256 as key, body, first_fetched_at
       from source_artifacts where source_id = ${ODDS_SOURCE_ID} and first_fetched_at >= ${since}

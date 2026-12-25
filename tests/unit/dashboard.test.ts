@@ -444,6 +444,18 @@ describe("the Predictions tab with every other competition", () => {
     expect(inter).toContain("League games only");
   });
 
+  it("counts a ten-league game that has a date but no kickoff time yet as coming up", () => {
+    const game = (key: string, code: string, day: string, kickoff: Date | null, outcome: string | null = null) => ({
+      key, code, home: `H${key}`, away: `A${key}`, kickoff, day, lightgbm: { home: 0.5, draw: 0.3, away: 0.2 }, elo: null, dixonColes: null,
+      market: null, over25: null, btts: null, decision: null, outcome, score: outcome ? "1-0" : null }) as unknown as Dashboard["predictions"][number];
+    const html = renderDashboard(dashboard({ loadedAt: new Date("2026-12-25T22:00:00Z"), predictions: [
+      game("a", "sco.1", "2026-12-26", null), game("b", "de.1", "2026-12-20", null, "home"), game("c", "en.1", "2026-12-26", new Date("2026-12-26T15:00:00Z"))] }));
+    const filters = html.slice(html.indexOf('data-pick="predictions"'), html.indexOf("</div>", html.indexOf('data-pick="predictions"')));
+    expect(filters).toContain('class="filter" data-league="sco.1"');
+    expect(filters).toContain('class="filter idle" data-league="de.1"');
+    expect(filters.indexOf('data-league="sco.1"')).toBeLessThan(filters.indexOf('data-league="de.1"'));
+  });
+
   it("puts competitions with a game in the next week first and greys those with results only", () => {
     const later = { ...football, leagues: ["eng.2", "uefa.champions"], games: [...football.games,
       { id: "4", league: "eng.2", kickoff: "2026-12-01T15:00Z", home: "Bolton", away: "Burnley", analyst: [0.5, 0.3, 0.2] as [number, number, number], market: null, engine: null }] };

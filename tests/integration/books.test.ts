@@ -1,12 +1,12 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Sql } from "postgres";
+import postgres, { type Sql } from "postgres";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchBooks, type Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
-import { createIntelDatabase } from "./harness.js";
+import { createIntelDatabase, databaseUrl } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
 let sql: Sql;
@@ -43,6 +43,23 @@ async function storeSoccer(price = 1.9) {
 }
 
 describe("other books' prices", () => {
+  it("reads the stored soccer prices as the first query of a fresh connection, with a cache", async () => {
+    // books:fetch opens its own connection, and this query is its first: a text[] parameter went out
+    // as "" there ("malformed array literal"), and Build a slip kept old prices.
+    vi.stubEnv("INTEL_CACHE_DIR", dir);
+    vi.stubEnv("INTEL_CACHE_KEY", "test-only");
+    try {
+      await storeSoccer();
+      for (let round = 0; round < 2; round++) {   // first with no cache, then with one key cached
+        const fresh = postgres(databaseUrl(database.name), { max: 1, onnotice: () => {} });
+        try {
+          const books = await fetchBooks(fresh, { board: null, path: join(dir, "books.json"), now });
+          expect(books.soccer["en.1"]!.events).toHaveLength(1);
+        } finally { await fresh.end({ timeout: 2 }); }
+      }
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("reuses exact price files, rechecks corrections and expiry, and tolerates a lost cache key", async () => {
     vi.stubEnv("INTEL_CACHE_DIR", dir);
     vi.stubEnv("INTEL_CACHE_KEY", "test-only");

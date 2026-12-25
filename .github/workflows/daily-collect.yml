@@ -347,6 +347,7 @@ jobs:
           key: books-${{ github.run_id }}
           restore-keys: books-
       - name: Price other books
+        id: books
         if: always()
         continue-on-error: true
         timeout-minutes: 5
@@ -743,6 +744,15 @@ jobs:
         with:
           path: research/out/nfl/ratings-ledger.json
           key: nfl-ratings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Pricing other books may fail without stopping the run, but not unnoticed: Build a slip and the
+      # Odds tab then keep old prices (a failing query kept the 24 Dec prices for a day while runs were green).
+      # Checked here, after every other step has run, so the alert below opens.
+      - name: Check the other books' prices were read
+        if: "!cancelled() && steps.books.outcome == 'failure'"
+        run: |
+          echo "::error::Price other books failed, so Build a slip and the Odds tab keep their old prices. See that step's log."
+          exit 1
 
       - name: Raise an alert
         if: failure()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseBookEvents, widen, type Books } from "../../src/dashboard/books.js";
-import { bookName, compare, comparedGames, renderOddsCompare } from "../../src/dashboard/odds-compare.js";
+import { ageOf, american, bookName, compare, comparedGames, isUsLicensed, renderOddsCompare } from "../../src/dashboard/odds-compare.js";
 
 const GAME = {
   home: "Arsenal", away: "Chelsea", commence: "2026-12-20T15:00:00Z",
@@ -35,10 +35,11 @@ describe("the Odds tab's comparison", () => {
     expect(f.home!).toBeGreaterThan(2.0);
   });
 
-  it("says when the best prices together pay whatever happens", () => {
-    expect(g.bestBook).toBeCloseTo(1 / 2.1 + 1 / 3.6 + 1 / 4.2, 9);
-    const sure = compare({ ...GAME, books: { a: { home: 2.2, draw: 3.4, away: 3.3 }, b: { home: 1.9, draw: 4.4, away: 3.8 } } }, "en.1", "Premier League", false);
-    expect(sure.bestBook!).toBeLessThan(1);
+  it("no longer shows a 'pays either way' badge", () => {
+    const books = { fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: { "en.1": { at: "2026-12-14T05:30:00Z", events: [{ ...GAME, books: { a: { home: 2.2, draw: 3.4, away: 3.3 }, b: { home: 1.9, draw: 4.4, away: 3.8 } } }] } } } as Books;
+    const html = renderOddsCompare(books, new Date("2026-12-14T06:00:00Z"));
+    expect(html).toContain("oc-game");
+    expect(html).not.toMatch(/Pays either way|oc-sure/);
   });
 
   it("puts the away side first and has no draw in the US sports", () => {
@@ -55,8 +56,8 @@ describe("the Odds tab's comparison", () => {
     ] }]);
     const books = {
       fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {},
-      sports: { basketball_nba: { at: "x", markets: ["h2h"], events: parseBookEvents(raw) } },
-      wide: { "en.1": { at: "x", events: [GAME, { ...GAME, home: "Old", commence: "2026-12-01T15:00:00Z" }] } },
+      sports: { basketball_nba: { at: "2026-12-14T05:00:00Z", markets: ["h2h"], events: parseBookEvents(raw) } },
+      wide: { "en.1": { at: "2026-12-14T04:00:00Z", events: [GAME, { ...GAME, home: "Old", commence: "2026-12-01T15:00:00Z" }] } },
     } as Books;
     const games = comparedGames(books, new Date("2026-12-14T06:00:00Z"));
     expect(games.map((x) => `${x.leagueName}:${x.home}`)).toEqual(["NBA:Celtics", "Premier League:Arsenal"]);
@@ -75,7 +76,7 @@ describe("the Odds tab's comparison", () => {
   });
 
   it("escapes team names", () => {
-    const books = { fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: { "en.1": { at: "x", events: [{ ...GAME, home: "<b>x</b>" }] } } } as Books;
+    const books = { fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: { "en.1": { at: "2026-12-14T05:00:00Z", events: [{ ...GAME, home: "<b>x</b>" }] } } } as Books;
     expect(renderOddsCompare(books, new Date("2026-12-14T06:00:00Z"))).not.toContain("<b>x</b>");
   });
 });
@@ -85,5 +86,81 @@ describe("exchanges on the Odds tab", () => {
     const g = compare({ home: "A", away: "B", commence: "2026-12-20T15:00:00Z", books: { betfair_ex_eu: { home: 2.5, draw: 3.6, away: 3.4 }, pinnacle: { home: 2.3, draw: 3.4, away: 3.1 } } }, "en.1", "Premier League", false);
     expect(g.rows.map((r) => r.key)).toContain("betfair_ex_eu");
     expect(g.best.home).toEqual({ price: 2.3, keys: ["pinnacle"] });
+  });
+});
+
+describe("American odds", () => {
+  it("converts decimal prices", () => {
+    expect(american(2.31)).toBe("+131");
+    expect(american(1.57)).toBe("-175");
+    expect(american(2)).toBe("+100");
+    expect(american(1.5)).toBe("-200");
+    expect(american(11)).toBe("+1000");
+    expect(american(1)).toBe("–");
+  });
+  it("prints American by default and keeps the decimal for the switch", () => {
+    const books = { fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: { "en.1": { at: "2026-12-14T05:30:00Z", events: [GAME] } } } as Books;
+    const html = renderOddsCompare(books, new Date("2026-12-14T06:00:00Z"));
+    expect(html).toContain('<span class="oc-p" data-dec="2.10">+110</span>');
+    expect(html).toContain('data-ocf="american" aria-pressed="true"');
+  });
+});
+
+describe("US sportsbooks only", () => {
+  const NBA = { home: "Celtics", away: "Spurs", commence: "2026-12-20T00:30:00Z", books: {
+    draftkings: { home: 1.6, away: 2.4 }, fanduel: { home: 1.65, away: 2.3 },
+    bovada: { home: 1.7, away: 2.6 }, pinnacle: { home: 1.68, away: 2.5 }, fliff: { home: 1.75, away: 2.45 }, betfair_ex_eu: { home: 1.8, away: 2.7 },
+  } };
+  it("knows which books are licensed by US states", () => {
+    for (const k of ["betmgm", "draftkings", "fanduel", "williamhill_us", "betrivers", "espnbet", "fanatics", "hardrockbet", "ballybet", "betparx"]) expect(isUsLicensed(k)).toBe(true);
+    for (const k of ["bovada", "pinnacle", "fliff", "williamhill", "betfair_ex_eu", "onexbet"]) expect(isUsLicensed(k)).toBe(false);
+  });
+  it("takes the best price from licensed US books only, and from every book in the other view", () => {
+    const g = compare(NBA, "basketball_nba", "NBA", true, "2026-12-19T20:00:00Z");
+    expect(g.bestUs.home).toEqual({ price: 1.65, keys: ["fanduel"] });
+    expect(g.bestUs.away).toEqual({ price: 2.4, keys: ["draftkings"] });
+    expect(g.best.home).toEqual({ price: 1.75, keys: ["fliff"] });
+    expect(g.best.away).toEqual({ price: 2.6, keys: ["bovada"] });
+  });
+  it("starts in the US view, marking non-US rows and the US best price", () => {
+    const books = { fetched: "2026-12-19T21:00:00Z", credits: null, note: null, soccer: {}, wide: {}, sports: { basketball_nba: { at: "2026-12-19T20:00:00Z", markets: ["h2h"], events: [] } } } as unknown as Books;
+    const html = renderOddsCompare({ ...books, wide: { "en.1": { at: "2026-12-19T20:00:00Z", events: [NBA] } } } as unknown as Books, new Date("2026-12-19T21:00:00Z"));
+    const row = (name: string) => html.split("<tr").find((r) => r.includes(`</span> ${name}`)) ?? "";
+    expect(row("DraftKings")).not.toContain("oc-int");
+    expect(row("Bovada")).toContain("oc-int");
+    expect(row("Fliff")).toContain("sweepstakes");
+    expect(row("Fliff")).toContain("oc-int");
+    expect(row("DraftKings")).toContain("oc-top-us");
+    expect(html).toContain("2 US books");
+  });
+  it("says so when a game has no US price", () => {
+    const books = { fetched: "2026-12-14T05:00:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: { "en.1": { at: "2026-12-14T05:30:00Z", events: [GAME] } } } as Books;
+    const html = renderOddsCompare(books, new Date("2026-12-14T06:00:00Z"));
+    expect(html).toContain('<div id="oc-list" class="oc-us">');
+    expect(html).toContain("No US sportsbook price for this game.");
+    expect(html).toContain('data-ocb="us" aria-pressed="true"');
+  });
+});
+
+describe("old prices", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  it("is fresh up to 3 hours, old up to 12, then hidden; an unknown time is never shown", () => {
+    expect(ageOf("2026-12-14T09:00:00Z", now)).toBe("fresh");
+    expect(ageOf("2026-12-14T08:59:00Z", now)).toBe("old");
+    expect(ageOf("2026-12-14T00:00:00Z", now)).toBe("old");
+    expect(ageOf("2026-12-13T23:59:00Z", now)).toBe("hidden");
+    expect(ageOf("x", now)).toBe("hidden");
+  });
+  it("shows when the prices were read, with the zone, marks old ones and leaves out the stale", () => {
+    const books = { fetched: "2026-12-14T11:59:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: {
+      "en.1": { at: "2026-12-14T07:00:00Z", events: [GAME] },
+      "es.1": { at: "2026-12-13T20:00:00Z", events: [{ ...GAME, home: "Stale FC" }] },
+    } } as Books;
+    const html = renderOddsCompare(books, now);
+    expect(html).toContain('Prices read <time class="oc-readt" datetime="2026-12-14T07:00:00.000Z">Dec 14, 7:00 AM UTC</time>');
+    expect(html).not.toContain("11:59");
+    expect(html).toContain('class="oc-game oc-is-old"');
+    expect(html).not.toContain("Stale FC");
+    expect(comparedGames(books, now).map((g) => g.home)).toEqual(["Arsenal"]);
   });
 });

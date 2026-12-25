@@ -1116,8 +1116,17 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
    * compare: it takes no bets from the US.
    */
   const PRICE_BOOKS = [["draftkings", "DraftKings"], ["betmgm", "BetMGM"], ["fanduel", "FanDuel"], ["betrivers", "BetRivers"], ["espnbet", "theScore Bet"], ["hardrockbet", "Hard Rock Bet"], ["ballybet", "Bally Bet"], ["betparx", "betPARX"], ["pinnacle", "Pinnacle"], ["kalshi", "Kalshi"], ["polymarket", "Polymarket"]];
-  const bookName = (k) => (PRICE_BOOKS.find(([b]) => b === k) || [k, k])[1];
+  /**
+   * European books (books.ts EU_BOOKS), soccer only, behind their own switch, off until turned on and
+   * then kept in this browser: none takes bets in a US state. Added to whichever books are chosen.
+   */
+  const EU = Array.isArray(D.books && D.books.eu) ? D.books.eu : [];
+  let euOn = false;
+  try { euOn = localStorage.getItem("px-eu") === "1"; } catch {}
+  const bookName = (k) => (PRICE_BOOKS.find(([b]) => b === k) || [k, (D.books && D.books.names && D.books.names[k]) || k])[1];
   let chosen = PRICE_BOOKS.map(([k]) => k);
+  /** The books a price may come from: the chosen ones, and the European ones when switched on. */
+  const pool = () => (euOn && EU.length ? [...chosen, ...EU] : chosen);
   try { const c = JSON.parse(localStorage.getItem("px-books") || "null"); const ok = Array.isArray(c) ? c.filter((k) => PRICE_BOOKS.some(([b]) => b === k)) : []; if (ok.length) chosen = ok; } catch {}
   const allChosen = () => chosen.length === PRICE_BOOKS.length;
   const isExchange = (k) => !!(E.BOOKS[k] && E.BOOKS[k].exchange);
@@ -1126,7 +1135,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   /** A leg's price at each chosen book, best first, as {book, price, net, cents?, est?}: net is what $1 returns, after an exchange's fee. */
   function quotes(l) {
     const out = [];
-    for (const k of chosen) {
+    for (const k of pool()) {
       if (isExchange(k)) { const c = l.ex && l.ex[k]; if (c > 0 && c < 1) out.push({ book: k, price: 1 / c, net: E.exchangePrice(c, E.BOOKS[k].taker).net, cents: c }); continue; }
       const p = priceAt(l, k);
       if (p) out.push({ book: k, price: p, net: p, est: k === "draftkings" && !(l.x && l.x.draftkings) && !!l.e });
@@ -1143,7 +1152,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   /** The best price for a whole slip at one chosen sportsbook that prices every leg, as {book, price}, or null. */
   function slipBook(ls) {
     let top = null;
-    for (const k of chosen) {
+    for (const k of pool()) {
       const ps = ls.map((l) => priceAt(l, k));
       if (!ls.length || ps.some((p) => !p)) continue;
       const price = ps.reduce((a, b) => a * b, 1);
@@ -1151,7 +1160,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     }
     return top;
   }
-  const noneText = () => (chosen.length === 1 ? `No ${bookName(chosen[0])} price` : "None of your books prices it");
+  const noneText = () => (pool().length === 1 ? `No ${bookName(pool()[0])} price` : "None of your books prices it");
   /**
    * The price filled in for a leg at a sportsbook, so nothing has to be typed: BetMGM's from this
    * morning where it had one, else DraftKings' (not an estimated one). Exchanges stay blank: each leg there is a trade of
@@ -2121,16 +2130,21 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   function drawBooks() {
     const box = $("px-books"); if (!box) return;
     const all = allChosen();
-    box.innerHTML = `<span class="muted small">Prices from</span><button type="button" class="px-book" data-b="" aria-pressed="${all}">All</button>${PRICE_BOOKS.map(([k, t]) => `<button type="button" class="px-book" data-b="${k}" aria-pressed="${!all && chosen.includes(k)}"${k === "pinnacle" ? ' data-tip="The sharpest book: to compare with, it takes no bets from the US"' : isExchange(k) ? ' data-tip="An exchange: its price is shown after the taker fee"' : ""}>${esc(t)}</button>`).join("")}`;
+    box.innerHTML = `<span class="muted small">Prices from</span><button type="button" class="px-book" data-b="" aria-pressed="${all}">All</button>${PRICE_BOOKS.map(([k, t]) => `<button type="button" class="px-book" data-b="${k}" aria-pressed="${!all && chosen.includes(k)}"${k === "pinnacle" ? ' data-tip="The sharpest book: to compare with, it takes no bets from the US"' : isExchange(k) ? ' data-tip="An exchange: its price is shown after the taker fee"' : ""}>${esc(t)}</button>`).join("")}${EU.length ? `<span class="px-sep" aria-hidden="true"></span><button type="button" class="px-book" data-eu="1" aria-pressed="${euOn}" data-tip="${esc(`Soccer only, added to the books above: ${EU.map(bookName).join(", ")}. Licensed in European countries, none in a US state.`)}">European books</button>` : ""}`;
   }
   function chooseBook(k) {
     const all = allChosen();
     chosen = !k ? PRICE_BOOKS.map(([b]) => b) : all ? [k] : chosen.includes(k) ? chosen.filter((b) => b !== k) : PRICE_BOOKS.map(([b]) => b).filter((b) => b === k || chosen.includes(b));
     if (!chosen.length) chosen = PRICE_BOOKS.map(([b]) => b);
     try { localStorage.setItem("px-books", JSON.stringify(chosen)); } catch {}
-    drawBooks(); drawList(); drawSlip(); drawFavs(); drawValue(); drawPicks();
+    redrawPrices();
   }
-  if ($("px-books")) $("px-books").addEventListener("click", (ev) => { const b = ev.target.closest(".px-book"); if (b) chooseBook(b.dataset.b); });
+  function redrawPrices() { drawBooks(); drawList(); drawSlip(); drawFavs(); drawValue(); drawPicks(); }
+  if ($("px-books")) $("px-books").addEventListener("click", (ev) => {
+    const b = ev.target.closest(".px-book"); if (!b) return;
+    if (b.dataset.eu) { euOn = !euOn; try { localStorage.setItem("px-eu", euOn ? "1" : "0"); } catch {} redrawPrices(); return; }
+    chooseBook(b.dataset.b);
+  });
   /**
    * The Picks tab's prices (weekly.ts marks each with its leg's key): the best among the chosen books,
    * and each slip's price and return at the best one sportsbook that prices all its legs. A leg not on

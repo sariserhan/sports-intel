@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachBooks, booksAllowance, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, sharpChance, SOCCER_DAILY_CREDITS, type Books } from "../../src/dashboard/books.js";
+import { attachBooks, booksAllowance, EU_BOOK_NAMES, EU_BOOKS, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, sharpChance, SOCCER_DAILY_CREDITS, type Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
 
 const raw = [{
@@ -113,10 +113,29 @@ describe("other books' prices", () => {
     expect(board.games[0]!.legs[0]!.pf).toBe(home);
   });
 
+  it("adds the European books' prices to soccer legs only", () => {
+    const outcomes = (h: number, a: number, d: number) => [{ key: "h2h", outcomes: [{ name: "Arsenal", price: h }, { name: "Chelsea", price: a }, { name: "Draw", price: d }] }];
+    const soccer = [{ ...raw[0], home_team: "Arsenal", away_team: "Chelsea", bookmakers: [
+      { key: "unibet_fr", markets: outcomes(2.1, 3.9, 3.5) }, { key: "williamhill", markets: outcomes(2.05, 4.0, 3.4) }, { key: "onexbet", markets: outcomes(2.3, 4.4, 3.9) }] }];
+    const books: Books = { fetched: "", sports: {}, credits: null, note: null, soccer: { "en.1": { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(soccer), null) } } };
+    const board: Board = { games: [game({ competition: "eng.1", home: "Arsenal", away: "Chelsea", kickoff: "2026-12-04T00:10Z" })], history: {} };
+    const out = attachBooks(board, books)!;
+    // 1xBet is in the file but not on the list.
+    expect(board.games[0]!.legs[0]!.x).toEqual({ unibet_fr: 2.1, williamhill: 2.05 });
+    expect(out.names.unibet_fr).toBe("Unibet (FR)");
+    expect(out.eu).toContain("williamhill");
+    // The American sports' events never carry them, even if a file did.
+    const nba = [{ ...raw[0], bookmakers: [...raw[0]!.bookmakers!, { key: "unibet_fr", markets: [{ key: "h2h", outcomes: [{ name: raw[0]!.home_team, price: 9 }, { name: raw[0]!.away_team, price: 1.1 }] }] }] }];
+    const us: Books = { fetched: "", soccer: {}, credits: null, note: null, sports: { basketball_nba: { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(nba), null) } } };
+    const nbaBoard: Board = { games: [game()], history: {} };
+    attachBooks(nbaBoard, us);
+    expect(nbaBoard.games[0]!.legs[0]!.x?.unibet_fr).toBeUndefined();
+  });
+
   it("puts each book's price on the board's legs, without touching games it cannot match", () => {
     const books: Books = { fetched: "", soccer: {}, credits: null, note: null, sports: { basketball_nba: { at: "2026-12-03T05:20:00Z", markets: ["h2h"], events: parseBookEvents(JSON.stringify(raw)) } } };
     const board: Board = { games: [game(), game({ id: "2", competition: "nhl" })], history: {} };
-    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle" } });
+    expect(attachBooks(board, books)).toEqual({ at: { nba: "2026-12-03T05:20:00Z" }, names: { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle", ...EU_BOOK_NAMES }, eu: [...EU_BOOKS] });
     expect(board.games[0]!.legs[0]!.x).toEqual({ betmgm: 2.2, draftkings: 2.15 });
     expect(board.games[0]!.legs[3]!.x).toBeUndefined();
     expect(board.games[1]!.legs[0]!.x).toBeUndefined();

@@ -29,7 +29,20 @@ export const BOOKMAKERS = ["betmgm", "draftkings", "fanduel", "betrivers", "espn
  * names it among its bookmakers, which costs nothing more, since up to 10 bookmakers count as one region.
  */
 export const SHARP = "pinnacle";
-export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP;
+/**
+ * European sportsbooks, soccer only: the stored soccer files already carry The Odds API's EU region
+ * (for Pinnacle), so they cost nothing. Build a slip offers them behind their own "European books"
+ * switch, off by default, since none is licensed in a US state; Value never offers them. Left out:
+ * the exchanges (shown as exchanges), 1xBet, and the offshore books that take US bets unlicensed.
+ */
+export const EU_BOOKS = ["unibet_fr", "unibet_nl", "unibet_se", "williamhill", "betsson", "nordicbet", "sport888", "betvictor", "leovegas_se", "coolbet", "marathonbet", "tipico_de", "winamax_fr", "winamax_de", "betclic_fr", "pmu_fr", "codere_it"] as const;
+export type EuBook = (typeof EU_BOOKS)[number];
+export const EU_BOOK_NAMES: Record<EuBook, string> = {
+  unibet_fr: "Unibet (FR)", unibet_nl: "Unibet (NL)", unibet_se: "Unibet (SE)", williamhill: "William Hill", betsson: "Betsson", nordicbet: "NordicBet", sport888: "888sport",
+  betvictor: "BetVictor", leovegas_se: "LeoVegas (SE)", coolbet: "Coolbet", marathonbet: "Marathon Bet", tipico_de: "Tipico (DE)", winamax_fr: "Winamax (FR)", winamax_de: "Winamax (DE)",
+  betclic_fr: "Betclic (FR)", pmu_fr: "PMU (FR)", codere_it: "Codere (IT)",
+};
+export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP | EuBook;
 /**
  * Fetched with the American sports for the Odds tab only (Caesars is williamhill_us): shown and compared
  * there, never offered as a price in Build a slip or Value. With BOOKMAKERS and Pinnacle this is 10 books,
@@ -37,7 +50,7 @@ export type Bookmaker = (typeof BOOKMAKERS)[number] | typeof SHARP;
  */
 export const ODDS_TAB_BOOKS = ["williamhill_us"] as const;
 const FETCHED = [...BOOKMAKERS, SHARP, ...ODDS_TAB_BOOKS] as const;
-export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle" };
+export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftkings: "DraftKings", fanduel: "FanDuel", betrivers: "BetRivers", espnbet: "theScore Bet", hardrockbet: "Hard Rock Bet", ballybet: "Bally Bet", betparx: "betPARX", pinnacle: "Pinnacle", ...EU_BOOK_NAMES };
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
 export const US_SPORTS: Readonly<Record<string, string>> = {
@@ -203,7 +216,7 @@ async function soccerFromStore(sql: Sql, now: Date) {
       const events = all.map(ev => {
         const entries = Object.entries(ev.books);
         const exchanges = Object.fromEntries(entries.filter(([, lines]) => lines.lay && lines.h2h));
-        const books = Object.fromEntries(entries.filter(([key]) => key === SHARP || BOOKMAKERS.some(b => b === key)));
+        const books = Object.fromEntries(entries.filter(([key]) => key === SHARP || BOOKMAKERS.some(b => b === key) || EU_BOOKS.some(b => b === key)));
         return { ...ev, books, ...(Object.keys(exchanges).length ? { exchanges } : {}) };
       });
       out[code] = { at: row.at.toISOString(), markets: ["h2h"], events };
@@ -323,7 +336,7 @@ export function legPrice(lines: Lines, leg: Pick<BoardLeg, "m" | "s" | "l">, swa
   return null;
 }
 
-export type BoardBooks = { at: Record<string, string>; names: Record<string, string> };
+export type BoardBooks = { at: Record<string, string>; names: Record<string, string>; /** European books, soccer only: Build a slip shows them behind their own switch. */ eu?: string[] };
 
 /** Margin-free chances from prices that cover every outcome (power method, as the engine does). */
 function powerFair(prices: number[]) {
@@ -369,9 +382,11 @@ export function attachBooks(board: Board, books: Books | null): BoardBooks | nul
     const found = findEvent(g, priced.events);
     if (!found) continue;
     let any = false;
+    // European books for soccer only: the American sports' call does not fetch them.
+    const keys: readonly Bookmaker[] = soccer ? [...BOOKMAKERS, SHARP, ...EU_BOOKS] : [...BOOKMAKERS, SHARP];
     for (const leg of g.legs) {
       const x: Record<string, number> = {};
-      for (const b of [...BOOKMAKERS, SHARP] as const) {
+      for (const b of keys) {
         const lines = found.ev.books[b];
         const p = lines ? legPrice(lines, leg, found.swapped) : null;
         if (p) x[b] = p;
@@ -382,5 +397,5 @@ export function attachBooks(board: Board, books: Books | null): BoardBooks | nul
     }
     if (any) { g.xat = priced.at; at[g.competition] = priced.at; }
   }
-  return { at, names: { ...BOOK_NAMES } };
+  return { at, names: { ...BOOK_NAMES }, eu: [...EU_BOOKS] };
 }

@@ -38,3 +38,21 @@ def test_only_the_past_week_is_shown():
     analyst={"old":{"league":"aus.1","kickoff":"2026-11-20T08:00Z","home":"H","away":"A","early":{"p":[0.4,0.3,0.3]}}}
     _,out=fp.build([],analyst,{},{},NOW)
     assert out["games"]==[]
+
+def test_rating_and_goals_are_logged_before_kickoff_and_frozen_after():
+    models={"g1":{"rating":[0.5,0.3,0.2],"goals":[0.45,0.3,0.25]}}
+    log,out=fp.build([board_game("g1","2026-12-09T20:00Z",league="eng.2")],{},{},{},NOW,models)
+    assert log["g1"]["rating"]==[0.5,0.3,0.2] and out["games"][0]["goals"]==[0.45,0.3,0.25]
+    log,_=fp.build([],{},{},log,"2026-12-09T21:00Z",{"g1":{"rating":[0.1,0.1,0.8],"goals":None}})
+    assert log["g1"]["rating"]==[0.5,0.3,0.2]
+
+def test_an_analyst_only_game_keeps_its_market_and_gains_the_models():
+    analyst={"g5":{"league":"eng.3","kickoff":"2026-12-09T20:00Z","home":"H","away":"A","early":{"p":[0.4,0.3,0.3]},"market":[0.5,0.3,0.2]}}
+    _,out=fp.build([],analyst,{},{},NOW,{"g5":{"rating":[0.6,0.25,0.15],"goals":None}})
+    g=out["games"][0]
+    assert g["market"]==[0.5,0.3,0.2] and g["rating"]==[0.6,0.25,0.15] and g["goals"] is None
+
+def test_the_record_scores_rating_and_goals():
+    log,_=fp.build([board_game("g6","2026-12-09T20:00Z",league="eng.2")],{},{},{},NOW,{"g6":{"rating":[0.5,0.3,0.2],"goals":[0.6,0.2,0.2]}})
+    _,out=fp.build([],{},{"g6":result("g6","2026-12-09T20:00Z",1,0)},log,"2026-12-10T12:00Z")
+    assert out["record"]["all"]["rating"]["hit"]==1 and out["record"]["all"]["goals"]["n"]==1

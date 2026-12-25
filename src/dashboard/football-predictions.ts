@@ -15,12 +15,14 @@ type Three = [number, number, number];
 export type FootballRow = {
   id: string; league: string; kickoff: string; home: string; away: string;
   analyst: Three | null; market: Three | null; engine: Three | null;
+  /** The team rating and goals model, league games only (football_models.py); missing in older files. */
+  rating?: Three | null; goals?: Three | null;
   hs?: number; as_?: number; won?: 0 | 1 | 2;
 };
 type Score = { n: number; hit: number; logloss: number };
 export type FootballPredictions = {
   built: string; leagues: string[]; games: FootballRow[]; since: string | null;
-  record: Record<string, { n: number; analyst?: Score; market?: Score; engine?: Score }>;
+  record: Record<string, { n: number; analyst?: Score; market?: Score; engine?: Score; rating?: Score; goals?: Score }>;
 };
 
 export const FOOTBALL_PREDICTIONS_PATH = "research/out/football_predictions.json";
@@ -38,7 +40,8 @@ export function loadFootballPredictions(path = FOOTBALL_PREDICTIONS_PATH): Footb
 const e = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const name = (code: string) => COMPETITIONS[code] ?? code;
-const SOURCES = ["analyst", "market", "engine"] as const;
+const SOURCES = ["analyst", "market", "engine", "rating", "goals"] as const;
+const SOURCE_HEAD = ["Analyst", "Market", "Calibrated odds", "Team rating", "Goals model"] as const;
 
 function recordTable(fp: FootballPredictions) {
   const keys = ["all", ...fp.leagues].filter((k) => fp.record[k]);
@@ -55,7 +58,7 @@ function recordTable(fp: FootballPredictions) {
   }).join("");
   return `<div class="card us-record">
     <p class="muted small">Played games since ${e((fp.since ?? "").slice(0, 10))}, settled on 90 minutes. "Likeliest came in" is how often each source's likeliest result happened. Log-loss scores the chances themselves: lower is better, best in bold. Each source is scored on the games it forecast, so the counts can differ. Under ${US_ENOUGH} games a gap is mostly luck.</p>
-    <div class="scroll"><table><thead><tr><th>Competition</th><th class="n">Games</th><th class="n">Analyst: likeliest came in</th><th class="n">Market</th><th class="n">Calibrated odds</th><th class="n">Analyst: error score</th><th class="n">Market</th><th class="n">Calibrated odds</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    <div class="scroll"><table><thead><tr><th>Competition</th><th class="n">Games</th>${SOURCE_HEAD.map((h, i) => `<th class="n">${i === 0 ? `${h}: likeliest came in` : h}</th>`).join("")}${SOURCE_HEAD.map((h, i) => `<th class="n">${i === 0 ? `${h}: error score` : h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 /**
@@ -67,5 +70,5 @@ export function renderFootballRecord(fp: FootballPredictions | null) {
   if (!fp) return "";
   const table = recordTable(fp);
   return table ? `<h3 class="us-head">Every other competition: how the forecasts have done</h3>
-    <p class="muted small">The games outside the ten leagues, the Champions League, Europa League and Conference League among them, scored against the result: <em class="us-src">Analyst</em> (their Model above), <em class="us-src">Market</em> (DraftKings without its margin) and <em class="us-src">Calibrated odds</em> (the chance the picks use).</p>${table}` : "";
+    <p class="muted small">The games outside the ten leagues, the Champions League, Europa League and Conference League among them, scored against the result: <em class="us-src">Analyst</em> (their Model above), <em class="us-src">Market</em> (DraftKings without its margin), <em class="us-src">Calibrated odds</em> (the chance the picks use), and the <em class="us-src">Team rating</em> and <em class="us-src">Goals model</em> on league games, with the settings frozen for the ten leagues and not tested outside them before.</p>${table}` : "";
 }

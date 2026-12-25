@@ -260,7 +260,7 @@ function context(match: Match) {
  * cups among them (football-predictions.ts). One "Model" column shows whichever forecast the game
  * has, named under it; the LightGBM record and the study read only their own rows.
  */
-function predictions(data: Dashboard, football: FootballPredictions | null = null, resting: Resting | undefined = undefined, leagues: string | null = null, v4: V4Data | null = null) {
+function predictions(data: Dashboard, football: FootballPredictions | null = null, resting: Resting | undefined = undefined, leagues: string | null = null, v4: V4Data | null = null, now: Date = data.loadedAt ?? new Date()) {
   const { predictions: matches } = data;
   const others = football?.games ?? [];
   if (matches.length === 0 && others.length === 0) return `${leagueStrip(data)}${empty("No forecast is recorded.")}`;
@@ -281,6 +281,11 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
     return g ? `${v4Summary(g)}${triple(asSides(g.probabilities.V4), "V4")}${peers(g)}${v4Details(g)}` : "";
   };
   const otherName = (code: string) => COMPETITIONS[code] ?? code;
+  const UNTESTED_TIP = "Same model and frozen settings as the ten leagues, not tested in this league before. Its record is below the table.";
+  const CUP_TIP = "League games only: a cup tie sets clubs from different leagues against each other, which this model has not compared.";
+  const untested = (p: [number, number, number] | null | undefined, name: string, cup: boolean) =>
+    p ? `${triple(asSides(p), name)}${who("untested here", UNTESTED_TIP)}` : `<span class="muted" tabindex="0" data-tip="${e(cup ? CUP_TIP : "Too few results in this league to fit it.")}">–</span>`;
+  const isLeague = (code: string) => /^[a-z]{3}\.\d$/.test(code);
   const otherResult = (r: FootballRow) => r.won === undefined ? `<span class="muted">–</span>` : `<b>${r.hs}-${r.as_}</b> <span class="muted small">${e(r.won === 1 ? "draw" : `${r.won === 0 ? r.home : r.away} won`)}</span>`;
   type Row = { day: string; at: number; html: string };
   const rows: Row[] = [
@@ -293,16 +298,29 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
     ...others.map((r) => ({ day: r.kickoff.slice(0, 10), at: Date.parse(r.kickoff), html: `<tr data-league="${e(r.league)}"${kick(r.kickoff)}><td class="time">${at(r.kickoff)}</td><td class="match"><span class="team">${e(r.home)}</span> <span class="muted">v</span> <span class="team">${e(r.away)}</span><div class="muted small">${flagOf(r.league) ? `${flagOf(r.league)} ` : ""}${e(otherName(r.league))}</div></td>
         <td>${r.analyst ? split(asSides(r.analyst), "Analyst") : `<span class="muted">none</span>`}${who("Analyst", ANALYST_TIP)}</td>
         <td>${r.market ? triple(asSides(r.market), "Market, DraftKings without its margin") : `<span class="muted">no price</span>`}</td>
-        <td class="extra"></td><td class="extra"></td><td class="extra n"></td><td class="extra n"></td>
+        <td class="extra">${untested(r.rating, "Team rating", !isLeague(r.league))}</td><td class="extra">${untested(r.goals, "Goals model", !isLeague(r.league))}</td><td class="extra n"></td><td class="extra n"></td>
         <td><span class="muted" tabindex="0" data-tip="Not in the study: it covers the frozen model's ten leagues only">–</span></td><td class="nowrap" data-kind="result"${r.won === undefined ? liveAttrs("soccer", r.league, r.id, r.kickoff) : ""}>${otherResult(r)}</td></tr>` })),
   ];
-  // The frozen model's leagues first, with their crests; then every other competition by name.
-  const ours = [...new Set(matches.map((match) => match.code))].sort();
-  const theirs = [...new Set(others.map((r) => r.league))].sort((a, b) => otherName(a).localeCompare(otherName(b)));
+  // Competitions with a game in the next week first, the frozen model's leagues (crested) before the
+  // rest by name; then, greyed, those with results only, so a winter break does not lead the row.
+  const week = now.getTime() + 7 * 86400e3;
+  const soon = new Set([...matches.filter((m) => m.kickoff && m.kickoff.getTime() >= now.getTime() - 3 * 3600e3 && m.kickoff.getTime() <= week).map((m) => m.code),
+    ...others.filter((r) => { const t = Date.parse(r.kickoff); return t >= now.getTime() - 3 * 3600e3 && t <= week; }).map((r) => r.league)]);
+  const byActive = (codes: string[]) => [...codes.filter((c) => soon.has(c)), ...codes.filter((c) => !soon.has(c))];
+  const ours = byActive([...new Set(matches.map((match) => match.code))].sort());
+  const theirs = byActive([...new Set(others.map((r) => r.league))].sort((a, b) => otherName(a).localeCompare(otherName(b))));
+  const IDLE_TIP = "No game in the next 7 days: earlier results only.";
+  const filterButton = (code: string, mark: string, name: string) => soon.has(code)
+    ? `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${mark}${e(name)}</button>`
+    : `<button type="button" class="filter idle" data-league="${e(code)}" aria-pressed="false" data-tip="${e(IDLE_TIP)}">${mark}${e(name)}<span class="vh">, no game in the next 7 days</span></button>`;
+  const buttons = [...ours.filter((c) => soon.has(c)).map((c) => filterButton(c, crest(data.leagueLogos?.[c], 16, c), league(c))),
+    ...theirs.filter((c) => soon.has(c)).map((c) => filterButton(c, flagCrest(c), otherName(c))),
+    ...ours.filter((c) => !soon.has(c)).map((c) => filterButton(c, crest(data.leagueLogos?.[c], 16, c), league(c))),
+    ...theirs.filter((c) => !soon.has(c)).map((c) => filterButton(c, flagCrest(c), otherName(c)))];
   const days = [...Map.groupBy(rows, (row) => row.day)].sort((a, b) => a[0].localeCompare(b[0]));
   const shown = new Set([...matches.map((m) => ESPN_CODE[m.code] ?? m.code), ...others.map((r) => r.league)]);
   return `${leagueStrip(data)}<div class="toolbar">
-      <div class="filters" role="group" aria-label="Leagues, choose any" data-pick="predictions" data-target="predictions">${["all", ...ours].map((code, index) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="${index === 0}">${code === "all" ? "" : crest(data.leagueLogos?.[code], 16, code)}${e(code === "all" ? "All" : league(code))}</button>`).join("")}${theirs.map((code) => `<button type="button" class="filter" data-league="${e(code)}" aria-pressed="false">${flagCrest(code)}${e(otherName(code))}</button>`).join("")}</div>
+      <div class="filters" role="group" aria-label="Leagues, choose any" data-pick="predictions" data-target="predictions"><button type="button" class="filter" data-league="all" aria-pressed="true">All</button>${buttons.join("")}</div>
       <label class="toggle"><input type="checkbox" id="more"> More models</label>
     </div>
     ${restingLine(resting, shown, leagues)}
@@ -313,7 +331,7 @@ function predictions(data: Dashboard, football: FootballPredictions | null = nul
       ${group.sort((a, b) => a.at - b.at).map((row) => row.html).join("")}
     </tbody></table></div></div>`).join("")}
     </div>
-    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. V6 leads where available. V5 core excludes market prices. V4 and LightGBM provide earlier comparisons. Uncovered fixtures use LightGBM or the Analyst. Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
+    <p class="foot">Home · draw · away in percent, likeliest in bold. Frozen before kickoff and never changed. V6 leads where available. V5 core excludes market prices. V4 and LightGBM provide earlier comparisons. Uncovered fixtures use LightGBM or the Analyst; outside the ten leagues, More models adds the team rating and goals model on league games, untested there until their record below builds up. Market is the bookmakers' average with their margin removed (DraftKings' alone outside the ten leagues).</p>
     ${renderFootballRecord(football)}`;
 }
 
@@ -440,7 +458,7 @@ details{margin-top:6px}summary{cursor:pointer;font-size:13px;color:var(--text2);
 .why{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text2)}.why li{margin:3px 0}
 .muted{color:var(--text3)}.small{font-size:12px}.nowrap{white-space:nowrap}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.filters{display:flex;flex-wrap:wrap;gap:6px}@media (max-width:600px){[data-pick]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;-webkit-overflow-scrolling:touch}[data-pick]::-webkit-scrollbar{display:none}[data-pick] .filter{flex:none;white-space:nowrap}}.filter{padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:13px}.filter[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}
+.filters{display:flex;flex-wrap:wrap;gap:6px}@media (max-width:600px){[data-pick]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;-webkit-overflow-scrolling:touch}[data-pick]::-webkit-scrollbar{display:none}[data-pick] .filter{flex:none;white-space:nowrap}}.filter{padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);font-size:13px}.filter[aria-pressed=true]{background:var(--text);color:var(--surface);border-color:var(--text)}.filter.idle:not([aria-pressed=true]){color:var(--text3);border-style:dashed}
 .toggle{font-size:13px;color:var(--text2);display:flex;gap:6px;align-items:center}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text2);margin:4px 0 0}.legend>span{white-space:nowrap}.legend>.legend-note{white-space:normal;flex-basis:100%}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 i.home,.split-bar .home{background:var(--home)}i.draw,.split-bar .draw{background:var(--draw)}i.away,.split-bar .away{background:var(--away)}

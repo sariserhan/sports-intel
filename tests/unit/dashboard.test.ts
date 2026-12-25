@@ -432,6 +432,28 @@ describe("the Predictions tab with every other competition", () => {
     expect(tab).toContain("<b>0.511</b>");
   });
 
+  it("shows the team rating and goals model on another league's game, marked untested, and none on a cup tie", () => {
+    const withModels = { ...football, leagues: ["eng.2", "uefa.champions"], games: [...football.games,
+      { id: "3", league: "eng.2", kickoff: "2026-12-10T15:00Z", home: "Bolton", away: "Burnley", analyst: [0.5, 0.3, 0.2] as [number, number, number], market: null, engine: null, rating: [0.41, 0.27, 0.32] as [number, number, number], goals: [0.44, 0.26, 0.3] as [number, number, number] }] };
+    const html = renderDashboard(dashboard({ loadedAt: new Date("2026-12-09T12:00:00Z") }), { footballPredictions: withModels });
+    const tab = html.slice(html.indexOf('id="predictions" role="tabpanel"'));
+    const bolton = tab.slice(tab.indexOf('<tr data-league="eng.2"'), tab.indexOf("</tr>", tab.indexOf('<tr data-league="eng.2"')));
+    expect(bolton).toMatch(/<b>41<\/b> · 27 · 32[\s\S]*?untested here/);
+    expect(bolton).toMatch(/<b>44<\/b> · 26 · 30/);
+    const inter = tab.slice(tab.indexOf('<tr data-league="uefa.champions" data-kick="2026-12-09'), tab.indexOf("</tr>", tab.indexOf('<tr data-league="uefa.champions" data-kick="2026-12-09')));
+    expect(inter).toContain("League games only");
+  });
+
+  it("puts competitions with a game in the next week first and greys those with results only", () => {
+    const later = { ...football, leagues: ["eng.2", "uefa.champions"], games: [...football.games,
+      { id: "4", league: "eng.2", kickoff: "2026-12-01T15:00Z", home: "Bolton", away: "Burnley", analyst: [0.5, 0.3, 0.2] as [number, number, number], market: null, engine: null }] };
+    const html = renderDashboard(dashboard({ loadedAt: new Date("2026-12-09T12:00:00Z") }), { footballPredictions: later });
+    const filters = html.slice(html.indexOf('data-pick="predictions"'), html.indexOf("</div>", html.indexOf('data-pick="predictions"')));
+    expect(filters.indexOf(">Champions League<")).toBeLessThan(filters.indexOf('data-league="eng.2"'));
+    expect(filters).toMatch(/class="filter idle" data-league="eng.2"[^>]*data-tip="No game in the next 7 days[\s\S]*?<span class="vh">, no game in the next 7 days<\/span><\/button>/);
+    expect(filters).not.toContain('class="filter idle" data-league="uefa.champions"');
+  });
+
 });
 
 describe("the theme switch", () => {

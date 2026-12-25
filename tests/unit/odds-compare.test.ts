@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBookEvents, widen, type Books } from "../../src/dashboard/books.js";
+import { BOOKMAKERS, ODDS_TAB_BOOKS, parseBookEvents, SHARP, widen, type Books } from "../../src/dashboard/books.js";
 import { ageOf, american, bookName, compare, comparedGames, isUsLicensed, renderOddsCompare } from "../../src/dashboard/odds-compare.js";
 
 const GAME = {
@@ -162,5 +162,21 @@ describe("old prices", () => {
     expect(html).toContain('class="oc-game oc-is-old"');
     expect(html).not.toContain("Stale FC");
     expect(comparedGames(books, now).map((g) => g.home)).toEqual(["Arsenal"]);
+  });
+});
+
+describe("Caesars", () => {
+  it("is kept from the US fetch for the Odds tab as a licensed US book, but not offered in Build a slip or Value", () => {
+    const raw = JSON.stringify([{ home_team: "Knicks", away_team: "Spurs", commence_time: "2026-12-26T00:30:00Z", bookmakers: [
+      { key: "williamhill_us", markets: [{ key: "h2h", outcomes: [{ name: "Knicks", price: 1.62 }, { name: "Spurs", price: 2.5 }] }] },
+      { key: "draftkings", markets: [{ key: "h2h", outcomes: [{ name: "Knicks", price: 1.57 }, { name: "Spurs", price: 2.45 }] }] },
+    ] }]);
+    const events = parseBookEvents(raw, [...BOOKMAKERS, SHARP, ...ODDS_TAB_BOOKS]);
+    expect(Object.keys(events[0]!.books).sort()).toEqual(["draftkings", "williamhill_us"]);
+    const g = compare(widen(events)[0]!, "basketball_nba", "NBA", true, "2026-12-25T20:00:00Z");
+    expect(bookName("williamhill_us")).toBe("Caesars");
+    expect(isUsLicensed("williamhill_us")).toBe(true);
+    expect(g.bestUs.away).toEqual({ price: 2.5, keys: ["williamhill_us"] });
+    expect((BOOKMAKERS as readonly string[]).includes("williamhill_us")).toBe(false);
   });
 });

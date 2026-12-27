@@ -30,3 +30,8 @@ research/analyst/players.json
 research/analyst/__pycache__/
 research/analyst/history.json
 research/analyst/models/
+
+# Local NFL Big Data Bowl inputs and analysis outputs
+research/bowl2027/data/
+research/bowl2027/results/
+research/bowl2027/*.zip

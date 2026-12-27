@@ -144,17 +144,18 @@ describe("US sportsbooks only", () => {
 
 describe("old prices", () => {
   const now = new Date("2026-12-14T12:00:00Z");
-  it("is fresh up to 3 hours, old up to 12, then hidden; an unknown time is never shown", () => {
+  it("is fresh up to 3 hours, old up to 30, then hidden; an unknown time is never shown", () => {
     expect(ageOf("2026-12-14T09:00:00Z", now)).toBe("fresh");
     expect(ageOf("2026-12-14T08:59:00Z", now)).toBe("old");
     expect(ageOf("2026-12-14T00:00:00Z", now)).toBe("old");
-    expect(ageOf("2026-12-13T23:59:00Z", now)).toBe("hidden");
+    expect(ageOf("2026-12-13T06:00:00Z", now)).toBe("old");
+    expect(ageOf("2026-12-13T05:59:00Z", now)).toBe("hidden");
     expect(ageOf("x", now)).toBe("hidden");
   });
   it("shows when the prices were read, with the zone, marks old ones and leaves out the stale", () => {
     const books = { fetched: "2026-12-14T11:59:00Z", credits: null, note: null, soccer: {}, sports: {}, wide: {
       "en.1": { at: "2026-12-14T07:00:00Z", events: [GAME] },
-      "es.1": { at: "2026-12-13T20:00:00Z", events: [{ ...GAME, home: "Stale FC" }] },
+      "es.1": { at: "2026-12-13T05:00:00Z", events: [{ ...GAME, home: "Stale FC" }] },
     } } as Books;
     const html = renderOddsCompare(books, now);
     expect(html).toContain('Prices read <time class="oc-readt" datetime="2026-12-14T07:00:00.000Z">Dec 14, 7:00 AM UTC</time>');

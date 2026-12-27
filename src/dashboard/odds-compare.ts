@@ -41,9 +41,13 @@ export const EXCHANGES = new Set(["betfair_ex_eu", "betfair_ex_uk", "betfair_ex_
 export const bookName = (key: string) => BOOK_INFO[key]?.[0] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 export const bookWhere = (key: string) => BOOK_INFO[key]?.[1] ?? "International";
 
-/** Prices read longer ago than this are marked old; longer than HIDE_HOURS, they are not shown. */
+/**
+ * Prices read longer ago than this are marked old; longer than HIDE_HOURS, they are not shown.
+ * The free plan reads prices once a day, and GitHub can start that run hours late (26 Dec: 05:17 UTC
+ * scheduled, 11:45 started), so 30 hours keeps the last prices up, marked old, until the next read.
+ */
 export const OLD_HOURS = 3;
-export const HIDE_HOURS = 12;
+export const HIDE_HOURS = 30;
 /** "fresh", "old" or "hidden", by how long before `now` the prices were read; an unreadable time is never shown. */
 export function ageOf(read: string, now: Date | number): "fresh" | "old" | "hidden" {
   const t = Date.parse(read);

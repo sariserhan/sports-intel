@@ -210,6 +210,7 @@ async function main() {
         const storageLimitMb = process.env.INTEL_STORAGE_LIMIT_MB ? Number(process.env.INTEL_STORAGE_LIMIT_MB) : undefined;
         const outcome = await collect(sql, dailySteps(sql, { oddsApiKey: process.env.ODDS_API_KEY?.trim() || undefined }), { storageLimitMb });
         console.info(JSON.stringify(outcome, null, 1));
+        for (const r of outcome.results.filter((x) => x.status === "warning")) console.info(`::warning::${r.name}: its server answered 5xx through every retry; it catches up next run.`);
         if (!outcome.ok) process.exitCode = 1;
         break;
       }

@@ -15,7 +15,10 @@ Decision rules, in order, for a leg to go on a slip:
      either side is out.
   4. Its calibrated chance is at least MIN_LEG and its price at least MIN_PRICE: a leg at 1.01
      cuts the slip's chance by about as much as it adds to the payout, so it is filler.
-  5. One leg per game, at most CAP_MIX legs per competition on the mixed slips.
+  5. Daily (Eastern) and weekly recommendations additionally require SURE_MIN per leg.
+     Exclude unreliable winner leagues. The 1.5x/2x/3x tiers also require MIN_TARGET_CHANCE
+     for the combination. The broader game list and manual builder keep their own filters.
+  6. One leg per game, at most CAP_MIX legs per competition on the mixed slips.
 The chance shown is the bookmakers' margin-free chance moved toward what history shows for
 legs of that sport, market and size (markets.Calibration.adjust)."""
 import json,os,sys,datetime as dt
@@ -181,15 +184,18 @@ def build(start,end,target=10.0):
                         |history(g["id"])
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         cap=CAP_MIX if key=="mix" else CAP_SPORT
-        slips=slip.slips(cands,cap,target)
-        slips["daily_targets"]=slip.daily_targets(cands,start,now,cap)
-        sure=slip.sure([l for l in cands if not unsure(l)],cap)
-        sure["left_out"]=sorted({l["competition"] for l in cands if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
-        sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
+        def recommendations(pool):
+            qualified=[l for l in pool if l["chance"]>=slip.SURE_MIN and not (l["market"]=="winner" and unsure(l))]
+            sure=slip.sure(qualified,cap)
+            sure["left_out"]=sorted({l["competition"] for l in pool if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
+            sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
+            return {"slips":slip.slips(qualified,cap,target),"sure":sure}
+        # Filter before ranking: tomorrow's favourites must not take today's competition slots.
+        upcoming=[l for l in cands if dt.datetime.fromisoformat(l["kickoff"].replace("Z","+00:00"))>now]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),"slips":slips,"sure":sure,"rows":rows}
+                   "candidates":len(cands),**recommendations(upcoming),"daily":recommendations(slip.daily_legs(upcoming,start,now)),"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
-            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
+            "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"min_target_chance":slip.MIN_TARGET_CHANCE,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,"tested":tested(rel),
             "board":(b:=board(priced,board_legs,cal))|{"resting":resting(start,end,{g["competition"] for g in b["games"]})}}
 

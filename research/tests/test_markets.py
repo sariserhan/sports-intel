@@ -133,7 +133,7 @@ def test_sure_respects_the_competition_cap():
     assert [l["id"] for l in slip.sure(ls,cap=1)["legs"]]==["1","3"]
 
 def test_payout_targets_use_distinct_games_and_retain_the_competition_cap():
-    legs=[leg(1,.8,1.5),leg(1,.78,1.6),leg(2,.72,1.5),leg(3,.65,1.5,"y")]
+    legs=[leg(1,.8,1.5),leg(1,.78,1.6),leg(2,.72,1.5),leg(3,.70,1.5,"y")]
     targets=slip.slips(legs,cap=2)["targets"]
     assert targets["2"]["combined_price"]==2.25
     assert targets["3"]["combined_price"]==3.38
@@ -144,16 +144,17 @@ def test_payout_targets_use_distinct_games_and_retain_the_competition_cap():
     assert slip.slips(legs,max_legs=2)["targets"]["3"] is None
 
 def test_payout_targets_dont_round_up_or_repeat_the_same_slip():
-    assert slip.slips([leg(1,.6,1.999)])["targets"]=={"2":None,"3":None}
-    targets=slip.slips([leg(1,.6,3)])["targets"]
+    assert slip.slips([leg(1,.8,1.499)])["targets"]=={"1.5":None,"2":None,"3":None}
+    assert slip.slips([leg(1,.8,1.999)])["targets"]["2"] is None
+    targets=slip.slips([leg(1,.7,3)])["targets"]
     assert targets["2"] is None and targets["3"]["combined_price"]==3
 
 def test_daily_targets_use_eastern_kickoffs_and_exclude_started_games():
     import datetime as dt
     now=dt.datetime.fromisoformat("2026-12-29T15:00:00+00:00")
     times=["2026-12-29T15:00Z","2026-12-29T23:00Z","2026-12-30T04:59Z","2026-12-30T05:00Z"]
-    legs=[leg(i,.65,1.5)|{"kickoff":t} for i,t in enumerate(times)]
-    daily=slip.daily_targets(legs,"2026-12-29",now,4)
+    legs=[leg(i,.71,1.5)|{"kickoff":t} for i,t in enumerate(times)]
+    daily=slip.slips(slip.daily_legs(legs,"2026-12-29",now),4)["targets"]
     assert [l["id"] for l in daily["2"]["picks"]]==["1","2"]
     assert daily["3"] is None
     assert slip.slips(legs[1:])["targets"]["3"] is not None
@@ -162,6 +163,22 @@ def test_daily_targets_summer_midnight_and_early_build():
     import datetime as dt
     now=dt.datetime.fromisoformat("2026-07-01T03:30:00+00:00")
     times=["2026-07-01T03:59Z","2026-07-01T04:00Z","2026-07-02T03:59Z","2026-07-02T04:00Z"]
-    legs=[leg(i,.65,1.5)|{"kickoff":t} for i,t in enumerate(times)]
-    daily=slip.daily_targets(legs,"2026-07-01",now,4)
+    legs=[leg(i,.71,1.5)|{"kickoff":t} for i,t in enumerate(times)]
+    daily=slip.slips(slip.daily_legs(legs,"2026-07-01",now),4)["targets"]
     assert [l["id"] for l in daily["2"]["picks"]]==["1","2"]
+
+def test_only_confident_lower_target_survives():
+    targets=slip.slips([leg(1,.72,1.5),leg(2,.699,2),leg(3,.68,3)])["targets"]
+    assert targets["1.5"]["combined_price"]==1.5
+    assert not targets["2"] and not targets["3"]
+    assert not any(slip.slips([leg(i,.7,1.11) for i in range(8)])["targets"].values())
+
+def test_daily_and_weekly_surest_never_pad_with_weak_or_duplicate_games():
+    import datetime as dt
+    now=dt.datetime.fromisoformat("2026-12-29T15:00:00+00:00")
+    today=[leg(i,.78,1.2) for i in range(5)]+[leg(0,.81,1.2),leg(9,.69,1.5)]
+    pool=[l|{"kickoff":"2026-12-29T20:00Z"} for l in today]
+    pool.extend(leg(i,.82,1.2)|{"kickoff":"2026-12-30T20:00Z"} for i in range(5,8))
+    assert set(slip.sure(slip.daily_legs(pool,"2026-12-29",now),8)["slips"])=={3,5}
+    assert set(slip.sure(pool,8)["slips"])=={3,5,8}
+    assert not slip.slips([leg(1,.8,1.2499)])["best"]

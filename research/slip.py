@@ -8,7 +8,7 @@ games and not for two markets of one game, which is why one game gives one leg a
 What a page offers (slips):
   best  since 6 Dec 2026, the recommendation: the single, double and treble (up to BEST_LEGS) with
         the highest expected return, kept only when that return is at least MIN_RETURN
-  targets  separate payout options at 2x and 3x total return, not expected-return recommendations
+  targets  separate payout options at 1.5x, 2x and 3x total return, not expected-return recommendations
   ten   an option the owner kept: the slip of any size up to MAX_LEGS with the highest chance of
         every leg winning while paying the target (10x)
   long  the most legs, up to MAX_LEGS, that still reach the target with at least LONG_SHARE of
@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 from collections import Counter
 
 MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
+MIN_TARGET_CHANCE=0.25
 SURE_MIN=0.70; SURE_SIZES=(3,5,8); SURE_LIST=20
 
 def _game(l): return l.get("id") or id(l)
@@ -77,7 +78,7 @@ def best_return(legs,n,cap=None):
         if len(chosen)==n: return chosen
     return None
 
-def daily_targets(legs,day,now,cap,max_legs=MAX_LEGS):
+def daily_legs(legs,day,now):
     """The publication's first date in ET, even if the morning build starts before midnight ET."""
     eastern=ZoneInfo("America/New_York")
     start=dt.datetime.combine(dt.date.fromisoformat(day),dt.time.min,tzinfo=eastern)
@@ -86,23 +87,25 @@ def daily_targets(legs,day,now,cap,max_legs=MAX_LEGS):
     for leg in legs:
         kickoff=dt.datetime.fromisoformat(leg["kickoff"].replace("Z","+00:00"))
         if kickoff>now and start<=kickoff<end: eligible.append(leg)
-    return payout_targets(eligible,cap,max_legs)
+    return eligible
 
 def payout_targets(legs,cap,max_legs):
     """Reuse the 10x selector on checked legs. Stop once even the likeliest
     combination of this size cannot improve on the selected slip."""
+    legs=[l for l in legs if l["chance"]>=SURE_MIN]
     ranked=sorted((l["chance"] for l in legs),reverse=True)
     targets={}
-    for target in (2,3):
+    for target,upper in ((1.5,2),(2,3),(3,math.inf)):
+        pool=[l for l in legs if l["price"]<upper]
         best=None
         ceiling=1.0
         for n,p in enumerate(ranked[:max_legs],1):
             ceiling*=p
-            if best and ceiling<=chance(best): break
-            selected=best_of(legs,n,target,cap)
-            if not selected: continue
-            # Do not show a 3x slip twice on a small slate.
-            if target==2 and math.prod(l["price"] for l in selected)>=3: continue
+            if ceiling<MIN_TARGET_CHANCE or (best and ceiling<=chance(best)): break
+            selected=best_of(pool,n,target,cap)
+            if not selected or chance(selected)<MIN_TARGET_CHANCE: continue
+            # Keep higher payouts in their own tier.
+            if math.prod(l["price"] for l in selected)>=upper: continue
             if not best or chance(selected)>chance(best): best=selected
         targets[str(target)]=summarise(best) if best else None
     return targets
@@ -115,7 +118,7 @@ def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_re
       ten, long the 10x option (or None), and ten_sizes {n: chance} of the best target slip per size"""
     found={n:s for n in range(1,best_legs+1) if (s:=best_return(legs,n,cap))}
     by_size={n:{"chance":round(chance(s),4),"expected_return":round(math.prod(ret(l) for l in s),3)} for n,s in found.items()}
-    out={"best":[summarise(s) for n,s in found.items() if by_size[n]["expected_return"]>=min_return],"by_size":by_size,"min_return":min_return}
+    out={"best":[summarise(s) for n,s in found.items() if math.prod(ret(l) for l in s)>=min_return],"by_size":by_size,"min_return":min_return}
     out["targets"]=payout_targets(legs,cap,max_legs)
     tens={n:s for n in range(1,max_legs+1) if (s:=best_of(legs,n,target,cap))}
     if not tens: return out|{"ten":None,"long":None,"ten_sizes":{}}

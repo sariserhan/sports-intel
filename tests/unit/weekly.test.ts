@@ -127,10 +127,10 @@ describe("weekly picks page", () => {
     expect(html.match(/Can go on a slip/g)).toHaveLength(keys.length);
   });
 
-  it("offers no slip that returns under 1, and sends the reader to the Value tab", () => {
+  it("skips best slips that return under 1", () => {
     const html = renderWeekly(weekly());
     expect(html).toContain("No slip worth placing at these prices");
-    expect(html).toContain("Bets worth making are on the Value tab");
+    expect(html).not.toContain("Weekly Best single");
     expect(html).toContain("a single <b>0.979</b>");
   });
 
@@ -320,23 +320,41 @@ it("renders payout targets in order, with live pricing and follow actions only f
   expect(renderWeekly(data)).not.toContain("Payout targets");
   data.tabs.mix!.slips.targets = { 2: slip([leg({ price: 1.5 }), leg({ id: "2", price: 1.5 })]), 3: null };
   const html = renderWeekly(data);
-  expect(html.indexOf("2× payout")).toBeLessThan(html.indexOf("3× payout"));
+  expect(html).not.toContain("Weekly 3× payout");
   expect(html).toContain('data-title="Weekly 2× payout"');
   expect(html).toContain('data-target="2"');
-  expect(html).toContain("No qualifying 3× slip");
+
   expect(html).not.toContain('data-title="Weekly 3× payout"');
 });
 
 it("keeps daily and weekly payouts separately dated and followable", () => {
   const data = weekly();
   const slips = data.tabs.mix!.slips;
-  slips.daily_targets = { 2: slip([leg({ price: 2 })]), 3: null };
+  data.tabs.mix!.daily = { slips: { by_size: {}, targets: { 2: slip([leg({ price: 2 })]), 3: null } } };
   slips.targets = { 2: null, 3: slip([leg({ price: 3 })]) };
   const html = renderWeekly(data);
   expect(html).toContain("Daily · 4 Dec ET");
   expect(html).toContain("Weekly · 4 Dec to 10 Dec");
   expect(html).toContain('data-title="Daily 2× payout"');
   expect(html).toContain('data-title="Weekly 3× payout"');
-  expect(html).toContain("No qualifying 3× slip for this day");
-  expect(html).toContain("No qualifying 2× slip for this week");
+  expect(html).not.toContain("Daily 3× payout");
+  expect(html).not.toContain("Weekly 2× payout");
+});
+
+it("shows only the qualifying 1.5× tier and omits unfilled daily sizes", () => {
+  const data = weekly();
+  const legs = Array.from({ length: 8 }, (_, i) => leg({ id: String(i) }));
+  const tab = data.tabs.mix!;
+  tab.daily = {
+    slips: { by_size: {}, targets: { "1.5": slip([leg({ price: 1.5 })]), 2: null, 3: null } },
+    sure: { min_chance: .7, legs: legs.slice(0, 5), slips: { 3: slip(legs.slice(0, 3)), 5: slip(legs.slice(0, 5)) } },
+  };
+  tab.sure = { min_chance: .7, legs, slips: { 8: slip(legs) } };
+  const html = renderWeekly(data);
+  expect(html).toContain('data-title="Daily 1.5× payout"');
+  expect(html).toContain('data-target="1.5"');
+  expect(html).not.toMatch(/Daily [23]× payout/);
+  expect(html).toContain("Daily Surest 5");
+  expect(html).not.toContain("Daily Surest 8");
+  expect(html).toContain("Weekly Surest 8");
 });

@@ -81,7 +81,7 @@ def test_archive_payout_targets_skips_unavailable(tmp_path):
     w=weekly([leg(1),leg(2)])
     slips=w["tabs"]["mix"]["slips"]
     slips["targets"]={"2":slips["ten"],"3":None}
-    slips["daily_targets"]=slips["targets"]
+    w["tabs"]["mix"]["daily"]={"slips":{"targets":slips["targets"]}}
     path=tmp_path/"w.json"
     path.write_text(json.dumps(w))
     review.archive(str(path),directory=str(tmp_path/"a"))
@@ -91,3 +91,4 @@ def test_archive_payout_targets_skips_unavailable(tmp_path):
     assert not any("3×" in k for k in rec["slips"]["mix"])
     report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT"),"2":(1,0,"FT")})
     assert [s["tabs"] for s in report["recent_slips"]]==[["mix"]]
+    assert {s["kind"] for s in report["slips"]}=={"Weekly ten","Daily 2× target","Weekly 2× target"}

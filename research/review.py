@@ -31,9 +31,14 @@ def _offered(slips,sure=None):
     the surest-winners slips ("surest 5"), and the 10x ("ten") and long slips."""
     out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
     out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
-    for label,field in (("Daily","daily_targets"),("Weekly","targets")):
-        out+=[(f"{label} {n}× target",s) for n,s in slips.get(field,{}).items() if s]
+    out+=[(f"{n}× target",s) for n,s in slips.get("targets",{}).items() if s]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
+
+def _published(tab):
+    for label,group in (("Weekly",tab),("Daily",tab.get("daily"))):
+        if not group: continue
+        for kind,s in _offered(group["slips"],group.get("sure")):
+            yield (f"{label} {kind}" if "daily" in tab else kind),s
 
 def archive(weekly_path,day=None,directory=ARCHIVE):
     """Write today's compact record unless it exists. Returns the path, or None if kept."""
@@ -43,7 +48,7 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
     legs={}; press_held={}
     passes=lambda l:l["market_usable"] and l["chance"]>=w["rules"]["min_leg"] and l["price"]>=w["rules"].get("min_price",0)
     for tab in w["tabs"].values():
-        for _,s in _offered(tab["slips"],tab.get("sure")):
+        for _,s in _published(tab):
             for l in (s or {}).get("picks",[]): legs[key(l)]={k:l.get(k) for k in LEG_KEYS}
         for row in tab["rows"]:
             for l in row["legs"]:
@@ -54,7 +59,7 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
                 elif passes(l) and all(h.startswith("local press") for h in l["held_because"]):
                     press_held[key(l)]={k:l.get(k) for k in LEG_KEYS}|{"held_because":l["held_because"]}
     slips={t:{kind:{"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]}
-              for kind,s in _offered(tab["slips"],tab.get("sure"))} for t,tab in w["tabs"].items()}
+              for kind,s in _published(tab)} for t,tab in w["tabs"].items()}
     json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
                "press_held":sorted(press_held.values(),key=lambda l:(l["kickoff"],l["id"]))},
               open(path,"w"),indent=0,ensure_ascii=False)
@@ -96,7 +101,7 @@ def _against(rows):
 
 def report(today=None,directory=ARCHIVE,res=None):
     res=results() if res is None else res; first={}; held={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
-    slips=[]
+    slips=[]; by_kind=defaultdict(list)
     for path in days:
         rec=json.load(open(path)); day=os.path.basename(path)[:10]
         legs={key(l):l for l in rec["legs"]}
@@ -110,6 +115,7 @@ def report(today=None,directory=ARCHIVE,res=None):
                 if not s: continue
                 same=seen.get(frozenset(s["legs"]))
                 if same is not None:
+                    by_kind[tab,kind].append(same)
                     if tab not in same["tabs"]: same["tabs"].append(tab)
                     continue
                 ls=[legs[k] for k in s["legs"] if k in legs]
@@ -121,6 +127,7 @@ def report(today=None,directory=ARCHIVE,res=None):
                 slips.append({"day":day,"tab":tab,"tabs":[tab],"kind":kind,"legs":len(ls),"price":round(paid if state=="won" else s["price"],2),"chance":s["chance"],
                               "result":state,"picks":[{"pick":l["pick"],"sport":l["sport"],"kickoff":l["kickoff"],"price":l["price"],"chance":l["chance"],"result":o} for l,o in zip(ls,outs)]})
                 seen[frozenset(s["legs"])]=slips[-1]
+                by_kind[tab,kind].append(slips[-1])
     rows=[{**l,"result":outcome(l,res)} for l in first.values()]
     by=lambda f:{k:_tally([r for r in rows if f(r)==k]) for k in sorted({f(r) for r in rows})}
     band=lambda r:next((f"{lo:.0%}-{min(hi,1):.0%}" for lo,hi in BANDS if lo<=r["chance"]<hi),"under 60%")
@@ -128,7 +135,7 @@ def report(today=None,directory=ARCHIVE,res=None):
     recent=[r for r in rows if r["result"] in ("won","lost","void") and r["kickoff"][:10]>=(today-dt.timedelta(days=7)).isoformat()]
     slip_rows=[{"tab":t,"kind":k,"settled":len(ss),"won":sum(s["result"]=="won" for s in ss),"expected":round(sum(s["chance"] for s in ss),2),
                 "profit":round(sum((s["price"]-1) if s["result"]=="won" else -1 for s in ss),2)}
-               for (t,k),ss in sorted(_group([s for s in slips if s["result"]!="pending"]).items())]
+               for (t,k),group in sorted(by_kind.items()) if (ss:=[s for s in group if s["result"]!="pending"])]
     done=[s for s in slips if s["result"]!="pending"]
     # Each distinct slip once, for the headline: a page's row above still counts the slip it showed.
     distinct={"settled":len(done),"won":sum(s["result"]=="won" for s in done),"expected":round(sum(s["chance"] for s in done),2),
@@ -144,12 +151,6 @@ def report(today=None,directory=ARCHIVE,res=None):
             "press_held":(lambda hr:{**_tally(hr),"against":_against(hr),"pending":sum(r["result"]=="pending" for r in hr)})([{**l,"result":outcome(l,res)} for k,l in held.items() if k not in first]),
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
-
-def _group(slips):
-    out=defaultdict(list)
-    for s in slips:
-        for t in s.get("tabs",[s["tab"]]): out[(t,s["kind"])].append(s)
-    return out
 
 if __name__=="__main__":
     if sys.argv[1:2]==["archive"]:

@@ -63,7 +63,7 @@ export type WeeklySlips = {
 export type MarketVerdict = { name: string; usable: boolean; n: number; priced?: number; won?: number; gap?: number; why?: string | null };
 export type Weekly = {
   built: string; window: [string, string]; target?: number;
-  rules: { min_leg: number; min_target_chance?: number; sure_min?: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share?: number; best_legs?: number; min_return?: number };
+  rules: { min_leg: number; min_target_chance?: number; sure_min?: number; long_min?: number; min_price?: number; cap_mix: number; cap_sport: number; max_legs: number; long_share?: number; best_legs?: number; min_return?: number };
   markets: Record<string, MarketVerdict>; tabs: Record<string, WeeklyTab>;
   /** Every priced game with every leg, for the Build a slip tab (builder.ts). */
   board?: Board;
@@ -283,11 +283,13 @@ function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: st
     ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - longShare)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.");
   const ret = ten ? ` Returns ${ten.expected_return.toFixed(2)} per 1 staked.` : "";
   return `<details class="card ten-option"${tab.slips.best ? "" : " open"}><summary><b>${times(target)} slips: the long shot</b> <span class="muted small">An option, not ScoreVane's advice.${e(ret)}</span></summary>
-    <p class="muted small">Every leg must win. The quoted payout is not the expected return.</p>
+    <p class="muted small">${rules.long_min ? `Minimum model confidence per leg: ${whole(rules.long_min)}. ` : ""}Every leg must win. The quoted payout is not the expected return.</p>
     <div class="slips">${tenCard}${long ? longCard : ""}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
-function recommendations(tab: Recommendations, weekly: Weekly, rule: string, label: "Daily" | "Weekly") {
+function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum: number) => string, label: "Daily" | "Weekly") {
+  const minimum = weekly.rules.sure_min ?? weekly.rules.min_leg;
+  const rule = ruleFor(minimum);
   const daily = label === "Daily";
   const dates = shortDate(weekly.window[0]) + (daily ? " ET" : " to " + shortDate(weekly.window[1]));
   const targets = tab.slips.targets;
@@ -310,13 +312,13 @@ function recommendations(tab: Recommendations, weekly: Weekly, rule: string, lab
     ${cards ? `<h3>Best expected returns</h3><div class="slips">${cards}</div>` : `<p class="muted small">No slip worth placing at these prices under the ${minReturn.toFixed(2)} expected-return rule. Compare individual prices on the Value tab.</p>`}
     ${returnStrip(tab.slips.by_size, minReturn)}
     ${payouts ? `<h3>Payout targets</h3><p class="muted small">${weekly.rules.min_target_chance ? `Each leg needs at least ${whole(weekly.rules.sure_min ?? 0.7)} model confidence and the full slip at least ${whole(weekly.rules.min_target_chance)}. ` : ""}Total payout includes your stake if every pick wins. Targets use the original prices; check the current payout below.</p><div class="slips">${payouts}</div>` : ""}
-    ${tenOption(tab, weekly, rule, label)}`;
+    ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}`;
 }
 
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null) {
   const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
-  const rule = `Every leg: its market passed the history test, it passed the side's checks, and its chance is at least ${whole(tab.daily ? rules.sure_min ?? rules.min_leg : rules.min_leg)}${rules.min_price ? ` and it pays at least ${rules.min_price.toFixed(2)}` : ""}. One leg per game, at most ${cap} per competition.`;
+  const rule = (minimum: number) => `Every leg: its market passed the history test, it passed the side's checks, and its chance is at least ${whole(minimum)}${rules.min_price ? ` and it pays at least ${rules.min_price.toFixed(2)}` : ""}. One leg per game, at most ${cap} per competition.`;
   const days = new Map<string, WeeklyRow[]>();
   const minPrice = rules.min_price ?? 0;
   const onList = (leg: WeeklyLeg) => leg.market_usable && leg.held_because.length === 0 && leg.chance >= rules.min_leg && leg.price >= minPrice;

@@ -358,3 +358,16 @@ it("shows only the qualifying 1.5× tier and omits unfilled daily sizes", () => 
   expect(html).not.toContain("Daily Surest 8");
   expect(html).toContain("Weekly Surest 8");
 });
+
+it("explains the lower minimum only on daily and weekly long shots", () => {
+  const data = weekly();
+  data.rules.sure_min = .7;
+  data.rules.long_min = .65;
+  const tab = data.tabs.mix!;
+  tab.slips.ten = slip(Array.from({ length: 5 }, (_, i) => leg({ id: String(i), chance: .65, price: 1.6 })));
+  tab.daily = { slips: tab.slips };
+  const html = renderWeekly(data);
+  expect(html.match(/Minimum model confidence per leg: 65%/g)).toHaveLength(2);
+  expect(html.match(/aria-label="[^"]*its chance is at least 65%/g)).toHaveLength(2);
+  expect(html.match(/aria-label="[^"]*its chance is at least 70%/g)).toHaveLength(2);
+});

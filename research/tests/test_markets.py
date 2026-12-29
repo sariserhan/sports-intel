@@ -182,3 +182,13 @@ def test_daily_and_weekly_surest_never_pad_with_weak_or_duplicate_games():
     assert set(slip.sure(slip.daily_legs(pool,"2026-12-29",now),8)["slips"])=={3,5}
     assert set(slip.sure(pool,8)["slips"])=={3,5,8}
     assert not slip.slips([leg(1,.8,1.2499)])["best"]
+
+def test_only_long_shots_can_use_65_percent_legs():
+    pool=[leg(i,.65,1.6) for i in range(5)]+[leg(6,.95,1.05),leg(7,.6499,10)]
+    out=slip.recommended_slips(pool)
+    assert out["ten"]["legs"]==5 and out["long"]["legs"]==6
+    assert all(l["chance"]>=.65 for l in out["long"]["picks"])
+    assert not out["best"] and not any(out["targets"].values())
+    assert not slip.recommended_slips(pool[1:])["ten"]
+    assert not slip.recommended_slips(pool,cap=4)["ten"]
+    assert slip.recommended_slips([leg(1,.70,1.5)])["targets"]["1.5"]

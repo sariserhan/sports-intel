@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo
 from collections import Counter
 
 MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
+LONG_MIN=0.65
 MIN_TARGET_CHANCE=0.25
 SURE_MIN=0.70; SURE_SIZES=(3,5,8); SURE_LIST=20
 
@@ -110,7 +111,13 @@ def payout_targets(legs,cap,max_legs):
         targets[str(target)]=summarise(best) if best else None
     return targets
 
-def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_return=MIN_RETURN):
+def recommended_slips(legs,cap=None,target=10.0):
+    """Only the optional long shots can draw from the wider pool."""
+    regular=[l for l in legs if l["chance"]>=SURE_MIN]
+    long_pool=[l for l in legs if l["chance"]>=LONG_MIN]
+    return slips(regular,cap,target,long_pool=long_pool)
+
+def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_return=MIN_RETURN,*,long_pool=None):
     """One page's slips:
       best      slips of 1 to best_legs legs returning at least min_return
       by_size   {n: {chance, expected_return}} for the best slip of each size, offered or not, so the
@@ -120,7 +127,8 @@ def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_re
     by_size={n:{"chance":round(chance(s),4),"expected_return":round(math.prod(ret(l) for l in s),3)} for n,s in found.items()}
     out={"best":[summarise(s) for n,s in found.items() if math.prod(ret(l) for l in s)>=min_return],"by_size":by_size,"min_return":min_return}
     out["targets"]=payout_targets(legs,cap,max_legs)
-    tens={n:s for n in range(1,max_legs+1) if (s:=best_of(legs,n,target,cap))}
+    if long_pool is None: long_pool=legs
+    tens={n:s for n in range(1,max_legs+1) if (s:=best_of(long_pool,n,target,cap))}
     if not tens: return out|{"ten":None,"long":None,"ten_sizes":{}}
     ten=max(tens.values(),key=chance)
     long_=max((s for s in tens.values() if chance(s)>=LONG_SHARE*chance(ten)),key=len)

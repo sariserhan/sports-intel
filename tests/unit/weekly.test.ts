@@ -246,6 +246,24 @@ describe("why a pick, and the track record", () => {
     recent_legs: [{ pick: "Barcelona to win", sport: "soccer", kickoff: "2026-11-29T15:15Z", price: 1.21, chance: 0.81, result: "won", home: "Deportivo", away: "Barcelona" }],
   });
 
+  it("shows sample sizes, losses, expected versus observed rates and empty windows", () => {
+    const data = review();
+    const stats = tally(4, 2, 3.1, -0.8);
+    data.performance = {
+      "7 days": { all:tally(0,0,0,0), category:{}, confidence:{}, sport:{}, competition:{} },
+      "30 days": { all:stats, category:{"Daily ten":stats}, confidence:{"75–<80%":stats}, sport:{Mixed:stats}, competition:{"esp.1":stats} },
+      Lifetime: { all:stats, category:{}, confidence:{}, sport:{soccer:stats}, competition:{} },
+    };
+    const html = renderReview(data);
+    expect(html).toContain("No fully settled slips yet");
+    expect(html).toContain("30 days · 4 settled · 2 won · 2 lost");
+    expect(html).toContain("Lifetime · 4 settled");
+    expect(html).toContain("75–&#60;80%");
+    expect(html).toContain("<td>50%</td><td>78%</td>");
+    expect(html).toContain("Daily 10× slip");
+    expect(renderReview(review())).not.toContain("Model performance");
+  });
+
   it("adds a Track record button after the sports", () => {
     const html = renderWeekly(weekly(), review());
     expect(html.indexOf('data-sport="record"')).toBeGreaterThan(html.indexOf('data-sport="soccer"'));
@@ -385,4 +403,19 @@ it("shows combined confidence with its own period record and skips missing windo
   expect(html).toContain("Track record: 3 of 4 won (75%).");
   expect(html).not.toContain("Weekly 70%+ Combined Confidence");
   expect(html).not.toContain("No qualifying slips for this day");
+});
+
+it("shows shared fixtures, pregame movement, reasons and independent what-if rows", () => {
+  const data = weekly();
+  const tab = data.tabs.mix!;
+  const a = leg({ chance: .9, price: 1.1, opening: { day:"2026-12-04", chance:.84 } });
+  const b = leg({ id:"2", chance:.8, price:1.25, pick:"B to win" });
+  tab.daily = { eligible_games:2, slips: { combined:slip([a,b]), by_size:{}, targets:{2:null} } };
+  tab.slips.best = [slip([leg({market:"total",pick:"Over 2.5"})])];
+  tab.rows[0]!.legs=[a];
+  const html=renderWeekly(data);
+  for (const text of ["Slip overlap · 1 shared game","Daily Combined · Weekly Best 1-leg","Confidence changes · 1 moved by 5+ points",
+    "84.0% → 90.0% at refresh (+6 pts)","Why this slip?","Why were slips skipped?","What if I remove a leg?",
+    '80.0%</td><td class="n">1.25×','90.0%</td><td class="n">1.10×']) expect(html).toContain(text);
+  expect(tab.daily.slips.combined!.picks).toEqual([a,b]);
 });

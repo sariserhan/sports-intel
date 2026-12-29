@@ -100,6 +100,36 @@ def _against(rows):
             "gap":round(gap,2),"profit":round(sum((r["price"]-1) if r["result"]=="won" else -1 for r in s),2),
             "market":round(sum(fair),2) if len(fair)==len(s) else None,"verdict":verdict}
 
+def _performance(slips,by_kind,today):
+    """Use publication dates, not settlement dates. Require complete outcomes so
+    early losses don't skew a window while possible winners are still pending."""
+    def band(s):
+        p=s["chance"]
+        return ("Under 50%" if p<.5 else "50–<60%" if p<.6 else "60–<70%" if p<.7
+                else "70–<75%" if p<.75 else "75–<80%" if p<.8 else "80%+")
+    def dimension(s,key):
+        values={l[key] for l in s["picks"]}
+        return next(iter(values)) if len(values)==1 else "Mixed"
+    def grouped(rows,key):
+        groups=defaultdict(list)
+        for s in rows: groups[key(s)].append(s)
+        return {k:_tally(v) for k,v in sorted(groups.items())}
+    categories=defaultdict(dict)
+    for (_,kind),group in by_kind.items():
+        for s in group: categories[kind][id(s)]=s
+    windows={}
+    for name,n in (("7 days",7),("30 days",30),("Lifetime",None)):
+        start=(today-dt.timedelta(days=n-1)).isoformat() if n else ""
+        sample=[s for s in slips if start<=s["day"]<=today.isoformat() and s["picks"]
+                and all(l["result"] in ("won","lost") for l in s["picks"])]
+        ids={id(s) for s in sample}
+        windows[name]={"all":_tally(sample),"confidence":grouped(sample,band),
+                       "sport":grouped(sample,lambda s:dimension(s,"sport")),
+                       "competition":grouped(sample,lambda s:dimension(s,"competition")),
+                       "category":{k:_tally(rows) for k,g in sorted(categories.items())
+                                   if (rows:=[s for i,s in g.items() if i in ids])}}
+    return windows
+
 def report(today=None,directory=ARCHIVE,res=None):
     res=results() if res is None else res; first={}; held={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
     slips=[]; by_kind=defaultdict(list)
@@ -120,13 +150,15 @@ def report(today=None,directory=ARCHIVE,res=None):
                     if tab not in same["tabs"]: same["tabs"].append(tab)
                     continue
                 ls=[legs[k] for k in s["legs"] if k in legs]
+                if not ls or len(ls)!=len(s["legs"]): continue
                 outs=[outcome(l,res) for l in ls]
+                if all(o=="void" for o in outs): continue
                 state="lost" if "lost" in outs else "pending" if "pending" in outs else "won"
                 paid=1.0
                 for l,o in zip(ls,outs):
                     if o!="void": paid*=l["price"]
                 slips.append({"day":day,"tab":tab,"tabs":[tab],"kind":kind,"legs":len(ls),"price":round(paid if state=="won" else s["price"],2),"chance":s["chance"],
-                              "result":state,"picks":[{"pick":l["pick"],"sport":l["sport"],"kickoff":l["kickoff"],"price":l["price"],"chance":l["chance"],"result":o} for l,o in zip(ls,outs)]})
+                              "result":state,"picks":[{"pick":l["pick"],"sport":l["sport"],"competition":l["competition"],"kickoff":l["kickoff"],"price":l["price"],"chance":l["chance"],"result":o} for l,o in zip(ls,outs)]})
                 seen[frozenset(s["legs"])]=slips[-1]
                 by_kind[tab,kind].append(slips[-1])
     rows=[{**l,"result":outcome(l,res)} for l in first.values()]
@@ -150,6 +182,7 @@ def report(today=None,directory=ARCHIVE,res=None):
                        "enough":ENOUGH},
             # Legs the local-press rule held back: winning less often than their price says means it helped.
             "press_held":(lambda hr:{**_tally(hr),"against":_against(hr),"pending":sum(r["result"]=="pending" for r in hr)})([{**l,"result":outcome(l,res)} for k,l in held.items() if k not in first]),
+            "performance":_performance(slips,by_kind,today),
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
 

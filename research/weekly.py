@@ -29,6 +29,7 @@ from markets import cal_market,legs as market_legs
 from calibrate import load as load_calibration
 from explain import explain
 import slip
+import review
 import press
 import rules
 # Rules the owner approved from the loss review (losses.py, rules.json). None until one is approved.
@@ -145,6 +146,22 @@ def resting(start,end,on_board,matches=None,recent_days=120):
         out.append({"competition":lg,"last":last,"next":min((d for d in ds if d>end),default=None)})
     return out
 
+def attach_opening(legs,now,directory=review.ARCHIVE):
+    """Compare identical markets and lines with the first archived quote in
+    the seven-day fixture horizon. Do not change the frozen archive."""
+    pending={review.key(l):l for l in legs if dt.datetime.fromisoformat(l["kickoff"].replace("Z","+00:00"))>now}
+    for offset in range(6,-1,-1):
+        if not pending: break
+        day=(now.date()-dt.timedelta(days=offset)).isoformat()
+        path=os.path.join(directory,day+".json")
+        if not os.path.exists(path): continue
+        with open(path) as f: archive=json.load(f)
+        if dt.datetime.fromisoformat(archive["built"])>now: continue
+        for old in archive["legs"]:
+            leg=pending.pop(review.key(old),None)
+            if leg is not None:
+                leg["opening"]={"chance":old["chance"],"day":day}
+
 def build(start,end,target=10.0):
     cal=load_calibration()
     verdicts={(s,m):cal.verdict(s,m) for s,m,_ in cal.cells}
@@ -173,6 +190,7 @@ def build(start,end,target=10.0):
     history=lambda i:({"h2h":met[i]} if met.get(i) else {})|({"sim":sim[i]} if sim.get(i) else {})
     tabs={}
     now=dt.datetime.now(dt.timezone.utc)
+    attach_opening(every,now)
     for key,title,sports in TABS:
         mine=[g for g in priced if sports is None or g["sport"] in sports]
         if key!="mix" and not mine and not unpriced.get(key): continue
@@ -190,7 +208,8 @@ def build(start,end,target=10.0):
             sure=slip.sure(qualified,cap)
             sure["left_out"]=sorted({l["competition"] for l in pool if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
             sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
-            return {"slips":slip.recommended_slips(qualified,cap,target),"sure":sure}
+            return {"slips":slip.recommended_slips(qualified,cap,target),"sure":sure,
+                    "eligible_games":len({l["id"] for l in qualified if l["chance"]>=slip.SURE_MIN})}
         # Filter before ranking: tomorrow's favourites must not take today's competition slots.
         upcoming=[l for l in cands if dt.datetime.fromisoformat(l["kickoff"].replace("Z","+00:00"))>now]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),

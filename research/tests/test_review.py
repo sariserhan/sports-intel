@@ -104,3 +104,31 @@ def test_combined_windows_track_separately_but_count_once(tmp_path):
     report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(0,1,"FT")})
     assert report["distinct_slips"]["settled"]==1
     assert {(s["kind"],s["won"]) for s in report["slips"]}=={(period+" 70%+ Combined Confidence",0) for period in ("Daily","Weekly")}
+
+def test_performance_windows_dedup_and_confidence_boundaries(tmp_path):
+    for day,chance in (("2026-12-31",.7),("2026-12-25",.75),("2026-12-24",.8),("2026-12-02",.69),("2026-12-01",.8)):
+        w=weekly([leg(1),leg(2,sport="basketball")])
+        tab=w["tabs"]["mix"]
+        tab["slips"]["ten"]["chance_all_win"]=chance
+        tab["daily"]={"slips":tab["slips"]}
+        path=tmp_path/"w.json"
+        path.write_text(json.dumps(w))
+        review.archive(str(path),day,directory=str(tmp_path/"a"))
+    def results(res):
+        return review.report(dt.date(2026,12,31),str(tmp_path/"a"),res)["performance"]
+    assert results({"1":(0,1,"FT")})["Lifetime"]["all"]["settled"]==0
+    windows=results({"1":(0,1,"FT"),"2":(1,0,"FT")})
+    assert [windows[k]["all"]["settled"] for k in ("7 days","30 days","Lifetime")]==[2,4,5]
+    week=windows["7 days"]
+    assert week["all"]=={"settled":2,"won":0,"expected":1.45,"profit":-2}
+    assert set(week["confidence"])=={"70–<75%","75–<80%"}
+    assert week["sport"]["Mixed"]==week["competition"]["x"]==week["category"]["Daily ten"]==week["category"]["Weekly ten"]==week["all"]
+
+def test_opening_matches_exact_line_before_kickoff_only(tmp_path):
+    import weekly as picks
+    for day,chance in (("2026-11-27",.75),("2026-11-28",.8)):
+        (tmp_path/(day+".json")).write_text(json.dumps({"built":day+"T08:00+00:00","legs":[leg(1,chance=chance),leg(2),leg(3)]}))
+    legs=[leg(1,chance=.85),leg(2,line=1),leg(3)|{"kickoff":"2026-11-29T13:00Z"}]
+    picks.attach_opening(legs,dt.datetime.fromisoformat("2026-11-29T13:00+00:00"),str(tmp_path))
+    assert legs[0]["opening"]=={"chance":.75,"day":"2026-11-27"}
+    assert legs[0]["chance"]==.85 and not any("opening" in l for l in legs[1:])

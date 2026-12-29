@@ -17,6 +17,7 @@ export type WeeklyLeg = {
   market: "winner" | "double_chance" | "handicap" | "total"; side: string; line: number | null; pick: string;
   price: number; priced_chance: number; chance: number; held_because: string[]; market_usable: boolean; market_note: string | null;
   why?: string[];
+  opening?: { chance: number; day: string };
   /** On the surest winners only: the game's last meetings and records against sides like the opponent, as on a row. */
   h2h?: Meeting[]; sim?: Similar;
   /** On the surest winners only: how this league's 70%+ favourites did against their price (research/reliability.py). */
@@ -38,9 +39,9 @@ export type WeeklyRow = {
   /** The two teams' last meetings, newest first, at most four. */
   h2h?: Meeting[]; sim?: Similar;
 };
-type Recommendations = { slips: WeeklySlips; sure?: WeeklySure };
+type Recommendations = { eligible_games?: number; slips: WeeklySlips; sure?: WeeklySure };
 export type WeeklyTab = {
-  daily?: Recommendations;
+  eligible_games?: number; daily?: Recommendations;
   title: string; games: number; unpriced: number; candidates: number;
   /**
    * research/slip.py: the best single, double and treble by expected return, offered only at
@@ -119,10 +120,84 @@ export const competition = (code: string) => COMPETITIONS[code] ?? code;
 /** Low, medium or high by the slip's chance, in the dashboard's existing risk colours. */
 const risk = (chance: number): readonly [string, string] => (chance >= 0.25 ? ["low", "Lower risk"] : chance >= 0.08 ? ["medium", "Medium risk"] : ["high", "High risk"]);
 
+function movement(leg: WeeklyLeg) {
+  if (!leg.opening) return "";
+  const delta = Math.round((leg.chance - leg.opening.chance) * 10000) / 100;
+  const text = `${shortDate(leg.opening.day)}: ${(leg.opening.chance * 100).toFixed(1)}% → ${(leg.chance * 100).toFixed(1)}% at refresh (${delta > 0 ? "+" : ""}${delta} pts)`;
+  return Math.abs(delta) >= 5 ? `<strong class="small">Model shift · ${e(text)}</strong>` : `<div class="muted small">${e(text)}</div>`;
+}
+
+function whatIf(slip: WeeklySlip) {
+  if (slip.picks.length < 2) return "";
+  const rows = slip.picks.map((leg, index) => {
+    const rest = slip.picks.filter((_, i) => i !== index);
+    const probability = rest.reduce((a, l) => a * l.chance, 1);
+    const price = rest.reduce((a, l) => a * l.price, 1);
+    return `<tr><td>${e(leg.pick)}<br><small>${e(leg.home)} v ${e(leg.away)}</small></td><td class="n">${(100 * probability).toFixed(1)}%</td><td class="n">${price.toFixed(2)}×</td></tr>`;
+  });
+  return `<details class="pick-detail"><summary>What if I remove a leg?</summary>
+    <p class="muted small">One removal at a time, using the published prices. Your slip stays unchanged.</p>
+    <div class="scroll"><table><thead><tr><th>Without</th><th>Chance</th><th>Payout</th></tr></thead><tbody>
+    <tr><td>Original slip</td><td class="n">${(100 * slip.chance_all_win).toFixed(1)}%</td><td class="n">${slip.combined_price.toFixed(2)}×</td></tr>${rows.join("")}</tbody></table></div></details>`;
+}
+
+function modelShifts(tab: WeeklyTab) {
+  const shifts = tab.rows.flatMap(row => row.legs).filter(l => l.opening && Math.round(Math.abs(l.chance-l.opening.chance)*10000) >= 500);
+  if (!shifts.length) return "";
+  return `<details class="card pick-detail"><summary>Confidence changes · ${shifts.length} moved by 5+ points</summary>
+    <p>First archived estimate in this fixture window versus the latest pregame refresh. These are not new recommendations.</p>
+    ${shifts.map(l => `<p>${e(l.home)} v ${e(l.away)} · ${e(l.pick)}<br>${movement(l)}</p>`).join("")}</details>`;
+}
+
+function overlap(tab: WeeklyTab, target: number) {
+  const games = new Map<string, { match: string; titles: Set<string> }>();
+  function add(title: string, slip?: WeeklySlip | null) {
+    for (const leg of slip?.picks ?? []) {
+      const game = games.get(leg.id) ?? { match: `${leg.home} v ${leg.away} · ${shortDate(day(leg.kickoff))}`, titles: new Set<string>() };
+      game.titles.add(title);
+      games.set(leg.id, game);
+    }
+  }
+  for (const [period, group] of [["Daily", tab.daily], ["Weekly", tab]] as const) {
+    if (!group) continue;
+    const s = group.slips;
+    add(period + " Combined", s.combined);
+    for (const [n, pick] of Object.entries(group.sure?.slips ?? {})) add(period + " Surest " + n, pick);
+    for (const pick of s.best ?? []) add(period + " Best " + pick.legs + "-leg", pick);
+    for (const [n, pick] of Object.entries(s.targets ?? {})) add(period + " " + n + "×", pick);
+    add(period + " " + times(target), s.ten);
+    add(period + " Long", s.long);
+  }
+  const shared = [...games.values()].filter(g => g.titles.size > 1).sort((a,b) => b.titles.size - a.titles.size);
+  if (!shared.length) return "";
+  return `<details class="card pick-detail"><summary>Slip overlap · ${shared.length} shared ${shared.length === 1 ? "game" : "games"}</summary>
+    <p>One result can affect several slips, even when they use different markets.</p>
+    ${shared.map(g => `<p><b>${e(g.match)}</b><br><span class="muted small">${e([...g.titles].join(" · "))}</span></p>`).join("")}</details>`;
+}
+
+function skipped(tab: Recommendations, minimum: number) {
+  if (tab.eligible_games === undefined) return "";
+  const reasons: string[] = [];
+  const n = tab.sure?.legs.length ?? 0;
+  const missing = [3,5,8].filter(size => size > n);
+  if (missing.length) reasons.push(`Surest ${missing.join(", ")}: ${n} eligible winners after league checks and competition limits.`);
+  if (!tab.slips.combined) reasons.push("Combined: no two different games reached 70% together under the limits.");
+  const targets = Object.entries(tab.slips.targets ?? {}).filter(([,s]) => !s).map(([t]) => t + "×");
+  if (targets.length) reasons.push(`${targets.join(", ")}: no qualifying combination found in these payout ranges at the required confidence.`);
+  const offered = new Set(tab.slips.best?.map(s => s.legs));
+  const absent = ["single","double","treble"].filter((_,i) => !offered.has(i+1));
+  if (absent.length) reasons.push(`Best ${absent.join(", ")}: not enough distinct eligible games within the limits or the estimated return fell below ${(tab.slips.min_return ?? 1).toFixed(2)} per unit.`);
+  if (!tab.slips.ten) reasons.push("10× and Long: no eligible combination reached the target.");
+  else if (!tab.slips.long) reasons.push("Long: no longer combination retained enough of the 10× slip’s chance.");
+  if (!reasons.length) return "";
+  return `<details class="pick-detail"><summary>Why were slips skipped?</summary>
+    <p>${tab.eligible_games} games passed the ${whole(minimum)} per-leg checks.</p>${reasons.map(r => `<p>${e(r)}</p>`).join("")}</details>`;
+}
+
 function legLine(leg: WeeklyLeg) {
   return `<div class="leg-row"><div><span class="pick">${e(leg.pick)}</span> <span class="mkt">${e(MARKET_NAMES[leg.market])}</span>
       <div class="leg-match">${e(leg.home)} v ${e(leg.away)}</div>
-      <div class="muted small">${at(leg.kickoff, "dayclock")} · ${e(competition(leg.competition))}</div></div>
+      <div class="muted small">${at(leg.kickoff, "dayclock")} · ${e(competition(leg.competition))}</div>${movement(leg)}</div>
     <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small px" data-k="${e(legKey(leg))}" data-pre="@ ">@ ${leg.price.toFixed(2)}</span></div></div>`;
 }
 
@@ -147,7 +222,10 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub"><span class="px-slip"${target ? ` data-target="${target}"` : ""} data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(sportName(sport))} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
+    <details class="pick-detail"><summary>Why this slip?</summary><p>${e(rule)}</p>
+      ${slip.picks.some(l => l.why?.length) ? "<p>Open each leg below for its pricing evidence and available team checks.</p>" : ""}</details>
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
+    ${whatIf(slip)}
     <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
 }
 
@@ -226,7 +304,7 @@ function rowHtml(row: WeeklyRow, minLeg: number, minPrice = 0, tab = "", v4: V4D
   const notes = [keyOut.length ? `Out: ${keyOut.join(" · ")}` : "", row.can_go_to_extra_time ? "Can go to extra time; winner settles on 90 minutes" : ""].filter(Boolean);
   return `<tr${kick(row.kickoff)}><td class="time">${at(row.kickoff)}</td>
     <td class="match"><div class="team">${e(row.home)} <span class="muted">v</span> ${e(row.away)}</div><div class="muted small">${e(competition(row.competition))}${row.form ? ` · ${formText(row.form.home)} v ${formText(row.form.away, true)}` : ""}</div>${notes.length ? `<div class="muted small">${notes.join(" · ")}</div>` : ""}${historyText(row, row.home, row.away)}</td>
-    <td>${pickCell}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
+    <td>${pickCell}${movement(best)}<div class="muted small">${e(MARKET_NAMES[best.market])}</div></td>
     <td>${status}${row.sport === "soccer" ? v4Summary(v4For(v4, row.id, row.kickoff)) : ""}${best.held_because.length ? `<div class="muted small">${e(best.held_because.join("; "))}</div>` : ""}</td>
     <td class="n"><b>${whole(best.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(best))}">${best.price.toFixed(2)}</span></td>
     <td class="others">${rest.slice(0, 3).map((leg) => `<span class="chip${usable(leg) ? "" : " dim"}" tabindex="0" data-tip="${e(`${MARKET_NAMES[leg.market]}: ${leg.pick} at ${leg.price.toFixed(2)}${leg.held_because.length ? `. Held: ${leg.held_because.join("; ")}` : ""}${leg.market_usable ? "" : `. ${leg.market_note ?? "Untested market"}`}`)}">${e(leg.pick)} ${whole(leg.chance)}</span>`).join("")}</td></tr>${best.why?.length ? `<tr class="why-row" id="${e(whyId)}" hidden><td colspan="7"><div class="why-text">${whyText(best)}</div></td></tr>` : ""}`;
@@ -296,7 +374,7 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
   const targets = tab.slips.targets;
   const payouts = ([1.5, 2, 3] as const).map(n => {
     const pick = targets?.[n];
-    return pick ? slipCard(`${label} ${n}× payout`, `Targets ${n}× or more at publication. ${rule}`, pick, "", n) : "";
+    return pick ? slipCard(`${label} ${n}× payout`, `Prioritizes the highest estimated chance of winning among combinations found at ${n}×${n === 3 ? " or more" : n === 2 ? " to under 3×" : " to under 2×"} at publication. ${rule}`, pick, "", n) : "";
   }).join("");
   const minReturn = tab.slips.min_return ?? weekly.rules.min_return ?? 1;
   const offered = tab.slips.best ?? [];
@@ -312,7 +390,7 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
     ? `Track record: ${record.won} of ${record.settled} won (${whole(record.won / record.settled)}).`
     : "No settled slips yet.";
   if (!combined && !cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
-    return heading + `<p class="muted">No qualifying slips for this ${daily ? "day" : "week"}. No picks were added to fill the gaps.</p>`;
+    return heading + skipped(tab, minimum) + `<p class="muted">No qualifying slips for this ${daily ? "day" : "week"}. No picks were added to fill the gaps.</p>`;
   }
   return `${heading}
     ${combined ? `<div class="slips">${slipCard(title, "Highest payout at publication with at least a 70% estimated chance of all legs winning. " + rule, combined, "")}</div>
@@ -321,7 +399,8 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
     ${cards ? `<h3>Best expected returns</h3><div class="slips">${cards}</div>` : `<p class="muted small">No slip worth placing at these prices under the ${minReturn.toFixed(2)} expected-return rule. Compare individual prices on the Value tab.</p>`}
     ${returnStrip(tab.slips.by_size, minReturn)}
     ${payouts ? `<h3>Payout targets</h3><p class="muted small">${weekly.rules.min_target_chance ? `Each leg needs at least ${whole(weekly.rules.sure_min ?? 0.7)} model confidence and the full slip at least ${whole(weekly.rules.min_target_chance)}. ` : ""}Total payout includes your stake if every pick wins. Targets use the original prices; check the current payout below.</p><div class="slips">${payouts}</div>` : ""}
-    ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}`;
+    ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}
+    ${skipped(tab, minimum)}`;
 }
 
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null, review: Review | null) {
@@ -337,6 +416,8 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null,
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th>Status</th><th class="n">Chance</th><th class="n">Price</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key, v4)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed the initial checks ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
+    ${overlap(tab, weekly.target ?? 10)}
+    ${modelShifts(tab)}
     ${tab.daily ? recommendations(tab.daily, weekly, rule, "Daily", key, review) : ""}
     ${recommendations(tab, weekly, rule, "Weekly", key, review)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
@@ -358,6 +439,7 @@ export const REVIEW_PATH = "research/out/review.json";
 type Tally = { settled: number; won: number; expected: number; profit: number };
 type ReviewLeg = { pick: string; sport: string; kickoff: string; price: number; chance: number; result: "won" | "lost" | "void" | "pending"; day?: string; home?: string; away?: string; market?: string };
 export type Review = {
+  performance?: Record<string, PerformanceWindow>;
   built: string; days: string[];
   legs: { all: Tally; by_sport: Record<string, Tally>; by_market: Record<string, Tally>; by_band: Record<string, Tally>; pending: number };
   slips: Array<Tally & { tab: string; kind: string }>;
@@ -509,11 +591,29 @@ function slipStat(review: Review) {
   return `<div class="stat"><div class="stat-value">${t.won} / ${t.settled}</div><div class="stat-label" tabindex="0" data-tip="${e(tip)}">slips won (expected ${t.expected.toFixed(1)})</div></div>`;
 }
 
+type PerformanceWindow = { all: Tally } & Record<"confidence" | "category" | "sport" | "competition", Record<string, Tally>>;
+
+function performancePanel(windows: Review["performance"]) {
+  if (!windows) return "";
+  const section = (title: string, groups: Record<string, Tally>, format: (name: string) => string | Markup = name => name) => {
+    const rows = Object.entries(groups).map(([name,t]) => `<tr><td>${e(format(name))}</td><td>${t.settled}</td><td>${t.won}</td><td>${t.settled-t.won}</td><td>${whole(t.won/t.settled)}</td><td>${whole(t.expected/t.settled)}</td><td>${signedUnits(t.profit)}</td></tr>`);
+    return rows.length ? `<h4>${title}</h4><div class="scroll"><table><thead><tr><th>Group</th><th>Settled</th><th>Won</th><th>Lost</th><th>Actual</th><th>Model</th><th>Net units</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>` : "";
+  };
+  return `<h2>Model performance</h2>
+    <p class="muted small">By publication date. Actual is the win rate; model is the average predicted probability. Only fully settled slips without void legs. Identical slips count once per day, but appear in each applicable category. Mixed means more than one sport or competition. Small samples can be misleading.</p>
+    ${Object.entries(windows).map(([name,w]) => `<details class="card pick-detail"${name === "7 days" ? " open" : ""}><summary>${e(name)} · ${w.all.settled} settled · ${w.all.won} won · ${w.all.settled-w.all.won} lost</summary>
+      ${w.all.settled ? `<p>Model expected ${w.all.expected.toFixed(1)} wins · ${signedUnits(w.all.profit)} units at 1 per slip</p>` : "<p>No fully settled slips yet.</p>"}
+      ${section("Combined confidence vs. results",w.confidence)}
+      ${section("Slip category",w.category,kindName)}
+      ${section("Sport",w.sport,k => k === "Mixed" ? k : sportName(k))}
+      ${section("Competition",w.competition,competition)}</details>`).join("")}`;
+}
+
 export function renderReview(review: Review | null) {
   if (!review || review.days.length === 0) return `<p class="empty">No picks archived yet. The daily picks run saves each morning's picks before kickoff and settles them once their games finish.</p>`;
   const all = review.legs.all;
   const intro = `<p class="intro">Picks archived on ${e(review.days.length)} day${review.days.length === 1 ? "" : "s"} since ${e(shortDate(review.days[0]!))}, each kept from the first day it was picked, at that day's price. ${e(review.legs.pending)} still to play. ${info("Every leg that passed every check is archived each morning before kickoff and never changed. A leg picked on several days counts once. Expected is the sum of ScoreVane's chances: if the chances are right, Won should land close to it. Profit is what 1 on each pick alone would have made at the archived price.")}</p>`;
-  if (!all.settled) return `${intro}<p class="empty">Nothing has finished yet. Results appear the morning after the games.</p>`;
+  if (!all.settled) return `${intro}${performancePanel(review.performance)}<p class="empty">Nothing has finished yet. Results appear the morning after the games.</p>`;
   const stats = `<div class="stats">
     <div class="stat"><div class="stat-value">${e(all.won)} / ${e(all.settled)}</div><div class="stat-label">picks won (${whole(all.won / all.settled)})</div></div>
     <div class="stat"><div class="stat-value">${all.expected.toFixed(1)}</div><div class="stat-label">ScoreVane expected (${whole(all.expected / all.settled)})</div></div>
@@ -528,6 +628,7 @@ export function renderReview(review: Review | null) {
     ${review.recent_legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(leg.kickoff.slice(0, 10)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td><td class="muted small">${e(leg.home ?? "")} v ${e(leg.away ?? "")}</td><td class="n">${whole(leg.chance)}</td><td class="n">${leg.price.toFixed(2)}</td>
       <td><span class="badge ${RESULT_TONE[leg.result]}">${RESULT_MARK[leg.result]} ${e(leg.result)}</span></td></tr>`).join("")}</tbody></table></div>` : "";
   return `${intro}${stats}
+    ${performancePanel(review.performance)}
     ${review.against ? againstPrice(review.against) : ""}
     ${review.losses ? lossReview(review.losses) : ""}
     ${tallyTable("By sport", Object.entries(review.legs.by_sport).map(([k, t]) => [sportName(k), t]), "Every archived pick that passed every check, by sport.")}
@@ -538,6 +639,7 @@ export function renderReview(review: Review | null) {
 }
 
 export const WEEKLY_STYLE = `
+.pick-detail{margin:10px 0;min-width:0;overflow-wrap:anywhere}.pick-detail summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;width:auto}.pick-detail p{font-size:13px;line-height:1.5}.pick-detail td:not(:first-child),.pick-detail th:not(:first-child){text-align:right;white-space:nowrap}.pick-detail td:first-child{white-space:normal}
 @media (max-width:640px){table.weekly thead{display:none}table.weekly tr:not([hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}table.weekly td{border:0;padding:0;width:auto;min-width:0}
 table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.weekly td:nth-child(3){grid-column:2}table.weekly td:nth-child(4){grid-column:2/5;grid-row:3}table.weekly td:nth-child(5){grid-column:3}table.weekly td:nth-child(6){grid-column:4}table.weekly td.others{grid-column:2/5}table.weekly tr.why-row td{grid-column:1/-1}}
 .rules{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.rules li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rules .badge{margin-left:6px}

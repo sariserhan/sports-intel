@@ -2168,7 +2168,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       const xs = ks.map((k) => byKey.get(k));
       if (xs.some((x) => !x)) return;
       const one = slipBook(xs.map((x) => x.l));
-      el.innerHTML = one ? `Pays <b>${esc(times(one.price))}</b>${chosen.length > 1 ? ` at ${esc(bookName(one.book))}` : ""} · returns ${(one.price * cs.reduce((a, c) => a * c, 1)).toFixed(2)} per 1 staked on average`
+      const target = Number(el.dataset.target);
+      const below = one && one.price < target ? " (below target)" : "";
+      el.innerHTML = one ? `Pays <b>${esc(times(one.price))}</b>${below}${chosen.length > 1 ? ` at ${esc(bookName(one.book))}` : ""} · returns ${(one.price * cs.reduce((a, c) => a * c, 1)).toFixed(2)} per 1 staked on average`
         : esc(chosen.length === 1 ? `${bookName(chosen[0])} does not price every leg` : "No one book you chose prices every leg");
     });
   }

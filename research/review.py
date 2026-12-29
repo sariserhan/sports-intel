@@ -31,6 +31,7 @@ def _offered(slips,sure=None):
     the surest-winners slips ("surest 5"), and the 10x ("ten") and long slips."""
     out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
     out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
+    out+=[(f"{n}× target",s) for n,s in slips.get("targets",{}).items() if s]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
 
 def archive(weekly_path,day=None,directory=ARCHIVE):

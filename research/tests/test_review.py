@@ -76,3 +76,14 @@ def test_legs_held_only_by_the_local_press_are_scored_apart(tmp_path):
     out=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT"),"2":(0,1,"FT")})
     assert out["legs"]["all"]["settled"]==1
     assert out["press_held"]["settled"]==1 and out["press_held"]["won"]==0 and out["press_held"]["profit"]==-1
+
+def test_archive_payout_targets_skips_unavailable(tmp_path):
+    w=weekly([leg(1),leg(2)])
+    slips=w["tabs"]["mix"]["slips"]
+    slips["targets"]={"2":slips["ten"],"3":None}
+    path=tmp_path/"w.json"
+    path.write_text(json.dumps(w))
+    review.archive(str(path),directory=str(tmp_path/"a"))
+    rec=json.loads((tmp_path/"a"/"2026-11-29.json").read_text())
+    assert rec["slips"]["mix"]["2× target"]["price"]==2.25
+    assert "3× target" not in rec["slips"]["mix"]

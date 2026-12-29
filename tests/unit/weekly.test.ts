@@ -314,3 +314,15 @@ describe("why a pick, and the track record", () => {
     expect(renderReview(empty)).toContain("Nothing has finished yet");
   });
 });
+
+it("renders payout targets in order, with live pricing and follow actions only for available slips", () => {
+  const data = weekly();
+  expect(renderWeekly(data)).not.toContain("Payout targets");
+  data.tabs.mix!.slips.targets = { 2: slip([leg({ price: 1.5 }), leg({ id: "2", price: 1.5 })]), 3: null };
+  const html = renderWeekly(data);
+  expect(html.indexOf("2× payout")).toBeLessThan(html.indexOf("3× payout"));
+  expect(html).toContain('data-title="2× payout"');
+  expect(html).toContain('data-target="2"');
+  expect(html).toContain("No qualifying 3× slip");
+  expect(html).not.toContain('data-title="3× payout"');
+});

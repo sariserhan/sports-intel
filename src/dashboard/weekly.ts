@@ -53,6 +53,7 @@ export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<
 /** What research/reliability.py found about the history lines and the leagues. */
 export type Tested = { built: string; meetings: number; similar: number; flagged: string[]; leagues_less: string[]; leagues_more: string[] };
 export type WeeklySlips = {
+  targets?: Record<"2" | "3", WeeklySlip | null>;
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
   /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
   ten?: WeeklySlip | null; long?: WeeklySlip | null; ten_sizes?: Record<string, number>;
@@ -135,13 +136,13 @@ const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
   ? `<li><details class="why-leg"><summary>${legLine(leg)}<span class="why-hint" aria-hidden="true">Why</span></summary><div class="why-text">${whyText(leg)}</div></details></li>`
   : `<li>${legLine(leg)}</li>`);
 
-function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string) {
+function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string, target?: number) {
   if (!slip) return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}</div><p class="muted">${e(emptyText)}</p></article>`;
   const [level, label] = risk(slip.chance_all_win);
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
   return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}" tabindex="0" data-tip="By the chance that every leg wins: lower at 25% or more, medium at 8-25%, high under 8%.">${e(label)}</span></div>
     <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
-    <div class="hero-sub"><span class="px-slip" data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
+    <div class="hero-sub"><span class="px-slip"${target ? ` data-target="${target}"` : ""} data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(sportName(sport))} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
     <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
@@ -283,6 +284,15 @@ function tenOption(tab: WeeklyTab, weekly: Weekly, rule: string) {
     <div class="slips">${tenCard}${longCard}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
+function payoutCards(targets: WeeklySlips["targets"], rule: string) {
+  if (!targets) return ""; // Older publications predate payout targets.
+  return `<h2 class="games-head">Payout targets</h2>
+    <p class="muted small">Total payout includes your stake if every pick wins. At 2×, 10 returns 20; at 3×, 10 returns 30. Targets use the original prices. Check the current payout below.</p>
+    <div class="slips">${([2, 3] as const).map(n => slipCard(`${n}× payout`,
+      `Targets ${n}× or more at publication, not a guaranteed return. ${rule}`, targets[n],
+      `No qualifying ${n}× slip at these prices.`, n)).join("")}</div>`;
+}
+
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null) {
   const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
@@ -293,7 +303,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null)
   const cards = offered.length
     ? offered.map((slip) => slipCard(sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "")).join("")
     : `<article class="slip"><div class="slip-head"><h3>No slip worth placing at these prices</h3></div>
-      <p>Every chance here starts from the price it is compared with, less the bookmakers' margin, so a leg at its own bookmaker's price returns a little under 1 per 1 staked, and a slip multiplies that loss by each leg. ScoreVane therefore offers no slip unless one returns at least ${minReturn.toFixed(2)}.</p>
+      <p>Every chance here starts from the price it is compared with, less the bookmakers' margin, so a leg at its own bookmaker's price returns a little under 1 per 1 staked, and a slip multiplies that loss by each leg. This section only recommends slips with an expected return of at least ${minReturn.toFixed(2)}.</p>
       <p><b>Bets worth making are on the Value tab</b>: a price at another book or exchange above Pinnacle's fair chance, as singles, with a stake.</p></article>`;
   const days = new Map<string, WeeklyRow[]>();
   const minPrice = rules.min_price ?? 0;
@@ -307,6 +317,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null)
     ${sureCard(tab.sure, rule, weekly.tested)}
     <h2 class="games-head">Slips that return what they cost</h2>
     <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
+    ${payoutCards(tab.slips.targets, rule)}
     ${tenOption(tab, weekly, rule)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }

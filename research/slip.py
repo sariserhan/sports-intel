@@ -8,6 +8,7 @@ games and not for two markets of one game, which is why one game gives one leg a
 What a page offers (slips):
   best  since 6 Dec 2026, the recommendation: the single, double and treble (up to BEST_LEGS) with
         the highest expected return, kept only when that return is at least MIN_RETURN
+  targets  separate payout options at 2x and 3x total return, not expected-return recommendations
   ten   an option the owner kept: the slip of any size up to MAX_LEGS with the highest chance of
         every leg winning while paying the target (10x)
   long  the most legs, up to MAX_LEGS, that still reach the target with at least LONG_SHARE of
@@ -74,6 +75,25 @@ def best_return(legs,n,cap=None):
         if len(chosen)==n: return chosen
     return None
 
+def payout_targets(legs,cap,max_legs):
+    """Reuse the 10x selector on checked legs. Stop once even the likeliest
+    combination of this size cannot improve on the selected slip."""
+    ranked=sorted((l["chance"] for l in legs),reverse=True)
+    targets={}
+    for target in (2,3):
+        best=None
+        ceiling=1.0
+        for n,p in enumerate(ranked[:max_legs],1):
+            ceiling*=p
+            if best and ceiling<=chance(best): break
+            selected=best_of(legs,n,target,cap)
+            if not selected: continue
+            # Do not show a 3x slip twice on a small slate.
+            if target==2 and math.prod(l["price"] for l in selected)>=3: continue
+            if not best or chance(selected)>chance(best): best=selected
+        targets[str(target)]=summarise(best) if best else None
+    return targets
+
 def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_return=MIN_RETURN):
     """One page's slips:
       best      slips of 1 to best_legs legs returning at least min_return
@@ -83,6 +103,7 @@ def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_re
     found={n:s for n in range(1,best_legs+1) if (s:=best_return(legs,n,cap))}
     by_size={n:{"chance":round(chance(s),4),"expected_return":round(math.prod(ret(l) for l in s),3)} for n,s in found.items()}
     out={"best":[summarise(s) for n,s in found.items() if by_size[n]["expected_return"]>=min_return],"by_size":by_size,"min_return":min_return}
+    out["targets"]=payout_targets(legs,cap,max_legs)
     tens={n:s for n in range(1,max_legs+1) if (s:=best_of(legs,n,target,cap))}
     if not tens: return out|{"ten":None,"long":None,"ten_sizes":{}}
     ten=max(tens.values(),key=chance)

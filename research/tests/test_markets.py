@@ -131,3 +131,19 @@ def test_sure_takes_the_likeliest_winner_of_each_game_never_the_draw():
 def test_sure_respects_the_competition_cap():
     ls=[leg(1,0.9,1.1,"a"),leg(2,0.89,1.1,"a"),leg(3,0.8,1.2,"b")]
     assert [l["id"] for l in slip.sure(ls,cap=1)["legs"]]==["1","3"]
+
+def test_payout_targets_use_distinct_games_and_retain_the_competition_cap():
+    legs=[leg(1,.8,1.5),leg(1,.78,1.6),leg(2,.72,1.5),leg(3,.65,1.5,"y")]
+    targets=slip.slips(legs,cap=2)["targets"]
+    assert targets["2"]["combined_price"]==2.25
+    assert targets["3"]["combined_price"]==3.38
+    for s in targets.values():
+        assert len({l["id"] for l in s["picks"]})==s["legs"]
+        assert max(s["by_competition"].values())<=2
+    assert slip.slips(legs,cap=1)["targets"]["3"] is None
+    assert slip.slips(legs,max_legs=2)["targets"]["3"] is None
+
+def test_payout_targets_dont_round_up_or_repeat_the_same_slip():
+    assert slip.slips([leg(1,.6,1.999)])["targets"]=={"2":None,"3":None}
+    targets=slip.slips([leg(1,.6,3)])["targets"]
+    assert targets["2"] is None and targets["3"]["combined_price"]==3

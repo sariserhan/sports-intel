@@ -247,7 +247,7 @@ export const BUILDER_STYLE = `
 .slip-tab.pulse{animation:slip-pulse .6s ease-out}@keyframes slip-pulse{0%{transform:translateX(-10px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.slip-tab.pulse{animation:none}}
 .slip-head{display:flex;align-items:center;gap:8px}.slip-head h3{margin:0}.slip-head #bs-count{flex:1}.slip-close{background:none;border:1px solid var(--line2);border-radius:8px;width:30px;height:30px;font-size:16px;line-height:1;color:var(--text2)}.slip-close:hover{color:var(--text);border-color:var(--text3)}
-.slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:hover{background:var(--accent);color:var(--on-accent)}
+.slip-load{margin-top:12px;width:100%;padding:8px;border-radius:8px;border:1px solid var(--accent);background:none;color:var(--accent);font-weight:600}.slip-load:disabled,.fav-add:disabled,.bs-starts button:disabled{opacity:.5;cursor:not-allowed}.slip-load:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
 .bs-leg.started{opacity:.6;border-left-color:var(--critical)}.bs-leg .badge{margin-top:4px}
 .bs-leg-odds{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.bs-leg-odds span{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--raised);border:1px solid var(--line);color:var(--text2);font-variant-numeric:tabular-nums}.bs-leg-odds span.up{color:var(--good);background:var(--good-bg);border-color:transparent}
 /* Leave room for the open slip beside Build a slip and the games by date on Picks. */

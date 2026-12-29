@@ -281,7 +281,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
     ${history}
     ${whatIf(slip)}
-    <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
+    <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}" disabled>Add to slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
 }
 
 /** How the 10x slip's chance falls as legs are added: the reason the long slip stops where it does. */
@@ -367,7 +367,7 @@ function rowHtml(row: WeeklyRow, weekly: Weekly, minLeg: number, minPrice = 0, t
     : best.chance < minLeg ? `<span class="badge neutral" tabindex="0" data-tip="Too unlikely for a slip: ScoreVane only uses legs at ${whole(minLeg)} or more">• Chance under ${whole(minLeg)}</span>`
     : best.price < minPrice ? `<span class="badge neutral" tabindex="0" data-tip="Pays too little to be worth a place on a slip">• Price under ${minPrice.toFixed(2)}</span>`
     : `<div class="pick-ready"><span class="badge good" tabindex="0" data-tip="Passed every check, so ScoreVane can put it on a slip">✓ Can go on a slip</span>
-        <button type="button" class="fav-add" data-key="${e(legKey(best))}" aria-pressed="false" hidden>+ Add to slip</button></div>`;
+        <button type="button" class="fav-add" data-key="${e(legKey(best))}" aria-pressed="false" disabled>+ Add to slip</button></div>`;
   const keyOut = ([[row.home, row.key_out?.home], [row.away, row.key_out?.away]] as Array<[string, string[] | undefined]>).filter(([, n]) => n?.length).map(([t, n]) => `<b class="who">${e(t)}</b>: ${e(n!.join(", "))}`);
   const whyId = `why-${tab}-${row.id}`.replace(/[^\w-]/g, "");
   const pickCell = best.why?.length
@@ -795,9 +795,7 @@ export const WEEKLY_SCRIPT = `
       if (!label.isConnected || label.dataset.invalid) continue;
       const start = Number(label.dataset.pickDeadline);
       const active = start > now;
-      label.textContent = active ? "Upcoming at last refresh" : "Expired · scheduled kickoff passed";
-      const load = label.closest("article")?.querySelector(".slip-load");
-      if (load && !active) load.disabled = true;
+      label.textContent = active ? "Upcoming at last refresh" : "First kickoff passed · totals reflect the original slip";
       if (active) next = Math.min(next,start);
     }
     for (const quote of quotes) {

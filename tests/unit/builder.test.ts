@@ -11,6 +11,7 @@ type Report = {
   legs: Array<Pick & { problems: Array<{ kind: string; hard: boolean }>; started: boolean; swap?: Pick & { chance: number }; reasons: string[] }>;
 };
 type Engine = {
+  upcomingKeys(keys: string[], board: Map<string, { g: { id: string; kickoff: string } }>, blocked: Set<string>, time: number): string[];
   key: (g: BoardGame, l: BoardLeg) => string;
   passes: (g: BoardGame, l: BoardLeg, rules: Weekly["rules"]) => boolean;
   distribution: (chances: number[]) => number[];
@@ -685,4 +686,12 @@ describe("published V4 slip comparison", () => {
     const stale = { ...v4("en.1", ["1","2"]), issuedAt: "2026-11-30T00:00:00Z" };
     expect(run([pick(game({v4: stale}))]).v4).toBeNull();
   });
+});
+
+it("keeps only upcoming, available games at each kickoff", () => {
+  const keys = ["a", "b", "c", "invalid", "missing"];
+  const board = new Map(keys.slice(0, 4).map((id, i) => [id, { g: { id, kickoff: i === 3 ? "bad" : new Date(1000 * (i + 1)).toISOString() } }]));
+  expect(engine.upcomingKeys(keys, board, new Set(), 0)).toEqual(["a", "b", "c"]);
+  expect(engine.upcomingKeys(keys, board, new Set(["c"]), 1000)).toEqual(["b"]);
+  expect(engine.upcomingKeys(keys, board, new Set(), 3000)).toEqual([]);
 });

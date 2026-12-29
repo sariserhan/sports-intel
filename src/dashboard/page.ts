@@ -189,9 +189,9 @@ function slipCard(slip: Slip, games: readonly BoardGame[] = []) {
 /** Put the legs in the slip, or follow them; only legs on the board can go, and the button says how many. */
 function slipButtons(slip: Slip, games: readonly BoardGame[]) {
   const keys = slip.legs.map((leg) => boardKey(leg, games)).filter((k): k is string => k !== null);
-  if (!keys.length) return `<p class="muted small">Its games are not on the price board yet, so it cannot go into the slip.</p>`;
+  if (!keys.length) return `<button type="button" class="slip-load" disabled>🔒 Add to slip</button><p class="muted small">Its games are not on the price board yet, so it cannot go into the slip.</p>`;
   const all = keys.length === slip.legs.length;
-  return `<div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(keys))}">Put ${all ? `these ${keys.length}` : `the ${keys.length} of ${slip.legs.length}`} legs in your slip</button>${followButton("model", slip.title, keys)}</div>${all ? "" : `<p class="muted small">${slip.legs.length - keys.length} leg${slip.legs.length - keys.length === 1 ? " is" : "s are"} not on the price board (a game not priced yet, or "No draw", which the board does not offer).</p>`}`;
+  return `<div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(keys))}" data-total="${slip.legs.length}" disabled>Add to slip</button>${followButton("model", slip.title, keys)}</div>${all ? "" : `<p class="muted small">${slip.legs.length - keys.length} leg${slip.legs.length - keys.length === 1 ? " is" : "s are"} not on the price board (a game not priced yet, or "No draw", which the board does not offer).</p>`}`;
 }
 
 function slips({ predictions: matches, loadedAt }: Dashboard, games: readonly BoardGame[] = []) {

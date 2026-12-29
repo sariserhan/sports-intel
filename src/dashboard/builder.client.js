@@ -901,7 +901,13 @@ const SLIP_ENGINE = (() => {
     return out.sort((a, b) => b.edge - a.edge);
   }
 
-  return { v4Slip, key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
+  function upcomingKeys(keys, board, blocked, time) {
+    return keys.filter(key => {
+      const game = board.get(key)?.g;
+      return game && !blocked.has(String(game.id)) && Date.parse(game.kickoff) > time;
+    });
+  }
+  return { upcomingKeys, v4Slip, key, calKey, goals, valueBets, valueStart, offersFor, MIN_RETURN, VALUE_MIN, BETTABLE, problems, passes, distribution, band, bestOf, bestFor, reasons, evaluate, fair, legsFrom, scoreLeg, liveGame, liveLeg, matchup, lastText, americanOf, readPrice, readCents, exchangePrice, placedBet, UNKNOWN_PRICE, money, worth, slipCost, favourites, roundRobin, BOOKS };
 })();
 
 if (typeof document === "object" && document.getElementById("bs-data")) (async () => {
@@ -1197,7 +1203,9 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     return `<span class="bs-odd-p">${q ? quoteNum(q) : "–"}</span><span class="bs-odd-c">${pct(l.c)}</span>${q ? tag : `<span class="bs-odd-x">${esc(noneText())}</span>`}`;
   };
 
-  const started = (g) => Date.parse(g.kickoff) <= now();
+  const blocked = new Set();
+  const started = (g) => !(Date.parse(g.kickoff) > now());
+  const available = keys => E.upcomingKeys(keys, byKey, blocked, now());
   const status = (x) => (E.passes(x.g, x.l, rules) ? "ok" : x.l.e && !E.problems(x.g, x.l, rules).length ? "est" : (x.g.hold?.[x.l.s === "home" || x.l.s === "away" ? x.l.s : "total"] || []).length ? "held" : "off");
   const tipOf = (x) => {
     const p = E.problems(x.g, x.l, rules);
@@ -1209,7 +1217,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
 
   function toggle(k) {
     const x = byKey.get(k);
-    if (!x) return;
+    if (!x || (!slip.includes(k) && !available([k]).length)) return;
     note = "";
     const was = slip.length;
     if (slip.includes(k)) slip = slip.filter((s) => s !== k);
@@ -1324,18 +1332,38 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   if ($("bs-list")) new MutationObserver(fillOpen).observe($("bs-list"), { attributes: true, attributeFilter: ["class"], subtree: true });
 
   // Picks keeps its rows in place, including copies of the same leg under All sports and its sport.
-  const pickButtons = document.querySelectorAll(".pick-ready .fav-add");
+  const presets = new Map([[$("bs-sure"), D.sure || []], [$("bs-ten"), D.ten || []]]);
+  const presetLabels = new Map([...presets.keys()].map(b => [b, b.textContent]));
+  function loadable(button) {
+    let keys = presets.get(button);
+    if (!keys) {
+      try { keys = JSON.parse(button.dataset.keys); } catch { keys = []; }
+    }
+    const ready = available(Array.isArray(keys) ? keys : []);
+    const total = Number(button.dataset.total) || keys?.length;
+    const partial = ready.length && ready.length < total;
+    const label = partial ? `Add ${ready.length} upcoming ${ready.length === 1 ? "game" : "games"} to slip`
+      : presetLabels.get(button) || "Add to slip";
+    button.disabled = !ready.length;
+    button.title = partial ? "Only upcoming games will be added. Totals refer to the original slip."
+      : ready.length ? label : "No upcoming games available to add";
+    const text = ready.length ? label : "🔒 " + label;
+    if (button.textContent !== text) button.textContent = text;
+    return ready;
+  }
   function syncPicks() {
-    for (const b of pickButtons) {
+    for (const b of document.querySelectorAll(".slip-load[data-keys]")) loadable(b);
+    for (const b of presets.keys()) loadable(b);
+    for (const b of document.querySelectorAll(".fav-add[data-key]")) {
       const x = byKey.get(b.dataset.key);
-      if (!x) continue;
-      const on = slip.includes(x.key);
-      b.disabled = started(x.g);
-      if (!b.hidden && b.getAttribute("aria-pressed") === String(on)) continue;
       b.hidden = false;
+      b.disabled = !available([b.dataset.key]).length;
+      if (!x || !b.closest(".pick-ready")) continue;
+      const on = slip.includes(x.key);
       b.setAttribute("aria-pressed", on);
-      b.textContent = on ? "✓ In slip" : "+ Add to slip";
-      b.setAttribute("aria-label", `${b.textContent}: ${x.l.t}, ${x.g.home} v ${x.g.away}`);
+      const text = on ? "✓ In slip" : "+ Add to slip";
+      if (b.textContent !== text) b.textContent = text;
+      b.setAttribute("aria-label", `${text}: ${x.l.t}, ${x.g.home} v ${x.g.away}`);
     }
   }
 
@@ -1371,7 +1399,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       <div class="muted small">${esc(v.g.home)} v ${esc(v.g.away)} · ${league(v.g.competition)} · ${esc(shortDay(v.g.kickoff))} ${esc(clock(v.g.kickoff))}</div>
       <div class="small">Worth <b>${exact(v.fair)}</b> (${esc(us(1 / v.fair))}) · best <span class="val-best">${esc(offerText(v.best))}</span></div></div>
       <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
-      <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
+      <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}"${available([v.key]).length ? "" : " disabled"}>${on ? "✓ In slip" : "+ Add"}</button>
       ${wide(metLine(v.g))}<div class="fav-books">${v.offers.map((o) => `<span class="chip${o.net * v.fair - 1 >= E.VALUE_MIN ? " up" : ""}">${esc(offerText(o))}</span>`).join("")}</div>
       <div class="val-stake">Stake: ${(share * 100).toFixed(1)}% of your bankroll${money ? ` = <b>$${(money * share).toFixed(2)}</b> of $${money.toFixed(0)}` : " (type your bankroll on My Slips to see dollars)"}, a quarter of the Kelly share.${esc(maker)}</div></article>`;
   }
@@ -1411,7 +1439,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     return `<li class="fav-pick${on ? " on" : ""}"><div class="fav-main"><div class="pick">${esc(x.l.t)}</div>
       <div class="muted small">${where} · ${league(x.g.competition)} · ${esc(shortDay(x.g.kickoff))} ${esc(clock(x.g.kickoff))}</div>${badge}${why}</div>
       <div class="fav-n"><b>${pct(x.l.c)}</b><span class="muted small">${esc(bestQuote(x.l) ? quoteText(bestQuote(x.l)) : noneText())}</span></div>
-      <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${started(x.g) ? " disabled" : ""}>${on ? "✓ In slip" : "+ Add"}</button>
+      <button type="button" class="fav-add" data-key="${esc(x.key)}" aria-pressed="${on}"${available([x.key]).length ? "" : " disabled"}>${on ? "✓ In slip" : "+ Add"}</button>
       ${form}${wide(metLine(x.g))}${favBooks(x.l)}</li>`;
   }
   /** The other chosen books' prices for a favourite, one chip each, green where one pays above Pinnacle's fair price. */
@@ -1855,6 +1883,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const messages = new Map();
     for (const x of picks) {
       const id = x.g.id, current = live.games[id];
+      if (current?.state && (current.state !== "pre" || /postpon|cancel|suspend|abandon|ppd/i.test(current.detail || "") || x.changes.some(c => c.kind === "moved"))) blocked.add(String(id));
       const notes = new Set(x.changes.filter(c => ["moved","out","back","drift","line","started","postponed"].includes(c.kind)).map(c => c.text));
       if (!current?.state) notes.add("Unable to refresh this game.");
       if (!current?.prices && current?.state === "pre") notes.add("No current odds.");
@@ -1883,16 +1912,14 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       const message = messages.get(el.dataset.pickAlert);
       if (message == null) return;
       el.textContent = "Last check " + new Date().toLocaleTimeString() + " · " + message;
-      const game = live.games[el.dataset.pickAlert];
+      if (!blocked.has(el.dataset.pickAlert)) return;
       const deadline = el.closest("article")?.querySelector("[data-pick-deadline]");
-      if (!deadline || !game?.state) return;
-      if (game.state !== "pre" || /postpon|cancel|suspend|abandon|ppd/i.test(game.detail || "") || picks.some(x => String(x.g.id) === el.dataset.pickAlert && x.changes.some(c => c.kind === "moved"))) {
+      if (deadline) {
         deadline.dataset.invalid = "1";
-        deadline.textContent = "Unavailable · status or kickoff changed";
-        const button = el.closest("article").querySelector(".slip-load");
-        if (button) button.disabled = true;
+        deadline.textContent = "Status or kickoff changed · affected games excluded";
       }
     });
+    syncPicks();
   }
 
   async function evaluate() {
@@ -1925,8 +1952,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
 
   function order() { slip.sort((a, b) => byKey.get(a).g.kickoff.localeCompare(byKey.get(b).g.kickoff)); }
   function setSlip(keys) {
-    slip = keys.filter((k) => byKey.has(k) && !started(byKey.get(k).g));
-    order(); note = ""; save(); drawSlip(); syncButtons();
+    const ready = available(keys);
+    if (keys.length && !ready.length) return false;
+    slip = ready;
+    order(); note = ""; save(); drawSlip(); syncButtons(); return true;
   }
 
   // Filters
@@ -1973,19 +2002,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   $("bs-list").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-odd"); if (b && !b.disabled) toggle(b.dataset.key); });
   $("bs-legs").addEventListener("click", (ev) => { const b = ev.target.closest(".bs-x"); if (b) toggle(b.dataset.key); });
   $("bs-clear").addEventListener("click", () => { setSlip([]); });
-  $("bs-sure").addEventListener("click", () => {
-    setSlip(D.sure || []);
-    note = slip.length ? `Loaded the ${slip.length} surest winners across every league this week. Swap any leg, then check it.` : "No winner at 70% or more has a price yet this week.";
-    drawSlip();
-  });
-  $("bs-ten").addEventListener("click", () => {
-    setSlip(D.ten || []);
-    note = (D.ten || []).length ? "Loaded ScoreVane's 10× slip across all sports: a long shot, which returns less than it costs on average. Change any leg, then check it." : "ScoreVane has no 10× slip this week.";
-    drawSlip();
-  });
+  for (const button of presets.keys()) button.addEventListener("click", () => loadUpcoming(button));
   $("bs-value").addEventListener("click", () => {
     const top = E.valueStart(D.board.games, { now: now(), books: allChosen() ? null : chosen });
-    setSlip(top.map((v) => v.key));
+    if (top.length && !setSlip(top.map((v) => v.key))) return;
     note = top.length ? `Loaded the ${top.length === 1 ? "best value bet" : `${top.length} best value bets`} from different games: ${top.map((v) => `${v.l.t} +${(v.edge * 100).toFixed(1)}% at ${offerText(v.best)}`).join(", ")}. Best placed as singles; check them to see them as a slip.`
       : "No value bet right now: no book or exchange pays above Pinnacle's fair chance. The midday refresh checks again.";
     drawSlip();
@@ -2049,25 +2069,21 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     const b = ev.target.closest?.(".fav-add");
     if (!b || b.disabled) return;
     const x = byKey.get(b.dataset.key);
-    if (!x || started(x.g)) { b.disabled = true; return; }
+    if (!x || !available([x.key]).length) { b.disabled = true; return; }
     toggle(x.key);
   });
 
-  // Picks: "Put these legs in your slip" replaces the slip with one of the engine's.
-  document.addEventListener("click", (ev) => {
-    const b = ev.target.closest?.(".slip-load"); if (!b) return;
-    const deadline = b.closest("article")?.querySelector("[data-pick-deadline]");
-    if (deadline && (deadline.dataset.invalid || Number(deadline.dataset.pickDeadline) <= Date.now())) {
-      b.disabled = true;
-      deadline.textContent = "Unavailable · check the schedule";
-      return;
-    }
-    let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
+  function loadUpcoming(button) {
+    const keys = loadable(button);
     const had = slip.length;
-    setSlip(keys);
-    const missing = keys.length - slip.length;
-    note = `${had ? "Replaced your slip with" : "Loaded"} ScoreVane's ${keys.length}-leg slip${missing ? `; ${missing} of its legs ${missing === 1 ? "has" : "have"} started or left the board` : ""}.`;
+    if (!keys.length || !setSlip(keys)) return;
+    note = `${had ? "Replaced your slip with" : "Loaded"} ${slip.length} upcoming ${slip.length === 1 ? "game" : "games"}. Check the updated odds in your slip.`;
+    if (button.id === "bs-ten" && slip.length === D.ten.length) note += " The 10× slip is a long shot and returns less than it costs on average.";
     drawSlip(); if (phone()) pulse(); else setOpen(true);
+  }
+  document.addEventListener("click", (ev) => {
+    const button = ev.target.closest?.(".slip-load[data-keys]");
+    if (button) loadUpcoming(button);
   });
   /**
    * Following (follow.ts): a slip from Picks or Model slips, kept per account on the site (D.follows)
@@ -2197,6 +2213,23 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   }).observe($("follow-list"), { subtree: true, attributes: true, attributeFilter: ["data-final"] });
   loadFollows();
 
+  // Refresh all copies together, including when returning from a sleeping tab.
+  let kickoffTimer;
+  function refreshAvailability() {
+    clearTimeout(kickoffTimer);
+    const time = now();
+    syncPicks();
+    document.dispatchEvent(new Event("si-kickoff-refresh"));
+    let next = Infinity;
+    for (const game of D.board.games) {
+      const start = Date.parse(game.kickoff);
+      if (start > time) next = Math.min(next, start);
+    }
+    if (Number.isFinite(next)) kickoffTimer = setTimeout(refreshAvailability, Math.min(2147483647, next - time + 10));
+  }
+  window.addEventListener("pageshow", refreshAvailability);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAvailability(); });
+
   // Games kick off while the page is open: redraw the slip each minute so started legs show.
   setInterval(() => {
     syncPicks();
@@ -2257,7 +2290,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     });
   }
 
-  drawBooks(); drawPicks(); syncPicks();
+  drawBooks(); drawPicks(); refreshAvailability();
   drawList(); drawSlip(); drawFavs(); drawValue(); setOpen(startOpen && slip.length > 0 && !phone());
   pull();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pull(); });

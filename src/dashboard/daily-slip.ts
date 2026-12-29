@@ -162,6 +162,7 @@ export async function dailyReport(tx: TransactionSql, data: Snapshot, input: Inp
     version: 1,
     day,
     active,
+    eligibleKeys: live.map((l) => l.key),
     history: history.slice(0, 91),
     settled: settled.length,
     wins: won.length,

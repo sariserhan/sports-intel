@@ -27,9 +27,10 @@ What the numbers mean
 import datetime as dt
 import math
 from zoneinfo import ZoneInfo
-from collections import Counter
+from collections import Counter, defaultdict
 
 MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
+COMBINED_MIN=0.70
 LONG_MIN=0.65
 MIN_TARGET_CHANCE=0.25
 SURE_MIN=0.70; SURE_SIZES=(3,5,8); SURE_LIST=20
@@ -111,11 +112,50 @@ def payout_targets(legs,cap,max_legs):
         targets[str(target)]=summarise(best) if best else None
     return targets
 
+def combined_confidence(legs,cap=None,max_legs=MAX_LEGS):
+    """Maximise payout subject to the unrounded joint probability floor.
+    Finish one competition at a time so only its count and total size matter.
+    At equal counts a higher chance AND payout dominates for every future game.
+    """
+    leagues=defaultdict(lambda:defaultdict(list))
+    for leg in legs:
+        if leg["chance"]>=COMBINED_MIN:
+            leagues[leg["competition"]][_game(leg)].append(leg)
+
+    def frontier(options):
+        best_price=0
+        for option in sorted(options,key=lambda o:(o[0],o[1]),reverse=True):
+            if option[1]>best_price:
+                yield option
+                best_price=option[1]
+
+    # State values are (joint probability, decimal payout, selected legs).
+    states={0:[(1.,1.,())]}
+    for games in leagues.values():
+        current={(size,0):values for size,values in states.items()}
+        for markets in games.values():
+            choices=list(frontier((l["chance"],l["price"],l) for l in markets))
+            following=defaultdict(list)
+            for (size,count),values in current.items():
+                following[size,count].extend(values)  # skip this game
+                if size>=max_legs or (cap and count>=cap): continue
+                for prob,price,picks in values:
+                    for p,odds,leg in choices:
+                        if prob*p<COMBINED_MIN: break
+                        following[size+1,count+1].append((prob*p,price*odds,picks+(leg,)))
+            current={k:list(frontier(v)) for k,v in following.items()}
+        merged=defaultdict(list)
+        for (size,_),values in current.items(): merged[size].extend(values)
+        states={size:list(frontier(values)) for size,values in merged.items()}
+    best=max((v for size,values in states.items() if size>=2 for v in values),
+             key=lambda v:(v[1],v[0],-len(v[2])),default=None)
+    return summarise(best[2]) if best else None
+
 def recommended_slips(legs,cap=None,target=10.0):
     """Only the optional long shots can draw from the wider pool."""
     regular=[l for l in legs if l["chance"]>=SURE_MIN]
     long_pool=[l for l in legs if l["chance"]>=LONG_MIN]
-    return slips(regular,cap,target,long_pool=long_pool)
+    return slips(regular,cap,target,long_pool=long_pool)|{"combined":combined_confidence(regular,cap)}
 
 def slips(legs,cap=None,target=10.0,best_legs=BEST_LEGS,max_legs=MAX_LEGS,min_return=MIN_RETURN,*,long_pool=None):
     """One page's slips:

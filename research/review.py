@@ -30,6 +30,7 @@ def _offered(slips,sure=None):
     """(kind, slip) for each slip a page offered: the "best" list (since 6 Dec 2026), named by size,
     the surest-winners slips ("surest 5"), and the 10x ("ten") and long slips."""
     out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
+    if slips.get("combined"): out.append(("70%+ Combined Confidence",slips["combined"]))
     out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
     out+=[(f"{n}× target",s) for n,s in slips.get("targets",{}).items() if s]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]

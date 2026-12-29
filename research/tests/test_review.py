@@ -92,3 +92,15 @@ def test_archive_payout_targets_skips_unavailable(tmp_path):
     report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(1,0,"FT"),"2":(1,0,"FT")})
     assert [s["tabs"] for s in report["recent_slips"]]==[["mix"]]
     assert {s["kind"] for s in report["slips"]}=={"Weekly ten","Daily 2× target","Weekly 2× target"}
+
+def test_combined_windows_track_separately_but_count_once(tmp_path):
+    w=weekly([leg(1),leg(2)])
+    tab=w["tabs"]["mix"]
+    tab["slips"]={"combined":tab["slips"]["ten"]}
+    tab["daily"]={"slips":tab["slips"]}
+    path=tmp_path/"w.json"
+    path.write_text(json.dumps(w))
+    review.archive(str(path),directory=str(tmp_path/"a"))
+    report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(0,1,"FT")})
+    assert report["distinct_slips"]["settled"]==1
+    assert {(s["kind"],s["won"]) for s in report["slips"]}=={(period+" 70%+ Combined Confidence",0) for period in ("Daily","Weekly")}

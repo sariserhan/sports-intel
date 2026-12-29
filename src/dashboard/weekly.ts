@@ -55,6 +55,7 @@ export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<
 /** What research/reliability.py found about the history lines and the leagues. */
 export type Tested = { built: string; meetings: number; similar: number; flagged: string[]; leagues_less: string[]; leagues_more: string[] };
 export type WeeklySlips = {
+  combined?: WeeklySlip | null;
   targets?: Partial<Record<"1.5" | "2" | "3", WeeklySlip | null>>;
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
   /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
@@ -287,7 +288,7 @@ function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: st
     <div class="slips">${tenCard}${long ? longCard : ""}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
-function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum: number) => string, label: "Daily" | "Weekly") {
+function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum: number) => string, label: "Daily" | "Weekly", key: string, review: Review | null) {
   const minimum = weekly.rules.sure_min ?? weekly.rules.min_leg;
   const rule = ruleFor(minimum);
   const daily = label === "Daily";
@@ -304,10 +305,18 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
     ? offered.map((slip) => slipCard(label + " " + sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "")).join("")
     : "";
   const heading = `<h2 class="games-head">${label} · ${e(dates)}</h2>`;
-  if (!cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
+  const combined = tab.slips.combined;
+  const title = label + " 70%+ Combined Confidence";
+  const record = review?.slips.find(s => s.tab === key && s.kind === title);
+  const history = record?.settled
+    ? `Track record: ${record.won} of ${record.settled} won (${whole(record.won / record.settled)}).`
+    : "No settled slips yet.";
+  if (!combined && !cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
     return heading + `<p class="muted">No qualifying slips for this ${daily ? "day" : "week"}. No picks were added to fill the gaps.</p>`;
   }
   return `${heading}
+    ${combined ? `<div class="slips">${slipCard(title, "Highest payout at publication with at least a 70% estimated chance of all legs winning. " + rule, combined, "")}</div>
+      <p class="muted small">The model multiplies the chances of two or more different games, assuming independent results. ${history}</p>` : ""}
     ${sureCard(tab.sure, rule, label, daily ? null : weekly.tested)}
     ${cards ? `<h3>Best expected returns</h3><div class="slips">${cards}</div>` : `<p class="muted small">No slip worth placing at these prices under the ${minReturn.toFixed(2)} expected-return rule. Compare individual prices on the Value tab.</p>`}
     ${returnStrip(tab.slips.by_size, minReturn)}
@@ -315,7 +324,7 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
     ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}`;
 }
 
-function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null) {
+function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null, review: Review | null) {
   const { rules } = weekly;
   const cap = key === "mix" ? rules.cap_mix : rules.cap_sport;
   const rule = (minimum: number) => `Every leg: its market passed the history test, it passed the side's checks, and its chance is at least ${whole(minimum)}${rules.min_price ? ` and it pays at least ${rules.min_price.toFixed(2)}` : ""}. One leg per game, at most ${cap} per competition.`;
@@ -328,8 +337,8 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null)
   const table = days.size === 0 ? `<p class="empty">No priced game with a leg at 55% or more in this window.</p>` : [...days].map(([date, rows]) => `<div class="day" data-day="${e(date)}"><h3>${e(dayName(date))}</h3><div class="scroll"><table class="matches weekly"><thead><tr><th data-time>UTC</th><th>Match</th><th>Best pick</th><th>Status</th><th class="n">Chance</th><th class="n">Price</th><th>Other markets</th></tr></thead><tbody>
     ${rows.map((row) => rowHtml(row, rules.min_leg, minPrice, key, v4)).join("")}</tbody></table></div></div>`).join("");
   return `<p class="intro">${e(shortDate(weekly.window[0]))} to ${e(shortDate(weekly.window[1]))} · ${e(tab.games)} games priced${tab.unpriced ? `, ${e(tab.unpriced)} not yet` : ""} · ${e(tab.candidates)} legs passed the initial checks ${info("Chances start from the bookmakers' prices without their margin, then move toward how often legs of that sport, market and size won in the last two seasons. Picks are held back when the side they back is cold, on a losing run, meets a side on a winning run, or misses a key player. Nothing here is a promise or advice.")}</p>
-    ${tab.daily ? recommendations(tab.daily, weekly, rule, "Daily") : ""}
-    ${recommendations(tab, weekly, rule, "Weekly")}
+    ${tab.daily ? recommendations(tab.daily, weekly, rule, "Daily", key, review) : ""}
+    ${recommendations(tab, weekly, rule, "Weekly", key, review)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }
 
@@ -340,7 +349,7 @@ export function renderWeekly(weekly: Weekly | null, review: Review | null = null
   const buttons = [...keys.map((key) => [key, weekly.tabs[key]!.title] as const), ["record", "Track record"] as const];
   return `<div class="sport-tabs" role="group" aria-label="Sport">${buttons.map(([key, title], index) => `<button type="button" class="sport-tab${key === "record" ? " record" : ""}" data-sport="${key}" aria-pressed="${index === 0}">${sportTag(key, title)}</button>`).join("")}</div>
     <div class="muted small built">Built ${at(weekly.built, "full")}</div>
-    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly, v4)}</section>`).join("")}
+    ${keys.map((key, index) => `<section class="sport-panel" data-sport="${key}"${index === 0 ? "" : " hidden"}>${tabBody(key, weekly.tabs[key]!, weekly, v4, review)}</section>`).join("")}
     <section class="sport-panel" data-sport="record" hidden>${renderReview(review)}</section>`;
 }
 

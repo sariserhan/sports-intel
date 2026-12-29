@@ -192,3 +192,25 @@ def test_only_long_shots_can_use_65_percent_legs():
     assert not slip.recommended_slips(pool[1:])["ten"]
     assert not slip.recommended_slips(pool,cap=4)["ten"]
     assert slip.recommended_slips([leg(1,.70,1.5)])["targets"]["1.5"]
+
+def test_combined_floor_before_rounding_and_no_padding():
+    assert slip.recommended_slips([leg(1,.99,1.1)])["combined"] is None
+    assert slip.combined_confidence([leg(1,.95,1.1),leg(1,.96,1.2)]) is None
+    assert slip.combined_confidence([leg(1,.8,1.2),leg(2,.87499,1.1)]) is None
+    assert slip.combined_confidence([leg(1,.8,1.2),leg(2,.875,1.1)])["chance_all_win"]==.7
+
+def test_combined_payout_matches_exhaustive_search():
+    import itertools,math,random
+    rng=random.Random(42)
+    for cap in (1,2,None):
+        for _ in range(20):
+            pool=[leg(i,rng.uniform(.78,.99),rng.uniform(1.05,1.35),str(i%3)) for i in range(6) for _ in range(2)]
+            valid=[s for n in range(2,5) for s in itertools.combinations(pool,n)
+                   if len({l["id"] for l in s})==n and slip.chance(s)>=.70
+                   and (not cap or max(slip.Counter(l["competition"] for l in s).values())<=cap)]
+            price=lambda s:math.prod(l["price"] for l in s)
+            result=slip.combined_confidence(pool,cap,max_legs=4)
+            if not valid: assert result is None
+            else:
+                assert slip.chance(result["picks"])>=.70
+                assert math.isclose(price(result["picks"]),max(map(price,valid)))

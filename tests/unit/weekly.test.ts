@@ -371,3 +371,18 @@ it("explains the lower minimum only on daily and weekly long shots", () => {
   expect(html.match(/aria-label="[^"]*its chance is at least 65%/g)).toHaveLength(2);
   expect(html.match(/aria-label="[^"]*its chance is at least 70%/g)).toHaveLength(2);
 });
+
+it("shows combined confidence with its own period record and skips missing windows", () => {
+  const data = weekly();
+  const tab = data.tabs.mix!;
+  tab.daily = { slips: { by_size: {}, targets: {}, combined: slip([leg(), leg({ id: "2" })]) } };
+  const html = renderWeekly(data, {
+    built: data.built, days: [], recent_slips: [], recent_legs: [],
+    legs: { all: { settled: 0, won: 0, expected: 0, profit: 0 }, by_sport: {}, by_market: {}, by_band: {}, pending: 0 },
+    slips: [{ tab: "mix", kind: "Daily 70%+ Combined Confidence", settled: 4, won: 3, expected: 2.9, profit: 0 }],
+  });
+  expect(html).toContain('data-title="Daily 70%+ Combined Confidence"');
+  expect(html).toContain("Track record: 3 of 4 won (75%).");
+  expect(html).not.toContain("Weekly 70%+ Combined Confidence");
+  expect(html).not.toContain("No qualifying slips for this day");
+});

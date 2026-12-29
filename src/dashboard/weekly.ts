@@ -233,6 +233,7 @@ function skipped(tab: Recommendations, minimum: number) {
 function legLine(leg: WeeklyLeg) {
   return `<div class="leg-row"><div><span class="pick">${e(leg.pick)}</span> <span class="mkt">${e(MARKET_NAMES[leg.market])}</span>
       <div class="leg-match">${e(leg.home)} v ${e(leg.away)}</div>
+      <span data-slip-score="${e([leg.sport, leg.competition, leg.kickoff, legKey(leg)].join("|"))}"></span>
       <div class="muted small">${at(leg.kickoff, "dayclock")} · ${e(competition(leg.competition))}</div>${movement(leg)}<div class="small" data-pick-alert="${e(leg.id)}"></div></div>
     <div class="leg-chance"><span tabindex="0" data-tip="${e(`Bookmakers' chance without their margin ${exact(leg.priced_chance)}, moved to ${exact(leg.chance)} by how often legs like this won before`)}">${whole(leg.chance)}</span><span class="muted small px" data-k="${e(legKey(leg))}" data-pre="@ ">@ ${leg.price.toFixed(2)}</span></div></div>`;
 }

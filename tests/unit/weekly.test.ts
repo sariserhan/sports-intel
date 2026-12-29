@@ -454,3 +454,9 @@ it("compares periods and flags repeated teams and concentration without changing
   const html=renderWeekly(w);
   for (const text of ["Compare Daily and Weekly","Barcelona plays more than once","2/2 in Winner","Build coverage 3/4","data-pick-deadline","individual quote age unknown"]) expect(html).toContain(text);
 });
+
+it("publishes a score lookup and selection key on each recommended leg", () => {
+  const html = renderWeekly(weekly());
+  expect(html).toContain('data-slip-score="soccer|esp.1|2026-12-05T20:00Z|1|winner|home|null"');
+  expect(html).toContain('data-slip-score="basketball|nba|2026-12-05T20:00Z|2|handicap|home|null"');
+});

@@ -419,3 +419,17 @@ it("shows shared fixtures, pregame movement, reasons and independent what-if row
     '80.0%</td><td class="n">1.25×','90.0%</td><td class="n">1.10×']) expect(html).toContain(text);
   expect(tab.daily.slips.combined!.picks).toEqual([a,b]);
 });
+
+it("keeps Millionaire Picks hidden until qualified and preserves small probabilities", () => {
+  const w = weekly();
+  expect(renderWeekly(w)).not.toContain("Millionaire Picks");
+  const tab = w.tabs.mix!;
+  tab.slips.millionaire = { "100": { ...slip([leg(),leg({id:"2"})]), combined_price: 10100, chance_all_win: .000105 } };
+  const html = renderWeekly(w);
+  expect(html).toContain("$100 → $1,000,000 target");
+  expect(html).toContain("$1,010,000</b> hypothetical gross");
+  expect(html).toContain("0.0105%");
+  expect(html).toContain('data-target="10000"');
+  expect(html).toContain("acceptance are not verified");
+  expect(html).not.toContain("$1,000 →");
+});

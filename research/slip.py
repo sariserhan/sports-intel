@@ -26,6 +26,7 @@ What the numbers mean
                    the margin, paid on every leg, outweighs any edge found."""
 import datetime as dt
 import math
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 from collections import Counter, defaultdict
 
@@ -37,13 +38,17 @@ SURE_MIN=0.70; SURE_SIZES=(3,5,8); SURE_LIST=20
 
 def _game(l): return l.get("id") or id(l)
 
-def best_of(legs,n,target,cap=None):
+def best_of(legs,n,target,cap=None,*,distinct_teams=False):
     """The n legs reaching the target price with the highest product of chances, or None."""
     def pick(lam):
         ranked=sorted(legs,key=lambda l:-(math.log(l["chance"])+lam*math.log(l["price"])))
-        chosen,per,games=[],Counter(),set()
+        chosen,per,games,teams=[],Counter(),set(),set()
         for l in ranked:
             if _game(l) in games or (cap and per[l["competition"]]>=cap): continue
+            if distinct_teams:
+                pair={(l["sport"],l[side].strip().casefold()) for side in ("home","away")}
+                if len(pair)!=2 or not teams.isdisjoint(pair): continue
+                teams.update(pair)
             chosen.append(l); per[l["competition"]]+=1; games.add(_game(l))
             if len(chosen)==n: return chosen
         return None
@@ -150,6 +155,36 @@ def combined_confidence(legs,cap=None,max_legs=MAX_LEGS):
     best=max((v for size,values in states.items() if size>=2 for v in values),
              key=lambda v:(v[1],v[0],-len(v[2])),default=None)
     return summarise(best[2]) if best else None
+
+def millionaire_picks(legs,cap=None,max_legs=MAX_LEGS):
+    """Occasional gross-return scenarios, never a quota. The caller supplies
+    upcoming, checked markets. Require positive model value even per leg.
+    """
+    pool=[l for l in legs if l["chance"]>=LONG_MIN and not l.get("estimated")
+          and l.get("market_usable") and not l.get("held_because")
+          and Decimal(str(l["price"]))*Decimal(str(l["chance"]))>1]
+    # Cheap upper bound even before game, team and competition restrictions.
+    prices=sorted((l["price"] for l in pool),reverse=True)[:max_legs]
+    if math.prod(prices)<100: return {}
+    ceiling=sorted((l["chance"] for l in pool),reverse=True)[:max_legs]
+    offers={}
+    for stake in (10000,1000,100):
+        target=1000000//stake
+        best=None
+        upper=bound=1.
+        for n,(price,p) in enumerate(zip(prices,ceiling),1):
+            upper*=price; bound*=p
+            if best and bound<=chance(best): break
+            if n<2 or upper<target: continue
+            selected=best_of(pool,n,target,cap,distinct_teams=True)
+            if not selected: continue
+            payout=math.prod(Decimal(str(l["price"])) for l in selected)
+            if not target<=payout<target*10: continue
+            if not best or chance(selected)>chance(best): best=selected
+        if best:
+            offers[str(stake)]=summarise(best)|{"chance_all_win":chance(best),
+                "combined_price":float(math.prod(Decimal(str(l["price"])) for l in best))}
+    return offers
 
 def recommended_slips(legs,cap=None,target=10.0):
     """Only the optional long shots can draw from the wider pool."""

@@ -214,3 +214,20 @@ def test_combined_payout_matches_exhaustive_search():
             else:
                 assert slip.chance(result["picks"])>=.70
                 assert math.isclose(price(result["picks"]),max(map(price,valid)))
+
+def test_millionaire_scenarios_are_independent_and_skip_weak_or_repeated_legs():
+    pool=[leg(i,.65,1.55,str(i//4))|{"market_usable":True,"sport":"soccer","home":f"H{i}","away":f"A{i}"} for i in range(22)]
+    picks=slip.millionaire_picks(pool,cap=4)
+    assert set(picks)=={"100","1000","10000"}
+    for stake,s in picks.items():
+        assert s["combined_price"]*int(stake)>=1_000_000
+        assert s["chance_all_win"]==slip.chance(s["picks"])
+        assert s["expected_return"]>1 and max(s["by_competition"].values())<=4
+    assert set(slip.millionaire_picks(pool[:11]))=={"10000"}
+    assert not slip.millionaire_picks(pool,cap=1)
+    assert not slip.millionaire_picks(pool,max_legs=10)
+    for change in ({"home":"h0"},{"id":"0"},{"chance":.649},{"price":1.53},{"estimated":True},
+                   {"market_usable":False},{"held_because":["injury"]}):
+        assert not slip.millionaire_picks(pool[:10]+[pool[10]|change])
+    assert slip.millionaire_picks([pool[0]|{"price":10},pool[1]|{"price":10}])["10000"]["combined_price"]==100
+    assert not slip.millionaire_picks([pool[0]|{"price":9.99},pool[1]|{"price":10}])

@@ -56,6 +56,7 @@ export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<
 /** What research/reliability.py found about the history lines and the leagues. */
 export type Tested = { built: string; meetings: number; similar: number; flagged: string[]; leagues_less: string[]; leagues_more: string[] };
 export type WeeklySlips = {
+  millionaire?: Record<string, WeeklySlip>;
   combined?: WeeklySlip | null;
   targets?: Partial<Record<"1.5" | "2" | "3", WeeklySlip | null>>;
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
@@ -87,7 +88,7 @@ const e = (value: unknown) => (value instanceof Markup ? value.html : String(val
 /** A sport's name, marked for the US reader's usage (sport-names.ts). */
 const sportName = (key: string) => sportMarkup(key, SPORT_NAMES[key] ?? key);
 const whole = (value: number) => `${Math.round(value * 100)}%`;
-const exact = (value: number) => `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
+const exact = (value: number) => value > 0 && value < 0.01 ? `${Number((value * 100).toPrecision(3))}%` : `${(value * 100).toFixed(value < 0.1 ? 1 : 0)}%`;
 const times = (value: number) => `${Number.isInteger(value) || value >= 100 ? value.toFixed(0) : value.toFixed(value >= 10 ? 1 : 2)}×`;
 const clock = (value: string) => new Date(value).toISOString().slice(11, 16);
 const day = (value: string) => new Date(value).toISOString().slice(0, 10);
@@ -133,12 +134,12 @@ function whatIf(slip: WeeklySlip) {
     const rest = slip.picks.filter((_, i) => i !== index);
     const probability = rest.reduce((a, l) => a * l.chance, 1);
     const price = rest.reduce((a, l) => a * l.price, 1);
-    return `<tr><td>${e(leg.pick)}<br><small>${e(leg.home)} v ${e(leg.away)}</small></td><td class="n">${(100 * probability).toFixed(1)}%</td><td class="n">${price.toFixed(2)}×</td></tr>`;
+    return `<tr><td>${e(leg.pick)}<br><small>${e(leg.home)} v ${e(leg.away)}</small></td><td class="n">${probability < .01 ? exact(probability) : (100 * probability).toFixed(1) + "%"}</td><td class="n">${price.toFixed(2)}×</td></tr>`;
   });
   return `<details class="pick-detail"><summary>What if I remove a leg?</summary>
     <p class="muted small">One removal at a time, using the published prices. Your slip stays unchanged.</p>
     <div class="scroll"><table><thead><tr><th>Without</th><th>Chance</th><th>Payout</th></tr></thead><tbody>
-    <tr><td>Original slip</td><td class="n">${(100 * slip.chance_all_win).toFixed(1)}%</td><td class="n">${slip.combined_price.toFixed(2)}×</td></tr>${rows.join("")}</tbody></table></div></details>`;
+    <tr><td>Original slip</td><td class="n">${slip.chance_all_win < .01 ? exact(slip.chance_all_win) : (100 * slip.chance_all_win).toFixed(1) + "%"}</td><td class="n">${slip.combined_price.toFixed(2)}×</td></tr>${rows.join("")}</tbody></table></div></details>`;
 }
 
 function modelShifts(tab: WeeklyTab) {
@@ -167,6 +168,7 @@ function overlap(tab: WeeklyTab, target: number) {
     for (const [n, pick] of Object.entries(s.targets ?? {})) add(period + " " + n + "×", pick);
     add(period + " " + times(target), s.ten);
     add(period + " Long", s.long);
+    for (const [stake, pick] of Object.entries(s.millionaire ?? {})) add("Millionaire Picks " + usd(Number(stake)), pick);
   }
   const shared = [...games.values()].filter(g => g.titles.size > 1).sort((a,b) => b.titles.size - a.titles.size);
   if (!shared.length) return "";
@@ -219,7 +221,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
   const [level, label] = risk(slip.chance_all_win);
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
   return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}<span class="risk ${level}" tabindex="0" data-tip="By the chance that every leg wins: lower at 25% or more, medium at 8-25%, high under 8%.">${e(label)}</span></div>
-    <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${e(oneIn(slip.chance_all_win))}</span></div>
+    <div class="hero"><span class="hero-value">${exact(slip.chance_all_win)}</span><span class="hero-label">chance all ${slip.legs} win · ${target && target >= 100 ? `about 1 in ${Math.round(1 / slip.chance_all_win).toLocaleString("en-US")}` : e(oneIn(slip.chance_all_win))}</span></div>
     <div class="hero-sub"><span class="px-slip"${target ? ` data-target="${target}"` : ""} data-ks="${e(JSON.stringify(slip.picks.map(legKey)))}" data-cs="${e(JSON.stringify(slip.picks.map((leg) => leg.chance)))}">Pays <b>${times(slip.combined_price)}</b> · returns ${slip.expected_return.toFixed(2)} per 1 staked on average</span> ${info("Each leg's chance times its price, multiplied over the slip. Below 1 means that over many weeks a slip like this loses money: the bookmakers' margin is paid on every leg.")}</div>
     ${sports.length > 1 ? `<div class="chips">${sports.map((sport) => `<span class="chip">${e(sportName(sport))} ${slip.picks.filter((leg) => leg.sport === sport).length}</span>`).join("")}</div>` : ""}
     <details class="pick-detail"><summary>Why this slip?</summary><p>${e(rule)}</p>
@@ -366,6 +368,22 @@ function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: st
     <div class="slips">${tenCard}${long ? longCard : ""}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
+const usd = (amount: number) => "$" + Math.floor(amount).toLocaleString("en-US");
+
+function millionaireCards(slips: WeeklySlips, rule: string) {
+  const cards = Object.entries(slips.millionaire ?? {}).map(([amount, pick]) => {
+    const stake = Number(amount);
+    const target = 1_000_000 / stake;
+    const title = `Millionaire Picks · ${usd(stake)} → $1,000,000 target`;
+    return `<div class="millionaire"><p><b>${usd(stake * pick.combined_price)}</b> hypothetical gross payout at publication, including the stake.</p>
+      ${slipCard(title, `At least ${times(target)}. Each leg had positive estimated value at publication. No team repeats. ${rule}`, pick, "", target)}</div>`;
+  });
+  if (!cards.length) return "";
+  return `<details class="card pick-detail"><summary>Millionaire Picks · ${cards.length} hypothetical ${cards.length === 1 ? "scenario" : "scenarios"}</summary>
+    <p>Very unlikely outcomes, not suggested stakes. Estimates assume independent games and can be wrong. The full stake can be lost. Prices change; stake limits, maximum payouts and acceptance are not verified.</p>
+    <div class="slips">${cards.join("")}</div></details>`;
+}
+
 function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum: number) => string, label: "Daily" | "Weekly", key: string, review: Review | null) {
   const minimum = weekly.rules.sure_min ?? weekly.rules.min_leg;
   const rule = ruleFor(minimum);
@@ -389,7 +407,8 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
   const history = record?.settled
     ? `Track record: ${record.won} of ${record.settled} won (${whole(record.won / record.settled)}).`
     : "No settled slips yet.";
-  if (!combined && !cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
+  const specials = daily ? "" : millionaireCards(tab.slips, ruleFor(weekly.rules.long_min ?? minimum));
+  if (!specials && !combined && !cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
     return heading + skipped(tab, minimum) + `<p class="muted">No qualifying slips for this ${daily ? "day" : "week"}. No picks were added to fill the gaps.</p>`;
   }
   return `${heading}
@@ -400,6 +419,7 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
     ${returnStrip(tab.slips.by_size, minReturn)}
     ${payouts ? `<h3>Payout targets</h3><p class="muted small">${weekly.rules.min_target_chance ? `Each leg needs at least ${whole(weekly.rules.sure_min ?? 0.7)} model confidence and the full slip at least ${whole(weekly.rules.min_target_chance)}. ` : ""}Total payout includes your stake if every pick wins. Targets use the original prices; check the current payout below.</p><div class="slips">${payouts}</div>` : ""}
     ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}
+    ${specials}
     ${skipped(tab, minimum)}`;
 }
 
@@ -639,7 +659,7 @@ export function renderReview(review: Review | null) {
 }
 
 export const WEEKLY_STYLE = `
-.pick-detail{margin:10px 0;min-width:0;overflow-wrap:anywhere}.pick-detail summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;width:auto}.pick-detail p{font-size:13px;line-height:1.5}.pick-detail td:not(:first-child),.pick-detail th:not(:first-child){text-align:right;white-space:nowrap}.pick-detail td:first-child{white-space:normal}
+.millionaire{min-width:0}.millionaire .slip{box-sizing:border-box}.pick-detail{margin:10px 0;min-width:0;overflow-wrap:anywhere}.pick-detail summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:14px;width:auto}.pick-detail p{font-size:13px;line-height:1.5}.pick-detail td:not(:first-child),.pick-detail th:not(:first-child){text-align:right;white-space:nowrap}.pick-detail td:first-child{white-space:normal}
 @media (max-width:640px){table.weekly thead{display:none}table.weekly tr:not([hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}table.weekly td{border:0;padding:0;width:auto;min-width:0}
 table.weekly td.time{grid-column:1}table.weekly td.match{grid-column:2/5}table.weekly td:nth-child(3){grid-column:2}table.weekly td:nth-child(4){grid-column:2/5;grid-row:3}table.weekly td:nth-child(5){grid-column:3}table.weekly td:nth-child(6){grid-column:4}table.weekly td.others{grid-column:2/5}table.weekly tr.why-row td{grid-column:1/-1}}
 .rules{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.rules li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.rules .badge{margin-left:6px}

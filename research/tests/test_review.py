@@ -132,3 +132,14 @@ def test_opening_matches_exact_line_before_kickoff_only(tmp_path):
     picks.attach_opening(legs,dt.datetime.fromisoformat("2026-11-29T13:00+00:00"),str(tmp_path))
     assert legs[0]["opening"]=={"chance":.75,"day":"2026-11-27"}
     assert legs[0]["chance"]==.85 and not any("opening" in l for l in legs[1:])
+
+def test_special_picks_archive_only_offered_stakes(tmp_path):
+    w=weekly([leg(1),leg(2)])
+    tab=w["tabs"]["mix"]
+    tab["slips"]={"millionaire":{"1000":tab["slips"]["ten"]}}
+    tab["daily"]={"slips":{}}
+    path=tmp_path/"w.json"
+    path.write_text(json.dumps(w))
+    review.archive(str(path),directory=str(tmp_path/"a"))
+    report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(0,1,"FT"),"2":(1,0,"FT")})
+    assert list(report["performance"]["Lifetime"]["category"])==["Weekly Millionaire Picks $1,000"]

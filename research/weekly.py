@@ -203,17 +203,20 @@ def build(start,end,target=10.0):
                         |history(g["id"])
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
         cap=CAP_MIX if key=="mix" else CAP_SPORT
-        def recommendations(pool):
+        def recommendations(pool,weekly=False):
             qualified=[l for l in pool if not (l["market"]=="winner" and unsure(l))]
             sure=slip.sure(qualified,cap)
             sure["left_out"]=sorted({l["competition"] for l in pool if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
             sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
-            return {"slips":slip.recommended_slips(qualified,cap,target),"sure":sure,
+            offers=slip.recommended_slips(qualified,cap,target)
+            if weekly and (special:=slip.millionaire_picks(qualified,cap)):
+                offers["millionaire"]=special
+            return {"slips":offers,"sure":sure,
                     "eligible_games":len({l["id"] for l in qualified if l["chance"]>=slip.SURE_MIN})}
         # Filter before ranking: tomorrow's favourites must not take today's competition slots.
         upcoming=[l for l in cands if dt.datetime.fromisoformat(l["kickoff"].replace("Z","+00:00"))>now]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),**recommendations(upcoming),"daily":recommendations(slip.daily_legs(upcoming,start,now)),"rows":rows}
+                   "candidates":len(cands),**recommendations(upcoming,weekly=True),"daily":recommendations(slip.daily_legs(upcoming,start,now)),"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"min_target_chance":slip.MIN_TARGET_CHANCE,"long_min":slip.LONG_MIN,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,"tested":tested(rel),

@@ -33,6 +33,7 @@ def _offered(slips,sure=None):
     if slips.get("combined"): out.append(("70%+ Combined Confidence",slips["combined"]))
     out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
     out+=[(f"{n}× target",s) for n,s in slips.get("targets",{}).items() if s]
+    out+=[(f"Millionaire Picks ${int(stake):,}",s) for stake,s in slips.get("millionaire",{}).items() if s]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
 
 def _published(tab):

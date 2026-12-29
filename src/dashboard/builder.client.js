@@ -1373,7 +1373,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       <div class="val-edge"><b>+${(v.edge * 100).toFixed(1)}%</b><span class="muted small">edge</span></div>
       <button type="button" class="fav-add" data-key="${esc(v.key)}" aria-pressed="${on}">${on ? "✓ In slip" : "+ Add"}</button>
       ${wide(metLine(v.g))}<div class="fav-books">${v.offers.map((o) => `<span class="chip${o.net * v.fair - 1 >= E.VALUE_MIN ? " up" : ""}">${esc(offerText(o))}</span>`).join("")}</div>
-      <div class="val-stake">Stake: ${(share * 100).toFixed(1)}% of your bankroll${money ? ` = <b>$${(money * share).toFixed(2)}</b> of $${money.toFixed(0)}` : " (type your bankroll on My bets to see dollars)"}, a quarter of the Kelly share.${esc(maker)}</div></article>`;
+      <div class="val-stake">Stake: ${(share * 100).toFixed(1)}% of your bankroll${money ? ` = <b>$${(money * share).toFixed(2)}</b> of $${money.toFixed(0)}` : " (type your bankroll on My Slips to see dollars)"}, a quarter of the Kelly share.${esc(maker)}</div></article>`;
   }
   function drawValue() {
     if (!$("val-list")) return;
@@ -1711,7 +1711,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       <p class="small" id="bs-sum">${esc(summary(r))}</p>
       <div class="bs-placed-foot">${foot}<button type="button" class="primary" id="bs-place"${D.bets ? "" : " disabled"}>Save as placed at ${esc(B().name)}</button></div>
       <p class="small" id="bs-place-msg" role="status">${D.bets ? "" : "Saving works on the live site; this preview has no site behind it."}</p>
-      <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My bets tab straight away; the next refresh scores each leg against the closing price and its result once its game finishes.</p>`;
+      <p class="muted small">Worth is what each $1 returns on average if DraftKings' chance without its margin is right: above 0, you got a better price than the market. Saved bets show on the My Slips tab straight away; the next refresh scores each leg against the closing price and its result once its game finishes.</p>`;
   }
   const placedCard = (r) => `<div class="card bs-placed" id="bs-placed">${placedInner(r)}</div>`;
   const drawPlaced = () => { if (evaluated && $("bs-placed")) $("bs-placed").innerHTML = placedInner(evaluated); };
@@ -1732,7 +1732,15 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       const n = made.bet.legs.length; const at = new Date(body.placedAt || Date.now()).toISOString();
       keepSaved(made.bet, at);
       const guessed = made.unknown?.length ? ` No price was known for ${made.unknown.length === 1 ? made.unknown[0] : `${made.unknown.length} legs`}, so ${made.unknown.length === 1 ? "it is" : "they are"} saved at ${E.UNKNOWN_PRICE}.` : "";
-      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].other ? "another book" : E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My bets now; the next refresh scores it.${guessed}`;
+      msg.textContent = `Saved at ${clock(at)}: ${n} leg${n === 1 ? "" : "s"} at ${E.BOOKS[bk].other ? "another book" : E.BOOKS[bk].name}${made.bet.stake ? `, $${made.bet.stake} staked` : ""}. It is on My Slips now; the next refresh scores it.${guessed}`;
+      if (D.bets === "/api/intel/bets") {
+        const link = document.createElement("a");
+        link.href = "/my-bets";
+        link.className = "btn";
+        link.textContent = "View My Slips";
+        msg.append(" ", link);
+        window.dispatchEvent(new Event("sv:slips-changed"));
+      }
       button.textContent = "Saved";
       for (const x of picks) delete typed[bk][x.key];
       delete typed.slip[bk]; saveTyped();

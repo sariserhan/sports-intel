@@ -585,7 +585,7 @@ function tabBar() {
   }
   return open ? `${html}</span>` : html;
 }
-const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predictions"], ["performance", "Model Performance"], ["value", "Value"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["analyst", "Analyst"], ["picks", "Picks"], ["favs", "Favourites"], ["slips", "Model slips"], ["build", "Build a slip"], ["mybets", "My bets"], ["follow", "Following"], ["results", "Simulation"], ["system", "System"]] as const;
+const TABS = [["scores", "Matchday"], ["odds", "Odds"], ["predictions", "Predictions"], ["performance", "Model Performance"], ["value", "Value"], ["leagues", "Leagues"], ["teams", "Teams"], ["top", "Top 3"], ["analyst", "Analyst"], ["picks", "Picks"], ["favs", "Favourites"], ["slips", "Model slips"], ["build", "Build a slip"], ["mybets", "My Slips"], ["follow", "Following"], ["results", "Simulation"], ["system", "System"]] as const;
 
 /** A snapshot is the page saved by the daily run for LeagueCred's admin page, which cannot refresh it. */
 /**
@@ -644,7 +644,7 @@ export function renderDashboard(data: Dashboard, { v5 = null as V5Data | null, v
 export function renderPicksPage(weekly: Weekly | null, review: Review | null = null, liveAction: string | null = null, myBets: MyBets | null = null, books: Books | null = null, exchanges: Exchanges | null = null, press: Press | null = null, analyst: Analyst | null = null) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sports Intel picks</title>${THEME_HEAD}<style>${STYLE}${FLAG_STYLE}${WEEKLY_STYLE}${BUILDER_STYLE}${MY_BETS_STYLE}${ANALYST_STYLE}</style></head><body><main>
     <header><div><h1>Sports Intel</h1><div class="sub">Private · simulated only · not a recommendation</div></div><div class="actions">${THEME_SWITCH}</div></header>
-    <nav role="tablist"><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My bets</button></nav>
+    <nav role="tablist"><button type="button" role="tab" data-panel="analyst" aria-controls="analyst">Analyst</button><button type="button" role="tab" data-panel="picks" aria-controls="picks">Picks</button><button type="button" role="tab" data-panel="favs" aria-controls="favs">Favourites</button><button type="button" role="tab" data-panel="value" aria-controls="value">Value</button><button type="button" role="tab" data-panel="build" aria-controls="build">Build a slip</button><button type="button" role="tab" data-panel="mybets" aria-controls="mybets">My Slips</button></nav>
     <div class="px-books" id="px-books" role="group" aria-label="Prices from"></div>
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
     <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst, meetingsById(weekly))}</section>

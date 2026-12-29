@@ -132,7 +132,7 @@ export function renderBuilder(weekly: (Weekly & { board?: Board }) | null, revie
         <button type="button" class="slip-tab" id="bs-tab" aria-expanded="false" aria-controls="bs-body"><span class="slip-tab-t">Your slip</span><b id="bs-tab-n">0</b><span id="bs-tab-p"></span></button>
         <div class="slip-body" id="bs-body">
         <div class="slip-head"><h3>Your slip</h3><span class="muted small" id="bs-count"></span><button type="button" class="slip-close" id="bs-collapse" aria-label="Collapse the slip" title="Collapse">⟩</button></div>
-        <p class="small bs-track">Adding a game here places no bet: the slip is for building and tracking your own picks. To bet, place it yourself at your bookmaker, then use Save as placed to record it on My bets.</p>
+        <p class="small bs-track">Adding a game here places no bet: the slip is for building and tracking your own picks. To bet, place it yourself at your bookmaker, then use Save as placed to record it on My Slips.</p>
         <ol class="bs-legs" id="bs-legs"></ol>
         <p class="muted small bs-note" id="bs-note" role="status"></p>
         <div class="bs-totals"><div><span class="muted small">Pays</span><b id="bs-price">–</b><span class="muted small" id="bs-price-at"></span></div><div><span class="muted small">Chance all win</span><b id="bs-chance">–</b></div></div>

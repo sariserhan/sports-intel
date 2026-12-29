@@ -321,8 +321,22 @@ it("renders payout targets in order, with live pricing and follow actions only f
   data.tabs.mix!.slips.targets = { 2: slip([leg({ price: 1.5 }), leg({ id: "2", price: 1.5 })]), 3: null };
   const html = renderWeekly(data);
   expect(html.indexOf("2× payout")).toBeLessThan(html.indexOf("3× payout"));
-  expect(html).toContain('data-title="2× payout"');
+  expect(html).toContain('data-title="Weekly 2× payout"');
   expect(html).toContain('data-target="2"');
   expect(html).toContain("No qualifying 3× slip");
-  expect(html).not.toContain('data-title="3× payout"');
+  expect(html).not.toContain('data-title="Weekly 3× payout"');
+});
+
+it("keeps daily and weekly payouts separately dated and followable", () => {
+  const data = weekly();
+  const slips = data.tabs.mix!.slips;
+  slips.daily_targets = { 2: slip([leg({ price: 2 })]), 3: null };
+  slips.targets = { 2: null, 3: slip([leg({ price: 3 })]) };
+  const html = renderWeekly(data);
+  expect(html).toContain("Daily · 4 Dec ET");
+  expect(html).toContain("Weekly · 4 Dec to 10 Dec");
+  expect(html).toContain('data-title="Daily 2× payout"');
+  expect(html).toContain('data-title="Weekly 3× payout"');
+  expect(html).toContain("No qualifying 3× slip for this day");
+  expect(html).toContain("No qualifying 2× slip for this week");
 });

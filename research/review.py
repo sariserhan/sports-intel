@@ -31,7 +31,8 @@ def _offered(slips,sure=None):
     the surest-winners slips ("surest 5"), and the 10x ("ten") and long slips."""
     out=[(SIZES.get(s["legs"],f'{s["legs"]} legs'),s) for s in slips.get("best",[])]
     out+=[(f"surest {n}",s) for n,s in ((sure or {}).get("slips") or {}).items()]
-    out+=[(f"{n}× target",s) for n,s in slips.get("targets",{}).items() if s]
+    for label,field in (("Daily","daily_targets"),("Weekly","targets")):
+        out+=[(f"{label} {n}× target",s) for n,s in slips.get(field,{}).items() if s]
     return out+[(k,slips[k]) for k in ("ten","long") if slips.get(k)]
 
 def archive(weekly_path,day=None,directory=ARCHIVE):
@@ -109,7 +110,8 @@ def report(today=None,directory=ARCHIVE,res=None):
                 if not s: continue
                 same=seen.get(frozenset(s["legs"]))
                 if same is not None:
-                    same["tabs"].append(tab); continue
+                    if tab not in same["tabs"]: same["tabs"].append(tab)
+                    continue
                 ls=[legs[k] for k in s["legs"] if k in legs]
                 outs=[outcome(l,res) for l in ls]
                 state="lost" if "lost" in outs else "pending" if "pending" in outs else "won"

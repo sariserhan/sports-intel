@@ -24,7 +24,9 @@ What the numbers mean
   chance_all_win   product of the chances: how often a slip like this wins
   expected_return  product of chance × price: what a unit stake returns on average. Below 1 means
                    the margin, paid on every leg, outweighs any edge found."""
+import datetime as dt
 import math
+from zoneinfo import ZoneInfo
 from collections import Counter
 
 MAX_LEGS=25; LONG_SHARE=0.8; BEST_LEGS=3; MIN_RETURN=1.0
@@ -74,6 +76,17 @@ def best_return(legs,n,cap=None):
         chosen.append(l); per[l["competition"]]+=1; games.add(_game(l))
         if len(chosen)==n: return chosen
     return None
+
+def daily_targets(legs,day,now,cap,max_legs=MAX_LEGS):
+    """The publication's first date in ET, even if the morning build starts before midnight ET."""
+    eastern=ZoneInfo("America/New_York")
+    start=dt.datetime.combine(dt.date.fromisoformat(day),dt.time.min,tzinfo=eastern)
+    end=start+dt.timedelta(days=1)
+    eligible=[]
+    for leg in legs:
+        kickoff=dt.datetime.fromisoformat(leg["kickoff"].replace("Z","+00:00"))
+        if kickoff>now and start<=kickoff<end: eligible.append(leg)
+    return payout_targets(eligible,cap,max_legs)
 
 def payout_targets(legs,cap,max_legs):
     """Reuse the 10x selector on checked legs. Stop once even the likeliest

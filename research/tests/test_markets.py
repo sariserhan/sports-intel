@@ -147,3 +147,21 @@ def test_payout_targets_dont_round_up_or_repeat_the_same_slip():
     assert slip.slips([leg(1,.6,1.999)])["targets"]=={"2":None,"3":None}
     targets=slip.slips([leg(1,.6,3)])["targets"]
     assert targets["2"] is None and targets["3"]["combined_price"]==3
+
+def test_daily_targets_use_eastern_kickoffs_and_exclude_started_games():
+    import datetime as dt
+    now=dt.datetime.fromisoformat("2026-12-29T15:00:00+00:00")
+    times=["2026-12-29T15:00Z","2026-12-29T23:00Z","2026-12-30T04:59Z","2026-12-30T05:00Z"]
+    legs=[leg(i,.65,1.5)|{"kickoff":t} for i,t in enumerate(times)]
+    daily=slip.daily_targets(legs,"2026-12-29",now,4)
+    assert [l["id"] for l in daily["2"]["picks"]]==["1","2"]
+    assert daily["3"] is None
+    assert slip.slips(legs[1:])["targets"]["3"] is not None
+
+def test_daily_targets_summer_midnight_and_early_build():
+    import datetime as dt
+    now=dt.datetime.fromisoformat("2026-07-01T03:30:00+00:00")
+    times=["2026-07-01T03:59Z","2026-07-01T04:00Z","2026-07-02T03:59Z","2026-07-02T04:00Z"]
+    legs=[leg(i,.65,1.5)|{"kickoff":t} for i,t in enumerate(times)]
+    daily=slip.daily_targets(legs,"2026-07-01",now,4)
+    assert [l["id"] for l in daily["2"]["picks"]]==["1","2"]

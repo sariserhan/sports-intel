@@ -168,6 +168,7 @@ def build(start,end,target=10.0):
     unsure=lambda l:(league_record(rel,l) or {}).get("verdict")=="less"
     history=lambda i:({"h2h":met[i]} if met.get(i) else {})|({"sim":sim[i]} if sim.get(i) else {})
     tabs={}
+    now=dt.datetime.now(dt.timezone.utc)
     for key,title,sports in TABS:
         mine=[g for g in priced if sports is None or g["sport"] in sports]
         if key!="mix" and not mine and not unpriced.get(key): continue
@@ -179,11 +180,14 @@ def build(start,end,target=10.0):
             rows.append({k:g.get(k) for k in GAME_KEYS if k not in ("rest_days","key_players","tech")}
                         |history(g["id"])
                         |{"legs":(lambda ls:[why(ls[0])]+ls[1:])(sorted(gl,key=lambda l:-l["chance"]))})
-        sure=slip.sure([l for l in cands if not unsure(l)],CAP_MIX if key=="mix" else CAP_SPORT)
+        cap=CAP_MIX if key=="mix" else CAP_SPORT
+        slips=slip.slips(cands,cap,target)
+        slips["daily_targets"]=slip.daily_targets(cands,start,now,cap)
+        sure=slip.sure([l for l in cands if not unsure(l)],cap)
         sure["left_out"]=sorted({l["competition"] for l in cands if unsure(l) and l["market"]=="winner" and l["chance"]>=slip.SURE_MIN})
         sure["legs"]=[l|history(l["id"])|({"league":r} if (r:=league_record(rel,l)) else {}) for l in sure["legs"]]
         tabs[key]={"title":title,"games":len(mine),"unpriced":sum(v for s,v in unpriced.items() if sports is None or s in sports),
-                   "candidates":len(cands),"slips":slip.slips(cands,CAP_MIX if key=="mix" else CAP_SPORT,target),"sure":sure,"rows":rows}
+                   "candidates":len(cands),"slips":slips,"sure":sure,"rows":rows}
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"window":[start,end],"target":target,
             "rules":{"min_leg":MIN_LEG,"min_price":MIN_PRICE,"cap_mix":CAP_MIX,"cap_sport":CAP_SPORT,"max_legs":slip.MAX_LEGS,"long_share":slip.LONG_SHARE,"best_legs":slip.BEST_LEGS,"sure_min":slip.SURE_MIN,"min_return":slip.MIN_RETURN},
             "markets":{f"{s}/{m}":{"name":NAMES.get(m,m),**v} for (s,m),v in sorted(verdicts.items())},"tabs":tabs,"tested":tested(rel),

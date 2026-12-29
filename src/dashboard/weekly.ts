@@ -54,6 +54,7 @@ export type WeeklySure = { min_chance: number; legs: WeeklyLeg[]; slips: Record<
 export type Tested = { built: string; meetings: number; similar: number; flagged: string[]; leagues_less: string[]; leagues_more: string[] };
 export type WeeklySlips = {
   targets?: Record<"2" | "3", WeeklySlip | null>;
+  daily_targets?: WeeklySlips["targets"];
   best?: WeeklySlip[]; by_size: Record<string, number | { chance: number; expected_return: number }>; min_return?: number;
   /** The 10x option, kept beside the recommendation, and the chance of the best 10x slip per size. */
   ten?: WeeklySlip | null; long?: WeeklySlip | null; ten_sizes?: Record<string, number>;
@@ -284,13 +285,16 @@ function tenOption(tab: WeeklyTab, weekly: Weekly, rule: string) {
     <div class="slips">${tenCard}${longCard}</div>${ten ? sizeStrip(sizes) : ""}</details>`;
 }
 
-function payoutCards(targets: WeeklySlips["targets"], rule: string) {
-  if (!targets) return ""; // Older publications predate payout targets.
+function payoutCards(slips: WeeklySlips, window: Weekly["window"], rule: string) {
+  if (!slips.targets && !slips.daily_targets) return ""; // Older publications.
+  const group = (label: string, dates: string, targets: WeeklySlips["targets"]) => !targets ? "" :
+    `<h3>${label} · ${e(dates)}</h3><div class="slips">${([2, 3] as const).map(n => slipCard(`${label} ${n}× payout`,
+      `Targets ${n}× or more at publication, not a guaranteed return. ${rule}`, targets[n],
+      `No qualifying ${n}× slip for this ${label === "Daily" ? "day" : "week"} at these prices.`, n)).join("")}</div>`;
   return `<h2 class="games-head">Payout targets</h2>
     <p class="muted small">Total payout includes your stake if every pick wins. At 2×, 10 returns 20; at 3×, 10 returns 30. Targets use the original prices. Check the current payout below.</p>
-    <div class="slips">${([2, 3] as const).map(n => slipCard(`${n}× payout`,
-      `Targets ${n}× or more at publication, not a guaranteed return. ${rule}`, targets[n],
-      `No qualifying ${n}× slip at these prices.`, n)).join("")}</div>`;
+    ${group("Daily", shortDate(window[0]) + " ET", slips.daily_targets)}
+    ${group("Weekly", shortDate(window[0]) + " to " + shortDate(window[1]), slips.targets)}`;
 }
 
 function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null) {
@@ -317,7 +321,7 @@ function tabBody(key: string, tab: WeeklyTab, weekly: Weekly, v4: V4Data | null)
     ${sureCard(tab.sure, rule, weekly.tested)}
     <h2 class="games-head">Slips that return what they cost</h2>
     <div class="slips">${cards}</div>${returnStrip(tab.slips.by_size, minReturn)}
-    ${payoutCards(tab.slips.targets, rule)}
+    ${payoutCards(tab.slips, weekly.window, rule)}
     ${tenOption(tab, weekly, rule)}
     <h2 class="games-head">${key === "mix" ? "Games with a leg on the list" : "Games"}</h2>${table}${marketsCard(weekly, SPORTS_OF[key] ?? null)}`;
 }

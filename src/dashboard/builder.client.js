@@ -421,13 +421,22 @@ const SLIP_ENGINE = (() => {
     const changes = [];
     const next = { ...g, hold: { home: [...(g.hold?.home || [])], away: [...(g.hold?.away || [])], total: [...(g.hold?.total || [])] } };
     if (live.state) next.state = live.state;
-    if (live.state && live.state !== "pre") changes.push({ kind: "started", text: `ESPN shows ${live.detail || "the game under way"}.` });
+    if (/postpon|cancel|suspend|abandon|ppd/i.test(live.detail || "")) {
+      next.state = "off";
+      changes.push({ kind: "postponed", text: "Schedule alert: " + live.detail });
+    } else if (live.state && live.state !== "pre") changes.push({ kind: "started", text: `Game status: ${live.detail || "under way"}.` });
     if (live.kickoff && Date.parse(live.kickoff) !== Date.parse(g.kickoff)) {
       next.kickoff = live.kickoff;
       changes.push({ kind: "moved", text: `Kickoff has moved to ${shortDay(live.kickoff)} ${clock(live.kickoff)}.` });
     }
     if (live.prices) next.legs = legsFrom(g.sport, live.prices, g.home, g.away).map((l) => scoreLeg(g.sport, l, markets, history));
     if (live.prices?.open && Object.keys(live.prices.open).length) next.open = live.prices.open;
+    if (!g.key_players && live.out) {
+      for (const side of ["home","away"]) {
+        const listed = live.out[side] || [];
+        if (listed.length) changes.push({kind:"out", text:g[side] + " listed out or doubtful: " + listed.map(([name]) => name).join(", ") + "."});
+      }
+    }
     if (g.key_players && live.out) {
       const before = g.key_out || { home: [], away: [] };
       const missing = {};
@@ -1831,6 +1840,53 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     try { return await response.json(); } catch { throw new Error("the site sent a page instead of live data, often a sign-in page; reload and try again"); }
   }
 
+  // Only consume the existing on-demand check. Keep starter lists in this
+  // page's memory; missing data must never be read as a player being dropped.
+  const checkedTeams = new Map();
+  function showPickChecks(live, picks) {
+    const messages = new Map();
+    for (const x of picks) {
+      const id = x.g.id, current = live.games[id];
+      const notes = new Set(x.changes.filter(c => ["moved","out","back","drift","line","started","postponed"].includes(c.kind)).map(c => c.text));
+      if (!current?.state) notes.add("Unable to refresh this game.");
+      if (!current?.prices && current?.state === "pre") notes.add("No current odds.");
+      for (const side of ["home","away"]) {
+        const key = id + ":" + side, starters = current?.starters?.[side];
+        if (!starters?.length) continue;
+        const previous = checkedTeams.get(key);
+        if (previous) {
+          const removed = previous.filter(name => !starters.includes(name));
+          const added = starters.filter(name => !previous.includes(name));
+          if (removed.length || added.length) {
+            const text = x.g[side] + " lineup changed: off " + removed.join(", ") + "; in " + added.join(", ") + ".";
+            notes.add(text);
+            x.changes.push({kind:"lineup",text});
+          }
+        }
+        checkedTeams.set(key,starters);
+      }
+      if (current?.state === "pre") {
+        notes.add(current.starters?.home && current.starters?.away ? "Both starting lineups reported." : "Starting lineups incomplete or unavailable.");
+        if (!current.out) notes.add("Absences unknown.");
+      }
+      messages.set(String(id),[...notes].join(" "));
+    }
+    document.querySelectorAll("[data-pick-alert]").forEach(el => {
+      const message = messages.get(el.dataset.pickAlert);
+      if (message == null) return;
+      el.textContent = "Last check " + new Date().toLocaleTimeString() + " · " + message;
+      const game = live.games[el.dataset.pickAlert];
+      const deadline = el.closest("article")?.querySelector("[data-pick-deadline]");
+      if (!deadline || !game?.state) return;
+      if (game.state !== "pre" || /postpon|cancel|suspend|abandon|ppd/i.test(game.detail || "") || picks.some(x => String(x.g.id) === el.dataset.pickAlert && x.changes.some(c => c.kind === "moved"))) {
+        deadline.dataset.invalid = "1";
+        deadline.textContent = "Unavailable · status or kickoff changed";
+        const button = el.closest("article").querySelector(".slip-load");
+        if (button) button.disabled = true;
+      }
+    });
+  }
+
   async function evaluate() {
     const button = $("bs-eval");
     let picks = slip.map((k) => byKey.get(k));
@@ -1838,6 +1894,7 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
     button.disabled = true; button.textContent = D.live ? "Checking live prices…" : "Checking…";
     try { live = await fetchLive(picks); } catch (error) { liveError = String(error.message || error); }
     if (live) picks = picks.map((x) => E.liveLeg(x, live.games[x.g.id], D.markets, D.board.history));
+    if (live) showPickChecks(live, picks);
     const r = E.evaluate(picks, { rules, history: D.board.history, now: now(), cands, cap: rules.cap_mix, maxLegs: rules.max_legs, name });
     if (r) r.live = { checkedAt: live?.checkedAt || null, error: liveError, local: !D.live };
     evaluated = r;
@@ -1991,6 +2048,12 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   // Picks: "Put these legs in your slip" replaces the slip with one of the engine's.
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest?.(".slip-load"); if (!b) return;
+    const deadline = b.closest("article")?.querySelector("[data-pick-deadline]");
+    if (deadline && (deadline.dataset.invalid || Number(deadline.dataset.pickDeadline) <= Date.now())) {
+      b.disabled = true;
+      deadline.textContent = "Unavailable · check the schedule";
+      return;
+    }
     let keys = []; try { keys = JSON.parse(b.dataset.keys); } catch {}
     const had = slip.length;
     setSlip(keys);
@@ -2166,8 +2229,15 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       let ks = [], cs = [];
       try { ks = JSON.parse(el.dataset.ks); cs = JSON.parse(el.dataset.cs); } catch { return; }
       const xs = ks.map((k) => byKey.get(k));
-      if (xs.some((x) => !x)) return;
+      const coverage = el.closest("article")?.querySelector("[data-book-check]");
+      if (xs.some((x) => !x)) {
+        if (coverage) coverage.textContent = "Single-book coverage unknown: missing quotes.";
+        return;
+      }
       const one = slipBook(xs.map((x) => x.l));
+      if (coverage) coverage.textContent = one && !one.est
+        ? bookName(one.book) + " lists each leg individually. Combined acceptance and payout limits unverified."
+        : "No selected sportsbook has verified individual prices for every leg.";
       const target = Number(el.dataset.target);
       const below = one && one.price < target ? " (below target)" : "";
       el.innerHTML = one ? `Pays <b>${esc(times(one.price))}</b>${below}${chosen.length > 1 ? ` at ${esc(bookName(one.book))}` : ""} · returns ${(one.price * cs.reduce((a, c) => a * c, 1)).toFixed(2)} per 1 staked on average`

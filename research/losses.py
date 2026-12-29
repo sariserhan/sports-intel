@@ -110,12 +110,16 @@ def decisions():
     return json.load(open(RULES)).get("rules",{}) if os.path.exists(RULES) else {}
 
 def build(legs,close,today=None):
-    rows=[]; lost=[]
+    rows=[]; lost=[]; comparisons=[]; moved=0
     for l in legs:
         c=close.get(l["id"])
         if not c: continue
         won=settle(l,c["hs"],c["as"],c["finish"],l["sport"])
         r=clv.score(l,c) if c.get("o") else {"why":"no closing price"}
+        if r.get("close_price") is not None:
+            comparisons.append({"pick":l["pick"],"kickoff":l["kickoff"],"home":l["home"],"away":l["away"],
+                                "published":l["price"],"closing":r["close_price"],"clv":r["clv"]})
+        elif r.get("why")=="line moved": moved+=1
         row={**l,"won":won,"close_chance":r.get("close_chance"),"score":[c["hs"],c["as"]]}
         rows.append(row)
         if won==0:
@@ -126,6 +130,10 @@ def build(legs,close,today=None):
     counts=defaultdict(int)
     for x in lost: counts[x["verdict"]]+=1
     return {"built":dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),"enough":ENOUGH,
+            "closing":{"matched":len(comparisons),"moved":moved,"finished":len(rows),
+                       "better":sum(r["published"]>r["closing"] for r in comparisons),
+                       "mean":sum(r["clv"] for r in comparisons)/len(comparisons) if comparisons else None,
+                       "recent":sorted(comparisons,key=lambda r:r["kickoff"],reverse=True)[:20]},
             "all":group(rows),"verdicts":dict(counts),"lost":sorted(lost,key=lambda x:x["kickoff"],reverse=True)[:80],
             "groups":groups,"proposals":proposals(groups,decisions())}
 

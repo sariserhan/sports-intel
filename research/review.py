@@ -101,6 +101,26 @@ def _against(rows):
             "gap":round(gap,2),"profit":round(sum((r["price"]-1) if r["result"]=="won" else -1 for r in s),2),
             "market":round(sum(fair),2) if len(fair)==len(s) else None,"verdict":verdict}
 
+def _forecast_scores(rows):
+    """Paired Brier scores on identical settled picks, using first quotes."""
+    pairs=[r for r in rows if r["result"] in ("won","lost") and r.get("priced_chance") is not None]
+    if not pairs: return None
+    def score(field):
+        return sum((r[field]-(r["result"]=="won"))**2 for r in pairs)/len(pairs)
+    return {"n":len(pairs),"model":score("chance"),"market":score("priced_chance")}
+
+def _calibration(rows):
+    """Descriptive flag only: below forecast in both chronological halves,
+    with a meaningful overall gap. Repeated fixtures are not independent."""
+    out=_tally(rows)
+    if len(rows)<ENOUGH: return out
+    ordered=sorted(rows,key=lambda s:s["day"])
+    mid=len(ordered)//2
+    if all(sum(s["chance"]-(s["result"]=="won") for s in part)>=.05*len(part)
+           for part in (ordered[:mid],ordered[mid:])):
+        out["below_forecast"]=True
+    return out
+
 def _performance(slips,by_kind,today):
     """Use publication dates, not settlement dates. Require complete outcomes so
     early losses don't skew a window while possible winners are still pending."""
@@ -114,7 +134,7 @@ def _performance(slips,by_kind,today):
     def grouped(rows,key):
         groups=defaultdict(list)
         for s in rows: groups[key(s)].append(s)
-        return {k:_tally(v) for k,v in sorted(groups.items())}
+        return {k:_calibration(v) for k,v in sorted(groups.items())}
     categories=defaultdict(dict)
     for (_,kind),group in by_kind.items():
         for s in group: categories[kind][id(s)]=s
@@ -124,10 +144,14 @@ def _performance(slips,by_kind,today):
         sample=[s for s in slips if start<=s["day"]<=today.isoformat() and s["picks"]
                 and all(l["result"] in ("won","lost") for l in s["picks"])]
         ids={id(s) for s in sample}
-        windows[name]={"all":_tally(sample),"confidence":grouped(sample,band),
+        losses=[s for s in sample if len(s["picks"])>1 and s["result"]=="lost"]
+        windows[name]={"multi_losses":len(losses),
+                       "one_miss":sum(sum(p["result"]=="lost" for p in s["picks"])==1 for s in losses),
+                       "by_size":grouped(sample,lambda s:str(len(s["picks"]))),
+                       "all":_tally(sample),"confidence":grouped(sample,band),
                        "sport":grouped(sample,lambda s:dimension(s,"sport")),
                        "competition":grouped(sample,lambda s:dimension(s,"competition")),
-                       "category":{k:_tally(rows) for k,g in sorted(categories.items())
+                       "category":{k:_calibration(rows) for k,g in sorted(categories.items())
                                    if (rows:=[s for i,s in g.items() if i in ids])}}
     return windows
 
@@ -183,7 +207,7 @@ def report(today=None,directory=ARCHIVE,res=None):
                        "enough":ENOUGH},
             # Legs the local-press rule held back: winning less often than their price says means it helped.
             "press_held":(lambda hr:{**_tally(hr),"against":_against(hr),"pending":sum(r["result"]=="pending" for r in hr)})([{**l,"result":outcome(l,res)} for k,l in held.items() if k not in first]),
-            "performance":_performance(slips,by_kind,today),
+            "forecast_scores":_forecast_scores(rows),"performance":_performance(slips,by_kind,today),
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}
 

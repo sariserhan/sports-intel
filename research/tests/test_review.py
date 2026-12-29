@@ -143,3 +143,20 @@ def test_special_picks_archive_only_offered_stakes(tmp_path):
     review.archive(str(path),directory=str(tmp_path/"a"))
     report=review.report(dt.date(2026,11,30),str(tmp_path/"a"),{"1":(0,1,"FT"),"2":(1,0,"FT")})
     assert list(report["performance"]["Lifetime"]["category"])==["Weekly Millionaire Picks $1,000"]
+
+def test_scores_pair_identical_samples_and_require_both_halves_for_flags():
+    win={"day":"2026-12-02","price":1.25,"chance":.8,"priced_chance":.6,"result":"won"}
+    loss=win|{"day":"2026-12-01","result":"lost"}
+    scores=review._forecast_scores([win,loss|{"priced_chance":None},win|{"result":"pending"}])
+    assert scores["n"]==1 and round(scores["model"],3)==.04 and round(scores["market"],3)==.16
+    assert not review._calibration([loss]*99).get("below_forecast")
+    assert not review._calibration([loss]*50+[win]*50).get("below_forecast")
+    assert review._calibration([loss]*80+[win]*20)["below_forecast"]
+
+def test_miss_counts_exclude_singles_and_unfinished_slips():
+    def row(*outcomes):
+        return {"day":"2026-12-29","price":2,"chance":.4,"result":"lost",
+                "picks":[{"result":o,"competition":"nba","sport":"basketball"} for o in outcomes]}
+    data=review._performance([row("lost"),row("lost","won"),row("lost","lost"),row("lost","pending")],{},dt.date(2026,12,29))["7 days"]
+    assert data["multi_losses"]==2 and data["one_miss"]==1
+    assert data["by_size"]["2"]["settled"]==2

@@ -218,6 +218,13 @@ describe("the live check in the page", () => {
     [{ t: "Oilers to win", p: 1.6, f: 0.6, c: 0.6 }, { m: "total", s: "over", l: 6.5, t: "Over 6.5 goals", p: 1.9, f: 0.5, c: 0.5 }]);
   const markets = { "hockey/winner": { usable: true, n: 900, gap: 0 }, "hockey/total": { usable: true, n: 900, gap: 0 } };
 
+  it("treats a postponed game as unavailable even if its state is still pre", () => {
+    const g = nhl();
+    const result = engine.liveGame(g, { state: "pre", detail: "Postponed", kickoff: g.kickoff }, markets, history);
+    expect(result.g.state).toBe("off");
+    expect(result.changes[0]?.kind).toBe("postponed");
+  });
+
   it("holds a side and the total when a key player is newly out, and says so", () => {
     const g = nhl();
     const { g: next, changes } = engine.liveGame(g, { state: "pre", kickoff: g.kickoff, prices: null, out: { home: [["Connor McDavid", "Out"], ["A Depth Player", "Out"]], away: [] } }, markets, history);

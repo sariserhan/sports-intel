@@ -52,3 +52,9 @@ def test_an_approved_rule_holds_the_legs_it_names(tmp_path):
     assert rules.held_by({"sport":"soccer","market":"winner","competition":"eng.1"},0.65,ok) is None
     band={"hold-band-60%-70%":{"decision":"approved","on":"x"}}
     assert rules.held_by({"sport":"soccer","market":"total","competition":"eng.1"},0.65,band) and not rules.held_by({"sport":"soccer","market":"total","competition":"eng.1"},0.75,band)
+
+def test_closing_summary_uses_only_matching_prices():
+    data=losses.build([LEG,LEG|{"id":"2"}],{"1":close(100,99,h=1.4),"2":close(85,100)|{"o":None}})
+    summary=data["closing"]
+    assert summary["matched"]==summary["better"]==1 and summary["finished"]==2
+    assert summary["recent"][0]["closing"]==1.4 and summary["recent"][0]["published"]==1.5

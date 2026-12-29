@@ -246,6 +246,17 @@ describe("why a pick, and the track record", () => {
     recent_legs: [{ pick: "Barcelona to win", sport: "soccer", kickoff: "2026-11-29T15:15Z", price: 1.21, chance: 0.81, result: "won", home: "Deportivo", away: "Barcelona" }],
   });
 
+  it("reports matched forecasts, closing coverage and persistent category shortfalls", () => {
+    const data = review();
+    data.forecast_scores = { n: 120, model:.19, market:.21 };
+    const group = { ...tally(120,72,90,-3), below_forecast:true };
+    data.performance = { Lifetime: { all:group, category:{}, sport:{}, competition:{}, confidence:{}, by_size:{"3":group}, multi_losses:48, one_miss:20 } };
+    data.losses = { built:data.built, enough:100, all:{settled:0}, verdicts:{}, lost:[], proposals:[],
+      closing:{matched:1,moved:1,finished:2,better:1,mean:.03,recent:[{pick:"A",home:"A",away:"B",kickoff:"2026-12-01T20:00Z",published:2,closing:1.9,clv:.03}]} };
+    const html = renderReview(data);
+    for (const text of ["0.1900", "0.2100", "1 of 2 finished", "3.00%", "Below forecast", "3 legs", "20 of 48"]) expect(html).toContain(text);
+  });
+
   it("shows sample sizes, losses, expected versus observed rates and empty windows", () => {
     const data = review();
     const stats = tally(4, 2, 3.1, -0.8);
@@ -432,4 +443,14 @@ it("keeps Millionaire Picks hidden until qualified and preserves small probabili
   expect(html).toContain('data-target="10000"');
   expect(html).toContain("acceptance are not verified");
   expect(html).not.toContain("$1,000 →");
+});
+
+it("compares periods and flags repeated teams and concentration without changing the picks", () => {
+  const w = weekly(), tab = w.tabs.mix!;
+  const s = slip([leg(),leg({ id:"2",away:"Real Madrid" })]);
+  s.by_market={winner:2};
+  s.by_competition={"esp.1":2};
+  tab.daily={slips:{best:[s],by_size:{}}};
+  const html=renderWeekly(w);
+  for (const text of ["Compare Daily and Weekly","Barcelona plays more than once","2/2 in Winner","Build coverage 3/4","data-pick-deadline","individual quote age unknown"]) expect(html).toContain(text);
 });

@@ -160,3 +160,14 @@ def test_miss_counts_exclude_singles_and_unfinished_slips():
     data=review._performance([row("lost"),row("lost","won"),row("lost","lost"),row("lost","pending")],{},dt.date(2026,12,29))["7 days"]
     assert data["multi_losses"]==2 and data["one_miss"]==1
     assert data["by_size"]["2"]["settled"]==2
+
+def test_recommendation_history_only_counts_recorded_skips():
+    key=("mix","Daily double")
+    days=[f"2026-12-{day:02d}" for day in [1,21,22,23,24,25]]
+    outcomes=["won","lost","lost","won","pending"]
+    rows=[{"day":day,"result":result,"chance":.5,"price":2,"picks":[{"result":result}]}
+          for day,result in zip(days,outcomes)]
+    publications={key:{day:i<5 for i,day in enumerate(days)}}
+    windows=review.recommendation_history({key:rows},publications,dt.date(2026,12,25))["mix"]["Daily double"]
+    assert windows["7"]==dict(qualified=4,skipped=1,settled=3,won=1,expected=1.5,profit=-1,longest=2)
+    assert windows["30"]["settled"]==windows["90"]["settled"]==4

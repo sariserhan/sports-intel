@@ -2159,6 +2159,10 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
       const { follow } = await r.json();
       follows = [follow, ...(follows || []).filter((f) => f.id !== follow.id)];
       drawFollows();
+      if (D.follows === "/api/intel/follows") {
+        window.dispatchEvent(new Event("sv:slips-changed"));
+        if (!b.parentElement?.querySelector(".saved-model-link")) b.insertAdjacentHTML("afterend", ' <a class="saved-model-link" href="/my-bets?source=model">View in My Slips →</a>');
+      }
     } catch { b.textContent = "Not saved: try again"; }
     finally { b.disabled = false; }
   });

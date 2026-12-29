@@ -250,7 +250,22 @@ const slipLeg = (leg: WeeklyLeg) => (leg.why?.length
   ? `<li><details class="why-leg"><summary>${legLine(leg)}<span class="why-hint" aria-hidden="true">Why</span></summary><div class="why-text">${whyText(leg)}</div></details></li>`
   : `<li>${legLine(leg)}</li>`);
 
-function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string, target?: number) {
+type HistoryFor = (kind:string)=>string;
+
+function historyFor(review: Review|null, key:string, label:string): HistoryFor {
+  return kind=>{
+    const record = review?.recommendation_history?.[key]?.[label+" "+kind];
+    if (!record) return "";
+    const lines = [7,30,90].map(n=>{
+      const r=record[n];
+      if(!r) return "";
+      return `<p><b>${n} days</b> · ${r.won} wins in ${r.settled} fully settled slips · ${r.expected} expected wins · longest losing streak: ${r.longest}<br>${r.qualified} qualifying days · ${r.skipped} recorded skips</p>`;
+    });
+    return `<details class="pick-detail"><summary>Track record · 7 / 30 / 90 days</summary>${lines.join("")}<p class="muted small">By publication date. Only explicit skips count. Unfinished and void legs excluded from results.</p></details>`;
+  };
+}
+
+function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyText: string, target?: number, history = "") {
   if (!slip) return `<article class="slip"><div class="slip-head"><h3>${e(title)}</h3>${info(rule)}</div><p class="muted">${e(emptyText)}</p></article>`;
   const [level, label] = risk(slip.chance_all_win);
   const sports = [...new Set(slip.picks.map((leg) => leg.sport))];
@@ -264,6 +279,7 @@ function slipCard(title: string, rule: string, slip: WeeklySlip | null, emptyTex
     <details class="pick-detail"><summary>Why this slip?</summary><p>${e(rule)}</p>
       ${slip.picks.some(l => l.why?.length) ? "<p>Open each leg below for its pricing evidence and available team checks.</p>" : ""}</details>
     <ul class="legs">${slip.picks.map(slipLeg).join("")}</ul>
+    ${history}
     ${whatIf(slip)}
     <div class="slip-actions"><button type="button" class="slip-load" data-keys="${e(JSON.stringify(slip.picks.map(legKey)))}">Put these ${slip.legs} legs in your slip</button>${followButton("picks", title, slip.picks.map(legKey))}</div></article>`;
 }
@@ -389,7 +405,7 @@ export function testedNote(t: Tested | null | undefined) {
   if (!t) return "";
   return `<p class="muted small">The last meetings and the records against similar sides were tested on ${e(t.meetings.toLocaleString("en-US"))} past games with prices (${e(t.built)}): favourites won about as often as their price said whatever those lines showed${t.flagged.length ? `, but for one group that looks like luck (${e(t.flagged.join("; "))})` : ""}. Read them as background, not as a reason to pick.</p>`;
 }
-function sureCard(sure: WeeklySure | undefined, rule: string, label: string, tested?: Tested | null) {
+function sureCard(sure: WeeklySure | undefined, rule: string, label: string, stats: HistoryFor, tested?: Tested | null) {
   if (!sure) return "";
   const sizes = Object.entries(sure.slips).sort((a, b) => Number(a[0]) - Number(b[0]));
   const head = `<h2 class="games-head">Surest winners ${info(`Every winner (never the draw) ScoreVane gives ${whole(sure.min_chance)} or more in this window, the likelier side of each game, surest first. ${rule} Each one still loses sometimes: a 85% pick loses about 1 time in 7, and a slip needs every leg to win.`)}</h2>`;
@@ -397,7 +413,7 @@ function sureCard(sure: WeeklySure | undefined, rule: string, label: string, tes
   const list = `<div class="scroll"><table class="matches"><thead><tr><th>Day</th><th>Pick</th><th>Match</th><th class="n">Chance</th><th class="n">Price</th></tr></thead><tbody>
     ${sure.legs.map((leg) => `<tr><td class="nowrap">${e(shortDate(day(leg.kickoff)))} ${e(clock(leg.kickoff))}</td><td><span class="pick">${e(leg.pick)}</span></td>
       <td><span class="muted small">${e(leg.home)} v ${e(leg.away)} · ${e(competition(leg.competition))}</span>${historyText(leg, leg.home, leg.away)}${leg.league ? `<div class="muted small">${e(competition(leg.competition))}'s 70%+ favourites: won ${whole(leg.league.won)} of ${e(leg.league.n)}, priced ${whole(leg.league.priced)}</div>` : ""}</td><td class="n"><b>${whole(leg.chance)}</b></td><td class="n"><span class="px" data-k="${e(legKey(leg))}">${leg.price.toFixed(2)}</span></td></tr>`).join("")}</tbody></table></div>`;
-  const cards = sizes.map(([n, slip]) => slipCard(`${label} Surest ${n}`, `The ${n} likeliest winners in this window, from different games. ${rule}`, slip, "")).join("");
+  const cards = sizes.map(([n, slip]) => slipCard(`${label} Surest ${n}`, `The ${n} likeliest winners in this window, from different games. ${rule}`, slip, "", undefined, stats("surest "+n))).join("");
   const out = sure.left_out?.length ? `<p class="muted small">Left out: ${e(sure.left_out.map(competition).join(", "))}, whose 70%+ favourites won significantly less often than priced in the last two seasons.</p>` : "";
   return `${head}${out}${cards ? `<div class="slips">${cards}</div>` : ""}${testedNote(tested)}<details class="card"><summary><b>All ${sure.legs.length} surest winners</b></summary>${list}</details>`;
 }
@@ -406,7 +422,7 @@ function sureCard(sure: WeeklySure | undefined, rule: string, label: string, tes
  * The 10x and long slips, kept as an option beside the recommendation. They are shown with what they
  * return per 1 staked, which is under 1: a long shot that pays the margin on every leg.
  */
-function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: string) {
+function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: string, stats: HistoryFor) {
   const { rules } = weekly;
   const target = weekly.target ?? 10;
   const { ten = null, long = null } = tab.slips;
@@ -414,9 +430,9 @@ function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: st
   const sizes = tab.slips.ten_sizes ?? Object.fromEntries(Object.entries(tab.slips.by_size).filter(([, v]) => typeof v === "number")) as Record<string, number>;
   const longShare = rules.long_share ?? 0.8;
   const tenCard = slipCard(`${label} ${times(target)} slip`, `The slip of up to ${rules.max_legs} legs that pays at least ${times(target)} with the highest chance that every leg wins. ${rule}`, ten,
-    `No set of legs that passed every check pays ${times(target)} yet. More games get prices closer to kickoff.`);
+    `No set of legs that passed every check pays ${times(target)} yet. More games get prices closer to kickoff.`, undefined, stats("ten"));
   const longCard = slipCard(`${label} Long slip`, `As many legs as possible, up to ${rules.max_legs}, still paying at least ${times(target)} and keeping at least ${whole(longShare)} of the ${times(target)} slip's chance. ${rule}`, long,
-    ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - longShare)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.");
+    ten ? `Adding legs to the ${times(target)} slip would cost more than ${whole(1 - longShare)} of its chance, so there is no longer slip worth having.` : "Needs a 10× slip first.", undefined, stats("long"));
   const ret = ten ? ` Returns ${ten.expected_return.toFixed(2)} per 1 staked.` : "";
   return `<details class="card ten-option"${tab.slips.best ? "" : " open"}><summary><b>${times(target)} slips: the long shot</b> <span class="muted small">An option, not ScoreVane's advice.${e(ret)}</span></summary>
     <p class="muted small">${rules.long_min ? `Minimum model confidence per leg: ${whole(rules.long_min)}. ` : ""}Every leg must win. The quoted payout is not the expected return.</p>
@@ -425,13 +441,13 @@ function tenOption(tab: Recommendations, weekly: Weekly, rule: string, label: st
 
 const usd = (amount: number) => "$" + Math.floor(amount).toLocaleString("en-US");
 
-function millionaireCards(slips: WeeklySlips, rule: string) {
+function millionaireCards(slips: WeeklySlips, rule: string, stats: HistoryFor) {
   const cards = Object.entries(slips.millionaire ?? {}).map(([amount, pick]) => {
     const stake = Number(amount);
     const target = 1_000_000 / stake;
     const title = `Millionaire Picks · ${usd(stake)} → $1,000,000 target`;
     return `<div class="millionaire"><p><b>${usd(stake * pick.combined_price)}</b> hypothetical gross payout at publication, including the stake.</p>
-      ${slipCard(title, `At least ${times(target)}. Each leg had positive estimated value at publication. No team repeats. ${rule}`, pick, "", target)}</div>`;
+      ${slipCard(title, `At least ${times(target)}. Each leg had positive estimated value at publication. No team repeats. ${rule}`, pick, "", target, stats("Millionaire Picks "+usd(stake)))}</div>`;
   });
   if (!cards.length) return "";
   return `<details class="card pick-detail"><summary>Millionaire Picks · ${cards.length} hypothetical ${cards.length === 1 ? "scenario" : "scenarios"}</summary>
@@ -442,18 +458,19 @@ function millionaireCards(slips: WeeklySlips, rule: string) {
 function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum: number) => string, label: "Daily" | "Weekly", key: string, review: Review | null) {
   const minimum = weekly.rules.sure_min ?? weekly.rules.min_leg;
   const rule = ruleFor(minimum);
+  const stats = historyFor(review,key,label);
   const daily = label === "Daily";
   const dates = shortDate(weekly.window[0]) + (daily ? " ET" : " to " + shortDate(weekly.window[1]));
   const targets = tab.slips.targets;
   const payouts = ([1.5, 2, 3] as const).map(n => {
     const pick = targets?.[n];
-    return pick ? slipCard(`${label} ${n}× payout`, `Prioritizes the highest estimated chance of winning among combinations found at ${n}×${n === 3 ? " or more" : n === 2 ? " to under 3×" : " to under 2×"} at publication. ${rule}`, pick, "", n) : "";
+    return pick ? slipCard(`${label} ${n}× payout`, `Prioritizes the highest estimated chance of winning among combinations found at ${n}×${n === 3 ? " or more" : n === 2 ? " to under 3×" : " to under 2×"} at publication. ${rule}`, pick, "", n, stats(n+"× target")) : "";
   }).join("");
   const minReturn = tab.slips.min_return ?? weekly.rules.min_return ?? 1;
   const offered = tab.slips.best ?? [];
   const sizeName = (n: number) => (n === 1 ? "Best single" : n === 2 ? "Best double" : n === 3 ? "Best treble" : `Best ${n}-leg slip`);
   const cards = offered.length
-    ? offered.map((slip) => slipCard(label + " " + sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "")).join("")
+    ? offered.map((slip) => slipCard(label + " " + sizeName(slip.legs), `The ${slip.legs === 1 ? "leg" : `${slip.legs} legs, from different games,`} with the highest chance × price, and it returns at least ${minReturn.toFixed(2)} per 1 staked. ${rule}`, slip, "", undefined, stats(["","single","double","treble"][slip.legs] ?? slip.legs+" legs"))).join("")
     : "";
   const heading = `<h2 class="games-head">${label} · ${e(dates)}</h2>`;
   const combined = tab.slips.combined;
@@ -462,18 +479,18 @@ function recommendations(tab: Recommendations, weekly: Weekly, ruleFor: (minimum
   const history = record?.settled
     ? `Track record: ${record.won} of ${record.settled} won (${whole(record.won / record.settled)}).`
     : "No settled slips yet.";
-  const specials = daily ? "" : millionaireCards(tab.slips, ruleFor(weekly.rules.long_min ?? minimum));
+  const specials = daily ? "" : millionaireCards(tab.slips, ruleFor(weekly.rules.long_min ?? minimum), stats);
   if (!specials && !combined && !cards && !payouts && !tab.slips.ten && !tab.sure?.legs.length && targets) {
     return heading + skipped(tab, minimum) + `<p class="muted">No qualifying slips for this ${daily ? "day" : "week"}. No picks were added to fill the gaps.</p>`;
   }
   return `${heading}
-    ${combined ? `<div class="slips">${slipCard(title, "Highest payout at publication with at least a 70% estimated chance of all legs winning. " + rule, combined, "")}</div>
+    ${combined ? `<div class="slips">${slipCard(title, "Highest payout at publication with at least a 70% estimated chance of all legs winning. " + rule, combined, "", undefined, stats("70%+ Combined Confidence"))}</div>
       <p class="muted small">The model multiplies the chances of two or more different games, assuming independent results. ${history}</p>` : ""}
-    ${sureCard(tab.sure, rule, label, daily ? null : weekly.tested)}
+    ${sureCard(tab.sure, rule, label, stats, daily ? null : weekly.tested)}
     ${cards ? `<h3>Best expected returns</h3><div class="slips">${cards}</div>` : `<p class="muted small">No slip worth placing at these prices under the ${minReturn.toFixed(2)} expected-return rule. Compare individual prices on the Value tab.</p>`}
     ${returnStrip(tab.slips.by_size, minReturn)}
     ${payouts ? `<h3>Payout targets</h3><p class="muted small">${weekly.rules.min_target_chance ? `Each leg needs at least ${whole(weekly.rules.sure_min ?? 0.7)} model confidence and the full slip at least ${whole(weekly.rules.min_target_chance)}. ` : ""}Total payout includes your stake if every pick wins. Targets use the original prices; check the current payout below.</p><div class="slips">${payouts}</div>` : ""}
-    ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label)}
+    ${tenOption(tab, weekly, ruleFor(weekly.rules.long_min ?? minimum), label, stats)}
     ${specials}
     ${skipped(tab, minimum)}`;
 }
@@ -519,6 +536,7 @@ type ReviewLeg = { pick: string; sport: string; kickoff: string; price: number; 
 export type Review = {
   forecast_scores?: { n: number; model: number; market: number } | null;
   performance?: Record<string, PerformanceWindow>;
+  recommendation_history?: Record<string, Record<string, Record<string, Tally & {longest:number; qualified:number; skipped:number}>>>;
   built: string; days: string[];
   legs: { all: Tally; by_sport: Record<string, Tally>; by_market: Record<string, Tally>; by_band: Record<string, Tally>; pending: number };
   slips: Array<Tally & { tab: string; kind: string }>;

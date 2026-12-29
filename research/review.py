@@ -62,7 +62,12 @@ def archive(weekly_path,day=None,directory=ARCHIVE):
                     press_held[key(l)]={k:l.get(k) for k in LEG_KEYS}|{"held_because":l["held_because"]}
     slips={t:{kind:{"legs":[key(l) for l in s["picks"]],"price":s["combined_price"],"chance":s["chance_all_win"]}
               for kind,s in _published(tab)} for t,tab in w["tabs"].items()}
-    json.dump({"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
+    kinds=["single","double","treble","surest 3","surest 5","surest 8","70%+ Combined Confidence",
+           "1.5× target","2× target","3× target","ten","long"]
+    evaluated={t:[label+" "+k for label in ("Daily","Weekly") for k in kinds]+
+               [f"Weekly Millionaire Picks ${stake:,}" for stake in (100,1000,10000)]
+               for t,tab in w["tabs"].items() if tab.get("daily")}
+    json.dump({"evaluated":evaluated,"built":w["built"],"window":w["window"],"rules":w["rules"],"legs":sorted(legs.values(),key=lambda l:(l["kickoff"],l["id"])),"slips":slips,
                "press_held":sorted(press_held.values(),key=lambda l:(l["kickoff"],l["id"]))},
               open(path,"w"),indent=0,ensure_ascii=False)
     return path
@@ -121,6 +126,25 @@ def _calibration(rows):
         out["below_forecast"]=True
     return out
 
+def recommendation_history(by_kind, publications, today):
+    """Only count skips when an archive explicitly recorded the evaluated types."""
+    history={}
+    for tab,kind in sorted(set(by_kind)|set(publications)):
+        windows={}
+        for n in (7,30,90):
+            start=(today-dt.timedelta(days=n-1)).isoformat()
+            days={d:yes for d,yes in publications[tab,kind].items() if start<=d<=today.isoformat()}
+            sample=sorted((s for s in by_kind.get((tab,kind),[]) if start<=s["day"]<=today.isoformat()
+                           and s["picks"] and all(l["result"] in ("won","lost") for l in s["picks"])),key=lambda s:s["day"])
+            streak=worst=0
+            for s in sample:
+                streak=streak+1 if s["result"]=="lost" else 0
+                worst=max(worst,streak)
+            windows[str(n)]={**_tally(sample),"longest":worst,"qualified":sum(days.values()),
+                             "skipped":len(days)-sum(days.values())}
+        history.setdefault(tab,{})[kind]=windows
+    return history
+
 def _performance(slips,by_kind,today):
     """Use publication dates, not settlement dates. Require complete outcomes so
     early losses don't skew a window while possible winners are still pending."""
@@ -157,7 +181,7 @@ def _performance(slips,by_kind,today):
 
 def report(today=None,directory=ARCHIVE,res=None):
     res=results() if res is None else res; first={}; held={}; days=sorted(glob.glob(os.path.join(directory,"*.json")))
-    slips=[]; by_kind=defaultdict(list)
+    slips=[]; by_kind=defaultdict(list); publications=defaultdict(dict)
     for path in days:
         rec=json.load(open(path)); day=os.path.basename(path)[:10]
         legs={key(l):l for l in rec["legs"]}
@@ -167,6 +191,8 @@ def report(today=None,directory=ARCHIVE,res=None):
         # bet, so it counts once, under the first page, and names every page that showed it.
         seen={}
         for tab,kinds in rec["slips"].items():
+            for kind in set(kinds) | set(rec.get("evaluated",{}).get(tab,[])):
+                publications[tab,kind][day]=bool(kinds.get(kind))
             for kind,s in kinds.items():
                 if not s: continue
                 same=seen.get(frozenset(s["legs"]))
@@ -207,6 +233,7 @@ def report(today=None,directory=ARCHIVE,res=None):
                        "enough":ENOUGH},
             # Legs the local-press rule held back: winning less often than their price says means it helped.
             "press_held":(lambda hr:{**_tally(hr),"against":_against(hr),"pending":sum(r["result"]=="pending" for r in hr)})([{**l,"result":outcome(l,res)} for k,l in held.items() if k not in first]),
+            "recommendation_history":recommendation_history(by_kind,publications,today),
             "forecast_scores":_forecast_scores(rows),"performance":_performance(slips,by_kind,today),
             "slips":slip_rows,"distinct_slips":distinct,"recent_slips":sorted([s for s in slips if s["result"]!="pending"],key=lambda s:(s["day"],s["tab"],s["kind"]))[-24:],
             "recent_legs":sorted(recent,key=lambda r:r["kickoff"],reverse=True)[:60]}

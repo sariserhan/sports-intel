@@ -72,6 +72,7 @@ export type Priced = { at: string; markets: string[]; events: BookEvent[] };
 export type WideEvent = { home: string; away: string; commence: string; books: Record<string, { home?: number; draw?: number; away?: number }> };
 export type WidePriced = { at: string; events: WideEvent[] };
 export type Books = {
+  firstSeen?: Record<string, {at:string; prices:WideEvent["books"]}>;
   fetched: string;
   sports: Record<string, Priced>;
   soccer: Record<string, Priced>;
@@ -280,6 +281,7 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
     if (!calls.length) books.note = allowance ? "No American game in the next day and a half needed prices." : "No credits spare today: the soccer prices and scores come first.";
   }
   mkdirSync(dirname(path), { recursive: true });
+  books.firstSeen=openingPrices(books,previous,now);
   writeFileSync(path, JSON.stringify(books));
   return books;
 }
@@ -397,4 +399,22 @@ export function attachBooks(board: Board, books: Books | null): BoardBooks | nul
     if (any) { g.xat = priced.at; at[g.competition] = priced.at; }
   }
   return { at, names: { ...BOOK_NAMES }, eu: [...EU_BOOKS] };
+}
+
+// Keep only future fixtures on this board. No second feed or database scan.
+export const priceKey=(league:string,g:Pick<WideEvent,"home"|"away"|"commence">)=>JSON.stringify([league,g.home,g.away,g.commence]);
+export function openingPrices(books:Books,previous:Books|null,now:Date){
+  const first:NonNullable<Books["firstSeen"]>={};
+  const baseline=previous?.firstSeen??(previous?openingPrices(previous,null,now):{});
+  function add(league:string,at:string,games:WideEvent[]){
+    for(const game of games){
+      const key=priceKey(league,game);
+      if(!(Date.parse(game.commence)>+now && Date.parse(at)<=+now)||!Object.keys(game.books).length)continue;
+      const old=baseline[key];
+      first[key]=old&&Date.parse(old.at)<=Date.parse(at)?old:{at,prices:game.books};
+    }
+  }
+  for(const [league,p] of Object.entries(books.wide??{}))add(league,p.at,p.events);
+  for(const [league,p] of Object.entries(books.sports))add(league,p.at,widen(p.events));
+  return first;
 }

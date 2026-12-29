@@ -204,6 +204,8 @@ function disagreeBadge(g: AnalystGame) {
 function gameCard(g: AnalystGame, v4: V4Data | null, hist?: { h2h?: Meeting[]; sim?: Similar }) {
   const f = g.confirmed ?? g.early;
   const d = gap(g);
+  const [top,other]=f.p.map((p,i)=>({p,label:[g.home,"Draw",g.away][i]})).sort((a,b)=>b.p-a.p);
+  const counter=`<p class="small"><b>Counterpoint:</b> ${e(other!.label)} at ${pct(other!.p)}${top!.p===other!.p?" is tied for first":" is the strongest alternative"}. ${g.confirmed?"":"Starting lineups still uncertain."}</p>`;
   const moved = g.confirmed ? g.confirmed.p.map((x, i) => x - g.early.p[i]!) : null;
   const shift = moved && Math.max(...moved.map(Math.abs)) >= 0.02
     ? `<p class="small">Line-ups moved it: ${[[`${g.home} win`, moved[0]!], ["draw", moved[1]!], [`${g.away} win`, moved[2]!]].map(([k, x]) => `${k} ${(x as number) >= 0 ? "+" : ""}${Math.round((x as number) * 100)}`).join(", ")} points.</p>` : "";
@@ -214,6 +216,8 @@ function gameCard(g: AnalystGame, v4: V4Data | null, hist?: { h2h?: Meeting[]; s
     <div class="an-body"><div class="an-hist">${historyText(hist, g.home, g.away)}</div>
       <div class="an-probs"><p class="small"><b>Analyst:</b> ${threeWay(f.p, g.home, g.away)}</p>
       ${g.market ? `<p class="small"><b>Bookmakers:</b> ${threeWay(g.market, g.home, g.away)}</p>` : `<p class="muted small">No bookmaker price on the board for this game.</p>`}</div>
+      ${counter}
+      ${g.confirmed?`<p class="small">Initial forecast: ${threeWay(g.early.p,g.home,g.away)}</p>`:""}
       ${shift}
       ${v4Analyst(v4For(v4, g.id, g.kickoff))}
       <p class="small an-stats" data-xg="${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)}" data-o25="${pct(f.over25)}" data-btts="${pct(f.btts)}" data-score="${e(f.score)}" data-scorep="${pct(f.score_p)}">Expected goals ${f.goals[0].toFixed(1)}–${f.goals[1].toFixed(1)} · over 2.5 goals ${chance(f.over25)} · both teams score ${chance(f.btts)} · likeliest score ${e(f.score)} (${pct(f.score_p)})</p>

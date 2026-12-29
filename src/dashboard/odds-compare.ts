@@ -1,6 +1,6 @@
 import { sportTag } from "./sport-names.js";
 import type { Books, WideEvent } from "./books.js";
-import { widen } from "./books.js";
+import { widen, priceKey } from "./books.js";
 import { at, kick } from "./localtime.js";
 
 /**
@@ -140,7 +140,7 @@ const readTime = (iso: string) => {
   return `<time class="oc-readt" datetime="${e(d.toISOString())}">${e(text)}</time>`;
 };
 
-function gameCard(g: Compared, now: Date) {
+function gameCard(g: Compared, now: Date, first?:{at:string;prices:WideEvent["books"]}) {
   const title = g.us ? `${e(g.away)} <span class="oc-at">@</span> ${e(g.home)}` : `${e(g.home)} <span class="oc-at">v</span> ${e(g.away)}`;
   const team = (s: Side) => (s === "home" ? g.home : s === "away" ? g.away : "Draw");
   const chips = (best: Best) => g.sides.map((s) => {
@@ -156,10 +156,12 @@ function gameCard(g: Compared, now: Date) {
     const where = bookWhere(r.key), licensed = isUsLicensed(r.key);
     const note = EXCHANGES.has(r.key) ? ` <span class="oc-tag" title="Before the exchange's commission on winnings, usually 2 to 5%">before commission</span>` : where === "Offshore" ? ` <span class="oc-tag" title="Not licensed in any US state">offshore</span>` : where === "Sweepstakes" ? ` <span class="oc-tag" title="A sweepstakes app, not a sportsbook licensed by a US state">sweepstakes</span>` : "";
     const cls = [EXCHANGES.has(r.key) ? "oc-ex" : "", licensed ? "" : "oc-int"].filter(Boolean).join(" ");
-    return `<tr${cls ? ` class="${cls}"` : ""}><td class="oc-book"><span class="oc-flag" title="${e(licensed ? "Licensed in US states" : where)}">${WHERE_FLAG[where] ?? "🌐"}</span> ${e(bookName(r.key))}${note}</td>${g.sides.map((s) => {
+    return `<tr${cls ? ` class="${cls}"` : ""}><td class="oc-book"><span class="oc-flag" title="${e(licensed ? "Licensed in US states" : where)}">${WHERE_FLAG[where] ?? "🌐"}</span> ${e(bookName(r.key))}${note} <button type="button" data-book-star="${e(r.key)}" aria-label="Favorite ${e(bookName(r.key))}" aria-pressed="false">☆</button></td>${g.sides.map((s) => {
       const p = r.prices[s], top = p !== undefined && !!g.best[s]?.keys.includes(r.key), topUs = p !== undefined && !!g.bestUs[s]?.keys.includes(r.key);
+      const open=first&&Date.parse(first.at)<Date.parse(g.read)?first.prices[r.key]?.[s]:undefined;
+      const movement=open&&open>1&&p&&p!==open?`<br><small title="First observed decimal price · ${e(first?.at)}">${p>open?"↑":"↓"} from ${open.toFixed(2)}</small>`:"";
       const over = p !== undefined && g.fair?.[s] !== undefined && p > g.fair[s]!;
-      return `<td class="n${top ? " oc-top" : ""}${topUs ? " oc-top-us" : ""}${over ? " oc-over" : ""}"${over ? ` title="Above the fair price by ${pct(p / g.fair![s]! - 1)}"` : ""}>${price(p)}</td>`;
+      return `<td class="n${top ? " oc-top" : ""}${topUs ? " oc-top-us" : ""}${over ? " oc-over" : ""}"${over ? ` title="Above the fair price by ${pct(p / g.fair![s]! - 1)}"` : ""}>${price(p)}${movement}</td>`;
     }).join("")}<td class="n muted">${r.margin === null ? "–" : pct(r.margin)}</td></tr>`;
   }).join("");
   const search = `${g.home} ${g.away} ${g.leagueName}`.toLowerCase();
@@ -175,7 +177,7 @@ export function renderOddsCompare(books: Books | null, now = new Date()) {
   const leagues = [...new Map(games.map((g) => [g.league, g.leagueName])).entries()];
   const views = `<div class="oc-views"><div class="oc-switch" role="group" aria-label="Bookmakers"><button type="button" data-ocb="us" aria-pressed="true">US sportsbooks</button><button type="button" data-ocb="all" aria-pressed="false">All bookmakers</button></div><div class="oc-switch" role="group" aria-label="Odds format"><button type="button" data-ocf="american" aria-pressed="true">American</button><button type="button" data-ocf="decimal" aria-pressed="false">Decimal</button></div></div>`;
   return `${intro}${views}<div class="oc-bar" id="oc-bar"><div class="oc-filters" role="group" aria-label="League"><button type="button" data-oc="all" aria-pressed="true">All <span class="muted">${games.length}</span></button>${leagues.map(([code, name]) => `<button type="button" data-oc="${e(code)}" aria-pressed="false">${e(name)} <span class="muted">${games.filter((g) => g.league === code).length}</span></button>`).join("")}</div><input type="search" id="oc-find" placeholder="Find a team" aria-label="Find a team"></div>
-    <p class="muted small">Money line prices from The Odds API.</p><div id="oc-list" class="oc-us">${games.map((g) => gameCard(g, now)).join("")}</div><p class="empty" id="oc-none" hidden>No game matches.</p><p class="empty" id="oc-stale" hidden>No prices read in the last ${HIDE_HOURS} hours for games still to play.</p>`;
+    <p class="muted small">Money line prices from The Odds API. Star books to move them first. Arrows compare decimal prices to our first observation, not necessarily the bookmaker’s opening line.</p><div id="oc-list" class="oc-us">${games.map((g) => gameCard(g, now, books?.firstSeen?.[priceKey(g.league,g)])).join("")}</div><p class="empty" id="oc-none" hidden>No game matches.</p><p class="empty" id="oc-stale" hidden>No prices read in the last ${HIDE_HOURS} hours for games still to play.</p>`;
 }
 
 export const ODDS_COMPARE_STYLE = `
@@ -198,7 +200,7 @@ export const ODDS_COMPARE_STYLE = `
 #oc-list.oc-us .oc-top-us,#oc-list:not(.oc-us) .oc-top{background:#1a7f3722;color:var(--good,#1a7f37);font-weight:800}.oc-over{text-decoration:underline dotted;text-underline-offset:3px}
 .oc-fair th,.oc-fair td{color:var(--text2);font-style:italic;background:var(--raised)}.oc-flag{display:inline-block;width:1.4em}
 .oc-book{font-weight:500}.oc-tag{font-size:11px;color:var(--text3);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px;font-weight:400}
-.oc-ex td{color:var(--text2)}
+.oc-is-old summary{border-left:4px solid var(--critical,#b42318)} [data-book-star]{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:5px} .oc-ex td{color:var(--text2)}
 @media(max-width:640px){.oc-game summary{grid-template-columns:1fr auto}.oc-when{grid-column:1/-1}.oc-chips,.oc-read{grid-column:1/-1}.oc-table th,.oc-table td{padding:5px 6px}.oc-table .oc-book{white-space:normal}.oc-tag{display:none}.oc-flag{width:1.2em}}
 `;
 
@@ -213,6 +215,30 @@ export const ODDS_COMPARE_SCRIPT = `
 (()=>{
   const list=document.getElementById("oc-list");if(!list)return;
   const K="sv:odds:",get=(k)=>{try{return localStorage.getItem(K+k)}catch{return null}},put=(k,v)=>{try{localStorage.setItem(K+k,v)}catch{}};
+  let favorites=new Set();
+  try{favorites=new Set(JSON.parse(get("favorites")||"[]"))}catch{}
+  const orderBooks=()=>{
+    for(const body of list.querySelectorAll(".oc-table tbody")){
+      const rows=[...body.querySelectorAll("[data-book-star]")];
+      for(const b of rows){
+        const active=favorites.has(b.dataset.bookStar);
+        b.textContent=active?"★":"☆";
+        b.setAttribute("aria-pressed",String(active));
+        b.closest("tr").dataset.initial??=String(b.closest("tr").rowIndex);
+      }
+      if(!favorites.size&&!body.dataset.sorted)continue;
+      body.dataset.sorted="1";
+      rows.sort((a,b)=>Number(favorites.has(b.dataset.bookStar))-Number(favorites.has(a.dataset.bookStar))||Number(a.closest("tr").dataset.initial)-Number(b.closest("tr").dataset.initial));
+      for(const b of rows)body.append(b.closest("tr"));
+    }
+  };
+  orderBooks();
+  list.addEventListener("click",ev=>{
+    const b=ev.target.closest("[data-book-star]");if(!b)return;
+    const id=b.dataset.bookStar;
+    if(favorites.has(id))favorites.delete(id);else favorites.add(id);
+    put("favorites",JSON.stringify([...favorites]));orderBooks();b.focus({preventScroll:true});
+  });
   const am=(d)=>{if(!(d>1))return"–";const v=d>=2?Math.round((d-1)*100):-Math.round(100/(d-1));return v>0?"+"+v:String(v)};
   const age=()=>{const now=Date.now();for(const g of [...list.querySelectorAll(".oc-game")]){const h=(now-Date.parse(g.dataset.ocRead||""))/36e5;if(!(h<=${HIDE_HOURS})){(g.parentElement.classList.contains("sv-oc-wrap")?g.parentElement:g).remove();continue}g.classList.toggle("oc-is-old",h>${OLD_HOURS})}
     const left=[...list.querySelectorAll(".oc-game")];
@@ -234,6 +260,14 @@ export const ODDS_COMPARE_SCRIPT = `
   let league="all";
   const apply=()=>{const q=find.value.trim().toLowerCase();let shown=0;for(const g of list){const ok=(league==="all"||g.dataset.ocLeague===league)&&(!q||g.dataset.ocFind.includes(q));g.hidden=!ok;if(ok)shown++}none.hidden=shown>0};
   bar.addEventListener("click",(ev)=>{const b=ev.target.closest("[data-oc]");if(!b)return;league=b.dataset.oc;for(const x of bar.querySelectorAll("[data-oc]"))x.setAttribute("aria-pressed",x===b);apply()});
-  find.addEventListener("input",apply);
+  const remember=()=>{try{sessionStorage.setItem("sv:odds:filter",JSON.stringify([league,find.value]))}catch{}};
+  try{
+    const [code,q]=JSON.parse(sessionStorage.getItem("sv:odds:filter")||"[]");
+    if(typeof q==="string")find.value=q;
+    const chip=[...bar.querySelectorAll("[data-oc]")].find(b=>b.dataset.oc===code);
+    if(chip)chip.click();else apply();
+  }catch{}
+  bar.addEventListener("click",remember);
+  find.addEventListener("input",()=>{apply();remember()});
 })();
 `;

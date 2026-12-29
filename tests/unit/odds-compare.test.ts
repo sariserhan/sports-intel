@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseBookEvents, widen, type Books } from "../../src/dashboard/books.js";
+import { openingPrices, parseBookEvents, widen, type Books } from "../../src/dashboard/books.js";
 import { ageOf, american, bookName, compare, comparedGames, isUsLicensed, renderOddsCompare } from "../../src/dashboard/odds-compare.js";
 
 const GAME = {
@@ -164,4 +164,21 @@ describe("old prices", () => {
     expect(html).not.toContain("Stale FC");
     expect(comparedGames(books, now).map((g) => g.home)).toEqual(["Arsenal"]);
   });
+});
+
+
+it("keeps the first observed price across refreshes but not rescheduled or finished games",()=>{
+ const now=new Date("2026-12-19T17:00:00Z");
+ const books=(at:string,home:number,commence=GAME.commence):Books=>({fetched:at,credits:null,note:null,sports:{},soccer:{},wide:{"en.1":{at,events:[{...GAME,commence,books:{...GAME.books,pinnacle:{home}}}]}}});
+ const a=books("2026-12-19T15:00:00Z",1.8);
+ const b=books("2026-12-19T16:00:00Z",1.9);
+ b.firstSeen=openingPrices(b,a,now);
+ const c=books(now.toISOString(),2);
+ c.firstSeen=openingPrices(c,b,now);
+ expect(renderOddsCompare(c,now)).toContain("↑ from 1.80");
+ expect(renderOddsCompare(c,now)).toContain("data-book-star");
+ const moved=books(now.toISOString(),2,"2026-12-20T20:00:00Z");
+ moved.firstSeen=openingPrices(moved,c,now);
+ expect(renderOddsCompare(moved,now)).not.toContain("↑ from");
+ expect(openingPrices(c,b,new Date(GAME.commence))).toEqual({});
 });

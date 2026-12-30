@@ -61,6 +61,8 @@ describe("midday refresh eligibility", () => {
   function check(daily: number, completed: number, event = "schedule") {
     // Exercise the workflow's shell with five skipped runs before the real ones.
     const mock = `
+      GITHUB_OUTPUT=$(mktemp)
+      trap 'cat "$GITHUB_OUTPUT"; rm -f "$GITHUB_OUTPUT"' EXIT
       gh() {
         if [[ "$1" == api ]]; then
           if [[ "$2" =~ /runs/([0-9]+)/jobs$ ]] && (( BASH_REMATCH[1] <= COMPLETED )); then echo true; else echo false; fi
@@ -71,7 +73,7 @@ describe("midday refresh eligibility", () => {
     `;
     return execFileSync("bash", ["-eu", "-c", mock + gate], {
       encoding: "utf8",
-      env: { PATH: process.env.PATH, HOSTED: "true", GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: "/dev/stdout",
+      env: { PATH: process.env.PATH, HOSTED: "true", GITHUB_EVENT_NAME: event,
         GITHUB_REPOSITORY: "test/repo", DAILY: String(daily), COMPLETED: String(completed) },
     }).trim().split("\n").at(-1);
   }

@@ -9991,7 +9991,9 @@
      "t": "Michigan Wolverines to win",
      "price": 1.02,
      "book": "board",
-     "chance": 0.9617
+     "chance": 0.9617,
+     "result": "won",
+     "score": "86-61"
     },
     {
      "id": "401918098",

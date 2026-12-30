@@ -8,7 +8,8 @@ LEAGUES=["eng.1","eng.2","eng.3","esp.1","esp.2","ita.1","ita.2","ger.1","ger.2"
 UEFA=["uefa.champions","uefa.europa","uefa.europa.conf"]
 DOMESTIC_CUPS=["eng.fa","eng.league_cup","esp.copa_del_rey","ita.coppa_italia","ger.dfb_pokal","fra.coupe_de_france",
                "ned.cup","por.taca.portugal","sco.tennents","sco.cis","ksa.kings.cup"]   # ESPN has no Turkish Cup
-CUPS=UEFA+DOMESTIC_CUPS
+AMERICAS_CUPS=["conmebol.libertadores","conmebol.sudamericana","concacaf.champions"]
+CUPS=UEFA+DOMESTIC_CUPS+AMERICAS_CUPS
 # Leagues outside the fitting set: priced from the bookmakers alone, each with its own table and form.
 # MLS uses regular-season games for its table and prices playoff games like cup ties. League Two
 # and the National League also give form to the lower-division clubs met in the FA Cup.
@@ -16,14 +17,14 @@ OTHER_LEAGUES=["usa.1","eng.4","eng.5",
                # Added 3 Dec 2026 at the owner's request: ESPN has their games and DraftKings' prices.
                # Romania, the Czech Republic and Cyprus are listed without games; Bulgaria, Croatia,
                # Slovakia and Slovenia are not on ESPN at all.
-               "jpn.1","rsa.1","aus.1","nor.1","swe.1","chi.1","arg.1",
+               "jpn.1","rsa.1","aus.1","nor.1","swe.1","chi.1","arg.1","col.1",
                # Second tiers that play through the winter, added the same day.
                "fra.2","ned.2","sco.2"]
 # National teams: priced from the bookmakers alone, form from their own Nations League games
 # (league phase Sep-Nov, play-offs and quarter-finals in March, finals in June). Groups are four
 # teams across four tiers, so there is no table for top 5 v bottom 5.
 NATIONS=["uefa.nations"]
-CALENDAR_YEAR={"bra.1","usa.1","jpn.1","nor.1","swe.1","chi.1","arg.1"}
+CALENDAR_YEAR={"bra.1","usa.1","jpn.1","nor.1","swe.1","chi.1","arg.1","col.1",*AMERICAS_CUPS}
 SEASONS_BACK=1   # last season too: it may teach how prices relate to results, never a team's strength
 
 def season_of(league, date):

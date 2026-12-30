@@ -1,3 +1,4 @@
+import { LEAGUES } from "../../contract/sports-data/v1/catalog.js";
 import { v4For, v4Summary, type V4Data } from "./v4.js";
 import { Markup, sportMarkup, sportTag } from "./sport-names.js";
 import { existsSync, readFileSync } from "node:fs";
@@ -102,6 +103,7 @@ export const oneIn = (chance: number) => (chance <= 0 ? "never" : chance >= 0.5 
 export const SPORT_NAMES: Record<string, string> = { soccer: "Football", basketball: "Basketball", hockey: "Hockey", football: "American football", baseball: "Baseball" };
 const MARKET_NAMES: Record<WeeklyLeg["market"], string> = { winner: "Winner", double_chance: "Double chance", handicap: "Handicap", total: "Total" };
 export const COMPETITIONS: Record<string, string> = {
+  ...Object.fromEntries(LEAGUES.map(({ l, n }) => [l, n])),
   "eng.1": "Premier League", "eng.2": "Championship", "eng.3": "League One", "eng.4": "League Two", "eng.5": "National League",
   "esp.1": "LaLiga", "esp.2": "LaLiga 2", "ita.1": "Serie A", "ita.2": "Serie B", "ger.1": "Bundesliga", "ger.2": "2. Bundesliga",
   "fra.1": "Ligue 1", "ned.1": "Eredivisie", "por.1": "Primeira Liga", "tur.1": "Süper Lig", "sco.1": "Scottish Premiership",

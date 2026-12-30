@@ -4,7 +4,7 @@ usage: picks.py FROM TO [--min 0.50]   (dates as YYYY-MM-DD, UTC)
 
 Chances
   League games (collect.LEAGUES): the refitted engine in weights.json.
-  UEFA, domestic cups, MLS, League Two, the National League and the Nations League: the
+  All other competitions, including the Americas cups and Colombian Primera A: the
   bookmakers' prices without the margin, alone. Nothing was
   fitted on these games, so no fitted factor is applied to them.
 
@@ -38,7 +38,14 @@ import matchup, past_results
 COLD,HOT=4,11
 def points(form): return sum(3 if r=="W" else 1 if r=="D" else 0 for r in form)
 def result(g,c): return "W" if g>c else "D" if g==c else "L"
-def regular(m): return m["league"] not in OTHER_LEAGUES or (m.get("stage") or "regular-season")=="regular-season"
+def regular(m):
+    if m["league"]=="col.1": return m.get("stage") in ("apertura","clausura")
+    return m["league"] not in OTHER_LEAGUES or (m.get("stage") or "regular-season")=="regular-season"
+
+def can_go_to_extra_time(kind,m):
+    stage=m.get("stage") or ""
+    if kind=="other_league": return not regular(m)
+    return kind in ("cup","uefa","nations") and "league" not in stage and stage!="group-stage"
 
 def league_form(matches):
     """team id -> [(date, league, season, result)] from finished league games, oldest first.
@@ -57,10 +64,11 @@ def form_before(hist,team,kickoff):
     lg=past[-1][1]; s=season_of(lg,kickoff)
     return "".join(r for d,l,ss,r in past if l==lg and ss==s)[-5:] or None
 
-def table_before(matches,league,kickoff):
+def table_before(matches,league,kickoff,stage=None):
     """team id -> (rank, teams) from finished games this season before kickoff, with games played."""
     s=season_of(league,kickoff); rows=defaultdict(lambda:[0,0,0,0])   # points, goal difference, scored, played
     for m in matches:
+        if league=="col.1" and m.get("stage")!=stage: continue
         if m["league"]!=league or m.get("hs") is None or m["date"]>=kickoff or m["season"]!=s or not regular(m): continue
         for t,g,c in ((m["hid"],m["hs"],m["as"]),(m["aid"],m["as"],m["hs"])):
             r=rows[t]; r[0]+=3 if g>c else 1 if g==c else 0; r[1]+=g-c; r[2]+=g; r[3]+=1
@@ -86,7 +94,8 @@ def build(start,end,floor=0.50):
         rank=None
         if kind=="league" and m["id"] in league: rank=league[m["id"]][1]["rank"]
         elif kind in ("uefa","other_league"):
-            key=(m["league"],m["date"][:10]); tables.setdefault(key,table_before(matches,m["league"],m["date"]))
+            key=(m["league"],m["date"][:10],m.get("stage"))
+            if key not in tables: tables[key]=table_before(matches,m["league"],m["date"],m.get("stage"))
             t=tables[key]; h,a=t.get(m["hid"]),t.get(m["aid"])
             if h and a and min(h[2],a[2])>=MIN_GAMES: rank=(h[0],a[0],h[1])
         t5b5=lambda mine,theirs:rank is not None and (rank[0]<=5 and rank[1]>rank[2]-5 if mine=="home" else rank[1]<=5 and rank[0]>rank[2]-5)
@@ -104,14 +113,14 @@ def build(start,end,floor=0.50):
         # back neither side, so the side rules do not apply to them.
         priced.append({**base,"prices":o,"winner":[p[0],p[2]],"chance_from":source,"form":{"home":fh,"away":fa},"tech":matchup.game(tech,m,strength),
                        "hold":{"home":hold(fh,fa),"away":hold(fa,fh),"total":[]},"top5_v_bottom5":{"home":t5b5("home",0),"away":t5b5("away",0)},
-                       "can_go_to_extra_time":kind in ("cup","uefa","nations") and "league" not in (m.get("stage") or "") or (kind=="other_league" and not regular(m))})
+                       "can_go_to_extra_time":can_go_to_extra_time(kind,m)})
         side,i=("home",0) if p[0]>=p[2] else ("away",2)
         if p[i]<floor: continue
         mine,theirs=(fh,fa) if side=="home" else (fa,fh)
         why=hold(mine,theirs)
         leg={**base,"pick":(m["home"] if side=="home" else m["away"])+" to win","side":side,"chance":round(p[i],3),"chance_from":source,
              "price":round(o["H" if side=="home" else "A"],2),"form":{"home":fh,"away":fa},"top5_v_bottom5":t5b5(side,0),
-             "can_go_to_extra_time":kind in ("cup","uefa","nations") and "league" not in (m.get("stage") or "") or (kind=="other_league" and not regular(m)),
+             "can_go_to_extra_time":can_go_to_extra_time(kind,m),
              "no_form":[n for n,f in ((m["home"],fh),(m["away"],fa)) if not f]}
         (held if why else picks).append({**leg,"held_because":why} if why else leg)
     picks.sort(key=lambda l:-l["chance"])

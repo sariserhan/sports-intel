@@ -37,3 +37,21 @@ def test_national_team_form_spans_nations_league_stages():
     ms=[game("uefa.nations","2026-11-14T19:45Z","N","O",2,0,"league-phase"),
         game("uefa.nations","2027-03-20T19:45Z","N","P",0,1,"quarterfinals")]
     assert form_before(league_form(ms),"N","2027-03-23T19:45Z")=="WL"
+
+def test_americas_are_calendar_year_and_market_only():
+    from collect import LEAGUES, CUPS, OTHER_LEAGUES, MONTHS, season_of
+    from picks import can_go_to_extra_time
+    for code in ("col.1","conmebol.libertadores","conmebol.sudamericana","concacaf.champions"):
+        assert code in MONTHS and code not in LEAGUES
+        assert code in (OTHER_LEAGUES if code=="col.1" else CUPS)
+        assert season_of(code,"2027-02-01")==2027
+    assert not can_go_to_extra_time("cup",{"stage":"group-stage"})
+    assert can_go_to_extra_time("cup",{"stage":"quarterfinals"})
+
+def test_colombia_has_separate_tables_and_league_form():
+    ms=[dict(game("col.1","2026-04-01","A","B",3,0,"apertura"),season=2026),
+        game("col.1","2026-08-01","B","A",1,0,"clausura"),
+        game("col.1","2026-11-20","B","A",0,1,"final")]
+    assert table_before(ms,"col.1","2026-05-01","apertura")["A"]==(1,2,1)
+    assert table_before(ms,"col.1","2026-12-01","clausura")["B"]==(1,2,1)
+    assert form_before(league_form(ms),"A","2026-12-01")=="WL"

@@ -9740,15 +9740,17 @@
      "t": "Rangers to win",
      "price": 1.14,
      "book": "board",
-     "chance": 0.8589
+     "chance": 0.8589,
+     "result": "won",
+     "score": "3-0"
     }
    ],
    "stake": 10,
    "price": 2.25,
    "chance": 0.3687,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 22.46,
+   "settled": "2026-12-30T22:38:31.010Z",
    "why": "8 of the likeliest legs (only 8 in the window)"
   },
   {
@@ -9888,15 +9890,17 @@
      "t": "Rangers to win",
      "price": 1.14,
      "book": "board",
-     "chance": 0.8589
+     "chance": 0.8589,
+     "result": "won",
+     "score": "3-0"
     }
    ],
    "stake": 10,
    "price": 2.25,
    "chance": 0.3687,
-   "status": "open",
-   "payout": null,
-   "settled": null,
+   "status": "won",
+   "payout": 22.46,
+   "settled": "2026-12-30T22:38:31.010Z",
    "why": "8 of the likeliest legs (only 8 in the window)"
   },
   {
@@ -9917,7 +9921,9 @@
      "t": "Rangers to win",
      "price": 1.13,
      "book": "board",
-     "chance": 0.8685
+     "chance": 0.8685,
+     "result": "won",
+     "score": "3-0"
     },
     {
      "id": "401927336",
@@ -10023,7 +10029,9 @@
      "t": "Rangers to win",
      "price": 1.13,
      "book": "board",
-     "chance": 0.8685
+     "chance": 0.8685,
+     "result": "won",
+     "score": "3-0"
     },
     {
      "id": "401927336",
@@ -11998,7 +12006,7 @@
    ],
    [
     "2026-12-30",
-    517.05
+    539.51
    ]
   ],
   "mix-thirty": [
@@ -12088,7 +12096,7 @@
    ],
    [
     "2026-12-30",
-    451.89
+    474.35
    ]
   ]
  },

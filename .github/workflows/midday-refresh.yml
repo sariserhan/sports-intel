@@ -44,10 +44,27 @@ jobs:
           if [ "$HOSTED" != "true" ]; then echo "No hosted database; nothing to publish."; echo "run=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           today=$(date -u +%F)
           daily=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Daily collection" --status success --created ">=$today" --json databaseId --jq length)
-          mine=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "Midday refresh" --status success --created ">=$today" --json databaseId --jq length)
-          if [ "$daily" -eq 0 ]; then echo "Today's daily collection has not succeeded yet; it will publish the page."; echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ "$mine" -ge 5 ] && [ "${{ github.event_name }}" = "schedule" ]; then echo "Already refreshed five times today."; echo "run=false" >> "$GITHUB_OUTPUT"
-          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "$daily" -eq 0 ]; then
+            echo "Today's daily collection has not succeeded yet; it will publish the page."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A successful due check with a skipped refresh is not a publication.
+          # Preserve the explicit dispatch override; only gate late schedules.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            completed=0
+            ids=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow midday-refresh.yml --status success --created ">=$today" --limit 1000 --json databaseId --jq '.[].databaseId')
+            for id in $ids; do
+              refreshed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq 'any(.jobs[]; .name == "refresh" and .conclusion == "success")')
+              if [ "$refreshed" = "true" ]; then completed=$((completed + 1)); fi
+              if [ "$completed" -ge 5 ]; then
+                echo "Already refreshed five times today."
+                echo "run=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
 
   refresh:
     needs: due

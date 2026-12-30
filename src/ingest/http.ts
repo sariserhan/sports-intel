@@ -28,6 +28,7 @@ export type LedgerEntry = {
 
 export type HttpDeps = {
   fetch: typeof fetch;
+  openfootballToken?: string;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
   /** Requests this source has already made in the last 24 hours. */
@@ -40,7 +41,7 @@ export type HttpResponse = { body: Uint8Array; contentType: string | null; url: 
 /**
  * The only way this project reaches the network. A source that is blocked,
  * costs money, or asks for a host it did not declare never gets a request out.
- * It sends no credentials and follows no redirects, because a redirect is a host
+ * It never follows redirects, because a redirect is a host
  * nobody approved. Attempts count against the budget, so retries cannot exceed it.
  */
 export class GuardedHttpClient {
@@ -74,8 +75,15 @@ export class GuardedHttpClient {
       try {
         const requestUrl = new URL(rawUrl);
         for (const [name, value] of Object.entries(secretQuery)) requestUrl.searchParams.set(name, value);
+        const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: accept };
+        // Shared runners can exhaust anonymous GitHub API limits. Never send
+        // the job token to raw downloads, another repo, or a redirected URL.
+        if (this.deps.openfootballToken && this.source.sourceId === "openfootball-football-json" &&
+            url.origin === "https://api.github.com" && url.pathname.startsWith("/repos/openfootball/football.json/")) {
+          headers.Authorization = "Bearer " + this.deps.openfootballToken;
+        }
         response = await this.deps.fetch(requestUrl.toString(), {
-          headers: { "User-Agent": USER_AGENT, Accept: accept },
+          headers,
           redirect: "manual",
           signal: AbortSignal.timeout(30_000),
         });

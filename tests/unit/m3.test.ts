@@ -117,6 +117,20 @@ describe("the licence watch", () => {
     expect(await check(statement)).toBe(true);
   });
 
+  it("checks both GDELT grants on the terms page, not the www redirect to Data & Tools", async () => {
+    const { sql } = recording();
+    const url = "https://gdeltproject.org/about.html";
+    const source = SOURCES.find((entry) => entry.sourceId === "gdelt");
+    expect(source).toMatchObject({ licenseUrl: url, termsUrl: url });
+    expect(LICENSE_CHECKS.find((entry) => entry.sourceId === "gdelt")?.url).toBe(url);
+    const check = async (text: string) => (await checkLicenses(sql, pages(text))).failed.includes("gdelt");
+    const grant = "unlimited and unrestricted use";
+    const scope = "any academic, commercial, or governmental use";
+    expect(await check(grant + " for " + scope)).toBe(false);
+    expect(await check(grant)).toBe(true);
+    expect(await check(scope)).toBe(true);
+  });
+
   it("passes when the sentences are still there", async () => {
     const { sql } = recording();
     const text = LICENSE_CHECKS.flatMap((check) => check.phrases).join(" ");

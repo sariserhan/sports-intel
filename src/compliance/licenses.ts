@@ -10,7 +10,7 @@ import { contentHash } from "../canonical.js";
 export const LICENSE_CHECKS: ReadonlyArray<{ sourceId: string; url: string; phrases: readonly string[] }> = [
   { sourceId: "openfootball-football-json", url: "https://raw.githubusercontent.com/openfootball/football.json/master/LICENSE.md", phrases: ["CC0 1.0 Universal"] },
   { sourceId: "openfootball-country", url: "https://raw.githubusercontent.com/openfootball/england/master/LICENSE.md", phrases: ["CC0 1.0 Universal"] },
-  { sourceId: "gdelt", url: "https://www.gdeltproject.org/about.html", phrases: ["unlimited and unrestricted use", "any academic, commercial, or governmental use"] },
+  { sourceId: "gdelt", url: "https://gdeltproject.org/about.html", phrases: ["unlimited and unrestricted use", "any academic, commercial, or governmental use"] },
   { sourceId: "wikidata", url: "https://www.wikidata.org/wiki/Wikidata:Licensing", phrases: ["All data in Wikidata has a CC0 license"] },
   { sourceId: "openligadb", url: "https://www.openligadb.de", phrases: ["Open Database License"] },
   { sourceId: "wikipedia-results", url: "https://en.wikipedia.org/wiki/Wikipedia:Copyrights", phrases: ["Creative Commons Attribution-ShareAlike 4.0"] },

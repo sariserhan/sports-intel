@@ -52,6 +52,27 @@ describe("GuardedHttpClient", () => {
     expect(Object.keys(init.headers as object).sort()).toEqual(["Accept", "User-Agent"]);
   });
 
+  it("limits the Actions token to OpenFootball API calls and keeps it out of the ledger", async () => {
+    const urls = [
+      "https://api.github.com/repos/openfootball/football.json/commits?per_page=100",
+      URL_OK,
+      "https://api.github.com/repos/openfootball/football.json-other/commits",
+      "https://api.github.com:8443/repos/openfootball/football.json/commits",
+    ];
+    const { client, fetchMock, ledger } = harness(urls.map(() => new Response("{}")), { openfootballToken: "test-token" });
+    for (const url of urls) await client.get(url);
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+    expect(calls.map(([, init]) => new Headers(init.headers).get("authorization")))
+      .toEqual(["Bearer test-token", null, null, null]);
+    expect(JSON.stringify(ledger)).not.toContain("test-token");
+  });
+
+  it("does not retry a denied authenticated GitHub request anonymously", async () => {
+    const { client, fetchMock } = harness([new Response(null, { status: 403 })], { openfootballToken: "test-token" });
+    await expect(client.get("https://api.github.com/repos/openfootball/football.json/commits")).rejects.toThrow(AccessDeniedError);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("stops on a redirect", async () => {
     const { client, ledger } = harness([new Response(null, { status: 302, headers: { location: "https://elsewhere.example" } })]);
     await expect(client.get(URL_OK)).rejects.toThrow(HttpFetchError);

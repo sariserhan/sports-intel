@@ -36,13 +36,15 @@ async function wikidataIsDue(sql: Sql, now: Date) {
 }
 
 export function dailySteps(sql: Sql, env: { oddsApiKey?: string }, now = new Date()): CollectStep[] {
+  const openfootballHttp = process.env.GITHUB_ACTIONS === "true" && process.env.GH_TOKEN
+    ? { openfootballToken: process.env.GH_TOKEN } : {};
   return [
     { name: "registry", run: () => syncRegistry(sql) },
     { name: "paper-study", run: () => registerStudy(sql, process.env.GITHUB_SHA ?? "local") },
     { name: "resolutions", run: () => recordResolutions(sql) },
-    { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter()) },
+    { name: "openfootball", run: () => runIngest(sql, new OpenfootballCatchUpAdapter(), openfootballHttp) },
     // Once per newly mapped competition: its seasons from the last commit read (nothing to do after).
-    { name: "openfootball-new", run: () => runIngest(sql, new OpenfootballNewCompetitionsAdapter()) },
+    { name: "openfootball-new", run: () => runIngest(sql, new OpenfootballNewCompetitionsAdapter(), openfootballHttp) },
     { name: "licenses", run: () => checkLicenses(sql) },
     { name: "openfootball-country", run: () => runIngest(sql, new FootballTxtAdapter([footballSeason(now)])) },
     { name: "wikipedia-results", run: () => runIngest(sql, new WikipediaResultsAdapter()) },

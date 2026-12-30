@@ -54,3 +54,32 @@ describe("what Git can hold", () => {
     expect(workflow).not.toMatch(/uses: actions\/cache@/);
   });
 });
+
+describe("midday refresh eligibility", () => {
+  const workflow = readFileSync(".github/workflows/midday-refresh.yml", "utf8");
+  const gate = workflow.split("      - id: check")[1]!.split("run: |")[1]!.split("\n\n  refresh:")[0]!;
+  function check(daily: number, completed: number, event = "schedule") {
+    // Exercise the workflow's shell with five skipped runs before the real ones.
+    const mock = `
+      gh() {
+        if [[ "$1" == api ]]; then
+          if [[ "$2" =~ /runs/([0-9]+)/jobs$ ]] && (( BASH_REMATCH[1] <= COMPLETED )); then echo true; else echo false; fi
+        elif [[ "$*" == *"Daily collection"* ]]; then echo "$DAILY"
+        elif [[ "$*" == *"midday-refresh.yml"* ]]; then echo "10 9 8 7 6 5 4 3 2 1"
+        else return 1; fi
+      }
+    `;
+    return execFileSync("bash", ["-eu", "-c", mock + gate], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, HOSTED: "true", GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: "/dev/stdout",
+        GITHUB_REPOSITORY: "test/repo", DAILY: String(daily), COMPLETED: String(completed) },
+    }).trim().split("\n").at(-1);
+  }
+  it("requires daily collection, ignores skipped jobs and stops after five completed refreshes", () => {
+    expect(check(0, 0)).toBe("run=false");
+    expect(check(1, 0)).toBe("run=true");
+    expect(check(1, 4)).toBe("run=true");
+    expect(check(1, 5)).toBe("run=false");
+    expect(check(1, 5, "workflow_dispatch")).toBe("run=true");
+  });
+});

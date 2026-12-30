@@ -70,6 +70,6 @@ All free. Projections assume the current rates.
 
 | Resource | Now | Monthly rate | Limit |
 | --- | ---: | ---: | ---: |
-| Odds credits | 42 used | About 310 prices, at most 80 scores | 450 ceiling of 500 |
+| Odds credits | 42 used | About 310 prices, at most 80 scores | 500 ceiling, paced daily |
 | Neon storage | 108 MB | About 75 MB from odds, after limiting rows to matches within 7 days | Stops at 800 MB, of 1 GB |
 | Neon transfer | 571 MB this month | About 950 MB: weekly dumps plus daily exports | Stops at 4 GB, of 5 GB |

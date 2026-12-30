@@ -886,7 +886,7 @@ const SLIP_ENGINE = (() => {
   function valueBets(games, { now = Date.now(), min = VALUE_MIN, max = VALUE_MAX, books = null } = {}) {
     const out = [];
     for (const g of games) {
-      if (Date.parse(g.kickoff) <= now) continue;
+      if (!(Date.parse(g.kickoff) > now) || (g.xat && !(now - Date.parse(g.xat) <= 30 * 3600000))) continue;
       for (const l of g.legs) {
         if (!(l.pf > 0 && l.pf < 1) || l.e) continue;
         const offers = offersFor(l, books);
@@ -1405,19 +1405,27 @@ if (typeof document === "object" && document.getElementById("bs-data")) (async (
   }
   function drawValue() {
     if (!$("val-list")) return;
-    const all = E.valueBets(D.board.games, { now: now(), books: allChosen() ? null : chosen });
-    const sportsHere = [...new Set(all.map((v) => v.g.sport))];
+    const games = D.board.games.filter(g => !started(g));
+    const options = { now: now(), books: allChosen() ? null : chosen };
+    const all = E.valueBets(games, options);
+    const sportsHere = [...new Set(games.map(g => g.sport))];
     if ($("val-sports").dataset.n !== String(sportsHere.length)) {
       $("val-sports").innerHTML = [["all", "All sports"], ...sportsHere.map((x) => [x, sportName(x)])].map(([x, t]) => `<button type="button" class="bs-sport" data-s="${esc(x)}" aria-pressed="${x === valState.sport}">${esc(t)}</button>`).join("");
       $("val-sports").dataset.n = String(sportsHere.length);
     }
     const shown = all.filter((v) => valState.sport === "all" || v.g.sport === valState.sport);
-    const sharp = D.board.games.filter((g) => !started(g) && g.legs.some((l) => l.pf)).length;
-    $("val-shown").textContent = `${shown.length} value bet${shown.length === 1 ? "" : "s"} · ${sharp} game${sharp === 1 ? "" : "s"} still to play have Pinnacle's price to compare with`;
+    const scope = games.filter(g => valState.sport === "all" || g.sport === valState.sport);
+    const comparisons = E.valueBets(scope, { ...options, min: -Infinity, max: Infinity });
+    const count = new Set(comparisons.map(v => v.g.id)).size;
+    $("val-shown").textContent = count ? `${shown.length} value bets · ${count} upcoming game${count === 1 ? "" : "s"} compared` : "";
     const days = new Map();
     for (const v of shown) days.set(dayOf(v.g.kickoff), [...(days.get(dayOf(v.g.kickoff)) || []), v]);
     $("val-list").innerHTML = shown.length ? [...days.keys()].sort().map((d) => `<div class="day" data-day="${esc(d)}"><h3>${esc(dayName(d))}</h3><div class="val-list">${days.get(d).map(valRow).join("")}</div></div>`).join("")
-      : `<p class="empty">No ${allChosen() ? "book" : "book you chose"} pays ${Math.round(E.VALUE_MIN * 100)}% or more above Pinnacle's fair price right now. That is normal: value is rare and goes fast. The midday refresh checks again.</p>`;
+      : `<p class="empty">${!scope.length ? "No upcoming games in this view."
+        : count ? "We compared current prices, but none meet the value criteria."
+        : !allChosen() && E.valueBets(scope, { now: options.now, min: -Infinity, max: Infinity }).length
+          ? "No comparable prices from your selected books. Try all price sources."
+          : "Current prices are unavailable for comparison with Pinnacle. We can’t assess value yet."}</p>`;
   }
 
   /** The Favourites tab: two likeliest winners a competition, picked into the same slip as Build a slip. */

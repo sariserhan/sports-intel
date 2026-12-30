@@ -14,6 +14,7 @@ export class AccessDeniedError extends Error {
 
 export class BudgetExceededError extends Error {}
 export class HttpFetchError extends Error {}
+export class OddsQuotaExhausted extends Error {}
 
 export type LedgerEntry = {
   sourceId: string;
@@ -86,6 +87,14 @@ export class GuardedHttpClient {
       }
 
       const { status } = response;
+      // Only the provider's explicit quota error is recoverable. Never mask bad keys or rate limits.
+      if (url.hostname === "api.the-odds-api.com" && [401, 403, 429].includes(status)) {
+        const body = await response.clone().json().catch(() => null);
+        if (body?.error_code === "OUT_OF_USAGE_CREDITS") {
+          await this.deps.record({ ...entry, httpStatus: status, outcome: "failed", bytes: 0 });
+          throw new OddsQuotaExhausted();
+        }
+      }
       if (status === 401 || status === 403 || status === 451) {
         await this.deps.record({ ...entry, httpStatus: status, outcome: "access_denied", bytes: 0 });
         throw new AccessDeniedError(rawUrl, status);

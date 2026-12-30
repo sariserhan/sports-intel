@@ -1,3 +1,5 @@
+import { activePriceReads, lastPriceRead } from "./books.js";
+import { MONTHLY_CREDIT_CEILING } from "../sources/odds/theoddsapi.js";
 import { DAILY, dailyReport } from "./daily-slip.js";
 import { VALUE_V2, type ValuePayload } from "./value-v2.js";
 import { meteredBytes } from "../db/meter.js";
@@ -26,7 +28,8 @@ export function siteRows(data: Dashboard, input: SiteInput & {valueV2?: ValuePay
   try {
     if (input.v5) extra = [{kind:V5_META.kind, body:JSON.stringify(publicV5(input.v5,site.builtAt))}];
   } catch { console.warn("V5 serialization skipped."); }
-  const meta = { ...(input.valueV2 ? {valueV2: VALUE_V2} : {}), ...(extra.length ? {forecastsV5:V5_META} : {}), outlook: outlook && {kind:"data:outlook",version:1}, forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
+  const oddsHealth = { active: activePriceReads(input.weekly?.board, input.books, data.loadedAt), lastRead: lastPriceRead(input.books), used: data.paper?.budget?.oddsCredits, limit: MONTHLY_CREDIT_CEILING };
+  const meta = { oddsHealth, ...(input.valueV2 ? {valueV2: VALUE_V2} : {}), ...(extra.length ? {forecastsV5:V5_META} : {}), outlook: outlook && {kind:"data:outlook",version:1}, forecasts: { kind: V4_KIND, version: 1 }, builtAt: site.builtAt, tabs: SITE_TABS, slipTabs: SITE_SLIP_TABS, bytes: Object.fromEntries(SITE_TABS.map((t) => [t, Buffer.byteLength(site.tabs[t])])) };
   return [
     ...SITE_TABS.map((tab) => ({ kind: `tab:${tab}`, body: site.tabs[tab] })),
     { kind: "style", body: site.style },

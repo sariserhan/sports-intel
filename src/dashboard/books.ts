@@ -7,8 +7,7 @@ import type { Sql } from "postgres";
 import { GuardedHttpClient } from "../ingest/http.js";
 import { ledgerDeps } from "../ingest/pipeline.js";
 import { getSource } from "../registry/sources.js";
-import { CREDITS_PER_CALL, SCORES_MONTHLY_CREDITS, SOURCE_ID as SCORES_SOURCE_ID } from "../sources/odds/scores.js";
-import { MONTHLY_CREDIT_CEILING, ODDS_SPORTS, REGIONS, SOURCE_ID as ODDS_SOURCE_ID } from "../sources/odds/theoddsapi.js";
+import { US_RESERVE, creditBudget, requestOdds, SOURCE_ID as ODDS_SOURCE_ID } from "../sources/odds/theoddsapi.js";
 import type { Board, BoardGame, BoardLeg } from "./builder.js";
 
 /**
@@ -51,15 +50,11 @@ export const BOOK_NAMES: Record<Bookmaker, string> = { betmgm: "BetMGM", draftki
 
 /** Board competition to The Odds API's sport key, for the sports that cost credits. */
 export const US_SPORTS: Readonly<Record<string, string>> = {
-  nba: "basketball_nba", "mens-college-basketball": "basketball_ncaab", nhl: "icehockey_nhl", nfl: "americanfootball_nfl", "college-football": "americanfootball_ncaaf",
+  nba: "basketball_nba", mlb: "baseball_mlb", "mens-college-basketball": "basketball_ncaab", nhl: "icehockey_nhl", nfl: "americanfootball_nfl", "college-football": "americanfootball_ncaaf",
 };
 /** Board competition to the soccer collection's code (theoddsapi.ts ODDS_SPORTS). */
 export const SOCCER_CODES: Readonly<Record<string, string>> = { "eng.1": "en.1", "esp.1": "es.1", "ita.1": "it.1", "ger.1": "de.1", "fra.1": "fr.1" };
 
-/** What the soccer prices spend each daily run: one market in each region for each league. */
-export const SOCCER_DAILY_CREDITS = Object.keys(ODDS_SPORTS).length * REGIONS.split(",").length;
-/** Left unspent for a rerun or two of the collection. */
-export const SLACK_CREDITS = 10;
 /** Games further out are not priced yet worth spending on. */
 const HORIZON_HOURS = 36;
 /** A board game and a priced event this far apart in kickoff are not the same game. */
@@ -71,7 +66,39 @@ export type Priced = { at: string; markets: string[]; events: BookEvent[] };
 /** One game's 1X2 (or money line) at every bookmaker the stored file carries, for the Odds tab. */
 export type WideEvent = { home: string; away: string; commence: string; books: Record<string, { home?: number; draw?: number; away?: number }> };
 export type WidePriced = { at: string; events: WideEvent[] };
+/** A cache rewrite is not a refresh. Preserve the latest actual price read after games roll off. */
+export function lastPriceRead(books: Books | null): string | null {
+  if (!books) return null;
+  const feeds = [...Object.values(books.sports), ...Object.values(books.wide ?? {}), ...Object.values(books.soccer)];
+  const times = [books.lastRead, ...feeds.filter(f => f.events.some(ev => Object.keys(ev.books).length)).map(f => f.at)];
+  const newest = Math.max(...times.map(t => Date.parse(t ?? "")).filter(Number.isFinite));
+  return Number.isFinite(newest) ? new Date(newest).toISOString() : null;
+}
+
+/** Only expect a feed when there is a game within the collection window. */
+export function activePriceReads(board: Board | null | undefined, books: Books | null, now: Date) {
+  if (!board) return undefined;
+  const reads: Record<string, string | null> = {};
+  for (const game of board.games) {
+    const until = Date.parse(game.kickoff) - now.getTime();
+    if (!(until > 0 && until <= HORIZON_HOURS * 3_600_000)) continue;
+    const code = game.competition;
+    const soccer = SOCCER_CODES[code];
+    const sport = US_SPORTS[code];
+    if (!soccer && !sport) continue;
+    const feed = soccer ? books?.soccer[soccer] : books?.sports[sport!];
+    reads[code] ??= null;
+    if (!feed || reads[code]) continue;
+    const match = findEvent(game, feed.events);
+    if (match && Object.values(match.ev.books).some(lines => lines.h2h?.home || lines.h2h?.away)) {
+      reads[code] = feed.at;
+    }
+  }
+  return reads;
+}
+
 export type Books = {
+  lastRead?: string | null;
   firstSeen?: Record<string, {at:string; prices:WideEvent["books"]}>;
   fetched: string;
   sports: Record<string, Priced>;
@@ -123,19 +150,9 @@ export function parseBookEvents(body: string | Uint8Array, keep: readonly string
   });
 }
 
-const daysIn = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-
-/**
- * Credits the American sports may spend today. The soccer prices still need theirs for every day
- * left in the month and scores what remains of their share, all under the same ceiling, so only
- * the rest is spare. It is spread over the days left, and what was spent earlier today counts.
- */
-export function booksAllowance({ used, now, scoresSpent, spentToday }: { used: number; now: Date; scoresSpent: number; spentToday: number }) {
-  const daysAfter = daysIn(now) - now.getUTCDate();
-  const spare = MONTHLY_CREDIT_CEILING - used - SOCCER_DAILY_CREDITS * daysAfter - Math.max(0, SCORES_MONTHLY_CREDITS - scoresSpent) - SLACK_CREDITS;
-  if (spare <= 0) return 0;
-  const today = Math.floor((spare + spentToday) / (daysAfter + 1)) - spentToday;
-  return Math.max(0, Math.min(today, spare, getSource(BOOKS_SOURCE_ID).quota.maxRequestsPerDay));
+/** Soccer and scores run first. Share their remaining daily budget across the other books. */
+export function booksAllowance(left: number, spentToday: number) {
+  return Math.max(0, Math.min(left, getSource(BOOKS_SOURCE_ID).quota.maxRequestsPerDay - spentToday));
 }
 
 /**
@@ -154,6 +171,12 @@ export function planCalls(board: Board | null, previous: Books | null, credits: 
   const last = (key: string) => (previous?.sports[key]?.at ? Date.parse(previous.sports[key]!.at) : 0);
   const rank = Object.values(US_SPORTS);
   const order = [...games.keys()].sort((a, b) => last(a) - last(b) || games.get(b)! - games.get(a)! || rank.indexOf(a) - rank.indexOf(b));
+  // Protect pro leagues when the full reserve is available. On smaller balances
+  // keep rotating by age rather than starving the same league every day.
+  if (credits >= US_RESERVE && order.length > credits) {
+    const college = (key: string) => Number(key.includes("_ncaa"));
+    order.sort((a, b) => college(a) - college(b));
+  }
   const calls = order.slice(0, credits).map((sport) => ({ sport, markets: ["h2h"] }));
   let left = credits - calls.length;
   for (const call of [...calls].sort((a, b) => games.get(b.sport)! - games.get(a.sport)!)) {
@@ -250,12 +273,9 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
   };
   if (!apiKey) books.note = "ODDS_API_KEY is not set, so only the stored soccer prices are shown.";
   else {
-    const month = `${today.slice(0, 7)}-01`;
-    const [quota] = await sql<{ used: number | null }[]>`select used from odds_quota_log where recorded_at >= ${month} order by recorded_at desc, id desc limit 1`;
-    const [scores] = await sql<{ calls: string }[]>`select count(*) as calls from request_ledger where source_id = ${SCORES_SOURCE_ID} and requested_at >= ${month} and outcome = 'ok'`;
-    const used = quota?.used ?? 0;
+    const { used, left } = await creditBudget(sql, now);
     const spentToday = previous?.credits?.today === today ? previous.credits.spentToday : 0;
-    const allowance = booksAllowance({ used, now, scoresSpent: Number(scores?.calls ?? 0) * CREDITS_PER_CALL, spentToday });
+    const allowance = booksAllowance(left, spentToday);
     const calls = planCalls(board, previous, allowance, now);
     let spent = 0;
     if (calls.length) {
@@ -264,11 +284,11 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
       const faults: string[] = [];
       for (const call of calls) {
         try {
-          const response = await http.get(booksUrl(call.sport, call.markets), "application/json", { apiKey });
-          const header = (name: string) => (response.headers[name] === undefined ? null : Number(response.headers[name]));
-          // Logged under the soccer prices' id: their ceiling reads the account's latest count from there.
-          await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values (${ODDS_SOURCE_ID}, ${header("x-requests-used")}, ${header("x-requests-remaining")}, ${header("x-requests-last")})`;
-          spent += header("x-requests-last") ?? call.markets.length;
+          const budget = await creditBudget(sql, now);
+          if (budget.left < call.markets.length) break;
+          const response = await requestOdds(sql, http, booksUrl(call.sport, call.markets), apiKey, budget.used, call.markets.length);
+          if (!response) break;
+          spent += response.spent;
           books.sports[call.sport] = { at: now.toISOString(), markets: call.markets, events: parseBookEvents(response.body) };
         } catch (error) {
           faults.push(`${call.sport}: ${error instanceof Error ? error.message : String(error)}`);
@@ -278,10 +298,11 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
         values (${run!.id}, ${faults.length === calls.length ? "failed" : faults.length ? "partial" : "succeeded"}, ${sql.json({ calls: calls.length, spent })}, ${faults.join(" | ") || null})`;
     }
     books.credits = { used, allowance, spent, today, spentToday: spentToday + spent };
-    if (!calls.length) books.note = allowance ? "No American game in the next day and a half needed prices." : "No credits spare today: the soccer prices and scores come first.";
+    if (!calls.length) books.note = allowance ? "No American game in the next day and a half needed prices." : "No credits spare today for additional US prices.";
   }
   mkdirSync(dirname(path), { recursive: true });
   books.firstSeen=openingPrices(books,previous,now);
+  books.lastRead = lastPriceRead({ ...books, lastRead: lastPriceRead(previous) });
   writeFileSync(path, JSON.stringify(books));
   return books;
 }

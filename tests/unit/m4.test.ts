@@ -7,7 +7,7 @@ import { GuardedHttpClient, type LedgerEntry } from "../../src/ingest/http.js";
 import { SOURCES, SourceBlockedError, assertUse, getSource } from "../../src/registry/sources.js";
 import { parseFootballTxt } from "../../src/sources/footballtxt/parser.js";
 import { requireOddsSource } from "../../src/sources/odds/interface.js";
-import { MONTHLY_CREDIT_CEILING, ODDS_SPORTS, parseOdds, selectionFor } from "../../src/sources/odds/theoddsapi.js";
+import { MONTHLY_CREDIT_CEILING, ODDS_SPORTS, leagueOrder, dailyCreditsLeft, parseOdds, selectionFor } from "../../src/sources/odds/theoddsapi.js";
 import { parseMatrix } from "../../src/sources/wikipedia/parser.js";
 
 const PAGE = { code: "en.1", seasonLabel: "2026-27", title: "t" };
@@ -184,9 +184,28 @@ describe("the odds adapter", () => {
     expect(selectionFor("Someone else", "Arsenal", "Chelsea")).toBeNull();
   });
 
+  it("prices imminent leagues first, defers known breaks and retains unknown schedules", () => {
+    const now = new Date("2026-12-30T05:00Z");
+    const order = leagueOrder({ "en.1": +now + 48 * 3600000, "de.1": +now + 90 * 3600000, "it.1": +now + 3600000 }, now);
+    expect(order.map(([code]) => code)).toEqual(["it.1", "en.1", "es.1", "fr.1"]);
+  });
+
+  it.each(["2027-02", "2028-02", "2027-04", "2027-01"])("paces the entire free allowance through %s", month => {
+    let used = 0;
+    const day = new Date(month + "-01T00:00Z");
+    while (day.toISOString().startsWith(month)) {
+      const share = dailyCreditsLeft(day, used, used);
+      expect(share).toBeGreaterThanOrEqual(16);
+      expect(dailyCreditsLeft(day, used, used + share)).toBe(0);
+      used += share;
+      day.setUTCDate(day.getUTCDate() + 1);
+    }
+    expect(used).toBe(500);
+  });
+
   it("covers the five study leagues and stays under the free allowance", () => {
     expect(Object.keys(ODDS_SPORTS)).toHaveLength(5);
-    expect(MONTHLY_CREDIT_CEILING).toBeLessThan(500);
+    expect(MONTHLY_CREDIT_CEILING).toBe(500);
   });
 
   it("never lets the key reach a log, a stored URL, or an error", async () => {

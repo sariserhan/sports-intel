@@ -9,7 +9,7 @@ import { getSource } from "../../src/registry/sources.js";
 import { syncRegistry } from "../../src/registry/sync.js";
 import { runIngest } from "../../src/ingest/pipeline.js";
 import { pruneStorage } from "../../src/db/prune.js";
-import { CreditCeilingError, MONTHLY_CREDIT_CEILING, OddsApiAdapter, creditsUsedThisMonth } from "../../src/sources/odds/theoddsapi.js";
+import { MONTHLY_CREDIT_CEILING, OddsApiAdapter, creditBudget, recordCredits, creditsUsedThisMonth } from "../../src/sources/odds/theoddsapi.js";
 import { createIntelDatabase, databaseUrl, seedArtifact } from "./harness.js";
 
 let database: Awaited<ReturnType<typeof createIntelDatabase>>;
@@ -204,14 +204,49 @@ describe("emptying old downloaded files (migration 0024)", () => {
 });
 
 describe("the odds credit ceiling", () => {
+  it("shares the daily allowance across reruns and resets at UTC month boundaries", async () => {
+    await sql`insert into odds_quota_log (source_id, used, recorded_at) values
+      ('the-odds-api-free', 500, '2026-11-30T23:59Z'),
+      ('the-odds-api-free', 450, '2026-12-29T23:59Z'),
+      ('the-odds-api-free', 460, '2026-12-30T00:00Z')`;
+    expect(await creditBudget(sql, new Date("2026-12-30T08:00Z"))).toEqual({ used: 460, left: 15 });
+    expect(await creditBudget(sql, new Date("2026-12-31T00:00Z"))).toEqual({ used: 460, left: 40 });
+    expect(await creditBudget(sql, new Date("2027-01-01T00:00Z"))).toEqual({ used: 0, left: 16 });
+  });
+
+  it("does not spend two credits when only one remains, even with missing headers", async () => {
+    await recordCredits(sql, {}, 497, 2);
+    expect(await creditsUsedThisMonth(sql, new Date())).toBe(499);
+    let requests = 0;
+    const fake = (async () => { requests++; return new Response("[]"); }) as typeof fetch;
+    await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} });
+    expect(requests).toBe(0);
+  });
+
+  it.each(["OUT_OF_USAGE_CREDITS", "INVALID_KEY"])("handles %s without concealing authentication failures", async (code) => {
+    let calls = 0;
+    const fake = (async () => { calls++; return Response.json({ error_code: code }, { status: 401 }); }) as typeof fetch;
+    const result = await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} });
+    expect(calls).toBe(1);
+    expect(result.status).toBe(code === "INVALID_KEY" ? "failed" : "succeeded");
+    expect(await creditsUsedThisMonth(sql, new Date())).toBe(code === "INVALID_KEY" ? 0 : 500);
+  });
+
+  it("does not let soccer spend the four US credits", async () => {
+    await sql`insert into odds_quota_log (source_id, used, recorded_at) values ('the-odds-api-free', 496, '2026-12-30T22:00Z')`;
+    let requests = 0;
+    const fake = (async () => { requests++; return new Response("[]"); }) as unknown as typeof fetch;
+    await runIngest(sql, new OddsApiAdapter("KEY", () => new Date("2026-12-31T05:00Z")), { fetch: fake });
+    expect(requests).toBe(0);
+  });
+
   it("stops the run at the ceiling, before any request", async () => {
-    await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values ('the-odds-api-free', ${MONTHLY_CREDIT_CEILING}, 50, 2)`;
+    await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values ('the-odds-api-free', ${MONTHLY_CREDIT_CEILING}, 0, 2)`;
     let requests = 0;
     const fake = (async () => { requests += 1; return new Response("[]"); }) as unknown as typeof fetch;
     const result = await runIngest(sql, new OddsApiAdapter("KEY"), { fetch: fake, sleep: async () => {} });
-    expect(result.status).toBe("failed");
+    expect(result.status).toBe("succeeded");
     expect(requests).toBe(0);
-    expect(CreditCeilingError.name).toBe("CreditCeilingError");
   });
 
   it("uses the provider's own count, stores prices, and keeps the key out of the ledger", async () => {

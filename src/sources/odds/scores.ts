@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sha256 } from "../../canonical.js";
 import type { AdapterContext, FixtureObservation, ParseResult, PlannedArtifact, SourceAdapter } from "../../ingest/types.js";
 import { getSource } from "../../registry/sources.js";
-import { MONTHLY_CREDIT_CEILING, ODDS_SPORTS, SOURCE_ID as ODDS_SOURCE_ID, CreditCeilingError, creditsUsedThisMonth } from "./theoddsapi.js";
+import { ODDS_SPORTS, US_RESERVE, creditBudget, requestOdds } from "./theoddsapi.js";
 
 export const SOURCE_ID = "the-odds-api-scores";
 export const CREDITS_PER_CALL = 2;
@@ -99,17 +99,12 @@ export class OddsApiScoresAdapter implements SourceAdapter {
     const planned: PlannedArtifact[] = [];
     for (const code of await leaguesToCheck(sql, this.now())) {
       if (await scoreCreditsThisMonth(sql, this.now()) + CREDITS_PER_CALL > SCORES_MONTHLY_CREDITS) break;
-      const used = await creditsUsedThisMonth(sql, this.now());
-      if (used >= MONTHLY_CREDIT_CEILING) throw new CreditCeilingError(`${used} credits used this month; the ceiling is ${MONTHLY_CREDIT_CEILING}.`);
+      // Leave room for the US money lines after the soccer and result checks.
+      const { used, left } = await creditBudget(sql, this.now());
+      if (left < CREDITS_PER_CALL + US_RESERVE) break;
       const url = scoresUrl(ODDS_SPORTS[code]!);
-      const response = await http.get(url, "application/json", { apiKey: this.apiKey });
-      const header = (name: string) => {
-        const value = response.headers[name];
-        return value === undefined ? null : Number(value);
-      };
-      // Credits are one pool, so the ceiling must see these calls too.
-      await sql`insert into odds_quota_log (source_id, used, remaining, last_call)
-        values (${ODDS_SOURCE_ID}, ${header("x-requests-used")}, ${header("x-requests-remaining")}, ${header("x-requests-last")})`;
+      const response = await requestOdds(sql, http, url, this.apiKey, used, CREDITS_PER_CALL);
+      if (!response) break;
       planned.push({
         logicalPath: `${code}/${this.now().toISOString().slice(0, 13)}.json`, url, ref: `sha256:${sha256(response.body)}`,
         publishedAt: null, upstreamContentId: null, inlineBody: response.body,

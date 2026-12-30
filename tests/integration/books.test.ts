@@ -107,11 +107,11 @@ describe("other books' prices", () => {
     expect(await sql`select status from ingest_run_outcomes o join ingest_runs r on r.id = o.run_id where r.source_id = 'the-odds-api-books'`).toEqual([{ status: "succeeded" }]);
   });
 
-  it("spends nothing when the soccer prices need every credit left", async () => {
-    await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values ('the-odds-api-free', 440, 60, 2)`;
+  it("spends nothing when the shared budget is exhausted", async () => {
+    await sql`insert into odds_quota_log (source_id, used, remaining, last_call) values ('the-odds-api-free', 500, 0, 2)`;
     const fake = (async () => { throw new Error("no call expected"); }) as typeof fetch;
     const books = await fetchBooks(sql, { apiKey: "secret-key", board, path: join(dir, "books.json"), now, fetchImpl: fake });
-    expect(books.credits).toMatchObject({ used: 440, allowance: 0, spent: 0 });
+    expect(books.credits).toMatchObject({ used: 500, allowance: 0, spent: 0 });
     expect(books.note).toMatch(/No credits spare/);
     expect(await sql`select count(*)::int as n from ingest_runs where source_id = 'the-odds-api-books'`).toEqual([{ n: 0 }]);
   });

@@ -602,6 +602,13 @@ describe("prices typed on the page", () => {
 });
 
 describe("the Value tab", () => {
+  it("removes expired reference prices from Value", () => {
+    const g = game({ xat: new Date(NOW - 31 * 3600000).toISOString() }, [{ p: 2.1, pf: 0.5 }]);
+    expect(engine.valueBets([g], { now: NOW })).toEqual([]);
+    g.xat = new Date(NOW).toISOString();
+    expect(engine.valueBets([g], { now: NOW })).toHaveLength(1);
+  });
+
   it("lists a leg a book pays above Pinnacle's fair chance, best price first, with a Kelly share", () => {
     // Pinnacle says 50%; BetMGM pays 2.10, so $1 returns 1.05 on average: a 5% edge.
     const g = game({}, [{ p: 1.95, pf: 0.5, x: { draftkings: 1.95, betmgm: 2.1, pinnacle: 1.98 } }]);

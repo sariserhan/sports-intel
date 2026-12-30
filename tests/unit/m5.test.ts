@@ -6,7 +6,7 @@ import { PROTOCOL_HASH, PROTOCOL_V1 } from "../../src/paper/protocol.js";
 import { bootstrapMean } from "../../src/paper/report.js";
 import { budgetBreaches } from "../../src/reports/budget.js";
 import { linkEvent } from "../../src/sources/odds/link.js";
-import { MARKETS, ODDS_SPORTS, REGIONS, oddsUrl } from "../../src/sources/odds/theoddsapi.js";
+import { MONTHLY_CREDIT_CEILING, MARKETS, ODDS_SPORTS, REGIONS, oddsUrl } from "../../src/sources/odds/theoddsapi.js";
 
 const book = (bookmaker: string, home: number, draw: number, away: number): BookQuotes => ({ bookmaker, prices: { home, draw, away } });
 const books = [book("a", 2, 3.5, 4), book("b", 2.05, 3.4, 3.9), book("c", 1.95, 3.6, 4.1)];
@@ -155,7 +155,7 @@ describe("odds requests", () => {
   });
 
   it("costs 10 credits a run, so a month stays under the ceiling", () => {
-    expect(REGIONS.split(",").length * MARKETS.split(",").length * Object.keys(ODDS_SPORTS).length * 31).toBeLessThan(450);
+    expect(REGIONS.split(",").length * MARKETS.split(",").length * Object.keys(ODDS_SPORTS).length * 31).toBeLessThan(MONTHLY_CREDIT_CEILING);
   });
 });
 

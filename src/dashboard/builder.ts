@@ -1,5 +1,6 @@
 import { v4For, type V4Data } from "./v4.js";
 import { readFileSync } from "node:fs";
+import { priceRefresh } from "./odds-compare.js";
 import { at } from "./localtime.js";
 
 import { attachBooks, type BoardBooks, type Books } from "./books.js";
@@ -190,9 +191,10 @@ function valueRecordCard(record: ValueRecord | null) {
  * The Value tab: bets a book or exchange pays more for than Pinnacle's fair chance says they are
  * worth, from builder.client.js valueBets, with the track record research/value.py keeps.
  */
-export function renderValue(weekly: Weekly | null, record: ValueRecord | null = null) {
-  if (!weekly?.board?.games.length) return `<p class="empty">No priced games yet. The daily run builds them each morning.</p>`;
-  return `<p class="intro"><span>Bets where a book or exchange pays more than the bet is worth. "Worth" is Pinnacle's price with its margin taken out: Pinnacle takes the sharpest bettors' money and moves its prices to it, so it is the best estimate of the real chance there is. Edge is what $1 returns on average at the best price, after an exchange's fee. Taking prices like these, before they move, is how bettors beat bookmakers over time. These are singles: an edge does not survive being mixed with other legs in a slip. Prices are from this morning's check; open the app and confirm the price before betting.</span></p>
+export function renderValue(weekly: Weekly | null, record: ValueRecord | null = null, books: Books | null = null) {
+  if (!weekly?.board?.games.length) return `<p class="empty">No upcoming games are available for price comparison.</p>${priceRefresh(books)}${valueRecordCard(record)}`;
+  return `<p class="intro"><span>Bets where a book or exchange pays more than the bet is worth. "Worth" is Pinnacle's price with its margin taken out: Pinnacle takes the sharpest bettors' money and moves its prices to it, so it is the best estimate of the real chance there is. Edge is what $1 returns on average at the best price, after an exchange's fee. Taking prices like these, before they move, is how bettors beat bookmakers over time. These are singles: an edge does not survive being mixed with other legs in a slip. Prices are not live. Confirm the price before betting.</span></p>
+    ${priceRefresh(books)}
     ${valueRecordCard(record)}
     <div class="bs-sports" id="val-sports" role="group" aria-label="Sport"></div>
     <p class="muted small" id="val-shown" role="status"></p>

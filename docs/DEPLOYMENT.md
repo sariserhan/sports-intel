@@ -52,7 +52,7 @@ Going over Neon's transfer or compute limit suspends the database until the next
 | Storage | 1 GB | 800 MB | Database size |
 | Transfer | 5 GB a month | 4 GB | Bytes measured on the socket in `transfer_log`, from 7 Nov 2026 |
 | Compute | 100 CU-hours a month | 80 | Estimate from run time |
-| Odds credits | 500 a month | 450 | Provider's own count |
+| Odds credits | 500 a month | 500, paced daily across collectors | Provider count at UTC midnight plus today’s share of remaining credits; soccer prices and scores leave four for US money lines. Unspent credits roll forward |
 
 Hosted runs set `INTEL_METER_WIRE=1`. The transfer guard counts received bytes (`wire-out:*`) and database dumps. It excludes writes and old CSV estimates paired with measured exports. Daily and midday summaries show the remaining average daily allowance and warn at 80%. The existing collection stop remains 4,000 MiB.
 

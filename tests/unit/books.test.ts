@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachBooks, booksAllowance, EU_BOOK_NAMES, EU_BOOKS, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, sharpChance, SOCCER_DAILY_CREDITS, type Books } from "../../src/dashboard/books.js";
+import { activePriceReads, attachBooks, booksAllowance, EU_BOOK_NAMES, EU_BOOKS, booksUrl, findEvent, legPrice, nameMatch, parseBookEvents, planCalls, sharpChance, type Books } from "../../src/dashboard/books.js";
 import type { Board, BoardGame } from "../../src/dashboard/builder.js";
 
 const raw = [{
@@ -39,15 +39,11 @@ describe("other books' prices", () => {
     expect(booksUrl("basketball_nba", ["h2h", "totals"])).toBe("https://api.the-odds-api.com/v4/sports/basketball_nba/odds?bookmakers=betmgm,draftkings,fanduel,betrivers,espnbet,hardrockbet,ballybet,betparx,pinnacle&markets=h2h,totals&oddsFormat=decimal&dateFormat=iso");
   });
 
-  it("spends only what soccer prices and scores leave under the ceiling, spread over the month", () => {
-    const now = new Date("2026-12-03T05:30:00Z");
-    // 28 days after today: soccer needs 280, scores 80 untouched, slack 10, so 450 - 50 - 370 = 30 spare over 29 days.
-    expect(SOCCER_DAILY_CREDITS).toBe(10);
-    expect(booksAllowance({ used: 50, now, scoresSpent: 0, spentToday: 0 })).toBe(1);
-    expect(booksAllowance({ used: 50, now, scoresSpent: 0, spentToday: 1 })).toBe(0);
-    expect(booksAllowance({ used: 100, now, scoresSpent: 0, spentToday: 0 })).toBe(0);
-    // Late in the month, with scores spent, the spare is larger and capped by the daily limit.
-    expect(booksAllowance({ used: 300, now: new Date("2026-12-30T05:30:00Z"), scoresSpent: 80, spentToday: 0 })).toBe(6);
+  it("limits extra books to the shared balance and their own daily cap", () => {
+    expect(booksAllowance(0, 0)).toBe(0);
+    expect(booksAllowance(3, 0)).toBe(3);
+    expect(booksAllowance(25, 0)).toBe(6);
+    expect(booksAllowance(25, 5)).toBe(1);
   });
 
   it("calls the longest-waiting sport with games soon first, then adds totals to the busiest", () => {
@@ -59,6 +55,16 @@ describe("other books' prices", () => {
     expect(planCalls(board, null, 2, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h"] }, { sport: "basketball_ncaab", markets: ["h2h"] }]);
     expect(planCalls(board, null, 4, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h", "totals"] }, { sport: "basketball_ncaab", markets: ["h2h"] }, { sport: "icehockey_nhl", markets: ["h2h"] }]);
     expect(planCalls(board, null, 0, now)).toEqual([]);
+  });
+
+  it("reserves pro money lines and reports missing active feeds without idle leagues", () => {
+    const now = new Date("2026-12-03T05:30Z");
+    const games = ["nba", "mens-college-basketball", "nhl", "mlb", "nfl"].map(competition => game({ competition }));
+    const board = { games, history: {} };
+    expect(planCalls(board, null, 4, now).map(c => c.sport)).toEqual(["basketball_nba", "baseball_mlb", "icehockey_nhl", "americanfootball_nfl"]);
+    const books: Books = { sports: { basketball_nba: { at: now.toISOString(), events: parseBookEvents(JSON.stringify(raw)), markets: ["h2h"] } }, soccer: {}, fetched: now.toISOString(), note: null, credits: null };
+    expect(activePriceReads(board, books, now)).toEqual({ nba: now.toISOString(), nhl: null, mlb: null, nfl: null, "mens-college-basketball": null });
+    expect(activePriceReads(board, books, new Date("2026-12-05"))).toEqual({});
   });
 
   it("matches team names spelt differently, and not a different team from the same place", () => {

@@ -61,7 +61,7 @@ Read from each provider's own pages unless marked.
 | API-Football | Page refused automated reading | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown | Not verified |
 | Football-Data.co.uk | Free download, no licence | Long history, with closing odds and BetMGM columns | All six | Yes | Weekly-ish | No licence | No licence | No licence | **Quarantined.** See `docs/REQUESTS.md` |
 
-**The plan for The Odds API.** Credits cost markets times regions. One market (`h2h`) in two regions (`us`, `eu`) across five leagues costs 10 a run, or about 310 a month against a ceiling of 450. Turkey is left out while its results are stale. Over/under is left out to stay inside that. The adapter stops at the ceiling and cannot spend money, because the Starter plan has no overage.
+**The plan for The Odds API.** Credits cost markets times regions. One market (`h2h`) in two regions (`us`, `eu`) across five leagues costs 10 a run, or about 310 a month against a ceiling of 500. Each UTC day gets the remaining monthly balance divided by the days left (including today), rounded down. Prices, score checks and other books share that allowance, including reruns. Turkey is left out while its results are stale. Over/under is left out to stay inside that. The adapter stops at the ceiling and cannot spend money, because the Starter plan has no overage.
 
 **What that cannot give.** One snapshot a day is not a closing line. Closing-line value needs a snapshot just before each kickoff, and the free tier cannot afford that across six leagues. Historical comparison needs a paid plan.
 

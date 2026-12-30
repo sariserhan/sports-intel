@@ -604,7 +604,7 @@ export function renderDashboard(data: Dashboard, { v5 = null as V5Data | null, v
     picks: renderWeekly(weekly, review, v4),
     analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, weekly?.board?.games ?? [], weekly?.board?.resting, null, v4),
     favs: renderFavourites(weekly),
-    value: renderValue(weekly, valueRecord),
+    value: renderValue(weekly, valueRecord, books),
     build: renderBuilder(weekly, review, liveAction, betAction, books, exchanges, slipAction, press, analyst, followAction, usAnalyst, null, null, null, v4),
     mybets: renderMyBets(myBets),
     slips: slips(data, weekly?.board?.games ?? []),
@@ -649,7 +649,7 @@ export function renderPicksPage(weekly: Weekly | null, review: Review | null = n
     <section class="panel-body" id="picks" role="tabpanel">${renderWeekly(weekly, review)}</section>
     <section class="panel-body" id="analyst" role="tabpanel">${renderAnalyst(analyst, meetingsById(weekly))}</section>
     <section class="panel-body" id="favs" role="tabpanel">${renderFavourites(weekly)}</section>
-    <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly)}</section>
+    <section class="panel-body" id="value" role="tabpanel">${renderValue(weekly, null, books)}</section>
     <section class="panel-body" id="build" role="tabpanel">${renderBuilder(weekly, review, liveAction, null, books, exchanges, null, press, analyst)}</section>
     <section class="panel-body" id="mybets" role="tabpanel">${renderMyBets(myBets)}</section>
   </main><div id="tip" role="status"></div><script>${SPORT_NAMES_SCRIPT}${LOCAL_SCRIPT}${SCRIPT}${WEEKLY_SCRIPT}${ANALYST_SCRIPT}</script><script>${BUILDER_SCRIPT}</script></body></html>`;
@@ -685,7 +685,7 @@ export function renderSiteSections(data: Dashboard, input: SiteInput) {
   const tabs: Record<SiteTab, string> = {
     predictions: predictions(data, input.footballPredictions, weekly?.board?.resting, actions.leagues ?? null, v4) + renderUsPredictions(input.usPredictions),
     odds: renderOddsCompare(books, data.loadedAt),
-    value: renderValue(weekly, input.valueRecord),
+    value: renderValue(weekly, input.valueRecord, books),
     performance: renderPerformance(v4),
     picks: renderWeekly(weekly, review, v4),
     analyst: renderAnalyst(analyst, meetingsById(weekly), usAnalyst, games, weekly?.board?.resting, actions.leagues ?? null, v4),

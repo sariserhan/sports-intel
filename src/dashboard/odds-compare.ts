@@ -1,6 +1,6 @@
 import { sportTag } from "./sport-names.js";
 import type { Books, WideEvent } from "./books.js";
-import { widen, priceKey } from "./books.js";
+import { widen, priceKey, lastPriceRead } from "./books.js";
 import { at, kick } from "./localtime.js";
 
 /**
@@ -64,7 +64,7 @@ export function american(decimal: number): string {
 }
 
 const SOCCER_LEAGUES: Record<string, string> = { "en.1": "Premier League", "es.1": "LaLiga", "it.1": "Serie A", "de.1": "Bundesliga", "fr.1": "Ligue 1" };
-const US_LEAGUES: Record<string, string> = { basketball_nba: "NBA", basketball_ncaab: "College basketball", icehockey_nhl: "NHL", americanfootball_nfl: "NFL", americanfootball_ncaaf: "College football" };
+const US_LEAGUES: Record<string, string> = { basketball_nba: "NBA", baseball_mlb: "MLB", basketball_ncaab: "College basketball", icehockey_nhl: "NHL", americanfootball_nfl: "NFL", americanfootball_ncaaf: "College football" };
 
 type Side = "home" | "draw" | "away";
 type Best = Partial<Record<Side, { price: number; keys: string[] }>>;
@@ -170,14 +170,21 @@ function gameCard(g: Compared, now: Date, first?:{at:string;prices:WideEvent["bo
     <div class="scroll"><table class="oc-table"><thead>${head}</thead><tbody>${fairRow}${rows}${usRows ? "" : `<tr class="oc-only-us"><td colspan="${g.sides.length + 2}">${noUs}</td></tr>`}</tbody></table></div></details>`;
 }
 
+export function priceRefresh(books: Books | null) {
+  const read = lastPriceRead(books);
+  return read ? `<p class="muted small">Last successful price refresh: ${readTime(read)}</p>` : "";
+}
+
 export function renderOddsCompare(books: Books | null, now = new Date()) {
   const games = comparedGames(books, now);
   const intro = `<p class="intro">Each game's money line at sportsbooks licensed in US states, with the best price marked; switch to all bookmakers to add offshore, European and exchange prices. Prices are as last read, not live: each game shows when, older than ${OLD_HOURS} hours they are marked old, and after ${HIDE_HOURS} hours they are taken off.</p>`;
-  if (!games.length) return `${intro}<p class="empty">No prices read in the last ${HIDE_HOURS} hours for games still to play. They come with the next run.</p>`;
+  if (!games.length) return `${intro}<p class="empty">${ageOf(lastPriceRead(books) ?? "", now) === "hidden"
+    ? "Current odds are unavailable. We hide prices older than 30 hours."
+    : "No upcoming games have comparable odds right now."}</p>${priceRefresh(books)}`;
   const leagues = [...new Map(games.map((g) => [g.league, g.leagueName])).entries()];
   const views = `<div class="oc-views"><div class="oc-switch" role="group" aria-label="Bookmakers"><button type="button" data-ocb="us" aria-pressed="true">US sportsbooks</button><button type="button" data-ocb="all" aria-pressed="false">All bookmakers</button></div><div class="oc-switch" role="group" aria-label="Odds format"><button type="button" data-ocf="american" aria-pressed="true">American</button><button type="button" data-ocf="decimal" aria-pressed="false">Decimal</button></div></div>`;
   return `${intro}${views}<div class="oc-bar" id="oc-bar"><div class="oc-filters" role="group" aria-label="League"><button type="button" data-oc="all" aria-pressed="true">All <span class="muted">${games.length}</span></button>${leagues.map(([code, name]) => `<button type="button" data-oc="${e(code)}" aria-pressed="false">${e(name)} <span class="muted">${games.filter((g) => g.league === code).length}</span></button>`).join("")}</div><input type="search" id="oc-find" placeholder="Find a team" aria-label="Find a team"></div>
-    <p class="muted small">Money line prices from The Odds API. Star books to move them first. Arrows compare decimal prices to our first observation, not necessarily the bookmaker’s opening line.</p><div id="oc-list" class="oc-us">${games.map((g) => gameCard(g, now, books?.firstSeen?.[priceKey(g.league,g)])).join("")}</div><p class="empty" id="oc-none" hidden>No game matches.</p><p class="empty" id="oc-stale" hidden>No prices read in the last ${HIDE_HOURS} hours for games still to play.</p>`;
+    <p class="muted small">Money line prices from The Odds API. Star books to move them first. Arrows compare decimal prices to our first observation, not necessarily the bookmaker’s opening line.</p><div id="oc-list" class="oc-us">${games.map((g) => gameCard(g, now, books?.firstSeen?.[priceKey(g.league,g)])).join("")}</div><p class="empty" id="oc-none" hidden>No game matches.</p><p class="empty" id="oc-stale" hidden>No current odds for upcoming games. Prices older than ${HIDE_HOURS} hours are hidden.</p>${priceRefresh(books)}`;
 }
 
 export const ODDS_COMPARE_STYLE = `

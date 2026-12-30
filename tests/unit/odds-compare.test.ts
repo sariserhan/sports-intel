@@ -16,6 +16,14 @@ const GAME = {
 describe("the Odds tab's comparison", () => {
   const g = compare(GAME, "en.1", "Premier League", false);
 
+  it("shows the real last read instead of the cache rewrite time", () => {
+    const now = new Date("2026-12-19T18:00Z");
+    const books = { fetched: now.toISOString(), sports: {}, soccer: {}, note: null, credits: null, lastRead: "2026-12-17T06:00Z" };
+    expect(renderOddsCompare(books, now)).toContain("Current odds are unavailable");
+    expect(renderOddsCompare(books, now)).toContain("Dec 17, 6:00 AM UTC");
+    expect(renderOddsCompare({ ...books, lastRead: now.toISOString() }, now)).toContain("No upcoming games");
+  });
+
   it("works out each bookmaker's margin and sorts the lowest first", () => {
     const pin = g.rows.find((r) => r.key === "pinnacle")!;
     expect(pin.margin).toBeCloseTo(1 / 2 + 1 / 3.6 + 1 / 4 - 1, 6);

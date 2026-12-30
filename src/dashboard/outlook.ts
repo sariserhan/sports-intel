@@ -1,6 +1,34 @@
 import { z } from "zod";
 
+const domestic = {
+  "eng.1": ["soccer", 38, 20, []],
+  "esp.1": ["soccer", 38, 20, []],
+  "ita.1": ["soccer", 38, 20, []],
+  "ger.1": ["soccer", 34, 18, []],
+  "fra.1": ["soccer", 34, 18, []],
+  "tur.1": ["soccer", 34, 18, []],
+  "ned.1": ["soccer", 34, 18, []],
+  "por.1": ["soccer", 34, 18, []],
+  "sco.1": ["soccer", 38, 12, []],
+} as const;
 const rules = {
+  ...domestic,
+  "uefa.champions": ["soccer", 8, 36, []],
+  "uefa.europa": ["soccer", 8, 36, []],
+  "usa.1": ["soccer", 14, 15, []],
+  mlb: [
+    "baseball",
+    162,
+    15,
+    [
+      "BAL BOS NYY TB TOR",
+      "CHW CLE DET KC MIN",
+      "HOU LAA ATH SEA TEX",
+      "ATL MIA NYM PHI WSH",
+      "CHC CIN MIL PIT STL",
+      "ARI COL LAD SD SF",
+    ],
+  ],
   nfl: [
     "football",
     17,
@@ -31,25 +59,55 @@ const rules = {
   "eng.2": ["soccer", 46, 24, []],
 } as const;
 type Code = keyof typeof rules;
+// Direct relegation places; leagues with fewer than three also have a survival play-off.
+const directPlaces: Partial<Record<Code, number>> = {
+  "eng.1": 3, "eng.2": 3, "esp.1": 3, "ita.1": 3, "tur.1": 3,
+  "ger.1": 2, "fra.1": 2, "ned.1": 2, "por.1": 2, "sco.1": 1,
+};
 const entry = z.object({
   team: z.object({ displayName: z.string(), abbreviation: z.string() }),
   stats: z.array(z.object({ name: z.string(), value: z.number().nullish() })),
 });
 const standings = z.object({
   season: z.object({ year: z.number() }),
-  children: z.array(z.object({ standings: z.object({ entries: z.array(entry) }) })),
+  children: z.array(z.object({ name: z.string().optional(), standings: z.object({ entries: z.array(entry) }) })),
 });
 export const trials = 3000;
 export function simulate(code: Code, input: unknown, now = new Date()) {
   const { season, children } = standings.parse(input);
-  const [, length, count, divisions] = rules[code];
-  const soccer = code === "eng.2",
+  const [sport, games, size, divisions] = rules[code];
+  const drop = directPlaces[code];
+  const soccer = sport === "soccer",
     hockey = code === "nhl";
-  const year = now.getUTCFullYear() - (now.getUTCMonth() < 6 ? 1 : 0);
-  if (season.year !== year + Number(hockey || code === "nba") || children.length !== (soccer ? 1 : 2) || year < 2026)
+  const mls = code === "usa.1",
+    baseball = code === "mlb",
+    scotland = code === "sco.1";
+  const uefa = code === "uefa.champions" || code === "uefa.europa";
+  const calendar = now.getUTCFullYear(),
+    month = now.getUTCMonth();
+  const year = calendar - Number(month < 6);
+  const sprint = mls && calendar === 2027 && month < 6;
+  const regularMLS = mls && !sprint;
+  const length = regularMLS ? 34 : games,
+    count = regularMLS ? 6 : size;
+  const expectedYear = baseball || sprint ? calendar : year + Number(hockey || code === "nba");
+  if (
+    season.year !== expectedYear ||
+    (baseball ? calendar < 2026 || month < 2 || month > 9 : !sprint && year < 2026) ||
+    (regularMLS && year < 2027)
+  )
     return null;
-  const groups = children.map(({ standings: { entries } }) =>
-    entries.map(({ team, stats }) => {
+  // After the split use the published groups, never infer them from total points.
+  const splitGroups = scotland ? children.filter((g) => g.standings.entries.length === 6) : [];
+  const upper = splitGroups.find((g) => /championship|top six/i.test(g.name ?? ""));
+  const lower = splitGroups.find((g) => /relegation|bottom six/i.test(g.name ?? ""));
+  const fixedSplit = !!(upper && lower);
+  const tables = fixedSplit
+    ? [{ standings: { entries: [...upper.standings.entries, ...lower.standings.entries] } }]
+    : children;
+  if (tables.length !== (regularMLS ? 5 : soccer && !mls ? 1 : 2)) return null;
+  const groups = tables.map(({ standings: { entries } }) =>
+    entries.map(({ team, stats }, index) => {
       const s = Object.fromEntries(stats.map((t) => [t.name, t.value]));
       const w = s.wins!,
         l = s.losses!,
@@ -62,6 +120,10 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
       if (
         ![w, l, played, left].every((v) => Number.isInteger(v) && v >= 0) ||
         !Number.isFinite(base) ||
+        (soccer && (!Number.isInteger(ties) || ties < 0 || base > w * 3 + ties)) ||
+        (s.gamesPlayed != null && s.gamesPlayed !== played) ||
+        (baseball && ties !== 0) ||
+        (scotland && (fixedSplit ? played < 33 : played > 33)) ||
         !played ||
         (divisions.length && div < 0)
       )
@@ -71,6 +133,7 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
         name: team.displayName,
         div,
         left,
+        split: fixedSplit ? Number(index >= 6) : 0,
         base,
         p: (w + prior / 2) / (played - ties + prior),
         score: 0,
@@ -78,6 +141,8 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
         win: false,
         draw: false,
         qualified: 0,
+        relegated: 0,
+        dropPlayoff: 0,
         first: 0,
         division: 0,
         title: 0,
@@ -91,6 +156,9 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
   );
   const all = groups.flat();
   if (
+    (baseball &&
+      (new Set(children.flatMap((c) => c.standings.entries.map((e) => e.team.abbreviation))).size !== 30 ||
+        groups.some((g) => g.some((t) => Math.floor(t.div / 3) !== Math.floor(g[0]!.div / 3))))) ||
     groups.some(
       (g) => g.length !== count || new Set(g.map((t) => t.div)).size !== (divisions.length ? divisions.length / 2 : 1),
     ) ||
@@ -120,8 +188,47 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
     else if (t.left && !t.draw) t.afterLoss++;
   }
   const order = (a: Team, b: Team) => b.score - a.score || b.lot - a.lot;
+  function knockout(seeds: Team[]): Team {
+    if (seeds.length === 1) return seeds[0]!;
+    // Fixed bracket: 1 vs last, 2 vs penultimate; retain seed slots after upsets.
+    return knockout(seeds.slice(0, seeds.length / 2).map((t, i) => game(t, seeds[seeds.length - 1 - i]!)));
+  }
   function conference(group: Team[]) {
     const ranked = group.slice().sort(order);
+    if (scotland) ranked.sort((a, b) => a.split - b.split || order(a, b));
+    if (drop) {
+      for (const team of ranked.slice(-drop)) team.relegated++;
+      if (drop < 3) ranked[ranked.length - drop - 1]!.dropPlayoff++;
+    }
+    if (Object.hasOwn(domestic, code)) {
+      ranked.slice(0, 4).forEach(qualify);
+      ranked[0]!.title++;
+      return ranked[0]!;
+    }
+    if (uefa) {
+      ranked.slice(0, 24).forEach(qualify);
+      ranked.slice(0, 8).forEach((t) => t.first++);
+      // Pair adjacent seed bands for the play-offs and round of 16.
+      for (let i = 0; i < 24; i += 2) if (random() < 0.5) [ranked[i], ranked[i + 1]] = [ranked[i + 1]!, ranked[i]!];
+      const winners = Array.from({ length: 8 }, (_, i) => game(ranked[8 + i]!, ranked[23 - i]!));
+      const lastEight = ranked.slice(0, 8).map((t, i) => game(t, winners[7 - i]!));
+      return knockout(lastEight);
+    }
+    if (mls) {
+      const seeds = ranked.slice(0, 8);
+      seeds.forEach(qualify);
+      return knockout(seeds);
+    }
+    if (baseball) {
+      const leaders = ranked.filter((t, i) => ranked.findIndex((x) => x.div === t.div) === i);
+      leaders.forEach((t) => t.division++);
+      leaders[0]!.first++;
+      const seeds = [...leaders, ...ranked.filter((t) => !leaders.includes(t)).slice(0, 3)];
+      seeds.forEach(qualify);
+      const a = game(seeds[0]!, game(seeds[3]!, seeds[4]!, 3), 5);
+      const b = game(seeds[1]!, game(seeds[2]!, seeds[5]!, 3), 5);
+      return game(a, b, 7);
+    }
     if (soccer) {
       ranked[0]!.title++;
       ranked.slice(0, 2).forEach(qualify);
@@ -163,6 +270,7 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
     for (const t of all) {
       t.score = t.base;
       t.lot = random();
+      if (scotland && !fixedSplit && t.left === 5) t.split = t.base;
       for (let j = 0; j < t.left; j++) {
         const draw = soccer && random() < 0.25;
         const win = !draw && random() < t.p;
@@ -175,9 +283,27 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
           else t.losses++;
         }
         t.score += soccer ? (draw ? 1 : win ? 3 : 0) : hockey ? (win ? 2 : random() < 0.22 ? 1 : 0) : Number(win);
+        if (scotland && !fixedSplit && t.left - j === 6) t.split = t.score;
       }
     }
+    if (scotland && !fixedSplit) {
+      const split = all.slice().sort((a, b) => b.split - a.split || b.lot - a.lot);
+      split.forEach((t, i) => (t.split = Number(i >= 6)));
+    }
+    if (regularMLS) {
+      const leaders = groups.map((g) => g.slice().sort(order)[0]!);
+      const wild = all
+        .filter((t) => !leaders.includes(t))
+        .sort(order)
+        .slice(0, 11);
+      const seeds = [...leaders, ...wild].sort(order);
+      seeds.forEach(qualify);
+      knockout(seeds).title++;
+      continue;
+    }
     const finals = groups.map(conference);
+    if (uefa) finals[0]!.title++;
+    if (sprint) game(finals[0]!, finals[1]!).title++;
     if (!soccer) series(finals[0]!, finals[1]!).title++;
   }
   return {
@@ -187,6 +313,8 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
       .map((t) => ({
         name: t.name,
         qualify: t.qualified / trials,
+        ...(drop ? { relegation: t.relegated / trials } : {}),
+        ...(drop && drop < 3 ? { dropPlayoff: t.dropPlayoff / trials } : {}),
         first: t.first / trials,
         division: t.division / trials,
         playIn: t.playIn / trials,
@@ -199,22 +327,33 @@ export function simulate(code: Code, input: unknown, now = new Date()) {
 }
 export async function loadOutlook() {
   const field = loadCollege();
+  const now = new Date();
   const results = await Promise.all(
     (Object.keys(rules) as Code[]).map(async (code) => {
+      const month = now.getUTCMonth();
+      if (code === "mlb" && (month < 2 || month > 9)) return null;
+      if (code === "usa.1" && now.getUTCFullYear() < 2027) return null;
       try {
-        const res = await fetch("https://site.api.espn.com/apis/v2/sports/" + rules[code][0] + "/" + code + "/standings", {
-          signal: AbortSignal.timeout(4500),
-        });
-        if (res.ok) return simulate(code, await res.json());
+        const res = await fetch(
+          "https://site.api.espn.com/apis/v2/sports/" + rules[code][0] + "/" + code + "/standings",
+          {
+            signal: AbortSignal.timeout(4500),
+          },
+        );
+        if (res.ok) return simulate(code, await res.json(), now);
       } catch {
         /* Missing standings must never interrupt the primary publication. */
       }
       return null;
     }),
   );
-  const leagues = results.filter((v) => v !== null);
+  // Older clients only understand the original four boards.
+  const boards = results.filter((v) => v !== null);
+  const legacy = (v: (typeof boards)[number]) => ["nfl", "nhl", "nba", "eng.2"].includes(v.code);
+  const leagues = boards.filter(legacy),
+    additional = boards.filter((v) => !legacy(v));
   const college = await field;
-  return leagues.length || college ? { version: 1, trials, leagues, college } : undefined;
+  return boards.length || college ? { version: 1, trials, leagues, additional, college } : undefined;
 }
 
 // Preserve the selection-day bracket. This projection intentionally ignores subsequent games.
@@ -244,7 +383,13 @@ export function collegeField(input: unknown, now = new Date()) {
     .sort((a, b) => a.current - b.current)
     .map((t) => {
       const [w, l] = t.recordSummary.split("-").map(Number);
-      return { seed: t.current, name: t.team.nickname, record: t.recordSummary, strength: (w! + 3) / (l! + 3), titles: 0 };
+      return {
+        seed: t.current,
+        name: t.team.nickname,
+        record: t.recordSummary,
+        strength: (w! + 3) / (l! + 3),
+        titles: 0,
+      };
     });
   if (teams.some((t, i) => t.seed !== i + 1)) return undefined;
   let seed = 7127;

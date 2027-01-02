@@ -7,7 +7,7 @@ import type { Sql } from "postgres";
 import { GuardedHttpClient } from "../ingest/http.js";
 import { ledgerDeps } from "../ingest/pipeline.js";
 import { getSource } from "../registry/sources.js";
-import { US_RESERVE, creditBudget, requestOdds, SOURCE_ID as ODDS_SOURCE_ID } from "../sources/odds/theoddsapi.js";
+import { creditBudget, requestOdds, SOURCE_ID as ODDS_SOURCE_ID } from "../sources/odds/theoddsapi.js";
 import type { Board, BoardGame, BoardLeg } from "./builder.js";
 
 /**
@@ -157,8 +157,8 @@ export function booksAllowance(left: number, spentToday: number) {
 
 /**
  * Which sports to call, cheapest first: each sport with games in the next day and a half gets its
- * money line (1 credit), the one priced longest ago first, then the most games. Credits left over
- * add totals to the busiest sports.
+ * money line (1 credit), pro leagues before college, then the one priced longest ago, then the most
+ * games. Credits left over add totals in the same order of importance, busiest first.
  */
 export function planCalls(board: Board | null, previous: Books | null, credits: number, now: Date) {
   const until = now.getTime() + HORIZON_HOURS * 3_600_000;
@@ -170,16 +170,12 @@ export function planCalls(board: Board | null, previous: Books | null, credits: 
   }
   const last = (key: string) => (previous?.sports[key]?.at ? Date.parse(previous.sports[key]!.at) : 0);
   const rank = Object.values(US_SPORTS);
-  const order = [...games.keys()].sort((a, b) => last(a) - last(b) || games.get(b)! - games.get(a)! || rank.indexOf(a) - rank.indexOf(b));
-  // Protect pro leagues when the full reserve is available. On smaller balances
-  // keep rotating by age rather than starving the same league every day.
-  if (credits >= US_RESERVE && order.length > credits) {
-    const college = (key: string) => Number(key.includes("_ncaa"));
-    order.sort((a, b) => college(a) - college(b));
-  }
+  // College always waits behind the pro leagues: it matters least to the owner.
+  const college = (key: string) => Number(key.includes("_ncaa"));
+  const order = [...games.keys()].sort((a, b) => college(a) - college(b) || last(a) - last(b) || games.get(b)! - games.get(a)! || rank.indexOf(a) - rank.indexOf(b));
   const calls = order.slice(0, credits).map((sport) => ({ sport, markets: ["h2h"] }));
   let left = credits - calls.length;
-  for (const call of [...calls].sort((a, b) => games.get(b.sport)! - games.get(a.sport)!)) {
+  for (const call of [...calls].sort((a, b) => college(a.sport) - college(b.sport) || games.get(b.sport)! - games.get(a.sport)!)) {
     if (left <= 0) break;
     call.markets.push("totals"); left -= 1;
   }

@@ -46,14 +46,14 @@ describe("other books' prices", () => {
     expect(booksAllowance(25, 5)).toBe(1);
   });
 
-  it("calls the longest-waiting sport with games soon first, then adds totals to the busiest", () => {
+  it("calls the longest-waiting pro sport with games soon first and college last, then adds totals to the busiest", () => {
     const now = new Date("2026-12-03T05:30:00Z");
     const g = (competition: string, kickoff = "2026-12-04T00:00Z") => game({ competition, kickoff });
     const board: Board = { games: [g("nba"), g("nba"), g("nhl"), g("mens-college-basketball"), g("nfl", "2026-12-07T18:00Z"), g("eng.1")], history: {} };
     const previous = { sports: { basketball_nba: { at: "2026-12-02T05:30:00Z", markets: ["h2h"], events: [] } } } as unknown as Books;
-    expect(planCalls(board, previous, 1, now)).toEqual([{ sport: "basketball_ncaab", markets: ["h2h"] }]);
-    expect(planCalls(board, null, 2, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h"] }, { sport: "basketball_ncaab", markets: ["h2h"] }]);
-    expect(planCalls(board, null, 4, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h", "totals"] }, { sport: "basketball_ncaab", markets: ["h2h"] }, { sport: "icehockey_nhl", markets: ["h2h"] }]);
+    expect(planCalls(board, previous, 1, now)).toEqual([{ sport: "icehockey_nhl", markets: ["h2h"] }]);
+    expect(planCalls(board, null, 2, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h"] }, { sport: "icehockey_nhl", markets: ["h2h"] }]);
+    expect(planCalls(board, null, 4, now)).toEqual([{ sport: "basketball_nba", markets: ["h2h", "totals"] }, { sport: "icehockey_nhl", markets: ["h2h"] }, { sport: "basketball_ncaab", markets: ["h2h"] }]);
     expect(planCalls(board, null, 0, now)).toEqual([]);
   });
 

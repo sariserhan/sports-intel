@@ -7,20 +7,20 @@
   0.0,
   0.0
  ],
- "refitted": "2026-12-03",
+ "refitted": "2027-01-02",
  "tested_months": [
-  "2026-03",
   "2026-04",
   "2026-05",
   "2026-09",
   "2026-10",
-  "2026-11"
+  "2026-11",
+  "2026-12"
  ],
  "log_loss": {
-  "bookmakers only": 0.9796062197359828,
-  "favourite correction": 0.979550871047406,
-  "table factors": 0.980537307185683,
-  "match statistics": 0.9799070800018056,
-  "everything": 0.9810736399231165
+  "bookmakers only": 0.9760257575134519,
+  "favourite correction": 0.9754483261065282,
+  "table factors": 0.9759569925900488,
+  "match statistics": 0.9757922885725037,
+  "everything": 0.9765914575621145
  }
 }

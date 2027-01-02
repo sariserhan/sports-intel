@@ -52,6 +52,11 @@ describe("what Git can hold", () => {
     expect(workflow).not.toMatch(/intel (collect|migrate)\b/);
     // Restores the daily run's caches without saving over them.
     expect(workflow).not.toMatch(/uses: actions\/cache@/);
+    // Except the other books' prices: unsaved, each run asked for the same sport again. The path must match the daily run's.
+    const daily = readFileSync(".github/workflows/daily-collect.yml", "utf8");
+    const path = "          path: |\n            research/out/books.json\n            research/out/clv_close.json\n          key: books-";
+    expect(daily).toContain(path);
+    expect(workflow.split("Save the other books' prices")[1]!.split("- name:")[0]).toContain(path);
   });
 });
 

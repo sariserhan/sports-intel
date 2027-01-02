@@ -2,9 +2,8 @@ name: Midday refresh
 
 # Rebuilds the dashboard page from fresh ESPN prices, form and absences before the European
 # afternoon kickoffs, so Build a slip, Favourites and Evaluate's drift warning start from midday
-# numbers instead of the morning's. It collects nothing into the database and spends no odds
-# credits: the other books' prices are reused from the morning (books:fetch only spends what is
-# spare, and the morning usually took it). Neon pays only the page's publish, about 0.7 MB gzipped.
+# numbers instead of the morning's. It collects nothing into the database. The
+# other books' prices are reused from earlier runs; books:fetch spends only what the day has spare. Neon pays only the page's publish, about 0.7 MB gzipped.
 # It also settles the paper bettors' finished bets from the fresh results, placing none, and
 # commits their ledger, so Results is at most a few hours behind instead of a day.
 on:
@@ -93,7 +92,7 @@ jobs:
           cache-dependency-path: research/requirements.txt
 
       # The caches the daily run saved: ESPN prices and stats, and the other books' prices and
-      # closing prices. Restored only; a later daily run saves its own.
+      # closing prices. Restored only, except the other books' file, saved again after its fetch below.
       - name: Restore the price caches
         uses: actions/cache/restore@v5
         with:
@@ -234,6 +233,17 @@ jobs:
           python research/losses.py --out research/out/losses.json
           pnpm --silent intel bets:export research/out/placed.json
           python research/clv.py --bets-json research/out/mybets.json
+      # Without this the next run forgets what this one priced and spends the day's calls on the same sport.
+      # Same paths as the restore above, or the cache is not found.
+      - name: Save the other books' prices
+        if: "!cancelled() && hashFiles('research/out/books.json') != ''"
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            research/out/books.json
+            research/out/clv_close.json
+          key: books-${{ github.run_id }}-${{ github.run_attempt }}
 
       # The value bets' log the daily run saved, restored only: midday shows fresh value bets on the
       # page and rescores the record, but only the daily run adds to the log.

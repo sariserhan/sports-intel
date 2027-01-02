@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres, { type Sql } from "postgres";
@@ -105,6 +105,30 @@ describe("other books' prices", () => {
     expect(ledger[0]!.url).not.toContain("secret-key");
     expect(await sql`select source_id, used, last_call from odds_quota_log`).toEqual([{ source_id: "the-odds-api-free", used: 41, last_call: 1 }]);
     expect(await sql`select status from ingest_run_outcomes o join ingest_runs r on r.id = o.run_id where r.source_id = 'the-odds-api-books'`).toEqual([{ status: "succeeded" }]);
+  });
+
+  it("counts its request limit by UTC day, so yesterday's calls do not block today's", async () => {
+    const [run] = await sql<{ id: string }[]>`insert into ingest_runs (source_id, job, parser_version) values ('the-odds-api-books', 'test', 't') returning id`;
+    const midnight = Date.parse(now.toISOString().slice(0, 10) + "T00:00:00Z");
+    const log = (at: number) => sql`insert into request_ledger (run_id, source_id, url, host, attempt, http_status, outcome, bytes, requested_at)
+      select ${run!.id}, 'the-odds-api-books', 'https://api.the-odds-api.com/x', 'api.the-odds-api.com', 1, 200, 'ok', 1, ${new Date(at)} from generate_series(1, 6)`;
+    let calls = 0;
+    const fake = (async () => { calls += 1; return new Response(JSON.stringify([event("Los Angeles Clippers", "Boston Celtics", [2.2, 1.7])]), { status: 200, headers: { "content-type": "application/json" } }); }) as typeof fetch;
+    const read = (name: string) => fetchBooks(sql, { apiKey: "k", board, path: join(dir, name), now, fetchImpl: fake });
+    await log(midnight - 1000);
+    expect(Object.keys((await read("a.json")).sports)).toEqual(["basketball_nba"]);
+    const before = calls;
+    await log(midnight);
+    await read("b.json");
+    expect(calls).toBe(before);
+  });
+
+  it("remembers when a sport was priced after its games have started", async () => {
+    const path = join(dir, "books.json");
+    const at = new Date(now.getTime() - 3_600_000).toISOString();
+    await writeFile(path, JSON.stringify({ fetched: at, soccer: {}, credits: null, note: null,
+      sports: { basketball_nba: { at, markets: ["h2h"], events: [{ home: "A", away: "B", commence: at, books: {} }] } } }));
+    expect((await fetchBooks(sql, { board: null, path, now })).sports).toEqual({ basketball_nba: { at, markets: ["h2h"], events: [] } });
   });
 
   it("spends nothing when the shared budget is exhausted", async () => {

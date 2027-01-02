@@ -200,12 +200,11 @@ export function loadBooks(path = BOOKS_PATH): Books | null {
   }
 }
 
-/** Keeps a sport's events whose games have not started; drops the sport once none is left. */
+/** Keeps a sport's events whose games have not started. A sport with none left stays, empty: its read time holds its place in the rotation. */
 function stillAhead(prices: Record<string, Priced>, now: Date) {
   const out: Record<string, Priced> = {};
   for (const [k, v] of Object.entries(prices)) {
-    const events = v.events.filter((ev) => Date.parse(ev.commence) > now.getTime());
-    if (events.length) out[k] = { ...v, events };
+    out[k] = { ...v, events: v.events.filter((ev) => Date.parse(ev.commence) > now.getTime()) };
   }
   return out;
 }
@@ -280,7 +279,15 @@ export async function fetchBooks(sql: Sql, { apiKey, board, path = BOOKS_PATH, n
     let spent = 0;
     if (calls.length) {
       const [run] = await sql<{ id: string }[]>`insert into ingest_runs (source_id, job, pinned_ref, parser_version) values (${BOOKS_SOURCE_ID}, 'books', null, 'books-1') returning id`;
-      const http = new GuardedHttpClient(getSource(BOOKS_SOURCE_ID), ledgerDeps(sql, BOOKS_SOURCE_ID, run!.id, fetchImpl ? { fetch: fetchImpl } : {}));
+      const http = new GuardedHttpClient(getSource(BOOKS_SOURCE_ID), ledgerDeps(sql, BOOKS_SOURCE_ID, run!.id, {
+        // Per UTC day, like the credit budget: a rolling 24 hours let yesterday's midday calls block this morning's.
+        requestsToday: async () => {
+          const [row] = await sql<{ n: number }[]>`
+            select count(*)::int as n from request_ledger where source_id = ${BOOKS_SOURCE_ID} and requested_at >= ${today + "T00:00:00Z"}`;
+          return row!.n;
+        },
+        ...(fetchImpl ? { fetch: fetchImpl } : {}),
+      }));
       const faults: string[] = [];
       for (const call of calls) {
         try {
